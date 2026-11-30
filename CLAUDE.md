@@ -25,12 +25,12 @@ There is no formatter. CI (`.github/workflows/deploy.yml`) runs
 `npm run typecheck`, `npm run lint` and `npm test` on every pull request and on every push to
 `main`, and the S3 deploy `needs` it, so a type error or a broken test blocks
 the deploy rather than reaching production. Both jobs run Node 24 and install with `npm ci`; jsdom 30 will not load
-below Node 22.22. `main` is protected with `test` as a required check and admins enforced, so a red pull request
+below Node 22.22. `main` is protected with `test` and `spec-drift` as required checks and admins enforced, so a red pull request
 cannot be merged: the gate stops the merge as well as the deploy.
 
 Two more workflows keep the spec copies current (meta#174):
 
-- `spec-drift.yml` (job `spec-drift`) runs `npm run openapi:drift` on every pull request and push to `main`. It is its own workflow, so a drift reds the PR but never stops a deploy. It is a required check on `main` next to `test` (since 2026-11-30).
+- `spec-drift.yml` (job `spec-drift`) runs `npm run openapi:drift` on every pull request and push to `main`. It is its own workflow and not in `deploy`'s `needs`: a drift blocks the merge of a PR, but never stops a deploy of what is already on `main`. It is a required check on `main` next to `test` (since 2026-11-30).
 - `openapi-refresh.yml` runs daily and on dispatch. It refreshes every copy from meta main, regenerates `src/generated/`, moves the pin, and opens or updates one PR from the branch `openapi-refresh`. It never merges it: a person does. No change means no PR, and an open PR is closed once meta main matches again. If a person pushes to the branch, the workflow holds (comments once, pushes and closes nothing). Checks do not start on a PR pushed by `GITHUB_TOKEN`, and a dispatched run does not count toward required checks: **close and reopen the refresh PR to start `test` and `spec-drift`** before merging. **Prerequisite:** the setting "Allow GitHub Actions to create and approve pull requests" (repository, and organisation if off there); without it the run goes red at `gh pr create`. Scheduled workflows are disabled after 60 days without repository activity.
 - **Escape hatch** when `spec-drift` reds every PR (meta moved and the refresh PR is not merged yet): merge the refresh PR, or run `npm run openapi:refresh -- <sha>` by hand and merge that, or have a human drop `spec-drift` from the required checks temporarily.
 - Adding a service needs no workflow change: both workflows glob `openapi/*.json`. Add the copy (`npm run openapi:refresh -- <sha> <service>`).
