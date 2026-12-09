@@ -13,6 +13,14 @@
   --lcars-green: #33cc99;
   --lcars-yellow: #ffcc33;
 
+  /* Dark tints for joined-button blocks, table rows and panel fills (command-interface-redesign spec, "Colour"). */
+  --lcars-tan-dark: #3a2d22;
+  --lcars-blue-dark: #1d2140;
+  --lcars-lavender-dark: #2b1f3a;
+  --lcars-row-selected: #221a0c;
+  --lcars-row: #15151c;
+  --lcars-panel-fill: #0c0c10;
+
   --lcars-text: #f5f6fa;
   --lcars-text-on-light: #000000;
   --lcars-text-dim: #9a9aa5;

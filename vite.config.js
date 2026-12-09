@@ -15,5 +15,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     restoreMocks: true,
+    // Panel.test.tsx reads Panel.css and theme.css as text; vitest otherwise turns CSS imports into empty modules.
+    css: { include: [/\.css\?(raw|inline)$/] },
   },
 });

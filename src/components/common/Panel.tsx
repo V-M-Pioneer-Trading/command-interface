@@ -14,10 +14,9 @@ export function Panel({
   children?: ReactNode;
 }) {
   return (
-    <section className={`lcars-panel lcars-accent-${accent} ${className}`}>
+    <section className={`lcars-panel lcars-accent-${accent}${title ? " lcars-panel--titled" : ""} ${className}`}>
       {title && (
         <header className="lcars-panel__header">
-          <div className="lcars-panel__elbow" />
           <h2 className="lcars-panel__title">{title}</h2>
         </header>
       )}
