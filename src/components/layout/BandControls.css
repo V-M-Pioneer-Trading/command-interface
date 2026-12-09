@@ -1,0 +1,15 @@
+.lcars-band-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--lcars-bg);
+}
+
+.lcars-band-controls .lcars-system-status {
+  margin-right: 0.5rem;
+  padding-right: 0.75rem;
+  border-right: 1px solid var(--lcars-text-dim);
+}

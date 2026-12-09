@@ -8,6 +8,7 @@ import "./styles/global.css";
 import App from "./App";
 import { OperatorProvider } from "./context/OperatorProvider";
 import { AlertProvider } from "./context/AlertProvider";
+import { normalizeHash } from "./routing/route";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,6 +22,8 @@ const queryClient = new QueryClient({
 // Publishable keys are public by design — they name the instance and authorize
 // nothing — so this is build configuration rather than a secret.
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
+
+normalizeHash();
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("index.html has no #root element");

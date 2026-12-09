@@ -1,6 +1,6 @@
 .lcars-knob-editor {
   position: absolute;
-  top: 4.5rem;
+  top: var(--frame-overlay-top);
   right: 1rem;
   width: 24rem;
   max-height: 80vh;

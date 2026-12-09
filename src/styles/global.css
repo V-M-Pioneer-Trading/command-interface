@@ -1,13 +1,18 @@
-* {
-  box-sizing: border-box;
-}
-
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
+}
+
+html,
+body {
   overflow: hidden;
+}
+
+/* The frame has a minimum height; a smaller window scrolls here, not the page. */
+#root {
+  overflow: auto;
 }
 
 body {
