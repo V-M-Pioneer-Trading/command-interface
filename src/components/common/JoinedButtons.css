@@ -1,0 +1,52 @@
+/* Blocks with a 3px gap inside one rounded outline; the chosen block is bright with black text. */
+.lcars-joined {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 2px solid var(--joined-color);
+  border-radius: var(--radius-pill);
+}
+
+.lcars-joined--tan {
+  --joined-color: var(--lcars-tan);
+  --joined-dark: var(--lcars-tan-dark);
+}
+.lcars-joined--blue {
+  --joined-color: var(--lcars-blue);
+  --joined-dark: var(--lcars-blue-dark);
+}
+.lcars-joined--lavender {
+  --joined-color: var(--lcars-lavender);
+  --joined-dark: var(--lcars-lavender-dark);
+}
+
+.lcars-joined__block {
+  border: none;
+  background: var(--joined-dark);
+  color: var(--joined-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.8rem;
+}
+
+.lcars-joined__block:first-child {
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+.lcars-joined__block:last-child {
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+.lcars-joined__block[aria-pressed="true"] {
+  background: var(--joined-color);
+  color: var(--lcars-text-on-light);
+}
+
+.lcars-joined__block:hover:not(:disabled):not([aria-pressed="true"]) {
+  filter: brightness(1.4);
+}
+
+.lcars-joined__block:disabled:not([aria-pressed="true"]) {
+  opacity: 0.5;
+}
