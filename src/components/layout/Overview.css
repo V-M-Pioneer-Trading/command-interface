@@ -1,7 +1,6 @@
-/* Definite height (the content cell is the scroller) so the map's useElementSize measures a non-zero box. */
+/* Stretched to the content cell's definite height by Frame.css (grid row, 34rem floor). */
 .lcars-overview {
-  height: 100%;
-  min-height: 34rem;
+  min-height: 0;
   padding: var(--gap-md);
   display: grid;
   gap: var(--gap-md);

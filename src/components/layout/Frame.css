@@ -83,9 +83,12 @@
   min-height: 0;
 }
 
-/* The scroller. A section that is taller than the cell scrolls here, not the page. */
+/* The scroller. A section taller than the cell scrolls here, not the page. The row is the section's definite height (stretch), with a floor, so the map measures a non-zero box. */
 .lcars-frame__section {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  display: grid;
+  grid-template-rows: minmax(34rem, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
