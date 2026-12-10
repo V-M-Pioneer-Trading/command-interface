@@ -143,7 +143,7 @@ The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what
 
 | Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
-| **Contracts** | `GET /contracts` | Accept, fulfill | `fleet:control` |
+| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, the knobs panel) | Accept, fulfill | `fleet:control` |
 
 ### Autopilot
 
