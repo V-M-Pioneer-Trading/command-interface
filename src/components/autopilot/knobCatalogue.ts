@@ -135,6 +135,9 @@ const BELIEFS: readonly { key: BeliefKey; label: string; unit: string; sampleUni
   { key: "fuel", label: "Fuel cost per unit of distance", unit: "cr", sampleUnit: "refuels", priorKnob: "fuel.creditsPerUnitDistancePrior" },
 ];
 
+/** The knob the Shipyard section's cash-floor rule and the arm dialog's warning read: credits the autopilot keeps in hand. */
+export const RESERVE_FLOOR_KNOB = "credit.reserveFloor";
+
 /** The knob that holds the half-life of an observation; the Model tab quotes its value, never a number of its own. */
 export const HALF_LIFE_KNOB = "observation.halfLifeHours";
 

@@ -9,21 +9,29 @@ export const AUTOPILOT_TABS = ["status", "knobs", "model", "log"] as const;
 export type AutopilotTab = (typeof AUTOPILOT_TABS)[number];
 
 /**
- * Where the app is. One arm per kind of place: a menu section, one ship, one system's map (no menu entry), or the
- * Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`). A route with a parameter is a new
- * arm, so the compiler finds every `switch` that must learn it.
+ * Where the app is. One arm per kind of place: a menu section, one ship, one system's map or one waypoint's shipyard
+ * (neither has a menu entry), or the Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`).
+ * A route with a parameter is a new arm, so the compiler finds every `switch` that must learn it.
  */
 export type Route =
   | { kind: "section"; section: Section }
   | { kind: "ship"; symbol: string }
   | { kind: "system"; symbol: string }
+  | { kind: "shipyard"; symbol: string }
   | { kind: "autopilot"; tab: AutopilotTab };
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };
 
+/** A waypoint symbol is `<sector>-<system>-<waypoint>`: at least three non-empty `-` separated parts (`X1-A-H1`). */
+const isWaypointSymbol = (symbol: string): boolean => {
+  const parts = symbol.split("-");
+  return parts.length >= 3 && parts.every((p) => p !== "");
+};
+
 /**
- * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]` or
- * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship or system symbol). An
+ * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/shipyard/<waypoint>[/…]` or
+ * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
+ * symbol, a shipyard symbol that is not a waypoint symbol: at least three non-empty `-` separated parts). An
  * Autopilot hash with no tab or an unknown one shows Status and is never rewritten. Splits on `/` before decoding, so
  * an encoded `%2F` stays inside the symbol.
  */
@@ -38,12 +46,20 @@ export function parseHash(hash: string): Route {
       return OVERVIEW;
     }
   }
+  if (name === "shipyard") {
+    try {
+      const symbol = decodeURIComponent(param ?? "");
+      return isWaypointSymbol(symbol) ? { kind: "shipyard", symbol } : OVERVIEW;
+    } catch {
+      return OVERVIEW;
+    }
+  }
   if (name === "autopilot") return { kind: "autopilot", tab: AUTOPILOT_TABS.find((t) => t === param) ?? "status" };
   const section = SECTIONS.find((s) => s === name);
   return section ? { kind: "section", section } : OVERVIEW;
 }
 
-/** The menu block a route lights: its section, or none (a ship and a system have no menu entry). Exhaustive, so a new arm must answer. */
+/** The menu block a route lights: its section, or none (a ship, a system and a shipyard have no menu entry). Exhaustive, so a new arm must answer. */
 export function menuSectionOf(route: Route): Section | null {
   switch (route.kind) {
     case "section":
@@ -52,6 +68,7 @@ export function menuSectionOf(route: Route): Section | null {
       return "autopilot";
     case "ship":
     case "system":
+    case "shipyard":
       return null;
   }
 }
@@ -74,6 +91,11 @@ export function systemHref(symbol: string): string {
   return `#/system/${encodeURIComponent(symbol)}`;
 }
 
+/** The link to one waypoint's shipyard: `#/shipyard/<waypoint symbol>`, encoded like `systemHref`. */
+export function shipyardHref(symbol: string): string {
+  return `#/shipyard/${encodeURIComponent(symbol)}`;
+}
+
 /** The link to one Autopilot tab: `#/autopilot/<tab>`. A tab click sets it, so it is a history entry. */
 export function autopilotHref(tab: AutopilotTab): string {
   return `#/autopilot/${tab}`;
@@ -87,6 +109,8 @@ function hrefOf(route: Route): string {
       return shipHref(route.symbol);
     case "system":
       return systemHref(route.symbol);
+    case "shipyard":
+      return shipyardHref(route.symbol);
     case "section":
       return sectionHref(route.section);
   }

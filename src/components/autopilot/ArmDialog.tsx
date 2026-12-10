@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { AutopilotMode } from "../../api/automationService";
 import { useAnomaliesDigestQuery, useKnobsQuery, usePlannerModelQuery } from "../../hooks/queries";
+import { RESERVE_FLOOR_KNOB } from "./knobCatalogue";
 import { openProblemCount } from "./openProblems";
 import "./ArmDialog.css";
 
-const RESERVE_FLOOR_KNOB = "credit.reserveFloor";
 const BELIEFS = ["fuel", "overhead", "speed", "creditsPerCycle"] as const;
 
 /** What is read from data for "Before you go live". Each read is its own line, so one failing hides nothing else. */
