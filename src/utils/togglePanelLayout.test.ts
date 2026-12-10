@@ -8,14 +8,6 @@ describe("computeTogglePanelOffsets", () => {
     }
   });
 
-  it("tiles open panels leftwards in PANEL_ORDER, skipping closed ones", () => {
-    const offsets = computeTogglePanelOffsets(new Set(["contracts", "knobs"]));
-    expect(offsets.contracts).toBe(1);
-    // 1rem gap + contracts' own 22rem + 1rem gap.
-    expect(offsets.knobs).toBe(24);
-    expect(offsets.observability).toBeUndefined();
-  });
-
   it("gives every open panel a finite, unique offset", () => {
     const offsets = computeTogglePanelOffsets(new Set(PANEL_ORDER));
     expect(Object.values(offsets).every(Number.isFinite)).toBe(true);

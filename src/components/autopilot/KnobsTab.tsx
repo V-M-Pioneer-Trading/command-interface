@@ -107,7 +107,7 @@ function KnobsBody({ knobs, editing, gate }: { knobs: readonly Knob[]; editing: 
 
 /**
  * The Knobs tab: the three classes as a left switch, the knobs of the chosen class in groups, the knobs not at their
- * default on the right. Editing, validation and gating are the old KnobEditor's: values stay public to read, a write
+ * default on the right. Editing, validation and gating are the old Knobs panel's: values stay public to read, a write
  * needs `planner:advise` and its controls render disabled with the reason, never hidden.
  */
 export function KnobsTab() {

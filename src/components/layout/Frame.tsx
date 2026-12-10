@@ -10,8 +10,6 @@ import { SectionCell } from "./SectionCell";
 import { SectionMenu } from "./SectionMenu";
 import { JoinedToggles } from "../common/JoinedButtons";
 import { ContractsPanel } from "../contracts/ContractsPanel";
-import { ObservabilityPanel } from "../observability/ObservabilityPanel";
-import { KnobEditor } from "../knobs/KnobEditor";
 import "./Frame.css";
 
 /**
@@ -30,8 +28,9 @@ export function Frame() {
   const togglePanel = (key: PanelKey) => { setOpenPanels((prev) => ({ ...prev, [key]: !prev[key] })); };
 
   const activeContractCount = contracts?.filter((c) => c.accepted && !c.fulfilled).length ?? 0;
+  // Contracts is the only panel left, and its button carries the count of active contracts.
   const panelLabel = (key: PanelKey) =>
-    key === "contracts" && activeContractCount ? `${PANEL_LABELS[key]} (${String(activeContractCount)})` : PANEL_LABELS[key];
+    activeContractCount ? `${PANEL_LABELS[key]} (${String(activeContractCount)})` : PANEL_LABELS[key];
 
   const offsets = computeTogglePanelOffsets(new Set(PANEL_ORDER.filter((k) => openPanels[k])));
   const panelProps = (key: PanelKey) => ({
@@ -73,8 +72,6 @@ export function Frame() {
             <SectionCell route={route} />
           </main>
           {openPanels.contracts && <ContractsPanel {...panelProps("contracts")} />}
-          {openPanels.observability && <ObservabilityPanel {...panelProps("observability")} />}
-          {openPanels.knobs && <KnobEditor {...panelProps("knobs")} />}
         </div>
       </div>
     </SelectionProvider>

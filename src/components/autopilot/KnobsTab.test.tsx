@@ -44,7 +44,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Today's KnobEditor behaviour, pinned on the old component before it moved and run unchanged against the tab.
+// The old Knobs panel's behaviour, pinned on that panel before it moved (commit 06021b9c) and run unchanged against the tab.
 describe("Knobs tab scope gating", () => {
   it("lets planner:advise without fleet:control edit", async () => {
     const input = await show(["planner:advise"]).input();
