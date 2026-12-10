@@ -246,3 +246,29 @@ describe("ShipDetailPanel gating, as it is today", () => {
     expect((button("Extract") as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe("ShipDetailPanel Open ship link", () => {
+  it("offers one link to the selected ship's screen", async () => {
+    mount({ status: "DOCKED" });
+    const link = await screen.findByRole("link", { name: "Open ship" });
+    expect(link.getAttribute("href")).toBe("#/ship/S-1");
+    expect(screen.getAllByRole("link", { name: "Open ship" })).toHaveLength(1);
+  });
+
+  it("offers none while no ship is selected", () => {
+    client = new QueryClient();
+    vi.spyOn(agentService, "getShips").mockResolvedValue([]);
+    render(
+      <QueryClientProvider client={client}>
+        <OperatorContext.Provider value={operator(true)}>
+          <AlertContext.Provider value={{ alerts: [], pushAlert: pushAlert as never, dismiss: () => undefined }}>
+            <SelectionContext.Provider value={{ selectedShipSymbol: null, setSelectedShipSymbol: () => undefined }}>
+              <ShipDetailPanel />
+            </SelectionContext.Provider>
+          </AlertContext.Provider>
+        </OperatorContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByRole("link", { name: "Open ship" })).toBeNull();
+  });
+});

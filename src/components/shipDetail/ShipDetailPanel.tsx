@@ -10,6 +10,7 @@ import {
 } from "../../hooks/queries";
 import { useShipActions } from "../../hooks/useShipActions";
 import { FLIGHT_MODES } from "../../api/fleetService";
+import { shipHref } from "../../routing/route";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { JoinedButtons } from "../common/JoinedButtons";
@@ -68,6 +69,7 @@ export function ShipDetailPanel() {
         <span>{ship.nav.waypointSymbol}</span>
         <CooldownTimer cooldown={cooldown} />
         <TransitTimer nav={ship.nav} />
+        <a className="lcars-ship-detail__open" href={shipHref(ship.symbol)}>Open ship</a>
       </div>
 
       <div className="lcars-ship-detail__flight-mode">

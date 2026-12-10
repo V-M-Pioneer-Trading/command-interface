@@ -2,6 +2,7 @@ import { useCountdown } from "../../hooks/useCountdown";
 import { formatCountdown } from "../../utils/spaceTraders";
 import type { Ship } from "../../api/agentService";
 import { nonEmpty } from "../../utils/nonEmpty";
+import { shipHref } from "../../routing/route";
 
 const STATUS_LABEL: Record<string, string> = {
   DOCKED: "Docked",
@@ -79,6 +80,7 @@ export function ShipPopover({ ship, onClose }: { ship: Ship; onClose: () => void
 
       <Bar label="Fuel" current={ship.fuel.current} capacity={ship.fuel.capacity} />
       <Bar label="Cargo" current={ship.cargo.units} capacity={ship.cargo.capacity} />
+      <a className="lcars-map-popover__open" href={shipHref(ship.symbol)}>Open ship</a>
     </div>
   );
 }
