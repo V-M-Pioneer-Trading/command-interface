@@ -242,7 +242,7 @@
   color: var(--lcars-text-dim);
 }
 
-/* ── WaypointTrade: the market and shipyard lists, mounted by the System section's waypoint panel ── */
+/* ── WaypointTrade: the market list and the link to the Shipyard section, mounted by the System section's waypoint panel ── */
 
 .lcars-waypoint-trade__actions {
   display: flex;
@@ -263,18 +263,14 @@
   color: var(--lcars-text-dim);
 }
 
-.lcars-waypoint-trade__shipyard-row {
-  list-style: none;
-  margin-left: -1rem;
-  padding: 0.3rem 0;
-}
-
-.lcars-waypoint-trade__shipyard-main {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.lcars-waypoint-trade__shipyard-confirm {
-  margin-top: 0.3rem;
+.lcars-waypoint-trade__link {
+  border-radius: var(--radius-pill);
+  background: var(--lcars-violet);
+  color: var(--lcars-text-on-light);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 0.5rem 1.25rem;
 }

@@ -12,7 +12,9 @@ import {
   parseHash,
   replaceRoute,
   sectionHref,
+  navigateRoute,
   shipHref,
+  shipyardHref,
   systemHref,
   useRoute,
   type Route,
@@ -21,6 +23,7 @@ import {
 const section = (s: (typeof SECTIONS)[number]): Route => ({ kind: "section", section: s });
 const ship = (symbol: string): Route => ({ kind: "ship", symbol });
 const system = (symbol: string): Route => ({ kind: "system", symbol });
+const shipyard = (symbol: string): Route => ({ kind: "shipyard", symbol });
 const autopilot = (tab: (typeof AUTOPILOT_TABS)[number]): Route => ({ kind: "autopilot", tab });
 
 describe("parseHash", () => {
@@ -88,6 +91,37 @@ describe("parseHash", () => {
   });
 
   it.each([
+    ["#/shipyard/X1-A-H1", shipyard("X1-A-H1")],
+    ["#/shipyard/X1%2DA%2DH1", shipyard("X1-A-H1")],
+    ["#/shipyard/X1-A-H1/anything", shipyard("X1-A-H1")],
+    ["#/shipyard/X1-A-H1/", shipyard("X1-A-H1")],
+    ["#/shipyard/A%2FB-C-D", shipyard("A/B-C-D")],
+  ])("%j → shipyard", (hash, route) => {
+    expect(parseHash(hash)).toEqual(route);
+  });
+
+  it.each([
+    "#/shipyard",
+    "#/shipyard/",
+    "#/shipyard//x",
+    "#/shipyard/%E0%A4%A",
+    "#/shipyardx/X1-A-H1",
+    "#/shipyard/foo",
+    "#/shipyard/X1-A",
+    "#/shipyard/X1--H1",
+    "#/shipyard/-A-H1",
+    "#/shipyard/X1-A-",
+  ])("%j → Overview: empty, undecodable or not a waypoint symbol (three non-empty parts), never throws", (hash) => {
+    expect(parseHash(hash)).toEqual(section("overview"));
+  });
+
+  it("round-trips shipyardHref, symbols with reserved characters included", () => {
+    for (const symbol of ["X1-A-H1", "X1-PZ26-C41", "A/B-C-#1", "ü?x=1&y-b-c"]) {
+      expect(parseHash(shipyardHref(symbol))).toEqual(shipyard(symbol));
+    }
+  });
+
+  it.each([
     ["#/autopilot/status", autopilot("status")],
     ["#/autopilot/knobs", autopilot("knobs")],
     ["#/autopilot/model", autopilot("model")],
@@ -105,11 +139,12 @@ describe("parseHash", () => {
     for (const tab of AUTOPILOT_TABS) expect(parseHash(autopilotHref(tab))).toEqual(autopilot(tab));
   });
 
-  it("lights the menu block of a section and of the autopilot arm, none on a ship or a system", () => {
+  it("lights the menu block of a section and of the autopilot arm, none on a ship, a system or a shipyard", () => {
     expect(menuSectionOf(section("fleet"))).toBe("fleet");
     for (const tab of AUTOPILOT_TABS) expect(menuSectionOf(autopilot(tab))).toBe("autopilot");
     expect(menuSectionOf(ship("S-1"))).toBeNull();
     expect(menuSectionOf(system("X1-PZ26"))).toBeNull();
+    expect(menuSectionOf(shipyard("X1-PZ26-C41"))).toBeNull();
   });
 
   it("knows the seven menu sections", () => {
@@ -171,6 +206,16 @@ describe("useRoute", () => {
     act(() => { replaceRoute(system("X1-AB")); });
     expect(result.current).toEqual(system("X1-AB"));
     expect(window.location.hash).toBe("#/system/X1-AB");
+  });
+
+  it("follows a shipyard hash, and navigateRoute and replaceRoute set its href", async () => {
+    const { result } = renderHook(() => useRoute());
+    act(() => { navigateRoute(shipyard("X1-A-H1")); });
+    expect(window.location.hash).toBe("#/shipyard/X1-A-H1");
+    await waitFor(() => { expect(result.current).toEqual(shipyard("X1-A-H1")); });
+    act(() => { replaceRoute(shipyard("X1-A-H2")); });
+    expect(result.current).toEqual(shipyard("X1-A-H2"));
+    expect(window.location.hash).toBe("#/shipyard/X1-A-H2");
   });
 
   it("returns the same object until the hash changes", () => {

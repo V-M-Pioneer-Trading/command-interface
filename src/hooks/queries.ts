@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { queryOptions, useQueries, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
+import { ApiError } from "../api/client";
 import { fleetService } from "../api/fleetService";
 import { automationService } from "../api/automationService";
 import { healthService } from "../api/healthService";
@@ -151,6 +152,23 @@ export function useMarketQuery(
 
     enabled: !!waypointSymbol && enabled,
     refetchInterval: MARKET_POLL_MS,
+  });
+}
+
+/**
+ * One yard's ship types, and for a yard one of our ships has been to, prices and fit. Public like the market read: a
+ * visitor gets navigation-service's cache, a session adds a live fetch on a miss. Read once on page open, no poll (the
+ * Shipyard section refetches it after a purchase). A 401 is the answer for a signed-out visitor on a cache miss, so it is
+ * not retried; any other failure retries once, as the global default does. The guard that only a waypoint with the
+ * SHIPYARD trait is read is the caller's mounting: `ShipyardSection` mounts `YardScreen` (the one caller) for such a
+ * waypoint only.
+ */
+export function useShipyardQuery(waypointSymbol: string) {
+  const { getToken } = useOperator();
+  return useQuery({
+    queryKey: queryKeys.shipyard(waypointSymbol),
+    queryFn: async () => navigationService.getShipyard(waypointSymbol, await getToken()),
+    retry: (failureCount, error) => !(error instanceof ApiError && error.status === 401) && failureCount < 1,
   });
 }
 
