@@ -1,0 +1,120 @@
+/* A bracket in the top layer: thick left edge, thin top line, rounded top-left corner. */
+.lcars-arm-dialog {
+  width: 27rem;
+  max-width: calc(100vw - 2rem);
+  padding: 1rem 0.9rem 0.8rem;
+  border: none;
+  border-left: 12px solid var(--lcars-green);
+  border-top: 5px solid var(--lcars-green);
+  border-radius: 22px 0 0 0;
+  background: var(--lcars-bg);
+  color: var(--lcars-text);
+}
+
+.lcars-arm-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.lcars-arm-dialog::backdrop {
+  background: color-mix(in srgb, var(--lcars-bg) 70%, transparent);
+}
+
+.lcars-arm-dialog__title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--lcars-green);
+}
+
+.lcars-arm-dialog__choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.6rem;
+  row-gap: 0.15rem;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  background: var(--lcars-row);
+}
+
+.lcars-arm-dialog__choice input {
+  grid-row: 1 / span 2;
+  accent-color: var(--lcars-green);
+}
+
+.lcars-arm-dialog__choice strong {
+  font-size: 1rem;
+  color: var(--lcars-blue-light);
+}
+
+.lcars-arm-dialog__choice span {
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-arm-dialog__choice--live strong {
+  color: var(--lcars-green);
+}
+
+.lcars-arm-dialog__choice.is-chosen {
+  box-shadow: inset 0 0 0 2px var(--lcars-blue);
+}
+
+.lcars-arm-dialog__choice--live.is-chosen {
+  background: var(--lcars-green-dark);
+  box-shadow: inset 0 0 0 2px var(--lcars-green);
+}
+
+.lcars-arm-dialog__warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-yellow);
+  font-size: 0.8rem;
+}
+
+.lcars-arm-dialog__warnings strong {
+  font-size: 0.9rem;
+  color: var(--lcars-yellow);
+}
+
+.lcars-arm-dialog__actions {
+  display: flex;
+  align-self: flex-end;
+  gap: 3px;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.lcars-arm-dialog__cancel,
+.lcars-arm-dialog__confirm {
+  height: 2.25rem;
+  padding: 0 1.2rem;
+  border: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.lcars-arm-dialog__cancel {
+  background: var(--lcars-tan-dark);
+  color: var(--lcars-tan);
+}
+
+.lcars-arm-dialog__confirm {
+  background: var(--lcars-green);
+  color: var(--lcars-text-on-light);
+}
+
+.lcars-arm-dialog__confirm:disabled {
+  opacity: 0.5;
+}
+
+.lcars-arm-dialog__error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--lcars-red-text);
+}

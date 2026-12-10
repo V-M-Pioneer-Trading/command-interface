@@ -3,7 +3,7 @@ import "./BandMenu.css";
 
 // The one menu that is open, if any: opening another closes it, so the band never shows two popovers, whether
 // the opener is a keyboard, a pointer or a test's plain click (a pointer press outside would not cover those).
-let hideOpenMenu: (() => void) | null = null;
+let openMenu: { id: symbol; hide: () => void } | null = null;
 
 /**
  * A disclosure for the band: a native trigger button and a popover under it, right-aligned. Not an ARIA menu:
@@ -29,17 +29,19 @@ export function BandMenu({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [menuId] = useState(() => Symbol("band-menu"));
   const bodyId = useId();
+  const triggerId = useId();
 
   const hide = useCallback(() => {
     setOpen(false);
-    if (hideOpenMenu === hide) hideOpenMenu = null;
-  }, []);
+    if (openMenu?.id === menuId) openMenu = null;
+  }, [menuId]);
+  // By id, not a ref: `close` is handed to the body, which renders it.
   const close = useCallback(() => {
     hide();
-    triggerRef.current?.focus();
-  }, [hide]);
+    document.getElementById(triggerId)?.focus();
+  }, [hide, triggerId]);
 
   useEffect(() => {
     if (!open) return;
@@ -67,15 +69,15 @@ export function BandMenu({
       hide();
       return;
     }
-    if (hideOpenMenu && hideOpenMenu !== hide) hideOpenMenu();
-    hideOpenMenu = hide;
+    if (openMenu && openMenu.id !== menuId) openMenu.hide();
+    openMenu = { id: menuId, hide };
     setOpen(true);
   };
 
   return (
     <div ref={rootRef} className={`lcars-band-menu${className ? ` ${className}` : ""}`}>
       <button
-        ref={triggerRef}
+        id={triggerId}
         type="button"
         className={triggerClassName}
         title={title}
