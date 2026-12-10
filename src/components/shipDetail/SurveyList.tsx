@@ -5,10 +5,12 @@ import type { ShipSurvey } from "../../api/fleetService";
 
 interface SurveyActions {
   disabled: boolean;
+  /** Why `disabled` is on, for the Extract buttons' `title` (an expired survey says so itself). */
+  reason?: string | undefined;
   onExtract: (survey: ShipSurvey) => void;
 }
 
-function SurveyCard({ survey, disabled, onExtract }: SurveyActions & { survey: ShipSurvey }) {
+function SurveyCard({ survey, disabled, reason, onExtract }: SurveyActions & { survey: ShipSurvey }) {
   const remaining = useCountdown(survey.expiration);
   const expired = remaining <= 0;
 
@@ -24,6 +26,7 @@ function SurveyCard({ survey, disabled, onExtract }: SurveyActions & { survey: S
       <PillButton
         accent="tan"
         disabled={disabled || expired}
+        title={disabled ? reason : expired ? "This survey has expired" : undefined}
         onClick={() => { onExtract(survey); }}
       >
         Extract
@@ -35,6 +38,7 @@ function SurveyCard({ survey, disabled, onExtract }: SurveyActions & { survey: S
 export function SurveyList({
   surveys,
   disabled,
+  reason,
   onExtract,
 }: SurveyActions & { surveys: ShipSurvey[] | undefined }) {
   if (!surveys || surveys.length === 0) return null;
@@ -46,6 +50,7 @@ export function SurveyList({
           key={survey.signature}
           survey={survey}
           disabled={disabled}
+          reason={reason}
           onExtract={onExtract}
         />
       ))}

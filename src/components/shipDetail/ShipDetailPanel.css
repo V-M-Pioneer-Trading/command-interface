@@ -212,3 +212,8 @@
 .lcars-cargo-list__expand input {
   width: 4rem;
 }
+
+.lcars-ship-detail__open {
+  margin-left: auto;
+  color: var(--lcars-blue-light);
+}

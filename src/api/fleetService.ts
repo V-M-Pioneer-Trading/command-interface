@@ -9,7 +9,7 @@ export type ShipSurvey = Schemas["ShipSurvey"];
 export type FlightMode = Schemas["PatchNavRequestBody"]["flightMode"];
 
 // Display order. Every value must be a spec flight mode; a mode the spec adds is not shown until listed here.
-export const FLIGHT_MODES = ["CRUISE", "BURN", "DRIFT", "STEALTH"] as const satisfies readonly FlightMode[];
+export const FLIGHT_MODES = ["DRIFT", "STEALTH", "CRUISE", "BURN"] as const satisfies readonly FlightMode[];
 
 const client = serviceClient<paths>(config.fleetServiceUrl);
 

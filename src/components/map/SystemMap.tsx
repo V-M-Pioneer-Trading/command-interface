@@ -6,8 +6,9 @@ import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP, computeBounds, computeFit } from "../../map/viewport";
 import { buildSystemLayout, placeShips } from "../../map/systemLayout";
-import { waypointBaseSize, waypointSpriteId } from "../../map/sprites/registry";
-import { BADGE_LABEL, roleBadgeId, shipFamily, traitBadgeId } from "../../map/sprites/ships";
+import { waypointBaseSize } from "../../map/sprites/registry";
+import { mapSpriteIds } from "../../map/spriteIds";
+import { BADGE_LABEL } from "../../map/sprites/ships";
 import type { Waypoint } from "../../api/navigationService";
 import type { LayoutNode, ShipPosition } from "../../map/systemLayout";
 import { Panel } from "../common/Panel";
@@ -92,26 +93,7 @@ export function SystemMap({ systemSymbol }: { systemSymbol: string | null }) {
   // so this is deliberately keyed off `shipsInSystem` rather than `placedShips`.
   // Keyed off the placed ships it was recomputed (and the whole <defs> tree
   // reconciled) on every animation frame of every transit.
-  const spriteIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const node of layout.nodes) {
-      ids.add(waypointSpriteId(node.symbol, node.type));
-      for (const trait of node.waypoint.traits) {
-        const id = traitBadgeId(trait.symbol);
-        if (id) ids.add(id);
-      }
-      if (node.waypoint.isUnderConstruction) {
-        const id = traitBadgeId("UNDER_CONSTRUCTION");
-        if (id) ids.add(id);
-      }
-    }
-    for (const ship of shipsInSystem) {
-      ids.add(`ship-${shipFamily(ship.frame.symbol)}`);
-      const badge = roleBadgeId(ship.registration.role);
-      if (badge) ids.add(badge);
-    }
-    return [...ids];
-  }, [layout, shipsInSystem]);
+  const spriteIds = useMemo(() => mapSpriteIds(layout.nodes, shipsInSystem), [layout, shipsInSystem]);
 
   // Clicking anything on the map both opens its popover and pans it to centre,
   // so the popover always describes something you can see.

@@ -291,3 +291,10 @@
 .lcars-waypoint-popover__shipyard-confirm {
   margin-top: 0.3rem;
 }
+
+.lcars-map-popover__open {
+  display: inline-block;
+  margin-top: 0.5rem;
+  color: var(--lcars-blue-light);
+  font-size: 0.8rem;
+}

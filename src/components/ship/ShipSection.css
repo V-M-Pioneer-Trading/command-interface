@@ -1,0 +1,376 @@
+/* The section cell gives this a definite height (Frame.css); a column scrolls inside its own Panel body. */
+.lcars-ship {
+  min-height: 0;
+  padding: var(--gap-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-ship__note {
+  padding: var(--gap-md);
+  color: var(--lcars-text-dim);
+  font-size: 0.9rem;
+}
+
+.lcars-ship__note--error {
+  color: var(--lcars-red-text);
+}
+
+.lcars-ship__link {
+  color: var(--lcars-blue-light);
+}
+
+.lcars-ship__hint {
+  margin: 0;
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+}
+
+/* Top strip */
+.lcars-ship__strip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 0.9rem;
+  background: var(--lcars-row);
+  border-radius: 1.25rem 0 0 1.25rem;
+  font-size: 0.85rem;
+}
+
+.lcars-ship__back {
+  border: none;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-weight: 700;
+  padding: 0.3rem 0.9rem;
+}
+
+.lcars-ship__switcher {
+  background: var(--lcars-tan-dark);
+  color: var(--lcars-tan);
+  border: 1px solid var(--lcars-tan);
+  border-radius: var(--radius-pill);
+  padding: 0.25rem 0.6rem;
+}
+
+.lcars-ship__transit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lcars-ship__where {
+  color: var(--lcars-text);
+}
+
+.lcars-ship__gauge {
+  color: var(--lcars-tan);
+  font-size: 0.8rem;
+}
+
+.lcars-ship__title {
+  margin-left: auto;
+  font-size: 1.1rem;
+  color: var(--lcars-orange);
+}
+
+/* Three columns */
+.lcars-ship__columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--gap-md);
+  grid-template-columns: 20rem minmax(0, 1fr) 22rem;
+}
+
+.lcars-ship__helm > .lcars-panel__body,
+.lcars-ship__bay > .lcars-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.lcars-ship__right {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-ship__map-panel,
+.lcars-ship__task-panel {
+  height: auto;
+}
+
+.lcars-ship__map-panel {
+  flex: none;
+}
+
+.lcars-ship__task-panel {
+  flex: 1;
+}
+
+/* Helm */
+/* Nine type blocks do not fit one line in a 20rem column: they wrap inside the outline. */
+.lcars-ship__helm .lcars-joined {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: 1rem;
+}
+
+.lcars-ship__helm .lcars-joined__block {
+  border-radius: 0;
+}
+
+.lcars-ship__helm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 8rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-ship__dest {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  font-size: 0.8rem;
+}
+
+.lcars-ship__dest:hover:not(:disabled) {
+  filter: brightness(1.4);
+}
+
+.lcars-ship__dest.is-chosen {
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
+}
+
+.lcars-ship__dest:disabled {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-ship__dest-name {
+  font-weight: 700;
+}
+
+.lcars-ship__dest-type {
+  flex: 1;
+  color: var(--lcars-text-dim);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.lcars-ship__mark {
+  color: var(--lcars-tan);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+}
+
+.lcars-ship__dest-dist {
+  color: var(--lcars-text-dim);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.lcars-ship__flight {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.lcars-ship__flight-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+}
+
+.lcars-ship__flight-head strong {
+  color: var(--lcars-text);
+  font-size: 0.9rem;
+}
+
+/* The ship at its waypoint */
+.lcars-ship__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.6rem;
+  background: var(--lcars-row);
+  border-radius: var(--radius-pill);
+}
+
+.lcars-ship__label {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+/* Autopilot column and the small map */
+.lcars-ship__facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.lcars-ship__facts dt {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.lcars-ship__facts dd {
+  margin: 0;
+  color: var(--lcars-lavender);
+}
+
+.lcars-ship__minimap {
+  margin: 0;
+}
+
+.lcars-ship__minimap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--lcars-bg);
+}
+
+.lcars-ship__legend {
+  font-size: 0.7rem;
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+}
+
+.lcars-ship__legend-ship {
+  color: var(--lcars-orange);
+}
+
+/* Systems tab: the blueprint */
+.lcars-blueprint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.lcars-blueprint__head {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-blueprint__head strong {
+  color: var(--lcars-tan);
+}
+
+.lcars-blueprint__hull {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  padding: var(--gap-sm);
+  border: 2px solid var(--lcars-tan);
+  border-radius: 1.5rem;
+}
+
+.lcars-blueprint__mounts,
+.lcars-blueprint__slots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.lcars-blueprint__mounts {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.lcars-blueprint__core {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+
+.lcars-blueprint__cell {
+  width: 100%;
+  min-height: 3rem;
+  overflow: hidden;
+  border: 1px solid var(--lcars-tan);
+  background: var(--lcars-tan-dark);
+  color: var(--lcars-tan);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  padding: 0.3rem 0.5rem;
+}
+
+.lcars-blueprint__cell--module {
+  background: var(--lcars-tan);
+  color: var(--lcars-text-on-light);
+  font-weight: 700;
+}
+
+.lcars-blueprint__cell--mount {
+  background: var(--lcars-lavender-dark);
+  border-color: var(--lcars-lavender);
+  color: var(--lcars-lavender);
+}
+
+.lcars-blueprint__cell--reactor,
+.lcars-blueprint__cell--engine {
+  background: var(--lcars-blue-dark);
+  border-color: var(--lcars-blue);
+  color: var(--lcars-blue-light);
+}
+
+/* A free cell is dashed and empty-looking. */
+.lcars-blueprint__cell--free {
+  background: transparent;
+  border: 1px dashed var(--lcars-text-dim);
+  color: var(--lcars-text-dim);
+}
+
+.lcars-blueprint__cell:hover {
+  filter: brightness(1.3);
+}
+
+.lcars-blueprint__cell.is-chosen {
+  outline: 2px solid var(--lcars-orange);
+  outline-offset: 1px;
+}
+
+.lcars-blueprint__detail {
+  min-height: 4rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--lcars-row);
+  font-size: 0.85rem;
+}
+
+.lcars-blueprint__name {
+  margin: 0 0 0.2rem;
+  font-size: 0.95rem;
+  color: var(--lcars-orange);
+}
+
+.lcars-blueprint__detail p {
+  margin: 0;
+}

@@ -1,0 +1,149 @@
+import { useState } from "react";
+import {
+  useAgentQuery,
+  useCargoQuery,
+  useContractsQuery,
+  useCooldownQuery,
+  useMarketQuery,
+  useSystemWaypointsQuery,
+} from "../../hooks/queries";
+import { useCountdown } from "../../hooks/useCountdown";
+import type { ShipActions } from "../../hooks/useShipActions";
+import type { Ship } from "../../api/agentService";
+import { JoinedButtons } from "../common/JoinedButtons";
+import { Panel } from "../common/Panel";
+import { PillButton } from "../common/PillButton";
+import { QueryState } from "../common/QueryState";
+import { CargoList } from "../shipDetail/CargoList";
+import { CooldownTimer } from "../shipDetail/CooldownTimer";
+import { MarketList } from "../shipDetail/MarketList";
+import { SurveyList } from "../shipDetail/SurveyList";
+import { dataOnly } from "./dataOnly";
+import { SystemsTab } from "./SystemsTab";
+import "../shipDetail/ShipDetailPanel.css";
+
+const TABS = ["market", "cargo", "systems"] as const;
+type Tab = (typeof TABS)[number];
+
+/** The ship at its waypoint: what it can do in this state, and the Market, Cargo and Systems tabs. Controls that cannot apply are not rendered. */
+export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; actions: ShipActions }) {
+  const { act, blocked, surveys } = actions;
+  const [tab, setTab] = useState<Tab>("market");
+
+  const { data: cooldownResp } = useCooldownQuery(ship.symbol);
+  const { data: cargo } = useCargoQuery(ship.symbol);
+  const waypointsQuery = useSystemWaypointsQuery(ship.nav.systemSymbol);
+  const waypointData = waypointsQuery.data;
+  const { data: contracts } = useContractsQuery();
+  const { data: agent } = useAgentQuery();
+  const cooldown = cooldownResp?.data;
+  const cooling = useCountdown(cooldown?.expiration) > 0;
+
+  const status = ship.nav.status;
+  const docked = status === "DOCKED";
+  const orbiting = status === "IN_ORBIT";
+  const inTransit = status === "IN_TRANSIT";
+  const here = waypointData?.data.find((w) => w.symbol === ship.nav.waypointSymbol);
+  // null = the waypoint list has not answered: not "no market", which is a fact only an answered list can state.
+  const hasMarketplace = waypointData === undefined ? null : !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
+  const atMarket = docked && hasMarketplace === true;
+  const { data: market } = useMarketQuery(ship.nav.waypointSymbol, { enabled: atMarket });
+
+  // A ship under way carries its destination in `nav.waypointSymbol`: only ships that are not under way are "here".
+  const sharing = inTransit
+    ? []
+    : ships.filter((s) => s.symbol !== ship.symbol && s.nav.status !== "IN_TRANSIT" && s.nav.waypointSymbol === ship.nav.waypointSymbol);
+
+  const off = blocked !== null;
+  const noFuelTank = ship.fuel.capacity === 0;
+  const coolingReason = cooling ? "The ship is cooling down" : undefined;
+
+  return (
+    <Panel title={inTransit ? `Bound for ${ship.nav.waypointSymbol}` : `At ${ship.nav.waypointSymbol}`} accent="orange" className="lcars-ship__bay">
+      {docked && (
+        <div className="lcars-ship__actions">
+          <span className="lcars-ship__label">At this dock</span>
+          <PillButton
+            accent="orange"
+            disabled={off || noFuelTank}
+            title={blocked ?? (noFuelTank ? "This ship has no fuel tank" : undefined)}
+            onClick={() => { act({ kind: "refuel" }); }}
+          >
+            Refuel
+          </PillButton>
+        </div>
+      )}
+      {orbiting && (
+        <>
+          <div className="lcars-ship__actions">
+            <span className="lcars-ship__label">In orbit</span>
+            <PillButton accent="tan" disabled={off || cooling} title={blocked ?? coolingReason} onClick={() => { act({ kind: "survey" }); }}>
+              Survey
+            </PillButton>
+            <PillButton accent="violet" disabled={off || cooling} title={blocked ?? coolingReason} onClick={() => { act({ kind: "extract" }); }}>
+              Extract
+            </PillButton>
+            <CooldownTimer cooldown={cooldown} />
+          </div>
+          <SurveyList
+            surveys={surveys}
+            disabled={off || cooling}
+            reason={blocked ?? coolingReason}
+            onExtract={(survey) => { act({ kind: "extractWithSurvey", survey }); }}
+          />
+        </>
+      )}
+      {inTransit && <p className="lcars-ship__hint">Under way to {ship.nav.waypointSymbol}. Nothing to do here until it arrives.</p>}
+
+      <JoinedButtons
+        label="Ship tabs"
+        options={TABS}
+        value={tab}
+        onChange={setTab}
+        labelOf={(t) =>
+          t === "market" ? "Market" : t === "cargo" ? `Cargo ${String(cargo?.units ?? ship.cargo.units)}/${String(cargo?.capacity ?? ship.cargo.capacity)}` : "Systems"
+        }
+      />
+
+      {tab === "market" &&
+        (docked ? (
+          <QueryState query={dataOnly(waypointsQuery)} empty="Waypoints not loaded">
+            {() =>
+              atMarket ? (
+                <MarketList
+                  market={market}
+                  docked={docked}
+                  credits={agent?.credits}
+                  busy={off}
+                  blockedReason={blocked}
+                  onBuy={(tradeSymbol, units) => { act({ kind: "buy", tradeSymbol, units }); }}
+                />
+              ) : (
+                <p className="lcars-ship__hint">No market here</p>
+              )
+            }
+          </QueryState>
+        ) : (
+          <p className="lcars-ship__hint">Dock at a market to trade</p>
+        ))}
+      {tab === "cargo" && (
+        <CargoList
+          cargo={cargo}
+          docked={docked}
+          hasMarketplace={hasMarketplace}
+          currentWaypointSymbol={ship.nav.waypointSymbol}
+          contracts={contracts}
+          otherShipsAtWaypoint={sharing}
+          busy={off}
+          blockedReason={blocked}
+          hideOutOfState
+          inTransit={inTransit}
+          onSell={(tradeSymbol, units) => { act({ kind: "sell", tradeSymbol, units }); }}
+          onDeliver={(contractId, tradeSymbol, units) => { act({ kind: "deliver", contractId, tradeSymbol, units }); }}
+          onTransfer={(targetShipSymbol, tradeSymbol, units) => { act({ kind: "transfer", targetShipSymbol, tradeSymbol, units }); }}
+        />
+      )}
+      {tab === "systems" && <SystemsTab ship={ship} />}
+    </Panel>
+  );
+}

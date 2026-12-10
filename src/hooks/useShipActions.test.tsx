@@ -1,0 +1,180 @@
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AlertContext } from "../context/AlertContext";
+import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../context/OperatorContext";
+import { agentService } from "../api/agentService";
+import { fleetService, type ShipSurvey } from "../api/fleetService";
+import { queryKeys } from "./queryKeys";
+import { useShipActions } from "./useShipActions";
+
+const operator = (over: Partial<Operator> = {}): Operator => ({
+  isLoaded: true,
+  isSignedIn: true,
+  signOut: () => Promise.resolve(),
+  getToken: () => Promise.resolve("tok"),
+  can: () => true,
+  ...over,
+});
+
+const survey = (signature: string) => ({ signature, symbol: "X1-A-B2", size: "SMALL", deposits: [], expiration: "2099-01-01T00:00:00.000Z" }) as ShipSurvey;
+
+let client: QueryClient;
+const pushAlert = vi.fn();
+const setup = (symbol: string | null, op: Operator = operator()) => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>
+      <OperatorContext.Provider value={op}>
+        <AlertContext.Provider value={{ alerts: [], pushAlert, dismiss: () => undefined }}>{children}</AlertContext.Provider>
+      </OperatorContext.Provider>
+    </QueryClientProvider>
+  );
+  return renderHook(({ symbol: s }) => useShipActions(s), { wrapper, initialProps: { symbol } });
+};
+
+afterEach(() => { pushAlert.mockReset(); });
+
+describe("useShipActions: one call per kind", () => {
+  it.each([
+    ["orbit", () => vi.spyOn(fleetService, "orbit"), { kind: "orbit" }, ["S-1", "tok"]],
+    ["dock", () => vi.spyOn(fleetService, "dock"), { kind: "dock" }, ["S-1", "tok"]],
+    ["navigate", () => vi.spyOn(fleetService, "navigate"), { kind: "navigate", waypointSymbol: "W" }, ["S-1", "W", "tok"]],
+    ["refuel", () => vi.spyOn(fleetService, "refuel"), { kind: "refuel" }, ["S-1", "tok"]],
+    ["extract", () => vi.spyOn(fleetService, "extract"), { kind: "extract" }, ["S-1", "tok"]],
+    ["survey", () => vi.spyOn(fleetService, "survey"), { kind: "survey" }, ["S-1", "tok"]],
+    ["flightMode", () => vi.spyOn(fleetService, "setFlightMode"), { kind: "flightMode", flightMode: "BURN" }, ["S-1", "BURN", "tok"]],
+    ["sell", () => vi.spyOn(agentService, "sell"), { kind: "sell", tradeSymbol: "G", units: 2 }, ["S-1", "G", 2, "tok"]],
+    ["buy", () => vi.spyOn(agentService, "purchaseCargo"), { kind: "buy", tradeSymbol: "G", units: 3 }, ["S-1", "G", 3, "tok"]],
+    ["deliver", () => vi.spyOn(fleetService, "deliverContract"), { kind: "deliver", contractId: "C", tradeSymbol: "G", units: 1 }, ["C", "S-1", "G", 1, "tok"]],
+    ["transfer", () => vi.spyOn(fleetService, "transferCargo"), { kind: "transfer", targetShipSymbol: "S-2", tradeSymbol: "G", units: 1 }, ["S-1", "G", 1, "S-2", "tok"]],
+  ] as const)("%s", async (_name, spy, action, args) => {
+    const service = spy().mockResolvedValue({} as never);
+    const { result } = setup("S-1");
+    act(() => { result.current.act(action); });
+    await waitFor(() => { expect(service).toHaveBeenCalledWith(...(args as unknown as [never])); });
+  });
+
+  it("extract with a survey sends that survey", async () => {
+    const s = survey("sig");
+    const extractWithSurvey = vi.spyOn(fleetService, "extractWithSurvey").mockResolvedValue({});
+    const { result } = setup("S-1");
+    act(() => { result.current.act({ kind: "extractWithSurvey", survey: s }); });
+    await waitFor(() => { expect(extractWithSurvey).toHaveBeenCalledWith("S-1", s, "tok"); });
+  });
+});
+
+describe("useShipActions: invalidation and alerts", () => {
+  it("a ship action invalidates ships, cooldown and cargo of that ship", async () => {
+    vi.spyOn(fleetService, "orbit").mockResolvedValue({});
+    const { result } = setup("S-1");
+    const spy = vi.spyOn(client, "invalidateQueries");
+    act(() => { result.current.act({ kind: "orbit" }); });
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(3); });
+    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.cooldown("S-1"), queryKeys.cargo("S-1")]);
+  });
+
+  it("refuel, sell and buy also invalidate the agent; deliver also the contracts", async () => {
+    vi.spyOn(agentService, "sell").mockResolvedValue({} as never);
+    vi.spyOn(fleetService, "deliverContract").mockResolvedValue({});
+    const { result } = setup("S-1");
+    const spy = vi.spyOn(client, "invalidateQueries");
+    act(() => { result.current.act({ kind: "sell", tradeSymbol: "G", units: 1 }); });
+    await waitFor(() => { expect(spy.mock.calls.some(([f]) => f?.queryKey?.[0] === "agent")).toBe(true); });
+    await waitFor(() => { expect(result.current.pending).toBeNull(); });
+    spy.mockClear();
+    act(() => { result.current.act({ kind: "deliver", contractId: "C", tradeSymbol: "G", units: 1 }); });
+    await waitFor(() => { expect(spy.mock.calls.some(([f]) => f?.queryKey?.[0] === "contracts")).toBe(true); });
+  });
+
+  it("refuel reports the units, or that nothing was refuelled, as info", async () => {
+    const refuel = vi.spyOn(fleetService, "refuel").mockResolvedValue({ data: { transaction: { units: 7 } } });
+    const { result } = setup("S-1");
+    act(() => { result.current.act({ kind: "refuel" }); });
+    await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("Refueled 7 units", { severity: "info", timeoutMs: 3000 }); });
+    await waitFor(() => { expect(result.current.pending).toBeNull(); });
+    refuel.mockResolvedValue({ data: { transaction: { units: 0 } } });
+    act(() => { result.current.act({ kind: "refuel" }); });
+    await waitFor(() => {
+      expect(pushAlert).toHaveBeenCalledWith("Tank already full (or ship has no fuel tank) — nothing to refuel", { severity: "info" });
+    });
+  });
+
+  it("a failure pushes the service's message, or the action's own fallback", async () => {
+    vi.spyOn(fleetService, "orbit").mockRejectedValue(new Error("no orbit for you"));
+    vi.spyOn(fleetService, "survey").mockRejectedValue(new Error(""));
+    const { result } = setup("S-1");
+    act(() => { result.current.act({ kind: "orbit" }); });
+    await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("no orbit for you"); });
+    await waitFor(() => { expect(result.current.pending).toBeNull(); });
+    act(() => { result.current.act({ kind: "survey" }); });
+    await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("Survey failed"); });
+  });
+});
+
+describe("useShipActions: gating", () => {
+  it("no symbol, signed out, no fleet:control: blocked with a reason, and act calls nothing", () => {
+    const orbit = vi.spyOn(fleetService, "orbit").mockResolvedValue({});
+    const none = setup(null);
+    expect(none.result.current.blocked).toBe("No ship selected");
+    const out = setup("S-1", operator({ isSignedIn: false, can: () => false }));
+    expect(out.result.current.blocked).toBe("Sign in to control ships");
+    const noScope = setup("S-1", operator({ can: () => false }));
+    expect(noScope.result.current.blocked).toBe(NO_CONTROL_SCOPE_REASON);
+    for (const r of [none, out, noScope]) act(() => { r.result.current.act({ kind: "orbit" }); });
+    expect(orbit).not.toHaveBeenCalled();
+  });
+
+  it("while an action runs the others are blocked and a second act calls nothing", async () => {
+    const orbit = vi.spyOn(fleetService, "orbit").mockReturnValue(new Promise(() => undefined));
+    const dock = vi.spyOn(fleetService, "dock").mockResolvedValue({});
+    const { result } = setup("S-1");
+    expect(result.current.blocked).toBeNull();
+    act(() => { result.current.act({ kind: "orbit" }); });
+    await waitFor(() => { expect(result.current.pending).toBe("orbit"); });
+    expect(result.current.blocked).toBe("Another action is running");
+    act(() => { result.current.act({ kind: "dock" }); });
+    expect(dock).not.toHaveBeenCalled();
+    expect(orbit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useShipActions: the symbol is pinned at the call", () => {
+  it("a rerender with another ship mid-flight changes neither the call, the invalidation nor the survey tag", async () => {
+    let resolve: (v: unknown) => void = () => undefined;
+    const survey1 = vi.spyOn(fleetService, "survey").mockReturnValue(new Promise((r) => { resolve = r; }) as never);
+    const { result, rerender } = setup("S-1");
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    act(() => { result.current.act({ kind: "survey" }); });
+    await waitFor(() => { expect(survey1).toHaveBeenCalledWith("S-1", "tok"); });
+
+    rerender({ symbol: "S-2" });
+    expect(result.current.surveys).toEqual([]);
+    await act(async () => { resolve({ data: { surveys: [survey("one")] } }); await Promise.resolve(); });
+
+    await waitFor(() => { expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toContainEqual(queryKeys.cargo("S-1")); });
+    expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).not.toContainEqual(queryKeys.cargo("S-2"));
+    expect(client.getQueryData<ShipSurvey[]>(queryKeys.surveys("S-1"))?.map((s) => s.signature)).toEqual(["one"]);
+    expect(client.getQueryData<ShipSurvey[]>(queryKeys.surveys("S-2"))).toEqual([]);
+  });
+});
+
+describe("useShipActions: surveys", () => {
+  it("accumulate per ship, survive a remount, and never show another ship's", async () => {
+    vi.spyOn(fleetService, "survey")
+      .mockResolvedValueOnce({ data: { surveys: [survey("a1")] } })
+      .mockResolvedValueOnce({ data: { surveys: [survey("a2")] } });
+    const first = setup("S-A");
+    act(() => { first.result.current.act({ kind: "survey" }); });
+    await waitFor(() => { expect(first.result.current.surveys.map((s) => s.signature)).toEqual(["a1"]); });
+    await waitFor(() => { expect(first.result.current.pending).toBeNull(); });
+    act(() => { first.result.current.act({ kind: "survey" }); });
+    await waitFor(() => { expect(first.result.current.surveys.map((s) => s.signature)).toEqual(["a1", "a2"]); });
+
+    first.rerender({ symbol: "S-B" });
+    expect(first.result.current.surveys).toEqual([]);
+    first.rerender({ symbol: "S-A" });
+    expect(first.result.current.surveys).toHaveLength(2);
+  });
+});
