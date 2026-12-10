@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SectionMenu } from "./SectionMenu";
+import menuCss from "./SectionMenu.css?raw";
 
 describe("SectionMenu", () => {
   afterEach(() => {
@@ -75,5 +76,24 @@ describe("SectionMenu", () => {
     render(<SectionMenu current="overview" />);
     fireEvent.click(screen.getByRole("button", { name: /Overview/ }));
     expect(window.location.hash).toBe("#/overview");
+  });
+  // vitest turns a plain CSS import into an empty module, so the stylesheet goes into the document as text (Panel.test.tsx reads it the same way).
+  it("draws every block as a 44px rectangle: no corner is rounded (spec 'The frame')", () => {
+    const style = document.createElement("style");
+    style.textContent = menuCss;
+    document.head.append(style);
+    try {
+      render(<SectionMenu current="overview" />);
+      const blocks = screen.getAllByRole("button");
+      expect(blocks).toHaveLength(7);
+      for (const b of blocks) {
+        const cs = getComputedStyle(b);
+        expect(cs.height, b.textContent).toBe("44px");
+        // jsdom keeps the shorthand and reads its longhands as 0, so the shorthand is the one to check.
+        expect(cs.borderRadius, `${b.textContent} border-radius`).toMatch(/^(0(px)?\s*)*$/);
+      }
+    } finally {
+      style.remove();
+    }
   });
 });
