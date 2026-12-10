@@ -2,21 +2,22 @@ import { useState } from "react";
 import { SelectionProvider } from "../../context/SelectionProvider";
 import { useContractsQuery } from "../../hooks/queries";
 import { BUILT_SECTIONS, useRoute } from "../../routing/route";
-import { PANEL_ORDER, computeTogglePanelOffsets, type PanelKey } from "../../utils/togglePanelLayout";
+import { PANEL_LABELS, PANEL_ORDER, computeTogglePanelOffsets, type PanelKey } from "../../utils/togglePanelLayout";
 import { AgentStats } from "./AgentStats";
 import { AlertBanner } from "./AlertBanner";
 import { BandControls } from "./BandControls";
 import { Overview } from "./Overview";
 import { SectionMenu } from "./SectionMenu";
+import { JoinedToggles } from "../common/JoinedButtons";
 import { ContractsPanel } from "../contracts/ContractsPanel";
-import { AutopilotPanel } from "../autopilot/AutopilotPanel";
 import { ObservabilityPanel } from "../observability/ObservabilityPanel";
 import { KnobEditor } from "../knobs/KnobEditor";
 import "./Frame.css";
 
 /**
  * The L-shaped LCARS frame: elbow, band along the top, menu down the left. The same on every section; only the
- * section cell changes. The toggle overlays live here, outside the scrolling section cell, so it cannot clip them.
+ * section cell changes. The toggle overlays live here, beside the scrolling section cell in the same stage, so it
+ * cannot clip them and they hang from the top of the section area: they never cover the band, the stats or the Panels row.
  */
 export function Frame() {
   const route = useRoute();
@@ -28,6 +29,8 @@ export function Frame() {
   const togglePanel = (key: PanelKey) => { setOpenPanels((prev) => ({ ...prev, [key]: !prev[key] })); };
 
   const activeContractCount = contracts?.filter((c) => c.accepted && !c.fulfilled).length ?? 0;
+  const panelLabel = (key: PanelKey) =>
+    key === "contracts" && activeContractCount ? `${PANEL_LABELS[key]} (${String(activeContractCount)})` : PANEL_LABELS[key];
 
   const offsets = computeTogglePanelOffsets(new Set(PANEL_ORDER.filter((k) => openPanels[k])));
   const panelProps = (key: PanelKey) => ({
@@ -44,7 +47,7 @@ export function Frame() {
           <div className="lcars-frame__filler" />
           <div className="lcars-frame__block lcars-frame__block--peach" />
           <div className="lcars-frame__block lcars-frame__block--blue" />
-          <BandControls contractCount={activeContractCount} openPanels={openPanels} onTogglePanel={togglePanel} />
+          <BandControls />
         </header>
         <div className="lcars-frame__side">
           <SectionMenu current={current} />
@@ -53,14 +56,25 @@ export function Frame() {
         <div className="lcars-frame__stats">
           <AgentStats />
         </div>
-        <main className="lcars-frame__section">
-          {/* Every route shows Overview until its section is built; each section ticket adds its branch here and its id to BUILT_SECTIONS. */}
-          <Overview />
-        </main>
-        {openPanels.contracts && <ContractsPanel {...panelProps("contracts")} />}
-        {openPanels.autopilot && <AutopilotPanel {...panelProps("autopilot")} />}
-        {openPanels.observability && <ObservabilityPanel {...panelProps("observability")} />}
-        {openPanels.knobs && <KnobEditor {...panelProps("knobs")} />}
+        {/* Its own grid row, not inside the section cell: that is a one-row grid, so a second child would starve the map. */}
+        {current === "overview" && (
+          <div className="lcars-frame__panels">
+            <JoinedToggles
+              label="Panels"
+              items={PANEL_ORDER.map((key) => ({ key, label: panelLabel(key), pressed: Boolean(openPanels[key]) }))}
+              onToggle={togglePanel}
+            />
+          </div>
+        )}
+        <div className="lcars-frame__stage">
+          <main className="lcars-frame__section">
+            {/* Every route shows Overview until its section is built; each section ticket adds its branch here and its id to BUILT_SECTIONS. */}
+            <Overview />
+          </main>
+          {openPanels.contracts && <ContractsPanel {...panelProps("contracts")} />}
+          {openPanels.observability && <ObservabilityPanel {...panelProps("observability")} />}
+          {openPanels.knobs && <KnobEditor {...panelProps("knobs")} />}
+        </div>
       </div>
     </SelectionProvider>
   );

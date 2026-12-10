@@ -65,7 +65,7 @@ One credential, and it is not a login wall.
 | --- | --- |
 | Answers | *Who are you, and may you act?* |
 | Travels as | `Authorization: Bearer …` |
-| Obtained by | Google sign-in, from the agent bar |
+| Obtained by | Google sign-in, from the "Log in" block in the band |
 | Held in | Clerk's SDK, refreshed automatically |
 | Grants | `fleet:control` → every write except knob edits; `planner:advise` → knob edits |
 
@@ -137,20 +137,19 @@ time as workflow env, which is why a new one has to be added there as well as to
 
 ## What is on screen
 
-The dashboard is one screen: an agent bar across the top, three columns beneath
+The dashboard is one screen: a band across the top (services, autopilot, operator) with the agent's stats under it, three columns beneath
 it — fleet list, system map, ship detail — and the command-console stub below.
-Four overlay panels toggle in from the agent bar on top of that.
+Three overlay panels toggle in from the Panels group, under the band, on top of that. The band itself holds the services button, the autopilot button and the operator block.
 
-All four overlay panels can be open at once. `src/utils/togglePanelLayout.ts`
+All three overlay panels can be open at once. `src/utils/togglePanelLayout.ts`
 computes each open panel's `right` offset from *only the panels currently open*,
 so one open panel always sits at the base offset no matter how many panel types
-exist. Adding a fifth means adding one entry there, not re-deriving four
+exist. Adding a fourth means adding one entry there, not re-deriving three
 hardcoded offsets.
 
 | Panel | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
 | **Contracts** | `GET /contracts` | Accept, fulfill | `fleet:control` |
-| **Autopilot** | `GET /autopilot/status` | Arm, pause, abort | `fleet:control` |
 | **Observability** | `GET /metrics/context`, `GET /anomalies/digest` | — | nothing; public |
 | **Knobs** | `GET /planner/knobs` | `PUT /planner/knobs/:name` | reads public, writes `planner:advise` |
 
@@ -171,8 +170,13 @@ stateDiagram-v2
     aborted --> armed: Arm
 ```
 
-The panel polls `GET /autopilot/status` every 5s and enables Pause only while
-`armed`, Abort while `armed` or `paused`, and Arm always. `unknown` is the
+The autopilot button in the band polls `GET /autopilot/status` every 5s; its colour
+and label are the state (off, shadow, armed, paused, aborted). Its menu offers Arm…
+while disarmed or aborted, Go live…, Pause and Abort while armed in shadow, Pause and
+Abort while armed live, Resume and Abort while paused. Arm… and Go live… open a dialog
+(Shadow or Live, with warnings read from the knobs, the planner model and the anomaly
+digest) so arming live is never one click; Resume re-arms in the mode the status reports.
+Signed out, or without `fleet:control`, the actions are disabled with the reason. `unknown` is the
 pre-first-poll state only — once a status has arrived, a later failed poll keeps
 showing the last one rather than reverting. A ship the autopilot
 is not managing 404s on its per-ship route — that is a normal *not managed*

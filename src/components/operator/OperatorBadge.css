@@ -1,42 +1,57 @@
+/* The operator block ends the band: a light block with a rounded right end (redesign mock "frame-states"). */
 .lcars-operator {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
+  --band-menu-accent: var(--lcars-peach);
 }
 
 .lcars-operator--loading {
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
   color: var(--lcars-text-dim);
   letter-spacing: 0.2em;
 }
 
-.lcars-operator__label {
-  font-size: 0.75rem;
+.lcars-operator__login,
+.lcars-operator__trigger {
+  min-height: 30px;
+  padding: 0 1.1rem 0 0.9rem;
+  border: none;
+  border-radius: 0 15px 15px 0;
+  background: var(--lcars-peach);
+  color: var(--lcars-text-on-light);
+  font-size: 0.85rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--lcars-text-dim);
-}
-
-/* Only an operator who actually holds fleet:control gets the live colour —
-   "signed in" and "may arm the fleet" are different states and should not
-   look the same. */
-.lcars-operator__label--control {
-  color: var(--lcars-green);
-}
-
-.lcars-operator__name {
-  font-size: 0.8rem;
-  color: var(--lcars-tan);
-  max-width: 18ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.lcars-operator__login {
+  background: var(--lcars-text);
+}
+
+.lcars-operator__email {
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  color: var(--lcars-text-dim);
+  overflow-wrap: anywhere;
+}
+
 .lcars-operator__note {
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
   color: var(--lcars-yellow);
+}
+
+.lcars-operator__signout {
+  height: 2rem;
+  padding: 0 0.7rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  font-size: 0.85rem;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }

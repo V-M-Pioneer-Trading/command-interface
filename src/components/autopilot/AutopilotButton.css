@@ -1,0 +1,117 @@
+/* The wrapper carries the tone: the trigger's fill and the popover's bracket both read --autopilot-color. */
+.lcars-autopilot {
+  --autopilot-color: var(--lcars-text-dim);
+  --band-menu-accent: var(--autopilot-color);
+  display: flex;
+  align-items: stretch;
+}
+.lcars-autopilot--blue {
+  --autopilot-color: var(--lcars-blue);
+}
+.lcars-autopilot--green {
+  --autopilot-color: var(--lcars-green);
+}
+.lcars-autopilot--yellow {
+  --autopilot-color: var(--lcars-yellow);
+}
+.lcars-autopilot--red {
+  --autopilot-color: var(--lcars-red-alert);
+}
+
+.lcars-autopilot__trigger {
+  min-height: 30px;
+  padding: 0 1rem;
+  border: none;
+  background: var(--autopilot-color);
+  color: var(--lcars-text-on-light);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lcars-autopilot__headline {
+  color: var(--autopilot-color);
+  text-transform: uppercase;
+}
+
+.lcars-autopilot__line {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-autopilot__gated {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  color: var(--lcars-yellow);
+}
+
+.lcars-autopilot__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 1rem;
+  margin: 0;
+  font-size: 0.8rem;
+}
+.lcars-autopilot__facts dt {
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+}
+.lcars-autopilot__facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.lcars-autopilot__actions {
+  display: flex;
+  gap: 3px;
+  border-radius: 17px;
+  overflow: hidden;
+}
+
+.lcars-autopilot__action {
+  flex: 1;
+  height: 2.1rem;
+  padding: 0 0.5rem;
+  border: none;
+  color: var(--lcars-text-on-light);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lcars-autopilot__action--arm,
+.lcars-autopilot__action--goLive,
+.lcars-autopilot__action--resume {
+  background: var(--lcars-green);
+}
+.lcars-autopilot__action--pause {
+  background: var(--lcars-yellow);
+}
+.lcars-autopilot__action--abort {
+  background: var(--lcars-red-alert);
+}
+.lcars-autopilot__action:disabled {
+  background: var(--lcars-row);
+  color: var(--lcars-text-dim);
+}
+
+.lcars-autopilot__page {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  color: var(--lcars-blue-light);
+}
+button.lcars-autopilot__page:disabled {
+  color: var(--lcars-text-dim);
+  text-decoration: none;
+}

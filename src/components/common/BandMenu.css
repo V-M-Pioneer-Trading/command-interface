@@ -1,0 +1,25 @@
+/* The popover hangs under its trigger, right-aligned so it never runs off the screen's right edge. Above the
+   toggle overlays (500), below the alert stack (1000). The caller sets --band-menu-accent. */
+.lcars-band-menu {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.lcars-band-menu__popover {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 600;
+  margin-top: 6px;
+  min-width: 14rem;
+  max-width: 24rem;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--lcars-bg);
+  border-left: 12px solid var(--band-menu-accent, var(--lcars-tan));
+  border-top: 5px solid var(--band-menu-accent, var(--lcars-tan));
+  border-radius: 22px 0 0 0;
+}

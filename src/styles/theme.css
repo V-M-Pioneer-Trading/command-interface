@@ -20,6 +20,10 @@
   --lcars-row-selected: #221a0c;
   --lcars-row: #15151c;
   --lcars-panel-fill: #0c0c10;
+  /* Band menus and the arm dialog (redesign mock "frame-states"): a chosen-card tint, a legible red on black, a link blue. */
+  --lcars-green-dark: #12241d;
+  --lcars-red-text: #ff8a8a;
+  --lcars-blue-light: #a9b4ff;
 
   --lcars-text: #f5f6fa;
   --lcars-text-on-light: #000000;

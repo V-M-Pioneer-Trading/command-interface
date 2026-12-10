@@ -45,3 +45,35 @@ export function JoinedButtons<T extends string>({
     </div>
   );
 }
+
+/**
+ * A group of related toggles: the same blocks and outline as `JoinedButtons`, but each block is its own on/off
+ * switch, so any number can be pressed (`JoinedButtons` keeps exactly one chosen). A pressed block is bright.
+ */
+export function JoinedToggles<K extends string>({
+  label,
+  items,
+  onToggle,
+  accent = "tan",
+}: {
+  label: string;
+  items: readonly { key: K; label: string; pressed: boolean }[];
+  onToggle: (key: K) => void;
+  accent?: Extract<Accent, "tan" | "blue" | "lavender">;
+}) {
+  return (
+    <div role="group" aria-label={label} className={`lcars-joined lcars-joined--${accent}`}>
+      {items.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          aria-pressed={item.pressed}
+          className="lcars-joined__block"
+          onClick={() => { onToggle(item.key); }}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}

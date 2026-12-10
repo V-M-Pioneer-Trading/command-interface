@@ -1,20 +1,19 @@
 /*
  * Sizes from the redesign spec: menu 128px, band 30px, elbow outer radius 44px, 4px black gaps between blocks.
  * The elbow spans the band row and the agent-stats row (60px in the mock); the band's filler touches it.
- * The band grows past 30px only if today's controls do not fit; it wraps rather than clips.
+ * The band is one row of 30px that does not wrap: the filler shrinks first, and a window too narrow for the
+ * controls pushes the last block off screen (narrow layouts are not in this redesign).
+ * Grid rows: band, stats, the Panels group (empty, so 0 high, unless the section is Overview), the stage.
  */
 .lcars-frame {
   --frame-menu-width: 128px;
   --frame-gap: 4px;
-  /* Where the toggle overlays start: the band + agent stats height (they cover both if those wrap). */
-  --frame-overlay-top: 4.5rem;
-
   position: relative;
   height: 100%;
   min-height: 720px;
   display: grid;
   grid-template-columns: var(--frame-menu-width) minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
 }
 
 .lcars-frame__elbow {
@@ -68,7 +67,7 @@
 }
 
 .lcars-frame__side {
-  grid-area: 3 / 1;
+  grid-area: 3 / 1 / 5 / 2;
   margin-top: var(--frame-gap);
   display: flex;
   flex-direction: column;
@@ -83,15 +82,36 @@
   border-bottom-left-radius: 44px;
 }
 
+/* The Panels group, between the stats and the section; the elbow's column is the menu, so it starts at column 2. */
+.lcars-frame__panels {
+  grid-area: 3 / 2;
+  margin-top: var(--frame-gap);
+  margin-left: var(--frame-gap);
+  min-width: 0;
+}
+
 /*
- * The section's scroller. The row below is its definite height (stretch, 34rem floor), so the map's
+ * Section and toggle overlays share this box. It is positioned, so an overlay's `top: 0` is the top of the
+ * section area, below the band, the stats and the Panels group, whatever height those have.
+ */
+.lcars-frame__stage {
+  grid-area: 4 / 2;
+  position: relative;
+  margin-top: var(--frame-gap);
+  margin-left: var(--frame-gap);
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/*
+ * The section's scroller. The stage's row is its definite height (stretch, 34rem floor below), so the map's
  * useElementSize measures a non-zero box; a section taller than the cell scrolls here. A window shorter than
  * the frame's 720px minimum scrolls #root instead (global.css).
  */
 .lcars-frame__section {
-  grid-area: 3 / 2;
-  margin-top: var(--frame-gap);
-  margin-left: var(--frame-gap);
   min-width: 0;
   min-height: 0;
   overflow: auto;

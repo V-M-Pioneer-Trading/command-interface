@@ -1,6 +1,6 @@
 .lcars-contracts-panel {
   position: absolute;
-  top: var(--frame-overlay-top);
+  top: 0;
   right: 1rem;
   width: 22rem;
   max-height: 70vh;
