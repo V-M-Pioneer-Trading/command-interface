@@ -96,6 +96,15 @@ export const automationService = {
   // What the planner believes and whether each belief was measured or assumed. A public read that is always
   // served (no scheduler gates it); the answer wraps the model as `{ model }`.
   getPlannerModel: async () => (await unwrap(client.GET("/api/automation/v1/planner/model"))).model,
+  // The newest events, newest first: the whole log, not the metrics read's slice. Public, no headers; the
+  // spec types `limit` as a string, so the number is converted here like the other query params.
+  getEvents: async (limit: number) =>
+    (await unwrap(client.GET("/api/automation/v1/autopilot/events", { params: { query: query({ limit }) } }))).events,
+  // Asks the fleet scheduler to replan now (the server only sets a flag; the work runs after
+  // `replan.debounceSeconds`). The route exists only when the service has a fleet scheduler, so a 404 is a normal
+  // "this deployment has none" answer, `null`. Needs `planner:advise`.
+  replan: (authToken: AuthToken) =>
+    unwrapOrNull(client.POST("/api/automation/v1/planner/replan", bearer(authToken)), 404),
   // Unlike metrics/anomalies, the knob API always exists — no operator config
   // gates it, so a call here never 404s for "feature not enabled."
   getKnobs: async () => (await unwrap(client.GET("/api/automation/v1/planner/knobs"))).knobs,
