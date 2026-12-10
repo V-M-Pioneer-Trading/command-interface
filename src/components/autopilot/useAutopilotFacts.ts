@@ -1,4 +1,5 @@
 import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useMetricsContextQuery } from "../../hooks/queries";
+import { formatNumber } from "../../utils/formatNumber";
 import { autopilotView, type AutopilotView } from "./autopilotView";
 import { openProblemCount } from "./openProblems";
 
@@ -6,7 +7,7 @@ import { openProblemCount } from "./openProblems";
 export const NO_ANSWER = "—";
 
 export function formatCreditsPerHour(value: number): string {
-  return `${Math.round(value).toLocaleString()} cr/h`;
+  return `${formatNumber(Math.round(value))} cr/h`;
 }
 
 export interface AutopilotFacts {
