@@ -3,7 +3,7 @@ import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { useShipsQuery, useShipTaskReads, useSystemWaypointsQuery } from "../../hooks/queries";
 import { useShipActions } from "../../hooks/useShipActions";
-import type { Route } from "../../routing/route";
+import { sectionHref, type Route } from "../../routing/route";
 import { JoinedToggles } from "../common/JoinedButtons";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { SystemCanvas, type CanvasPick } from "../map/SystemCanvas";
@@ -18,12 +18,11 @@ import "./SystemSection.css";
 type SystemRoute = Extract<Route, { kind: "system" }>;
 
 const NO_HIDDEN: ReadonlySet<string> = new Set();
-const OVERVIEW_HREF = "#/overview";
 
 function Strip({ symbol, children }: { symbol: string; children?: React.ReactNode }) {
   return (
     <header className="lcars-system__strip">
-      <a className="lcars-system__back" href={OVERVIEW_HREF}>‹ Overview</a>
+      <a className="lcars-system__back" href={sectionHref("overview")}>‹ Overview</a>
       <h2 className="lcars-system__title">{symbol}</h2>
       {children}
     </header>
