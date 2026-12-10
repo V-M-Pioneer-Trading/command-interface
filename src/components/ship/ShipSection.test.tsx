@@ -369,10 +369,11 @@ describe("ShipSection in transit", () => {
     expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
   });
 
-  it("measures distances from where the ship is bound, and says so", async () => {
+  it("measures distances from where the ship is bound, says so, and marks no waypoint HERE", async () => {
     mount();
     await screen.findByText(/where this ship is bound/);
-    expect(screen.getByText("HERE").closest("button")?.textContent).toContain("B2");
+    expect(screen.getByText("B2").closest("button")?.textContent).toContain("0 units");
+    expect(screen.queryByText("HERE")).toBeNull();
   });
 });
 
