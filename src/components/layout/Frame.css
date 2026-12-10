@@ -3,7 +3,7 @@
  * The elbow spans the band row and the agent-stats row (60px in the mock); the band's filler touches it.
  * The band is one row of 30px that does not wrap: the filler shrinks first, and a window too narrow for the
  * controls pushes the last block off screen (narrow layouts are not in this redesign).
- * Grid rows: band, stats, the Panels group (empty, so 0 high, unless the section is Overview), the stage.
+ * Grid rows: band, stats, the stage.
  */
 .lcars-frame {
   --frame-menu-width: 128px;
@@ -13,7 +13,7 @@
   min-height: 720px;
   display: grid;
   grid-template-columns: var(--frame-menu-width) minmax(0, 1fr);
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
 .lcars-frame__elbow {
@@ -67,7 +67,7 @@
 }
 
 .lcars-frame__side {
-  grid-area: 3 / 1 / 5 / 2;
+  grid-area: 3 / 1 / 4 / 2;
   margin-top: var(--frame-gap);
   display: flex;
   flex-direction: column;
@@ -82,20 +82,9 @@
   border-bottom-left-radius: 44px;
 }
 
-/* The Panels group, between the stats and the section; the elbow's column is the menu, so it starts at column 2. */
-.lcars-frame__panels {
-  grid-area: 3 / 2;
-  margin-top: var(--frame-gap);
-  margin-left: var(--frame-gap);
-  min-width: 0;
-}
-
-/*
- * Section and toggle overlays share this box. It is positioned, so an overlay's `top: 0` is the top of the
- * section area, below the band, the stats and the Panels group, whatever height those have.
- */
+/* The section's box: the grid row left under the band and the stats. */
 .lcars-frame__stage {
-  grid-area: 4 / 2;
+  grid-area: 3 / 2;
   position: relative;
   margin-top: var(--frame-gap);
   margin-left: var(--frame-gap);

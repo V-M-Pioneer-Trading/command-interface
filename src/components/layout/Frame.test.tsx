@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
 import { OperatorContext, SCOPE_FLEET_CONTROL, type Operator } from "../../context/OperatorContext";
@@ -69,38 +69,15 @@ const mount = (op: Operator = operator) =>
     </QueryClientProvider>,
   );
 
-describe("Frame Panels group", () => {
-  it("is shown with the section, as Contracts (with its active count) alone", async () => {
+describe("Frame without toggle panels", () => {
+  it("has no Panels group and no overlay on Overview, and the section fills the stage", () => {
     mount();
-    const group = screen.getByRole("group", { name: "Panels" });
     expect(screen.getByText("overview section")).toBeTruthy();
-    // Only the accepted, unfulfilled contract counts.
-    await within(group).findByRole("button", { name: "Contracts (1)" });
-    expect(within(group).getAllByRole("button")).toHaveLength(1);
-  });
-
-  it("a click opens the panel's overlay and a second click closes it", () => {
-    mount();
-    const group = screen.getByRole("group", { name: "Panels" });
-    const block = () => within(group).getByRole("button", { name: /Contracts/ });
-    expect(document.querySelector(".lcars-contracts-panel")).toBeNull();
-
-    fireEvent.click(block());
-    expect(block().getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(".lcars-contracts-panel")).not.toBeNull();
-
-    fireEvent.click(block());
-    expect(block().getAttribute("aria-pressed")).toBe("false");
-    expect(document.querySelector(".lcars-contracts-panel")).toBeNull();
-  });
-
-  it("the overlay sits in the stage beside the section, not in a grid row of its own", () => {
-    mount();
-    fireEvent.click(within(screen.getByRole("group", { name: "Panels" })).getByRole("button", { name: /Contracts/ }));
+    expect(screen.queryByRole("group", { name: "Panels" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Contracts \(/ })).toBeNull();
     const stage = document.querySelector(".lcars-frame__stage");
+    expect(stage?.children).toHaveLength(1);
     expect(stage?.querySelector(".lcars-frame__section")).not.toBeNull();
-    expect(stage?.querySelector(".lcars-contracts-panel")).not.toBeNull();
-    expect(document.querySelector(".lcars-frame__section .lcars-frame__panels")).toBeNull();
   });
 });
 
@@ -147,24 +124,21 @@ describe("Frame on an autopilot route", () => {
     mount();
     const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
     expect(lit.map((b) => b.textContent)).toEqual(["04Autopilot"]);
-    expect(screen.queryByRole("group", { name: "Panels" })).toBeNull();
     expect(screen.getByText(`autopilot section ${tab}`)).toBeTruthy();
   });
 });
 
 describe("Frame on a ship route", () => {
-  it("lights no menu block and shows no Panels group", () => {
+  it("lights no menu block", () => {
     window.location.hash = "#/ship/S-1";
     mount();
-    expect(screen.queryByRole("group", { name: "Panels" })).toBeNull();
     const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
     expect(lit).toEqual([]);
   });
 
-  it("a section still lights its block and shows the Panels group", () => {
+  it("a section still lights its block", () => {
     window.location.hash = "#/overview";
     mount();
-    expect(screen.getByRole("group", { name: "Panels" })).toBeTruthy();
     const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
     expect(lit.map((b) => b.textContent)).toEqual(["01Overview"]);
   });

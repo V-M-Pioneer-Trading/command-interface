@@ -1,5 +1,5 @@
-/* The popover hangs under its trigger, right-aligned so it never runs off the screen's right edge. Above the
-   toggle overlays (500), below the alert stack (1000). The caller sets --band-menu-accent. */
+/* The popover hangs under its trigger, right-aligned so it never runs off the screen's right edge. Below the
+   alert stack (1000). The caller sets --band-menu-accent. */
 .lcars-band-menu {
   position: relative;
   display: flex;
