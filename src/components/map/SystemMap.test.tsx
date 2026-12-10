@@ -51,14 +51,14 @@ const ship = (symbol: string, waypoint: string) =>
 
 const select = vi.fn();
 
-function mount() {
+function mount(systemSymbol: string | null = "X1-A") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={operator}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
           <SelectionContext.Provider value={{ selectedShipSymbol: null, setSelectedShipSymbol: select }}>
-            <SystemMap systemSymbol="X1-A" />
+            <SystemMap systemSymbol={systemSymbol} />
           </SelectionContext.Provider>
         </AlertContext.Provider>
       </OperatorContext.Provider>
@@ -148,6 +148,15 @@ describe("SystemMap (Overview's map)", () => {
 
     fireEvent.click(waypointGroup(container, "GAS_GIANT"));
     expect(waypointGroup(container, "GAS_GIANT").querySelector(".lcars-map__ring--waypoint")).not.toBeNull();
+  });
+
+  it("links to the System map section of its system, and has no link without a system", async () => {
+    const { container, unmount } = mount();
+    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
+    expect(screen.getByRole("link", { name: "Full map ›" }).getAttribute("href")).toBe("#/system/X1-A");
+    unmount();
+    mount(null);
+    expect(screen.queryByRole("link", { name: "Full map ›" })).toBeNull();
   });
 
   it("keeps the zoom controls inside the canvas", async () => {

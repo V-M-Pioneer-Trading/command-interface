@@ -33,6 +33,20 @@
   color: var(--lcars-text-dim);
 }
 
+.lcars-system-map__full {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  z-index: 1;
+  padding: 0.15rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 .lcars-system-map__svg {
   display: block;
   /* Plain arrow at rest, like a slippy map — the grab hand implied the map was
