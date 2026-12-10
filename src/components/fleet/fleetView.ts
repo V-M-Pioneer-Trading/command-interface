@@ -85,11 +85,15 @@ function gauge(current: number, capacity: number): Gauge {
   return { current, capacity, fraction: capacity > 0 ? Math.min(1, Math.max(0, current / capacity)) : null };
 }
 
+/** Where a ship is: its waypoint, or "→ DEST" while it is under way. */
+export function whereOf(ship: Ship): string {
+  return ship.nav.status === "IN_TRANSIT" ? `→ ${ship.nav.route.destination.symbol}` : ship.nav.waypointSymbol;
+}
+
 function toRow(ship: Ship, read: TaskRead): FleetRow {
-  const transit = ship.nav.status === "IN_TRANSIT";
   return {
     symbol: ship.symbol,
-    where: transit ? `→ ${ship.nav.route.destination.symbol}` : ship.nav.waypointSymbol,
+    where: whereOf(ship),
     status: ship.nav.status,
     kind: kindOf(read),
     phase: phaseOf(read),

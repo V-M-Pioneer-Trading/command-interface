@@ -59,6 +59,11 @@ export function menuSectionOf(route: Route): Section | null {
 /** Sections that exist. Each section ticket adds its id here and its render branch in `SectionCell`; the rest are disabled in the menu. */
 export const BUILT_SECTIONS: readonly Section[] = ["overview", "fleet", "autopilot", "contracts"];
 
+/** The link to one menu section: `#/<section>`. */
+export function sectionHref(section: Section): string {
+  return `#/${section}`;
+}
+
 /** The link to one ship: `#/ship/<symbol>`. The symbol is encoded, so whoever parses the route must decode it. */
 export function shipHref(symbol: string): string {
   return `#/ship/${encodeURIComponent(symbol)}`;
@@ -83,7 +88,7 @@ function hrefOf(route: Route): string {
     case "system":
       return systemHref(route.symbol);
     case "section":
-      return `#/${route.section}`;
+      return sectionHref(route.section);
   }
 }
 

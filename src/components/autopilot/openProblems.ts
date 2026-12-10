@@ -12,6 +12,8 @@ export interface OpenProblem {
   type: string;
   detail: Anomaly["detail"];
   detectedAt: string;
+  /** The oldest row's `detectedAt`: when the digest first shows this problem, a floor like `fired`, not when it began. */
+  firstDetectedAt: string;
   /** How many rows carry this key. Counted inside the digest's own window and row cap (its 50 newest anomalies by default), so it is a floor, not a lifetime total. */
   fired: number;
   /** The newest row's delivery state: `null` = not delivered yet. */
@@ -24,21 +26,23 @@ export interface OpenProblem {
  * newest row's (by `detectedAt`; the first listed wins a tie). Its length is `openProblemCount` of the same rows.
  */
 export function groupProblems(anomalies: readonly Anomaly[]): OpenProblem[] {
-  const groups = new Map<string, { newest: Anomaly; fired: number }>();
+  const groups = new Map<string, { newest: Anomaly; firstDetectedAt: string; fired: number }>();
   for (const a of anomalies) {
     const group = groups.get(a.dedupeKey);
-    if (!group) groups.set(a.dedupeKey, { newest: a, fired: 1 });
+    if (!group) groups.set(a.dedupeKey, { newest: a, firstDetectedAt: a.detectedAt, fired: 1 });
     else {
       group.fired += 1;
       if (Date.parse(a.detectedAt) > Date.parse(group.newest.detectedAt)) group.newest = a;
+      if (Date.parse(a.detectedAt) < Date.parse(group.firstDetectedAt)) group.firstDetectedAt = a.detectedAt;
     }
   }
   return [...groups.values()]
-    .map(({ newest, fired }) => ({
+    .map(({ newest, firstDetectedAt, fired }) => ({
       dedupeKey: newest.dedupeKey,
       type: newest.type,
       detail: newest.detail,
       detectedAt: newest.detectedAt,
+      firstDetectedAt,
       fired,
       deliveredAt: newest.deliveredAt,
       deliveryAttempts: newest.deliveryAttempts,
