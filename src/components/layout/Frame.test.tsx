@@ -93,3 +93,21 @@ describe("Frame Panels group", () => {
     expect(document.querySelector(".lcars-frame__section .lcars-frame__panels")).toBeNull();
   });
 });
+
+describe("Frame on a ship route", () => {
+  it("lights no menu block and shows no Panels group", () => {
+    window.location.hash = "#/ship/S-1";
+    mount();
+    expect(screen.queryByRole("group", { name: "Panels" })).toBeNull();
+    const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
+    expect(lit).toEqual([]);
+  });
+
+  it("a section still lights its block and shows the Panels group", () => {
+    window.location.hash = "#/overview";
+    mount();
+    expect(screen.getByRole("group", { name: "Panels" })).toBeTruthy();
+    const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
+    expect(lit.map((b) => b.textContent)).toEqual(["01Overview"]);
+  });
+});

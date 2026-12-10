@@ -11,7 +11,7 @@ const NAMES: Record<Section, string> = {
   contracts: "Contracts",
 };
 
-export function SectionMenu({ current }: { current: Section }) {
+export function SectionMenu({ current }: { current: Section | null }) {
   return (
     <nav className="lcars-menu" aria-label="Sections">
       {SECTIONS.map((section, i) => {

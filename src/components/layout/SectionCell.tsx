@@ -1,8 +1,13 @@
-import type { Section } from "../../routing/route";
+import type { Route } from "../../routing/route";
 import { FleetSection } from "../fleet/FleetSection";
 import { Overview } from "./Overview";
 
-/** The section the frame shows: Fleet for `fleet`, else Overview (a section nobody built yet shows Overview too). */
-export function SectionCell({ current }: { current: Section }) {
-  return current === "fleet" ? <FleetSection /> : <Overview />;
+/** What the frame shows for a route: Fleet for `fleet`, else Overview (a section nobody built shows Overview too). */
+export function SectionCell({ route }: { route: Route }) {
+  switch (route.kind) {
+    case "section":
+      return route.section === "fleet" ? <FleetSection /> : <Overview />;
+    case "ship":
+      return <Overview />;
+  }
 }

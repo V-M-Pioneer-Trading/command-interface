@@ -1,28 +1,65 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { BUILT_SECTIONS, SECTIONS, navigate, normalizeHash, parseHash, shipHref, useRoute } from "./route";
+import {
+  BUILT_SECTIONS,
+  SECTIONS,
+  goBack,
+  navigate,
+  normalizeHash,
+  parseHash,
+  replaceRoute,
+  shipHref,
+  useRoute,
+  type Route,
+} from "./route";
+
+const section = (s: (typeof SECTIONS)[number]): Route => ({ kind: "section", section: s });
+const ship = (symbol: string): Route => ({ kind: "ship", symbol });
 
 describe("parseHash", () => {
   it.each([
-    ["#/overview", "overview"],
-    ["#/galaxy", "galaxy"],
-    ["#/fleet", "fleet"],
-    ["#/fleet/x", "fleet"],
-    ["#/ship/AGENT-1", "overview"],
-    ["#/autopilot", "autopilot"],
-    ["#/autopilot/knobs", "autopilot"],
-    ["#/routes", "routes"],
-    ["#/trading", "trading"],
-    ["#/contracts", "contracts"],
-    ["", "overview"],
-    ["#", "overview"],
-    ["#/", "overview"],
-    ["#/nowhere", "overview"],
-    ["#/fleetx", "overview"],
-    ["#overview", "overview"],
-    ["#/FLEET", "overview"],
-  ])("%j → %s", (hash, section) => {
-    expect(parseHash(hash)).toBe(section);
+    ["#/overview", section("overview")],
+    ["#/galaxy", section("galaxy")],
+    ["#/fleet", section("fleet")],
+    ["#/fleet/x", section("fleet")],
+    ["#/autopilot", section("autopilot")],
+    ["#/autopilot/knobs", section("autopilot")],
+    ["#/routes", section("routes")],
+    ["#/trading", section("trading")],
+    ["#/contracts", section("contracts")],
+    ["", section("overview")],
+    ["#", section("overview")],
+    ["#/", section("overview")],
+    ["#/nowhere", section("overview")],
+    ["#/fleetx", section("overview")],
+    ["#overview", section("overview")],
+    ["#/FLEET", section("overview")],
+  ])("%j → section", (hash, route) => {
+    expect(parseHash(hash)).toEqual(route);
+  });
+
+  it.each([
+    ["#/ship/AGENT-1", ship("AGENT-1")],
+    ["#/ship/SH%2D1", ship("SH-1")],
+    ["#/ship/A%2FB%20%231", ship("A/B #1")],
+    ["#/ship/AGENT-1/anything", ship("AGENT-1")],
+    ["#/ship/AGENT-1/", ship("AGENT-1")],
+  ])("%j → ship", (hash, route) => {
+    expect(parseHash(hash)).toEqual(route);
+  });
+
+  it("reads #/ship/SH%2D1 as #/ship/SH-1", () => {
+    expect(parseHash("#/ship/SH%2D1")).toEqual(parseHash("#/ship/SH-1"));
+  });
+
+  it.each(["#/ship", "#/ship/", "#/ship//x", "#/ship/%E0%A4%A", "#/shipx/AGENT-1"])("%j → Overview, never throws", (hash) => {
+    expect(parseHash(hash)).toEqual(section("overview"));
+  });
+
+  it("round-trips shipHref, symbols with reserved characters included", () => {
+    for (const symbol of ["AGENT-1", "A/B #1", "ü?x=1&y", "100%"]) {
+      expect(parseHash(shipHref(symbol))).toEqual(ship(symbol));
+    }
   });
 
   it("knows the seven menu sections", () => {
@@ -38,25 +75,44 @@ describe("useRoute", () => {
   it("follows the hash, in both directions", async () => {
     window.history.replaceState(null, "", "#/overview");
     const { result } = renderHook(() => useRoute());
-    expect(result.current).toBe("overview");
+    expect(result.current).toEqual(section("overview"));
 
     act(() => { navigate("fleet"); });
-    await waitFor(() => { expect(result.current).toBe("fleet"); });
+    await waitFor(() => { expect(result.current).toEqual(section("fleet")); });
 
-    act(() => { navigate("trading"); });
-    await waitFor(() => { expect(result.current).toBe("trading"); });
+    act(() => { window.location.hash = shipHref("S-1"); });
+    await waitFor(() => { expect(result.current).toEqual(ship("S-1")); });
 
     act(() => { window.history.back(); });
-    await waitFor(() => { expect(result.current).toBe("fleet"); });
+    await waitFor(() => { expect(result.current).toEqual(section("fleet")); });
     act(() => { window.history.forward(); });
-    await waitFor(() => { expect(result.current).toBe("trading"); });
+    await waitFor(() => { expect(result.current).toEqual(ship("S-1")); });
   });
 
-  it("shows overview for an unknown hash and leaves the hash alone", async () => {
+  it("shows Overview for an unbuilt section, and for an unknown hash, and leaves the hash alone", async () => {
     const { result } = renderHook(() => useRoute());
+    act(() => { window.location.hash = "#/trading"; });
+    await waitFor(() => { expect(window.location.hash).toBe("#/trading"); });
+    expect(result.current).toEqual(section("overview"));
     act(() => { window.location.hash = "#/nowhere"; });
     await waitFor(() => { expect(window.location.hash).toBe("#/nowhere"); });
-    expect(result.current).toBe("overview");
+    expect(result.current).toEqual(section("overview"));
+  });
+
+  it("returns the same object until the hash changes", () => {
+    window.history.replaceState(null, "", "#/ship/S-1");
+    const { result, rerender } = renderHook(() => useRoute());
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
+  });
+
+  it("replaceRoute moves the route in place and tells the subscriber", () => {
+    window.history.replaceState(null, "", "#/ship/S-1");
+    const { result } = renderHook(() => useRoute());
+    act(() => { replaceRoute(ship("S-2")); });
+    expect(result.current).toEqual(ship("S-2"));
+    expect(window.location.hash).toBe("#/ship/S-2");
   });
 });
 
@@ -73,6 +129,78 @@ describe("normalizeHash", () => {
     window.history.replaceState(null, "", "#/fleet");
     normalizeHash();
     expect(window.location.hash).toBe("#/fleet");
+  });
+});
+
+describe("goBack and the history stamp", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState(null, "", "#");
+  });
+
+  const hashChanged = () => new Promise<void>((resolve) => { window.addEventListener("hashchange", () => { resolve(); }, { once: true }); });
+  // A hashchange from this module's own listener runs before this one, so the stamp is set when the promise resolves.
+  const go = async (hash: string) => {
+    const changed = hashChanged();
+    window.location.hash = hash;
+    await changed;
+  };
+
+  it("a direct link (first entry): Back goes to Fleet, not out of the app", () => {
+    window.history.replaceState(null, "", "#/ship/S-1");
+    normalizeHash();
+    const back = vi.spyOn(window.history, "back");
+    const before = window.location.hash;
+    goBack();
+    expect(back).not.toHaveBeenCalled();
+    expect(before).toBe("#/ship/S-1");
+    expect(window.location.hash).toBe("#/fleet");
+  });
+
+  it("after an in-app step, Back calls history.back; replaces in between add no entry", async () => {
+    window.history.replaceState(null, "", "#/overview");
+    normalizeHash();
+    await go("#/fleet");
+    await go(shipHref("A"));
+    const length = window.history.length;
+    replaceRoute(ship("B"));
+    replaceRoute(ship("C"));
+    expect(window.history.length).toBe(length);
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).toBe("#/ship/C");
+  });
+
+  it("a reload (normalizeHash on a stamped entry) keeps the stamp", async () => {
+    window.history.replaceState(null, "", "#/overview");
+    normalizeHash();
+    await go(shipHref("A"));
+    const stamped = window.history.state as unknown;
+    normalizeHash();
+    expect(window.history.state).toEqual(stamped);
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => undefined);
+    goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it("a foreign key in history.state survives every write", async () => {
+    window.history.replaceState({ clerk: 1 }, "", "#/overview");
+    normalizeHash();
+    expect(window.history.state).toMatchObject({ clerk: 1, "ci:nav": "entry" });
+    await go(shipHref("A"));
+    replaceRoute(ship("B"));
+    // The entry reached by the hash change is new (null state) and got the in-app stamp; replaceRoute kept it.
+    expect(window.history.state).toMatchObject({ "ci:nav": "in-app" });
+    window.history.replaceState({ clerk: 2 }, "", "#/overview");
+    normalizeHash();
+    expect(window.history.state).toMatchObject({ clerk: 2, "ci:nav": "entry" });
+  });
+
+  it("a state that is not a plain object is left alone", () => {
+    window.history.replaceState("opaque", "", "#/overview");
+    normalizeHash();
+    expect(window.history.state).toBe("opaque");
   });
 });
 

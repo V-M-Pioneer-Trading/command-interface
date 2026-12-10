@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SelectionProvider } from "../../context/SelectionProvider";
 import { useContractsQuery } from "../../hooks/queries";
-import { BUILT_SECTIONS, useRoute } from "../../routing/route";
+import { useRoute } from "../../routing/route";
 import { PANEL_LABELS, PANEL_ORDER, computeTogglePanelOffsets, type PanelKey } from "../../utils/togglePanelLayout";
 import { AgentStats } from "./AgentStats";
 import { AlertBanner } from "./AlertBanner";
@@ -21,8 +21,8 @@ import "./Frame.css";
  */
 export function Frame() {
   const route = useRoute();
-  // A section nobody built yet shows Overview, and Overview stays the lit menu block.
-  const current = BUILT_SECTIONS.includes(route) ? route : "overview";
+  // The menu lights the section; a ship has none. A section nobody built yet is already Overview here (`useRoute`).
+  const current = route.kind === "section" ? route.section : null;
 
   const { data: contracts } = useContractsQuery();
   const [openPanels, setOpenPanels] = useState<Partial<Record<PanelKey, boolean>>>({});
@@ -68,8 +68,8 @@ export function Frame() {
         )}
         <div className="lcars-frame__stage">
           <main className="lcars-frame__section">
-            {/* Each section ticket adds its branch in SectionCell and its id to BUILT_SECTIONS. */}
-            <SectionCell current={current} />
+            {/* Each section ticket adds its branch in SectionCell and its id to BUILT_SECTIONS; a route with a parameter adds an arm to `Route`. */}
+            <SectionCell route={route} />
           </main>
           {openPanels.contracts && <ContractsPanel {...panelProps("contracts")} />}
           {openPanels.observability && <ObservabilityPanel {...panelProps("observability")} />}
