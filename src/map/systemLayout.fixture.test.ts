@@ -6,7 +6,8 @@ import { X1_PZ26 } from "./x1Pz26.fixture";
 // The home system of the operator, recorded once (see the fixture's header): 83 waypoints, the farthest 787 units from
 // the star, 57 asteroids, moons and stations on the planets' coordinates.
 
-const FRAME = { width: 960, height: 600, padding: MAP_FIT_PADDING };
+// The System map's canvas as measured at a 1440x900 window (908x656; the harness screenshots log it); the pad is the map's own.
+const FRAME = { width: 908, height: 656, padding: MAP_FIT_PADDING };
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 const layout = buildSystemLayout(X1_PZ26, FRAME, { bodyRadius });
 const roots = layout.nodes.filter((n) => !n.isOrbital);
