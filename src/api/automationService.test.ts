@@ -56,6 +56,7 @@ describe("automationService Authorization", () => {
     ["getMetricsContext", () => automationService.getMetricsContext({ rollupLimit: 5 }), bodies.metrics],
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest({ windowMinutes: 30 }), bodies.anomalies],
     ["getKnobs", () => automationService.getKnobs(), bodies.knobs],
+    ["getPlannerModel", () => automationService.getPlannerModel(), bodies.model],
   ];
 
   it.each(reads)("%s sends no headers on a public read", async (_name, run, body) => {

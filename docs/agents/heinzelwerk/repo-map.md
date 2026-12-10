@@ -11,7 +11,7 @@ Verified against 562e1303 2026-10-29.
 - `src/hooks/` every query hook and poll interval `src/hooks/queries.ts:11-22`; every cache key `src/hooks/queryKeys.ts:24-41`; map viewport binding `src/hooks/useMapViewport.ts`.
 - `src/map/` pure layout/viewport/sprite math, non-test code imports nothing outside `src/map/` (`CLAUDE.md:70-72`; holds, verified 2026-10-29 @ 562e1303: `grep -rhoE 'from "[^"]+"' src/map` finds only relative imports inside `src/map`, plus `vitest` in the three `*.test.ts`).
 - `src/components/<area>/` panels + co-located CSS; shared pieces in `src/components/common/` (`src/components/common/Panel.tsx`, `src/components/common/PillButton.tsx`, `src/components/common/QueryState.tsx`, `src/components/common/StatusPill.tsx`, `src/components/common/JoinedButtons.tsx`, `src/components/common/BandMenu.tsx`). The band's controls: `src/components/layout/BandControls.tsx` renders `SystemStatus`, `src/components/autopilot/AutopilotButton.tsx` (with `ArmDialog.tsx`, `autopilotView.ts`) and `src/components/operator/OperatorBadge.tsx`. Design rules: `docs/agents/heinzelwerk/design.md`.
-- `src/styles/` tokens `src/styles/theme.css:1-42`, fonts `src/styles/fonts.css:1-15`, globals `src/styles/global.css:1-52`.
+- `src/styles/` tokens `src/styles/theme.css:1-46`, fonts `src/styles/fonts.css:1-15`, globals `src/styles/global.css:1-52`.
 - `src/devMap.tsx` + `dev-map.html`: dev-only map harness with stubbed fetch and operator, never bundled (`README.md:122-129`, `CLAUDE.md:18`).
 - `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:6`, `README.md:364-368`).
 
@@ -32,9 +32,9 @@ Verified against 562e1303 2026-10-29.
 - Buy cargo: MarketList "Confirm (Ncr)" → `purchaseCargo` (`src/components/shipDetail/MarketList.tsx:61-70`, `src/components/shipDetail/ShipDetailPanel.tsx:156-164`); sell via CargoList → `agentService.sell` (`src/components/shipDetail/ShipDetailPanel.tsx:116-124,297-298`).
 - Navigate (fuel) `src/components/shipDetail/ShipDetailPanel.tsx:83-88`, refuel (credits) `:89-104`, extract `:105-109`, deliver `:125-141`.
 - Contract accept / fulfill (payout) `src/components/contracts/ContractsPanel.tsx:78-87`.
-- Autopilot arm, no default mode: Arm… opens the dialog on Shadow, Go live… on Live, Resume re-arms in the status's mode (`src/components/autopilot/AutopilotButton.tsx:24-55,95-116`, `src/components/autopilot/ArmDialog.tsx`).
+- Autopilot arm, no default mode: Arm… opens the dialog on Shadow, Go live… on Live, Resume re-arms in the status's mode (`src/components/autopilot/AutopilotButton.tsx:25-58,98-121`, `src/components/autopilot/ArmDialog.tsx`).
 - Knob set needs `planner:advise`, not `fleet:control` (`src/components/knobs/KnobEditor.tsx:47-59,100`).
-- Controls render disabled, not hidden (`src/components/autopilot/AutopilotButton.tsx:93,139`).
+- Controls render disabled, not hidden (`src/components/autopilot/AutopilotButton.tsx:96,145`).
 
 ## Calls (all from `src/api/`)
 - agent-service: GET `/current-agent`, `/agent`, `/ships`, `/ships/:s`, `/contracts`, `/contracts/:id`; POST `/contracts/:id/{accept,fulfill}`, `/ships/:s/{purchase,sell}`, `/ships/purchase` (`src/api/agentService.ts:17-49`).
@@ -70,7 +70,7 @@ Verified against 562e1303 2026-10-29.
 - Backend call = one function in `src/api/*Service.ts`; no `fetch` outside `src/api/` (`CLAUDE.md:303-305`; holds, verified 2026-11-15 @ 583f2008: grep `fetch(` outside tests hits only `src/api/serviceClient.ts:19`, `src/api/healthService.ts:98`, plus the `devMap.tsx` stub).
 - Cache keys only from `src/hooks/queryKeys.ts`, no array literals (`CLAUDE.md:84-85`).
 - Signed-in reads via `useGatedQuery`, intervals as named `*_POLL_MS` (`src/hooks/queries.ts:11-22,50-63`).
-- Mutation: call with `await getToken()` → invalidate keys (table `CLAUDE.md:205-212`) → `pushAlert` on error (`src/components/autopilot/AutopilotButton.tsx:24-55`).
+- Mutation: call with `await getToken()` → invalidate keys (table `CLAUDE.md:205-212`) → `pushAlert` on error (`src/components/autopilot/AutopilotButton.tsx:25-58`).
 - `@clerk/clerk-react` imported only by `main.tsx`, `src/context/OperatorProvider.tsx`, `OperatorBadge.tsx` (+1 test) (`CLAUDE.md:77-81`).
 - `undefined` / `null` / rejection stay distinct through `QueryState` (`src/components/common/QueryState.tsx:16-61`, `CLAUDE.md:135-139`).
 - Toggle panel = 4 edits: `PANEL_ORDER` `src/utils/togglePanelLayout.ts:6`, `PANEL_WIDTH_REM` `:19-23`, `PANEL_LABELS` `:11-15`, branch `src/components/layout/Frame.tsx:74-76`; CSS width = rem entry (3/3 match, e.g. `src/components/knobs/KnobEditor.css:5`).

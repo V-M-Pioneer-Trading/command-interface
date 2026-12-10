@@ -19,12 +19,15 @@ export function BandMenu({
   triggerClassName,
   className,
   title,
+  ariaLabel,
   children,
 }: {
   trigger: ReactNode;
   triggerClassName?: string;
   className?: string;
-  title?: string | undefined;
+  title?: string;
+  /** For a trigger whose text alone (initials) is not a name. */
+  ariaLabel?: string;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -81,8 +84,9 @@ export function BandMenu({
         type="button"
         className={triggerClassName}
         title={title}
+        aria-label={ariaLabel}
         aria-expanded={open}
-        aria-controls={bodyId}
+        aria-controls={open ? bodyId : undefined}
         onClick={toggle}
       >
         {trigger}

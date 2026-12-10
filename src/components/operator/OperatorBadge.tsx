@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useSignIn, useSignUp, useUser } from "@clerk/clerk-react";
 import { useAlerts } from "../../context/AlertContext";
-import { useOperator, SCOPE_FLEET_CONTROL } from "../../context/OperatorContext";
+import { useOperator, NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL } from "../../context/OperatorContext";
 import { BandMenu } from "../common/BandMenu";
 import "./OperatorBadge.css";
 import { nonEmpty } from "../../utils/nonEmpty";
@@ -98,6 +98,7 @@ export function OperatorBadge() {
       className="lcars-operator"
       triggerClassName="lcars-operator__trigger"
       title={email ?? "operator"}
+      ariaLabel="Operator menu"
       trigger={initials(user?.fullName, email)}
     >
       {(close) => (
@@ -106,7 +107,7 @@ export function OperatorBadge() {
           {/* Signed in without the scope is a real state, not an error: the account exists but carries no
               fleet:control in its public_metadata. Saying so beats silently disabled controls with no explanation. */}
           {!hasControl && (
-            <p className="lcars-operator__note">This account has no fleet:control scope. Controls are read-only.</p>
+            <p className="lcars-operator__note">{NO_CONTROL_SCOPE_REASON}</p>
           )}
           <button
             type="button"

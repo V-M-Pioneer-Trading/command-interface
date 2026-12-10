@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { AutopilotMode } from "../../api/automationService";
 import { useAnomaliesDigestQuery, useKnobsQuery, usePlannerModelQuery } from "../../hooks/queries";
+import { openProblemCount } from "./openProblems";
 import "./ArmDialog.css";
 
 const RESERVE_FLOOR_KNOB = "credit.reserveFloor";
@@ -28,7 +29,7 @@ function useLiveWarnings(): string[] {
 
   if (!digest.data) lines.push("Could not check open problems");
   else {
-    const open = new Set(digest.data.anomalies.map((a) => a.dedupeKey)).size;
+    const open = openProblemCount(digest.data.anomalies);
     if (open > 0) lines.push(`${String(open)} open problem${open === 1 ? "" : "s"}`);
   }
   return lines;
@@ -94,6 +95,8 @@ export function ArmDialog({
       }}
     >
       <h2 id={titleId} className="lcars-arm-dialog__title">Arm the autopilot</h2>
+      <fieldset className="lcars-arm-dialog__modes">
+      <legend className="lcars-arm-dialog__legend">Mode</legend>
       <label className={`lcars-arm-dialog__choice lcars-arm-dialog__choice--shadow${mode === "shadow" ? " is-chosen" : ""}`}>
         <input type="radio" name={groupName} checked={mode === "shadow"} onChange={() => { setMode("shadow"); }} />
         <strong>Shadow</strong>
@@ -104,6 +107,7 @@ export function ArmDialog({
         <strong>Live</strong>
         <span>Sends real orders to the fleet and spends credits.</span>
       </label>
+      </fieldset>
       {mode === "live" && <LiveWarnings />}
       {error && <p role="alert" className="lcars-arm-dialog__error">{error}</p>}
       <div className="lcars-arm-dialog__actions">
@@ -114,6 +118,7 @@ export function ArmDialog({
           type="button"
           className="lcars-arm-dialog__confirm"
           disabled={busy}
+          title={busy ? "Waiting for the autopilot to answer" : undefined}
           onClick={() => { onConfirm(mode, closeDialog); }}
         >
           {mode === "live" ? "Arm live" : "Arm shadow"}

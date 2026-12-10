@@ -3,16 +3,17 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { automationService } from "../../api/automationService";
 import type { AutopilotMode } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
-import { SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
 import { BUILT_SECTIONS } from "../../routing/route";
 import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useMetricsContextQuery } from "../../hooks/queries";
 import { BandMenu } from "../common/BandMenu";
 import { ArmDialog } from "./ArmDialog";
 import { ACTION_LABEL, autopilotView, type AutopilotAction } from "./autopilotView";
+import { openProblemCount } from "./openProblems";
 import "./AutopilotButton.css";
 
-const NO_SCOPE = "This account has no fleet:control scope. Controls are read-only.";
+const ARM_FAILED = "Failed to arm autopilot";
 const SIGNED_OUT = "Sign in as an operator to arm, pause or abort.";
 
 /**
@@ -30,7 +31,7 @@ function useAutopilotControls() {
   const armMutation = useMutation({
     mutationFn: async (mode: AutopilotMode) => automationService.arm(mode, await getToken()),
     onSuccess: invalidate,
-    onError: (err: Error) => pushAlert(err.message || "Failed to arm autopilot"),
+    onError: (err: Error) => pushAlert(err.message || ARM_FAILED),
   });
   const pauseMutation = useMutation({
     mutationFn: async () => automationService.pause(await getToken()),
@@ -46,10 +47,12 @@ function useAutopilotControls() {
   return {
     busy: armMutation.isPending || pauseMutation.isPending || abortMutation.isPending,
     // The arm dialog is modal and covers the alert stack, so it shows its own failure.
-    armError: armMutation.error ? armMutation.error.message || "Failed to arm autopilot" : null,
+    armError: armMutation.error ? armMutation.error.message || ARM_FAILED : null,
     arm: (mode: AutopilotMode, onDone?: () => void) => {
       armMutation.mutate(mode, onDone ? { onSuccess: onDone } : undefined);
     },
+    // A failure belongs to the attempt that made it: the dialog clears it when it opens and when it closes.
+    resetArm: () => { armMutation.reset(); },
     pause: () => { pauseMutation.mutate(); },
     abort: () => { abortMutation.mutate(); },
   };
@@ -65,7 +68,7 @@ function MenuFacts() {
   const digest = useAnomaliesDigestQuery();
   // Newest rollup first. A null answer (scheduler off), no rollups or a failed read is "—", never 0.
   const earnings = formatCreditsPerHour(metrics.data?.rollups[0]?.creditsPerHour);
-  const open = digest.data ? String(new Set(digest.data.anomalies.map((a) => a.dedupeKey)).size) : "—";
+  const open = digest.data ? String(openProblemCount(digest.data.anomalies)) : "—";
   return (
     <dl className="lcars-autopilot__facts">
       <dt>Earnings</dt>
@@ -90,16 +93,18 @@ export function AutopilotButton() {
   // null = closed; otherwise the mode the dialog opens with.
   const [dialogMode, setDialogMode] = useState<AutopilotMode | null>(null);
 
-  const scopeReason = can(SCOPE_FLEET_CONTROL) ? undefined : isSignedIn ? NO_SCOPE : SIGNED_OUT;
+  const scopeReason = can(SCOPE_FLEET_CONTROL) ? undefined : isSignedIn ? NO_CONTROL_SCOPE_REASON : SIGNED_OUT;
 
   const click = (action: AutopilotAction, close: () => void) => {
     switch (action) {
       case "arm":
         close();
+        controls.resetArm();
         setDialogMode("shadow");
         break;
       case "goLive":
         close();
+        controls.resetArm();
         setDialogMode("live");
         break;
       case "pause":
@@ -117,6 +122,7 @@ export function AutopilotButton() {
 
   const closeDialog = () => {
     setDialogMode(null);
+    controls.resetArm();
     rootRef.current?.querySelector<HTMLElement>(".lcars-autopilot__trigger")?.focus();
   };
 
@@ -160,7 +166,7 @@ export function AutopilotButton() {
           initialMode={dialogMode}
           busy={controls.busy}
           error={controls.armError}
-          onConfirm={(mode, done) => { controls.arm(mode, done); }}
+          onConfirm={controls.arm}
           onClose={closeDialog}
         />
       )}

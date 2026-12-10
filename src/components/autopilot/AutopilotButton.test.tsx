@@ -294,6 +294,23 @@ describe("AutopilotButton dialog and single clicks", () => {
   });
 });
 
+describe("AutopilotButton dialog error", () => {
+  it("a failed arm shows its message in that dialog only: reopening starts clean", async () => {
+    const spies = stubReads();
+    spies.arm.mockRejectedValue(new Error("Armed state conflict"));
+    mount();
+    await open("off");
+    fireEvent.click(button("Arm…"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Arm shadow" }));
+    await vi.waitFor(() => { expect(within(screen.getByRole("dialog")).getByRole("alert")).toBeTruthy(); });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(trigger());
+    fireEvent.click(button("Arm…"));
+    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+  });
+});
+
 describe("AutopilotButton gating", () => {
   it("signed out: the menu opens, every action is disabled with the reason, the reason is shown", async () => {
     const spies = stubReads({ status: snap("armed", "shadow") });
@@ -357,6 +374,28 @@ describe("AutopilotButton dialog warnings (Live only, read from data)", () => {
   ])("planner beliefs: %i assumed -> %s", async (assumed, line) => {
     const { dialog } = await openLive({ assumed });
     await vi.waitFor(() => { expect(warningsText(dialog)).toContain(line); });
+  });
+
+  it("a read that is still pending says 'could not check' for each of the three, and never blocks Arm", async () => {
+    const spies = stubReads({ status: snap("armed", "shadow") });
+    for (const read of [spies.getKnobs, spies.getPlannerModel, spies.getAnomaliesDigest]) {
+      read.mockImplementation(() => new Promise<never>(() => undefined));
+    }
+    mount();
+    await open("shadow");
+    fireEvent.click(button("Go live…"));
+    const dialog = screen.getByRole("dialog");
+    await vi.waitFor(() => { expect(spies.getAnomaliesDigest).toHaveBeenCalled(); });
+    expect(warningsText(dialog)).toContain("Could not check reserve floor");
+    expect(warningsText(dialog)).toContain("Could not check planner beliefs");
+    expect(warningsText(dialog)).toContain("Could not check open problems");
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Arm live" }).disabled).toBe(false);
+  });
+
+  it("failed reads do not block Arm either", async () => {
+    const { dialog } = await openLive({ floor: "fail", assumed: "fail", digest: "fail" });
+    await vi.waitFor(() => { expect(warningsText(dialog)).toContain("Could not check open problems"); });
+    expect(within(dialog).getByRole<HTMLButtonElement>("button", { name: "Arm live" }).disabled).toBe(false);
   });
 
   it("planner beliefs: none assumed -> no line; a failed read -> 'could not check'", async () => {

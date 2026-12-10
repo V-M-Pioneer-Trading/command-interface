@@ -89,7 +89,8 @@ describe("OperatorBadge signed out", () => {
 describe("OperatorBadge signed in", () => {
   it("shows the initials and opens a menu with the email and Sign out", () => {
     mount(operator);
-    const trigger = screen.getByRole("button", { name: "MR" });
+    const trigger = screen.getByRole("button", { name: "Operator menu" });
+    expect(trigger.textContent).toBe("MR");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
@@ -102,16 +103,16 @@ describe("OperatorBadge signed in", () => {
   it("falls back to the email's letter, then OP", () => {
     clerk.user = { fullName: null, primaryEmailAddress: { emailAddress: "zed@example.com" } };
     mount(operator);
-    expect(screen.getByRole("button", { name: "Z" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Operator menu" }).textContent).toBe("Z");
     cleanup();
     clerk.user = null;
     mount(operator);
-    expect(screen.getByRole("button", { name: "OP" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Operator menu" }).textContent).toBe("OP");
   });
 
   it("says so in the menu when the account has no fleet:control scope", () => {
     mount({ ...operator, can: () => false });
-    fireEvent.click(screen.getByRole("button", { name: "MR" }));
+    fireEvent.click(screen.getByRole("button", { name: "Operator menu" }));
     expect(screen.getByText("This account has no fleet:control scope. Controls are read-only.")).toBeTruthy();
   });
 });

@@ -1,7 +1,8 @@
 /*
  * Sizes from the redesign spec: menu 128px, band 30px, elbow outer radius 44px, 4px black gaps between blocks.
  * The elbow spans the band row and the agent-stats row (60px in the mock); the band's filler touches it.
- * The band grows past 30px only if its controls do not fit; it wraps rather than clips.
+ * The band is one row of 30px that does not wrap: the filler shrinks first, and a window too narrow for the
+ * controls pushes the last block off screen (narrow layouts are not in this redesign).
  * Grid rows: band, stats, the Panels group (empty, so 0 high, unless the section is Overview), the stage.
  */
 .lcars-frame {

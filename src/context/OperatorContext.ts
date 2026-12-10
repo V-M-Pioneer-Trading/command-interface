@@ -26,6 +26,9 @@ import { createContext, useContext } from "react";
 export const SCOPE_FLEET_CONTROL = "fleet:control";
 export const SCOPE_PLANNER_ADVISE = "planner:advise";
 
+/** What a signed-in account without `fleet:control` is told, wherever its controls are disabled or explained. */
+export const NO_CONTROL_SCOPE_REASON = "This account has no fleet:control scope. Controls are read-only.";
+
 /** What a tree with no OperatorProvider sees: a signed-out observer. */
 export interface Operator {
   isLoaded: boolean;

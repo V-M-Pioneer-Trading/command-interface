@@ -27,6 +27,24 @@
   color: var(--lcars-green);
 }
 
+.lcars-arm-dialog__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.lcars-arm-dialog__legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lcars-text-dim);
+}
+
 .lcars-arm-dialog__choice {
   display: grid;
   grid-template-columns: auto 1fr;
