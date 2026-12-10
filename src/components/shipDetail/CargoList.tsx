@@ -6,6 +6,13 @@ import { useNow } from "../../hooks/useNow";
 
 type RowMode = "sell" | "deliver" | "transfer";
 
+/** Why Sell waits for the waypoint list: still loading says so, a failed read says it failed (never "Checking"). */
+function unansweredReason(hasMarketplace: boolean | "pending" | "failed"): string | undefined {
+  if (hasMarketplace === "pending") return "Checking whether this waypoint has a market";
+  if (hasMarketplace === "failed") return "Could not check whether this waypoint has a market";
+  return undefined;
+}
+
 export function CargoList({
   cargo,
   docked,
@@ -22,8 +29,8 @@ export function CargoList({
 }: {
   cargo: ShipCargo | null | undefined;
   docked: boolean;
-  /** `null`: the waypoint list has not answered, so "no market here" is not yet a fact. */
-  hasMarketplace: boolean | null;
+  /** `"pending"` / `"failed"`: the waypoint list has not answered (still loading / the read failed), so "no market here" is not yet a fact. */
+  hasMarketplace: boolean | "pending" | "failed";
   currentWaypointSymbol: string | undefined;
   contracts: Contract[] | undefined;
   otherShipsAtWaypoint: Ship[];
@@ -61,7 +68,7 @@ export function CargoList({
   const hasOtherShips = otherShipsAtWaypoint.length > 0;
   // The Ship section's rule: a control that cannot apply in the ship's state is not rendered (Sell and Deliver only
   // docked, Sell only at a market, Transfer not under way); one that is only forbidden renders disabled with a reason.
-  const showSell = canSell || (docked && hasMarketplace === null);
+  const showSell = canSell || (docked && typeof hasMarketplace === "string");
   const showDeliver = docked;
   const showTransfer = !inTransit;
 
@@ -89,8 +96,8 @@ export function CargoList({
                 <PillButton
                   accent="green"
                   disabled={!canSell || busy}
-                  // Shown only docked and at a market, or while the waypoint list has not answered.
-                  title={blockedReason ?? (hasMarketplace === null ? "Checking whether this waypoint has a market" : undefined)}
+                  // Shown only docked and at a market, or while the waypoint list has not answered (still loading, or failed).
+                  title={blockedReason ?? unansweredReason(hasMarketplace)}
                   onClick={() => { openRow(item.symbol, "sell"); }}
                 >
                   Sell

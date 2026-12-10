@@ -550,6 +550,16 @@ describe("ShipSection a waypoint list that has not answered", () => {
     expect(sell.title).toBe("Could not check whether this waypoint has a market");
   });
 
+  it("answered: at a market Sell is enabled with no reason (without a market it is not drawn, see docked at a waypoint without a market)", async () => {
+    mount();
+    await ready("Orbit");
+    tab(/Cargo/);
+    await screen.findByText("IRON_ORE");
+    const sell = btn("Sell") as HTMLButtonElement;
+    expect(sell.disabled).toBe(false);
+    expect(sell.title).toBe("");
+  });
+
   it("an answered empty list is what says no waypoints known, and no market here", async () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
     mount();

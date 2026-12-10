@@ -44,8 +44,12 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
   const orbiting = status === "IN_ORBIT";
   const inTransit = status === "IN_TRANSIT";
   const here = waypointData?.data.find((w) => w.symbol === ship.nav.waypointSymbol);
-  // null = the waypoint list has not answered: not "no market", which is a fact only an answered list can state.
-  const hasMarketplace = waypointData === undefined ? null : !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
+  // "pending" / "failed" = the waypoint list has not answered: not "no market", which is a fact only an answered list can
+  // state. The same split as the Market tab's `QueryState` (`dataOnly`): a list already on screen stays answered when a later poll fails.
+  const hasMarketplace =
+    waypointData === undefined
+      ? waypointsQuery.isError ? "failed" : "pending"
+      : !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
   const atMarket = docked && hasMarketplace === true;
   const { data: market } = useMarketQuery(ship.nav.waypointSymbol, { enabled: atMarket });
 
