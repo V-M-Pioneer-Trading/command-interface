@@ -31,7 +31,8 @@ export function FleetSection() {
 
   const view = fleetView(ships ?? [], tasks, chosen);
   // `chosen` is what the operator picked and is never rewritten by data: a kind or system with no ship left is shown
-  // as All (`view.kind`, `view.system`), and the pick applies again when ships of it return.
+  // as All (`view.kind`, `view.system`), and the pick applies again when ships of it return, unless the operator
+  // clicks the shown All: both filters are `reclickable`, so that click reaches `setChosen` and clears the pick.
 
   return (
     <div className="lcars-fleet">
@@ -66,6 +67,7 @@ export function FleetSection() {
                     accent="blue"
                     options={[ALL, ...view.kinds.map((k) => k.value)]}
                     value={view.kind}
+                    reclickable
                     onChange={(kind) => { setChosen((c) => ({ ...c, kind })); }}
                     labelOf={(kind) =>
                       kind === ALL ? (
@@ -83,6 +85,7 @@ export function FleetSection() {
                     accent="lavender"
                     options={[ALL, ...view.systems.map((s) => s.value)]}
                     value={view.system}
+                    reclickable
                     onChange={(system) => { setChosen((c) => ({ ...c, system })); }}
                     labelOf={(system) =>
                       system === ALL
