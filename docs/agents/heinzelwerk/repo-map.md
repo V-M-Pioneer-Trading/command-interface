@@ -11,7 +11,7 @@ Verified against 562e1303 2026-10-29.
 - `src/hooks/` every query hook and poll interval `src/hooks/queries.ts:11-21`; every cache key `src/hooks/queryKeys.ts:24-41`; map viewport binding `src/hooks/useMapViewport.ts`.
 - `src/map/` pure layout/viewport/sprite math, non-test code imports nothing outside `src/map/` (`CLAUDE.md:70-72`; holds, verified 2026-10-29 @ 562e1303: `grep -rhoE 'from "[^"]+"' src/map` finds only relative imports inside `src/map`, plus `vitest` in the three `*.test.ts`).
 - `src/components/<area>/` panels + co-located CSS; shared pieces in `src/components/common/` (`src/components/common/Panel.tsx`, `src/components/common/PillButton.tsx`, `src/components/common/QueryState.tsx`, `src/components/common/StatusPill.tsx`). Design rules: `docs/agents/heinzelwerk/design.md`.
-- `src/styles/` tokens `src/styles/theme.css:1-42`, fonts `src/styles/fonts.css:1-15`, globals `src/styles/global.css:1-43`.
+- `src/styles/` tokens `src/styles/theme.css:1-42`, fonts `src/styles/fonts.css:1-15`, globals `src/styles/global.css:1-52`.
 - `src/devMap.tsx` + `dev-map.html`: dev-only map harness with stubbed fetch and operator, never bundled (`README.md:122-129`, `CLAUDE.md:18`).
 - `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:6`, `README.md:364-368`).
 
