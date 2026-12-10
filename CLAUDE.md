@@ -333,7 +333,7 @@ Two levels:
   `components/layout/SystemStatus`, `components/operator/OperatorBadge` (Clerk's hooks replaced with `vi.mock`). `renderHook` and
   `render` from testing-library.
 
-The large panels (`ShipDetailPanel`, `SystemMap`, `Frame`) have no tests; the autopilot button's reads and writes are tested with spied `automationService` methods.
+The large panels (`ShipDetailPanel`, `SystemMap`) have no tests; `Frame` is tested only for its Panels group (`layout/Frame.test.tsx`, with `Overview` and Clerk replaced); the autopilot button's reads and writes are tested with spied `automationService` methods.
 The manual level above the suite is `/dev-map.html`.
 
 ### Traps in this harness

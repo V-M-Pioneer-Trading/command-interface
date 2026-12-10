@@ -51,7 +51,7 @@ function useAutopilotControls() {
     arm: (mode: AutopilotMode, onDone?: () => void) => {
       armMutation.mutate(mode, onDone ? { onSuccess: onDone } : undefined);
     },
-    // A failure belongs to the attempt that made it: the dialog clears it when it opens and when it closes.
+    // A failure belongs to the attempt that made it: the dialog clears it when it opens (Arm… is disabled while a request is pending, so that never drops `busy`).
     resetArm: () => { armMutation.reset(); },
     pause: () => { pauseMutation.mutate(); },
     abort: () => { abortMutation.mutate(); },
@@ -121,8 +121,8 @@ export function AutopilotButton() {
   };
 
   const closeDialog = () => {
+    // No reset here: closing while the POST is in flight must not drop `busy`. A failure is cleared when the next dialog opens.
     setDialogMode(null);
-    controls.resetArm();
     rootRef.current?.querySelector<HTMLElement>(".lcars-autopilot__trigger")?.focus();
   };
 

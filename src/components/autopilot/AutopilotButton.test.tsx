@@ -311,6 +311,30 @@ describe("AutopilotButton dialog error", () => {
   });
 });
 
+describe("AutopilotButton busy across the dialog", () => {
+  it("closing the dialog while the arm is in flight keeps every action disabled and sends no second arm", async () => {
+    const spies = stubReads({ status: snap("armed", "shadow") });
+    let finish: (s: AutopilotSnapshot) => void = () => undefined;
+    spies.arm.mockImplementation(() => new Promise<AutopilotSnapshot>((r) => { finish = r; }));
+    mount();
+    await open("shadow");
+    fireEvent.click(button("Go live…"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Arm live" }));
+    await vi.waitFor(() => { expect(spies.arm).toHaveBeenCalledTimes(1); });
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(trigger());
+    for (const name of ["Go live…", "Pause", "Abort"]) expect(button(name).disabled).toBe(true);
+    fireEvent.click(button("Go live…"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(spies.arm).toHaveBeenCalledTimes(1);
+
+    await act(async () => { finish(snap("armed", "live")); await Promise.resolve(); });
+    await vi.waitFor(() => { expect(button("Pause").disabled).toBe(false); });
+  });
+});
+
 describe("AutopilotButton gating", () => {
   it("signed out: the menu opens, every action is disabled with the reason, the reason is shown", async () => {
     const spies = stubReads({ status: snap("armed", "shadow") });
