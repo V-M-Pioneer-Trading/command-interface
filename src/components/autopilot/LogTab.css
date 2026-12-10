@@ -22,3 +22,9 @@
   flex-wrap: wrap;
   border-radius: 1rem;
 }
+
+/* The Panel body scrolls the whole log; the feed's own 12rem cap (EventFeed.css) is for no tab of its own. */
+.lcars-autopilot-log .lcars-event-feed {
+  max-height: none;
+  overflow-y: visible;
+}

@@ -40,9 +40,14 @@
   gap: var(--gap-md);
 }
 
+/* The beliefs are four rows: their Panel is as tall as they are, the fields take the rest and scroll. */
 .lcars-autopilot-model__main > .lcars-panel {
-  flex: 1;
+  flex: none;
   height: auto;
+}
+
+.lcars-autopilot-model__main > .lcars-panel:last-child {
+  flex: 1;
 }
 
 .lcars-autopilot-model__learns {

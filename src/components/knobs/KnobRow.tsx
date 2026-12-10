@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Knob } from "../../api/automationService";
+import "./KnobRow.css";
 
 function outOfRange(value: number, knob: Knob): boolean {
   return !Number.isFinite(value) || value < knob.min || value > knob.max;
