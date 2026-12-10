@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import "./BandMenu.css";
+
+// The one menu that is open, if any: opening another closes it, so the band never shows two popovers, whether
+// the opener is a keyboard, a pointer or a test's plain click (a pointer press outside would not cover those).
+let hideOpenMenu: (() => void) | null = null;
+
+/**
+ * A disclosure for the band: a native trigger button and a popover under it, right-aligned. Not an ARIA menu:
+ * no `role="menu"`, no `aria-haspopup`, the body is ordinary content. The body is mounted only while open, so
+ * what it reads (queries) costs nothing while the menu is closed.
+ *
+ * Closes on Escape (focus goes back to the trigger) and on a press outside (focus stays where the press put it).
+ * `children` gets `close`, which also returns focus to the trigger. The caller styles the trigger
+ * (`triggerClassName`) and may set `--band-menu-accent` on `className` to colour the popover's bracket.
+ */
+export function BandMenu({
+  trigger,
+  triggerClassName,
+  className,
+  title,
+  children,
+}: {
+  trigger: ReactNode;
+  triggerClassName?: string;
+  className?: string;
+  title?: string | undefined;
+  children: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const bodyId = useId();
+
+  const hide = useCallback(() => {
+    setOpen(false);
+    if (hideOpenMenu === hide) hideOpenMenu = null;
+  }, []);
+  const close = useCallback(() => {
+    hide();
+    triggerRef.current?.focus();
+  }, [hide]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) close();
+    };
+    const onPress = (e: Event) => {
+      if (e.target instanceof Node && !rootRef.current?.contains(e.target)) hide();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("mousedown", onPress, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("mousedown", onPress, true);
+    };
+  }, [open, close, hide]);
+
+  // Unmounting frees the handle, so a later opener never calls a dead menu's setState.
+  useEffect(() => hide, [hide]);
+
+  const toggle = () => {
+    if (open) {
+      hide();
+      return;
+    }
+    if (hideOpenMenu && hideOpenMenu !== hide) hideOpenMenu();
+    hideOpenMenu = hide;
+    setOpen(true);
+  };
+
+  return (
+    <div ref={rootRef} className={`lcars-band-menu${className ? ` ${className}` : ""}`}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={triggerClassName}
+        title={title}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={toggle}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div id={bodyId} className="lcars-band-menu__popover">
+          {children(close)}
+        </div>
+      )}
+    </div>
+  );
+}
