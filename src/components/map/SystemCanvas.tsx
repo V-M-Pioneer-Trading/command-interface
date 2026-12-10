@@ -19,7 +19,7 @@ import { WaypointLayer } from "./layers/WaypointLayer";
 import { ShipLayer } from "./layers/ShipLayer";
 import { LabelLayer } from "./layers/LabelLayer";
 import type { BadgeTip } from "./badgeTip";
-import "./SystemMap.css";
+import "./SystemCanvas.css";
 
 /** A body's drawn radius at zoom 1, in base units. Injected into the layout modules so they stay free of sprite metrics. */
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
@@ -43,7 +43,7 @@ export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; 
  * - `hiddenTypes`: waypoints of these types are not drawn, so they cannot be clicked or focused, and the orbit rings
  *   around them and their labels are gone. Ships stay.
  * - `bar`: nodes shown in a row under the map, after the zoom buttons. Without it the zoom buttons float over the map.
- * - `overlay`: nodes drawn over the map (Overview's popovers and loading line).
+ * - `overlay`: nodes drawn over the map (the Overview map's Full map link, the System section's hint).
  *
  * A pick from the map pans to the picked thing, in this component's own handlers: `marks` changing never moves the
  * view (a ship in transit changes it on every frame).

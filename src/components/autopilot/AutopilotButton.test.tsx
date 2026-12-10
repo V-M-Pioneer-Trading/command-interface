@@ -60,8 +60,10 @@ function stubReads(over: { status?: AutopilotSnapshot | Promise<AutopilotSnapsho
   };
 }
 
+let client: QueryClient;
+
 function mount(operator: Operator = signedIn) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <AlertProvider>
@@ -168,6 +170,20 @@ describe("AutopilotButton menu facts", () => {
     await vi.waitFor(() => { expect(spies.getAnomaliesDigest).toHaveBeenCalled(); });
     const dds = [...document.querySelectorAll(".lcars-autopilot__facts dd")].map((d) => d.textContent);
     expect(dds).toEqual(["—", "—"]);
+  });
+
+  it("reads “—” again when a refetch fails after an answer, not the old number", async () => {
+    const spies = stubReads({ rollups: [1234.4], digest: ["a"] });
+    mount();
+    await open("off");
+    await vi.waitFor(() => { expect(screen.getByText(`${(1234).toLocaleString()} cr/h`)).toBeTruthy(); });
+    spies.getMetricsContext.mockRejectedValue(new Error("down"));
+    spies.getAnomaliesDigest.mockRejectedValue(new Error("down"));
+    await act(() => client.refetchQueries());
+    await vi.waitFor(() => {
+      const dds = [...document.querySelectorAll(".lcars-autopilot__facts dd")].map((d) => d.textContent);
+      expect(dds).toEqual(["—", "—"]);
+    });
   });
 
   it("reads nothing for the menu while it is closed", async () => {

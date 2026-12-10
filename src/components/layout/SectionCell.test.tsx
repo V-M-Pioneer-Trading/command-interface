@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { Route } from "../../routing/route";
 import { SectionCell } from "./SectionCell";
 
-vi.mock("./Overview", () => ({ Overview: () => <div>overview section</div> }));
+vi.mock("../overview/OverviewSection", () => ({ OverviewSection: () => <div>overview section</div> }));
 vi.mock("../autopilot/AutopilotSection", () => ({
   AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
 }));

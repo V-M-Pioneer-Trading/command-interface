@@ -1,5 +1,6 @@
 import { useOperator } from "../../context/OperatorContext";
 import { useShipsQuery } from "../../hooks/queries";
+import { sectionHref } from "../../routing/route";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { ShipScreen } from "./ShipScreen";
 import "./ShipSection.css";
@@ -27,7 +28,7 @@ export function ShipSection({ symbol }: { symbol: string }) {
     return (
       <div className="lcars-ship__note">
         <p>No such ship {symbol}</p>
-        <a className="lcars-ship__link" href="#/fleet">Back to the fleet</a>
+        <a className="lcars-ship__link" href={sectionHref("fleet")}>Back to the fleet</a>
       </div>
     );
   }

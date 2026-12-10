@@ -108,7 +108,7 @@ export function useMapViewport({ width, height }: { width: number; height: numbe
     // press retargets pointerup to the <svg>, and `click` fires at the nearest
     // common ancestor of the pointerdown and pointerup targets — so a click on
     // a waypoint was delivered to the <svg>, which treats it as "clicked empty
-    // space" and closes the popover. Capture is taken lazily in onPointerMove
+    // space" and clears the pick. Capture is taken lazily in onPointerMove
     // once the gesture is unambiguously a pan.
     drag.current = {
       active: true,
@@ -185,8 +185,8 @@ export function useMapViewport({ width, height }: { width: number; height: numbe
     setIsDragging(false);
   }
 
-  // Swallow only the click that ends a real pan, so it doesn't dismiss the
-  // popover. `moved` is reset on every pointerdown, so a suppressed drag can
+  // Swallow only the click that ends a real pan, so it doesn't clear the
+  // pick. `moved` is reset on every pointerdown, so a suppressed drag can
   // never leak into the next click.
   function onClickCapture(e: MouseEvent<SVGSVGElement>) {
     const dragged = drag.current.moved > CLICK_SUPPRESS_THRESHOLD;

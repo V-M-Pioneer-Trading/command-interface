@@ -14,7 +14,7 @@ import { TransitPathLayer, type Transit } from "../map/layers/TransitPathLayer";
 import { WaypointLayer } from "../map/layers/WaypointLayer";
 import { ShipLayer } from "../map/layers/ShipLayer";
 import { LabelLayer } from "../map/layers/LabelLayer";
-import "../map/SystemMap.css";
+import "../map/SystemCanvas.css";
 
 // A fixed drawing size: the svg scales to its column through the viewBox, and nothing here needs a measured size.
 const WIDTH = 320;
@@ -25,7 +25,7 @@ const NO_LABELS: never[] = [];
 
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 
-/** A small, read-only map of the ship's system with the ship marked. Not `SystemMap`: no selection, popovers, zoom or measured size. */
+/** A small, read-only map of the ship's system with the ship marked. Not `SystemCanvas`: no selection, zoom or measured size. */
 export function ShipMiniMap({ ship }: { ship: Ship }) {
   const query = useSystemWaypointsQuery(ship.nav.systemSymbol);
   const waypoints = query.data?.data ?? NO_WAYPOINTS;

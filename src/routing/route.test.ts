@@ -11,6 +11,7 @@ import {
   normalizeHash,
   parseHash,
   replaceRoute,
+  sectionHref,
   shipHref,
   systemHref,
   useRoute,
@@ -274,6 +275,15 @@ describe("goBack and the history stamp", () => {
     window.history.replaceState("opaque", "", "#/overview");
     normalizeHash();
     expect(window.history.state).toBe("opaque");
+  });
+});
+
+describe("sectionHref", () => {
+  it("links to the section's own hash, which parses back to that section", () => {
+    expect(sectionHref("fleet")).toBe("#/fleet");
+    // `#/autopilot` is the Autopilot route (its Status tab), not a section arm.
+    for (const s of SECTIONS.filter((s) => s !== "autopilot")) expect(parseHash(sectionHref(s))).toEqual(section(s));
+    expect(parseHash(sectionHref("autopilot"))).toEqual(autopilot("status"));
   });
 });
 

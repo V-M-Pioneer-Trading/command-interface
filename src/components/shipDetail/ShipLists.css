@@ -1,23 +1,3 @@
-.lcars-ship-detail__empty {
-  padding: 1rem;
-  color: var(--lcars-text-dim);
-  font-size: 0.85rem;
-}
-
-.lcars-ship-detail__status-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0 0.5rem;
-  font-size: 0.8rem;
-  color: var(--lcars-text-dim);
-  flex-wrap: wrap;
-}
-
-.lcars-ship-detail__flight-mode {
-  padding: 0.3rem 0.5rem 0;
-}
-
 .lcars-market-list {
   list-style: none;
   margin: 0;
@@ -72,27 +52,6 @@
   width: 4rem;
 }
 
-.lcars-ship-detail__stats {
-  display: flex;
-  gap: 1rem;
-  padding: 0.4rem 0.5rem;
-  font-size: 0.75rem;
-  color: var(--lcars-tan);
-}
-
-.lcars-ship-detail__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0.4rem 0.5rem;
-}
-
-.lcars-ship-detail__subheading {
-  font-size: 0.85rem;
-  color: var(--lcars-orange);
-  padding: 0.6rem 0.5rem 0.2rem;
-}
-
 .lcars-cooldown {
   color: var(--lcars-red-alert);
   font-weight: 700;
@@ -103,20 +62,6 @@
   color: var(--lcars-blue);
   font-weight: 700;
   font-size: 0.75rem;
-}
-
-.lcars-navigate-picker {
-  display: flex;
-  gap: 0.4rem;
-  padding: 0.4rem 0.5rem;
-}
-
-.lcars-navigate-picker select {
-  flex: 1;
-  background: #1a1a1a;
-  color: var(--lcars-text);
-  border: 1px solid var(--lcars-blue);
-  border-radius: 0.3rem;
 }
 
 .lcars-survey-list {
@@ -211,9 +156,4 @@
 
 .lcars-cargo-list__expand input {
   width: 4rem;
-}
-
-.lcars-ship-detail__open {
-  margin-left: auto;
-  color: var(--lcars-blue-light);
 }

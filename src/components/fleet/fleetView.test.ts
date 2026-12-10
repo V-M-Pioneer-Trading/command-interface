@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ship } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
-import { ALL, WORK_KINDS, fleetView, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
+import { ALL, WORK_KINDS, fleetView, whereOf, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
 
 const ship = (
   symbol: string,
@@ -163,6 +163,14 @@ describe("fleetView order", () => {
       ["A-3", null],
     ]);
     expect(fleetView(ships, tasks, all).rows.map((r) => r.symbol)).toEqual(["A-2", "A-3", "A-20", "A-1", "A-10"]);
+  });
+});
+
+describe("whereOf", () => {
+  it("is the waypoint, or the destination with an arrow while the ship is under way", () => {
+    expect(whereOf(ship("A-1", "X1-A", { waypoint: "X1-A-C3", destination: "X1-B-D4" }))).toBe("X1-A-C3");
+    expect(whereOf(ship("A-2", "X1-A", { status: "IN_ORBIT", waypoint: "X1-A-C3" }))).toBe("X1-A-C3");
+    expect(whereOf(ship("A-3", "X1-A", { status: "IN_TRANSIT", waypoint: "X1-A-C3", destination: "X1-B-D4" }))).toBe("→ X1-B-D4");
   });
 });
 

@@ -3,9 +3,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../context/AlertProvider";
 import { OperatorContext, type Operator } from "../context/OperatorContext";
-import { SelectionContext } from "../context/SelectionContext";
 import { agentService } from "../api/agentService";
-import { FleetList } from "./fleet/FleetList";
+import { FleetSection } from "./fleet/FleetSection";
 
 const operator: Operator = {
   isLoaded: true,
@@ -21,9 +20,7 @@ const renderPanel = (panel: React.ReactNode) => {
     <QueryClientProvider client={client}>
       <AlertProvider>
         <OperatorContext.Provider value={operator}>
-          <SelectionContext.Provider value={{ selectedShipSymbol: null, setSelectedShipSymbol: () => undefined }}>
-            {panel}
-          </SelectionContext.Provider>
+          {panel}
         </OperatorContext.Provider>
       </AlertProvider>
     </QueryClientProvider>,
@@ -40,13 +37,13 @@ describe("null list answers from agent-service", () => {
 
   it("renders the empty fleet state for a null /ships", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue(null);
-    renderPanel(<FleetList />);
+    renderPanel(<FleetSection />);
     expect(await screen.findByText("No ships")).toBeTruthy();
   });
 
   it("renders the empty fleet state for an empty /ships", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue([]);
-    renderPanel(<FleetList />);
+    renderPanel(<FleetSection />);
     expect(await screen.findByText("No ships")).toBeTruthy();
   });
 });

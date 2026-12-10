@@ -32,6 +32,19 @@ describe("groupProblems", () => {
     expect(problems[0]).toMatchObject({ type: "new", detail: { ship: "S-1" }, deliveredAt: null, deliveryAttempts: 3, fired: 3 });
   });
 
+  it("takes firstDetectedAt from the oldest row of a group, wherever it is listed, and the group's own newest for detectedAt", () => {
+    const problems = groupProblems([
+      row("a", { detectedAt: "2026-12-10T10:00:00Z" }),
+      row("a", { detectedAt: "2026-12-10T08:00:00Z" }),
+      row("a", { detectedAt: "2026-12-10T11:00:00Z" }),
+      row("b", { detectedAt: "2026-12-10T09:30:00Z" }),
+    ]);
+    expect(problems.map((p) => [p.dedupeKey, p.firstDetectedAt, p.detectedAt])).toEqual([
+      ["a", "2026-12-10T08:00:00Z", "2026-12-10T11:00:00Z"],
+      ["b", "2026-12-10T09:30:00Z", "2026-12-10T09:30:00Z"],
+    ]);
+  });
+
   it("lists the problem with the newest row first", () => {
     const problems = groupProblems([
       row("old", { detectedAt: "2026-12-10T08:00:00Z" }),

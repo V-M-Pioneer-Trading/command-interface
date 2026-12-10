@@ -6,12 +6,11 @@ import { QueryState } from "../common/QueryState";
 import { KindDot } from "../fleet/KindDot";
 import { workKindLabel } from "../fleet/fleetView";
 import { CreditsPerHourChart } from "./CreditsPerHourChart";
-import { groupProblems, type OpenProblem } from "./openProblems";
+import { ANOMALIES_NOT_CONFIGURED, groupProblems, type OpenProblem } from "./openProblems";
 import { planRows } from "./planRows";
 import "./StatusTab.css";
 
 const METRICS_NOT_CONFIGURED = "Metrics rollups aren't configured on this deployment.";
-const ANOMALIES_NOT_CONFIGURED = "Anomaly detection isn't configured on this deployment (no webhook set).";
 
 function Problem({ problem }: { problem: OpenProblem }) {
   const detail = formatEventDetail(problem.detail);

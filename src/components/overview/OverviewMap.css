@@ -1,0 +1,36 @@
+/* The Panel fills the map cell of the section's grid; its body holds the canvas, which sizes itself from the body. */
+.lcars-overview-map > .lcars-panel__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.9rem 0.5rem 0.5rem;
+}
+
+.lcars-overview-map > .lcars-panel__body > .lcars-system-map__canvas {
+  flex: 1 1 0;
+  height: auto;
+}
+
+.lcars-overview-map__full {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  z-index: 1;
+  padding: 0.15rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lcars-overview-map__note {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.6rem;
+  padding: 0 0.4rem;
+  background: var(--lcars-bg);
+  color: var(--lcars-red-alert);
+  font-size: 0.8rem;
+}

@@ -1,6 +1,6 @@
 import { screenToLocal } from "../../../map/viewport";
 
-/** Who the ring marks. Colours are tokens in `SystemMap.css`: a picked ship orange, a picked waypoint white, a course's destination blue. */
+/** Who the ring marks. Colours are tokens in `SystemCanvas.css`: a picked ship orange, a picked waypoint white, a course's destination blue. */
 export type RingTone = "ship" | "waypoint" | "destination";
 
 /**

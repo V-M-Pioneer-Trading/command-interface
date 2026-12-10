@@ -6,10 +6,10 @@ import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService } from "../../api/agentService";
 import { navigationService, type Market, type Shipyard, type Waypoint } from "../../api/navigationService";
 import { queryKeys } from "../../hooks/queryKeys";
-import { WaypointPopover } from "./WaypointPopover";
+import { WaypointTrade } from "./WaypointTrade";
 
-// Pins the market and shipyard lists and the two-step Buy before they move into a part the Overview popover and the
-// System map's waypoint panel share: where the spend path lives must not change what it does.
+// Pins the market and shipyard lists and the two-step Buy on `WaypointTrade` itself, the part the System map's waypoint
+// panel mounts: where the spend path is mounted must not change what it does.
 
 const operator = (can: boolean): Operator => ({
   isLoaded: true,
@@ -41,7 +41,7 @@ function mount(waypoint: Waypoint = yard, can = true) {
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={operator(can)}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
-          <WaypointPopover waypoint={waypoint} onClose={() => undefined} />
+          <WaypointTrade waypoint={waypoint} />
         </AlertContext.Provider>
       </OperatorContext.Provider>
     </QueryClientProvider>,
@@ -64,7 +64,7 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("WaypointPopover", () => {
+describe("WaypointTrade", () => {
   it("reads nothing until Market or Shipyard is clicked, and offers only what the traits say", () => {
     mount();
     expect(navigationService.getMarket).not.toHaveBeenCalled();

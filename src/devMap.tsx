@@ -1,20 +1,17 @@
-// Dev-only harness: renders SystemMap against stubbed backend responses so the
-// map can be worked on without a live SpaceTraders token. Not part of the app
-// build (Vite only bundles index.html); reachable at /dev-map.html in dev.
+// Dev-only harness: renders SystemCanvas, the one map, with a generated system and ships, so the map can be worked on
+// without a live SpaceTraders token or any backend (the canvas takes its data as props). Not part of the app build
+// (Vite only bundles index.html); reachable at /dev-map.html in dev.
 //
 // The generated system deliberately mirrors the density of a real one
 // (X1-DT69: 93 waypoints, 58 of them asteroids, 7 planets with co-located
 // orbitals) because that density is what surfaces layout and hit-testing bugs
 // a small mock never will.
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AlertProvider } from "./context/AlertProvider";
-import { OperatorContext, type Operator } from "./context/OperatorContext";
+import type { Ship } from "./api/agentService";
 import type { Waypoint } from "./api/navigationService";
-import { SelectionProvider } from "./context/SelectionProvider";
 import { mulberry32 } from "./map/rand";
-import { SystemMap } from "./components/map/SystemMap";
+import { SystemCanvas, type CanvasPick } from "./components/map/SystemCanvas";
 import "./styles/fonts.css";
 import "./styles/theme.css";
 import "./styles/global.css";
@@ -100,7 +97,7 @@ const ship = (symbol: string, frame: string, role: string, nav: Record<string, u
 
 // Several ships parked on the *same* waypoints as bodies, which is the normal
 // case in the real app and the thing most likely to steal a click.
-const SHIPS = [
+const SHIPS = ([
   ship("VNM-1", "FRAME_FRIGATE", "COMMAND", { status: "DOCKED", waypointSymbol: "X1-DV-P0" }),
   ship("VNM-2", "FRAME_PROBE", "SATELLITE", { status: "IN_ORBIT", waypointSymbol: "X1-DV-P0" }),
   ship("VNM-3", "FRAME_MINER", "EXCAVATOR", { status: "IN_ORBIT", waypointSymbol: "X1-DV-P0" }),
@@ -115,51 +112,32 @@ const SHIPS = [
       arrival: new Date(Date.now() + 92_000).toISOString(),
     },
   }),
-];
+] as unknown) as Ship[];
 
-const originalFetch = window.fetch.bind(window);
-window.fetch = async (input, init) => {
-  // `URL` has no `.url` (it is `.href`), so a `fetch(new URL(...))` used to throw here.
-  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-  const json = (body: unknown) =>
-    new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
-  if (url.includes("/waypoints")) return json({ data: WAYPOINTS, total: WAYPOINTS.length });
-  if (url.includes("/ships")) return json(SHIPS);
-  if (url.includes("/agent")) return json({ credits: 500000, headquarters: "X1-DV-P0" });
-  return originalFetch(input, init);
-};
-
-// The harness runs with no Clerk instance, so it supplies the operator context
-// itself. `useOperator` outside a provider reports a signed-out observer, and
-// the gated reads (ships among them) would never fire — the whole point of this
-// page is ships on a dense map. There is no ClerkProvider to nest under: this
-// is also why the operator context exists at all, since Clerk's own `useAuth`
-// throws outside its provider and used to take this page down on render.
-const DEV_OPERATOR: Operator = {
-  isLoaded: true,
-  isSignedIn: true,
-  signOut: () => Promise.resolve(),
-  getToken: () => Promise.resolve("dev-operator-token"),
-  can: () => true,
-};
+/** A pick rings what was clicked, as on the System section: the harness is for layout and hit-test density. */
+export function DevMap() {
+  const [pick, setPick] = useState<CanvasPick | null>(null);
+  return (
+    <div style={{ height: "100vh", padding: "1rem", background: "var(--lcars-bg)" }}>
+      <SystemCanvas
+        waypoints={WAYPOINTS}
+        ships={SHIPS}
+        marks={{
+          ship: pick?.kind === "ship" ? pick.symbol : null,
+          waypoint: pick?.kind === "waypoint" ? pick.symbol : null,
+          destination: null,
+        }}
+        onPick={setPick}
+      />
+    </div>
+  );
+}
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("dev-map.html has no #root element");
 
 createRoot(rootElement).render(
   <StrictMode>
-    <OperatorContext.Provider value={DEV_OPERATOR}>
-      <QueryClientProvider client={new QueryClient()}>
-        <AlertProvider>
-          <>
-            <SelectionProvider>
-              <div style={{ height: "100vh", padding: "1rem", background: "var(--lcars-bg)" }}>
-                <SystemMap systemSymbol="X1-DV" />
-              </div>
-            </SelectionProvider>
-          </>
-        </AlertProvider>
-      </QueryClientProvider>
-    </OperatorContext.Provider>
+    <DevMap />
   </StrictMode>,
 );

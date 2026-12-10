@@ -6,11 +6,11 @@ import { useAlerts } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref } from "../../routing/route";
-import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useMetricsContextQuery } from "../../hooks/queries";
+import { useAutopilotStatusQuery } from "../../hooks/queries";
 import { BandMenu } from "../common/BandMenu";
 import { ArmDialog } from "./ArmDialog";
-import { ACTION_LABEL, autopilotView, type AutopilotAction } from "./autopilotView";
-import { openProblemCount } from "./openProblems";
+import { ACTION_LABEL, type AutopilotAction } from "./autopilotView";
+import { useAutopilotFacts, useAutopilotView } from "./useAutopilotFacts";
 import "./AutopilotButton.css";
 
 const ARM_FAILED = "Failed to arm autopilot";
@@ -58,23 +58,15 @@ function useAutopilotControls() {
   };
 }
 
-function formatCreditsPerHour(value: number | undefined): string {
-  return value === undefined ? "—" : `${Math.round(value).toLocaleString()} cr/h`;
-}
-
-/** What the open menu reads: earnings and open problems. Mounted only while the menu is open. */
+/** What the open menu reads: earnings and open problems, as the Overview band shows them. Mounted only while the menu is open. */
 function MenuFacts() {
-  const metrics = useMetricsContextQuery();
-  const digest = useAnomaliesDigestQuery();
-  // Newest rollup first. A null answer (scheduler off), no rollups or a failed read is "—", never 0.
-  const earnings = formatCreditsPerHour(metrics.data?.rollups[0]?.creditsPerHour);
-  const open = digest.data ? String(openProblemCount(digest.data.anomalies)) : "—";
+  const { creditsPerHour, openProblems } = useAutopilotFacts();
   return (
     <dl className="lcars-autopilot__facts">
       <dt>Earnings</dt>
-      <dd>{earnings}</dd>
+      <dd>{creditsPerHour}</dd>
       <dt>Open problems</dt>
-      <dd>{open}</dd>
+      <dd>{openProblems}</dd>
     </dl>
   );
 }
@@ -88,7 +80,7 @@ export function AutopilotButton() {
   const { data: status } = useAutopilotStatusQuery();
   const { isSignedIn, can } = useOperator();
   const controls = useAutopilotControls();
-  const view = autopilotView(status);
+  const view = useAutopilotView();
   const rootRef = useRef<HTMLDivElement>(null);
   // null = closed; otherwise the mode the dialog opens with.
   const [dialogMode, setDialogMode] = useState<AutopilotMode | null>(null);

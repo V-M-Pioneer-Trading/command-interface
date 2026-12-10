@@ -323,7 +323,7 @@
   font-size: 0.85rem;
 }
 
-/* A market or shipyard list inside the panel (the popover styles the same parts in SystemMap.css). */
+/* A market or shipyard list inside the panel (the rules are in SystemCanvas.css). */
 .lcars-system__detail .lcars-waypoint-trade__list {
   margin-top: 0;
 }

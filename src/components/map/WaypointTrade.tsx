@@ -8,16 +8,16 @@ import { useAlerts } from "../../context/AlertContext";
 import { useAgentQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { useOperator, SCOPE_FLEET_CONTROL } from "../../context/OperatorContext";
-import "./SystemMap.css";
+import "./SystemCanvas.css";
 
 /**
- * A waypoint's market and shipyard, for the map's two places that describe a waypoint (Overview's popover and the
- * System map's waypoint panel): the Market and Shipyard buttons its traits allow, each read on click only
- * (navigation-service may fetch live), the goods or the ship types, and Buy.
+ * A waypoint's market and shipyard, mounted by the System section's waypoint panel: the Market and Shipyard
+ * buttons its traits allow, each read on click only (navigation-service may fetch live), the goods or the ship
+ * types, and Buy.
  *
  * Buy is the one place a map spends credits: two steps (Buy opens "Confirm (Ncr)", Confirm calls `purchaseShip`),
  * disabled without `fleet:control` or when the agent cannot pay, and a purchase invalidates the ships and the agent.
- * It lives here once so both places run the same path.
+ * meta#210 moves Buy ship out to the Shipyard section.
  */
 export function WaypointTrade({ waypoint }: { waypoint: Waypoint }) {
   const [detail, setDetail] = useState<
