@@ -19,6 +19,7 @@ const SHIP_TASK_POLL_MS = 5_000;
 const METRICS_CONTEXT_POLL_MS = 15_000;
 const ANOMALIES_DIGEST_POLL_MS = 15_000;
 const KNOBS_POLL_MS = 15_000;
+const PLANNER_MODEL_POLL_MS = 15_000;
 
 // Where a hook below passes its symbol argument to the API through
 // `requireSymbol`: the hook also sets `enabled: !!symbol`, so the query function
@@ -199,5 +200,13 @@ export function useKnobsQuery() {
     queryKey: queryKeys.knobs(),
     queryFn: () => automationService.getKnobs(),
     refetchInterval: KNOBS_POLL_MS,
+  });
+}
+
+export function usePlannerModelQuery() {
+  return useQuery({
+    queryKey: queryKeys.plannerModel(),
+    queryFn: () => automationService.getPlannerModel(),
+    refetchInterval: PLANNER_MODEL_POLL_MS,
   });
 }

@@ -38,4 +38,5 @@ export const queryKeys = {
   anomaliesDigest: (params?: AnomaliesDigestParams) =>
     params ? (["anomaliesDigest", params] as const) : (["anomaliesDigest"] as const),
   knobs: () => ["knobs"] as const,
+  plannerModel: () => ["plannerModel"] as const,
 };

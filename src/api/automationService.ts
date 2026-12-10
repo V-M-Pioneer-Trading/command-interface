@@ -13,6 +13,7 @@ export type KnobClass = Schemas["KnobClass"];
 export type EventLogEntry = Schemas["EventLogEntry"];
 export type MetricsRollup = Schemas["MetricsRollup"];
 export type Anomaly = Schemas["Anomaly"];
+export type CalibratedModel = Schemas["CalibratedModel"];
 
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
@@ -61,7 +62,8 @@ export const automationService = {
   // No credential in the body: st-gateway injects the game token on every
   // upstream call (auth-design.md decision 5), so arming is a statement of
   // intent and the Clerk session in the header is what proves you may make it.
-  arm: (mode: AutopilotMode = "live", authToken: AuthToken) =>
+  // No default mode: arming live starts unattended spending, so a caller that forgets the mode must not get it.
+  arm: (mode: AutopilotMode, authToken: AuthToken) =>
     unwrap(client.POST("/api/automation/v1/autopilot/arm", { body: { mode }, ...bearer(authToken) })),
   pause: (authToken: AuthToken) => unwrap(client.POST("/api/automation/v1/autopilot/pause", bearer(authToken))),
   abort: (authToken: AuthToken) => unwrap(client.POST("/api/automation/v1/autopilot/abort", bearer(authToken))),
@@ -91,6 +93,9 @@ export const automationService = {
       }),
       404,
     ),
+  // What the planner believes and whether each belief was measured or assumed. A public read that is always
+  // served (no scheduler gates it); the answer wraps the model as `{ model }`.
+  getPlannerModel: async () => (await unwrap(client.GET("/api/automation/v1/planner/model"))).model,
   // Unlike metrics/anomalies, the knob API always exists — no operator config
   // gates it, so a call here never 404s for "feature not enabled."
   getKnobs: async () => (await unwrap(client.GET("/api/automation/v1/planner/knobs"))).knobs,

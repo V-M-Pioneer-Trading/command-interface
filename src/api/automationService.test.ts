@@ -11,6 +11,7 @@ const bodies: Record<string, unknown> = {
   task: { task: { taskKind: "mining", phase: "extracting" } },
   metrics: { rollups: [], events: [] },
   anomalies: { anomalies: [], events: [] },
+  model: { model: { provenance: { fuel: "prior", overhead: "prior", speed: "prior", creditsPerCycle: "prior" } } },
   knobs: { knobs: [knob] },
   knob: { knob },
 };
@@ -87,6 +88,11 @@ describe("automationService requests", () => {
 });
 
 describe("automationService answers", () => {
+  it("getPlannerModel returns the model, not the { model } wrapper", async () => {
+    capture(() => json(bodies.model));
+    expect(await automationService.getPlannerModel()).toMatchObject({ provenance: { fuel: "prior" } });
+  });
+
   it("unwraps the ship task and the knobs", async () => {
     capture(() => json(bodies.task));
     expect(await automationService.getShipTask("SHIP-1")).toEqual({ taskKind: "mining", phase: "extracting" });
