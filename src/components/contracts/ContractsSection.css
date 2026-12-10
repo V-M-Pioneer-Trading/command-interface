@@ -1,0 +1,184 @@
+/* The section cell gives this a definite height (Frame.css); each view's panels scroll inside their own Panel body. */
+.lcars-contracts {
+  min-height: 0;
+  padding: var(--gap-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-contracts__strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.4rem 0.9rem;
+  background: var(--lcars-row);
+  border-radius: 1.25rem 0 0 1.25rem;
+}
+
+.lcars-contracts__title {
+  font-size: 1.3rem;
+  color: var(--lcars-lavender);
+}
+
+.lcars-contracts__counts {
+  margin-right: auto;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lcars-text-dim);
+}
+
+/* Running and Offered on the left, the read-only rules beside them. */
+.lcars-contracts__now {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--gap-md);
+}
+
+.lcars-contracts__lists {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-contracts__lists > .lcars-panel {
+  flex: 1;
+  height: auto;
+}
+
+.lcars-contracts__cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-contracts__card {
+  background: var(--lcars-row);
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.lcars-contracts__card-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--lcars-orange);
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.lcars-contracts__id {
+  font-weight: 700;
+  color: var(--lcars-tan);
+}
+
+.lcars-contracts__payment {
+  color: var(--lcars-tan);
+  margin-bottom: 0.25rem;
+}
+
+.lcars-contracts__terms {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-contracts__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.lcars-contracts__when {
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.lcars-contracts__note {
+  margin: 0;
+  color: var(--lcars-text-dim);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.lcars-contracts__empty-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.3rem;
+  text-transform: uppercase;
+}
+
+.lcars-contracts__rules {
+  align-self: start;
+  height: auto;
+}
+
+.lcars-contracts__knobs {
+  margin: 0 0 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-contracts__knob {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--lcars-row);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.lcars-contracts__knob dt {
+  color: var(--lcars-text);
+}
+
+.lcars-contracts__knob dd {
+  margin: 0;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-contracts__link {
+  color: var(--lcars-blue-light);
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The Panel fills what is left of the section; it is not a 100% child (design.md "Height contract"). */
+.lcars-contracts__history {
+  flex: 1;
+  height: auto;
+}
+
+.lcars-contracts__table {
+  width: 100%;
+  border-spacing: 0 3px;
+  border-collapse: separate;
+}
+
+.lcars-contracts__table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--lcars-text-dim);
+  padding: 0 0.75rem;
+}
+
+.lcars-contracts__table td {
+  background: var(--lcars-row);
+  padding: 0.55rem 0.75rem;
+  font-size: 0.85rem;
+  vertical-align: top;
+}

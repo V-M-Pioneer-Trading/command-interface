@@ -139,14 +139,11 @@ time as workflow env, which is why a new one has to be added there as well as to
 
 The dashboard is one screen: a band across the top (services, autopilot, operator) with the agent's stats under it, three columns beneath
 it — fleet list, system map, ship detail — and the command-console stub below.
-One overlay panel, Contracts, toggles in from the Panels group, under the band, on top of that. The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to. The band itself holds the services button, the autopilot button and the operator block.
+The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to, and the Contracts section (`#/contracts`) what the Contracts overlay panel did. The band itself holds the services button, the autopilot button and the operator block.
 
-The Contracts panel is the one overlay left, and it opens at the base offset. `src/utils/togglePanelLayout.ts`
-still computes each open panel's `right` offset from *only the panels currently open*, so adding a panel means adding one entry there, not re-deriving hardcoded offsets.
-
-| Panel | Reads | Writes | Gated on |
+| Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
-| **Contracts** | `GET /contracts` | Accept, fulfill | `fleet:control` |
+| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, the knobs panel) | Accept, fulfill | `fleet:control` |
 
 ### Autopilot
 

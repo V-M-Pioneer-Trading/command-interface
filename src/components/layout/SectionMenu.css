@@ -21,6 +21,21 @@
   text-transform: uppercase;
 }
 
+.lcars-menu__name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* The number of running contracts: a small black pill on the block's colour. */
+.lcars-menu__count {
+  padding: 0 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-bg);
+  color: var(--lcars-text);
+  font-size: 0.7rem;
+}
+
 .lcars-menu__number {
   font-size: 0.7rem;
 }

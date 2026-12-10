@@ -7,6 +7,7 @@ vi.mock("./Overview", () => ({ Overview: () => <div>overview section</div> }));
 vi.mock("../autopilot/AutopilotSection", () => ({
   AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
 }));
+vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
 vi.mock("../fleet/FleetSection", () => ({ FleetSection: () => <div>fleet section</div> }));
 vi.mock("../ship/ShipSection", () => ({ ShipSection: ({ symbol }: { symbol: string }) => <div>ship section {symbol}</div> }));
 vi.mock("../system/SystemSection", () => ({ SystemSection: ({ symbol }: { symbol: string }) => <div>system section {symbol}</div> }));
@@ -19,6 +20,12 @@ describe("SectionCell", () => {
   it("shows Fleet for the fleet section", () => {
     render(<SectionCell route={section("fleet")} />);
     expect(screen.getByText("fleet section")).toBeTruthy();
+    expect(screen.queryByText("overview section")).toBeNull();
+  });
+
+  it("shows Contracts for the contracts section", () => {
+    render(<SectionCell route={section("contracts")} />);
+    expect(screen.getByText("contracts section")).toBeTruthy();
     expect(screen.queryByText("overview section")).toBeNull();
   });
 
@@ -37,7 +44,7 @@ describe("SectionCell", () => {
     expect(screen.queryByText("overview section")).toBeNull();
   });
 
-  it.each(["overview", "galaxy", "routes", "trading", "contracts"] as const)("shows Overview for %s", (s) => {
+  it.each(["overview", "galaxy", "routes", "trading"] as const)("shows Overview for %s", (s) => {
     render(<SectionCell route={section(s)} />);
     expect(screen.getByText("overview section")).toBeTruthy();
     expect(screen.queryByText("fleet section")).toBeNull();
