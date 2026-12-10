@@ -99,7 +99,7 @@ function stub() {
   vi.spyOn(automationService, "getMetricsContext").mockImplementation(() =>
     world.rollups === "fail"
       ? Promise.reject(new Error("down"))
-      : Promise.resolve(world.rollups === null ? null : ({ rollups: world.rollups.map((creditsPerHour) => ({ creditsPerHour })), events: [] } as never)),
+      : Promise.resolve(world.rollups === null ? null : ({ rollups: world.rollups.map((creditsPerHour, i) => ({ creditsPerHour, windowEnd: `2026-12-10T${String(12 - i).padStart(2, "0")}:00:00Z` })), events: [] } as never)),
   );
   vi.spyOn(automationService, "getAnomaliesDigest").mockImplementation(() =>
     world.digest === "fail"
@@ -203,6 +203,15 @@ describe("OverviewSection status band", () => {
     expect(await screen.findByText("2 open")).toBeTruthy();
   });
 
+  it("shows the latest credits per hour the Status chart draws as its newest point, for the same rollups", async () => {
+    const { container } = mount(<><OverviewSection /><StatusTab /></>);
+    await waitFor(() => { expect(bandValues()[0]).toBe(credits(1234)); });
+    // The chart reads the rollups newest first and draws them oldest first: its newest point is the last one, and the band's number is that point.
+    const chart = await waitFor(() => first(container, ".lcars-credits-chart"));
+    expect(chart.querySelector(".lcars-credits-chart__end-label")?.textContent).toBe("1.2K");
+    expect([...chart.querySelectorAll(".lcars-credits-chart__table li")].map((li) => li.lastElementChild?.textContent)).toEqual(["100/hr", "100/hr", "1.2K/hr"]);
+  });
+
   it.each([
     ["no rollups", { rollups: [], digest: null }],
     ["a null answer", { rollups: null, digest: null }],
@@ -275,7 +284,7 @@ describe("OverviewSection map", () => {
     expect(container.querySelector(".lcars-map__ring")).toBeNull();
   });
 
-  it("links to the full map and fills the map cell, the widest block", async () => {
+  it("puts the map and the right panel in the section's body grid", async () => {
     const { container } = mount();
     await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
     expect(container.querySelector(".lcars-overview__body > .lcars-overview-map .lcars-system-map__canvas")).not.toBeNull();

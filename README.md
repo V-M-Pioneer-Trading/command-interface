@@ -338,8 +338,6 @@ Things this implementation deliberately does not do, or does not do yet.
 - **Surveys live in the browser only.** They are held per ship, in memory, and
   are gone on reload. Nothing prunes expired ones from the list; they render as
   `EXPIRED` with the Extract button disabled.
-- **The command console executes nothing.** It is a design stub with a canned
-  reply.
 - **ai-service is not health-checked in production.** It has no CloudFront origin,
   so its URL falls back to `http://localhost:3004`, which an https page cannot
   fetch. Rather than show a permanently red dot about a service it cannot reach,

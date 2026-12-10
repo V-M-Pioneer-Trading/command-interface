@@ -57,7 +57,7 @@ describe("activityView worth a look", () => {
     expect(view.total).toBe(7);
   });
 
-  it("never lists a ship whose task read has not answered, even when it is the one under way longest", () => {
+  it("does not call an unanswered task read 'No task': a ship under way is listed only as in transit, a docked one not at all", () => {
     const view = activityView([underway("S-1", "2026-12-10T01:00:00Z")], new Map([["S-1", undefined]]));
     // It is under way, so rule 3 can still list it: a missing read does not hide a long flight. It is not "no task".
     expect(view.rows).toEqual([{ symbol: "S-1", where: "→ X1-A-B2", reason: { kind: "in-transit", since: "2026-12-10T01:00:00Z" } }]);
