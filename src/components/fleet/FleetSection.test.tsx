@@ -216,6 +216,29 @@ describe("FleetSection filters", () => {
     expect(rowsOf()).toHaveLength(5);
   });
 
+  it("picks a kind fleet-wide while the chosen system is hidden, and ANDs the system again when its ships return", async () => {
+    tasks["S-2"] = task("contract", "DELIVER");
+    tasks["S-3"] = task("contract", "DELIVER");
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    fireEvent.click(systemBlock(/^X1-B 2$/));
+    expect(rowsOf()).toHaveLength(2);
+
+    // the chosen system has no ship: All systems is shown
+    act(() => { client.setQueryData(queryKeys.ships(), FLEET.filter((s) => s.nav.systemSymbol !== "X1-B")); });
+    await waitFor(() => { expect(systemBlock(/^All systems$/).getAttribute("aria-pressed")).toBe("true"); });
+
+    fireEvent.click(block(/^Contract 1$/));
+    expect(rowsOf().map((r) => r.textContent)).toEqual([expect.stringContaining("S-2")]);
+
+    // the system returns: its pick applies again, ANDed with the kind
+    act(() => { client.setQueryData(queryKeys.ships(), FLEET); });
+    await waitFor(() => { expect(systemBlock(/^X1-B 2$/).getAttribute("aria-pressed")).toBe("true"); });
+    expect(block(/^Contract 2$/).getAttribute("aria-pressed")).toBe("true");
+    expect(rowsOf().map((r) => r.textContent)).toEqual([expect.stringContaining("S-3")]);
+  });
+
   it("clears a hidden system choice when the operator clicks the shown All systems, and keeps it when its ships return", async () => {
     mount();
     await screen.findByRole("table");
