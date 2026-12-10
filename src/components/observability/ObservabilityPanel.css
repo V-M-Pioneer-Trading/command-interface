@@ -1,6 +1,6 @@
 .lcars-observability-panel {
   position: absolute;
-  top: var(--frame-overlay-top);
+  top: 0;
   /* Fallback only — Frame.tsx computes and overrides this via inline
      style whenever another toggle panel could be open at the same time, so
      they never overlap (see src/utils/togglePanelLayout.ts). */

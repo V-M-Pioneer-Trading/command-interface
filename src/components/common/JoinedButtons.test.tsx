@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { JoinedButtons } from "./JoinedButtons";
+import { JoinedButtons, JoinedToggles } from "./JoinedButtons";
 
 const MODES = ["DRIFT", "CRUISE", "BURN"] as const;
 type Mode = (typeof MODES)[number];
@@ -52,5 +52,40 @@ describe("JoinedButtons", () => {
     for (const b of screen.getAllByRole("button")) expect((b as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole("group", { name: "Mode" }).getAttribute("title")).toBe("Sign in");
     expect(pressed().map((b) => b.textContent)).toEqual(["BURN"]);
+  });
+});
+
+describe("JoinedToggles", () => {
+  afterEach(cleanup);
+
+  function Toggles({ onToggle }: { onToggle?: (k: string) => void }) {
+    const [on, setOn] = useState<Record<string, boolean>>({ b: true });
+    return (
+      <JoinedToggles
+        label="Panels"
+        items={["a", "b", "c"].map((key) => ({ key, label: key.toUpperCase(), pressed: Boolean(on[key]) }))}
+        onToggle={(key) => {
+          setOn((prev) => ({ ...prev, [key]: !prev[key] }));
+          onToggle?.(key);
+        }}
+      />
+    );
+  }
+
+  it("is a group of buttons whose pressed state follows the items", () => {
+    render(<Toggles />);
+    expect(screen.getByRole("group", { name: "Panels" })).toBeTruthy();
+    expect(pressed().map((b) => b.textContent)).toEqual(["B"]);
+  });
+
+  it("lets several blocks be pressed at once, and a second click unpresses", () => {
+    const onToggle = vi.fn();
+    render(<Toggles onToggle={onToggle} />);
+    fireEvent.click(screen.getByRole("button", { name: "A" }));
+    fireEvent.click(screen.getByRole("button", { name: "C" }));
+    expect(pressed().map((b) => b.textContent)).toEqual(["A", "B", "C"]);
+    fireEvent.click(screen.getByRole("button", { name: "B" }));
+    expect(pressed().map((b) => b.textContent)).toEqual(["A", "C"]);
+    expect(onToggle.mock.calls).toEqual([["a"], ["c"], ["b"]]);
   });
 });

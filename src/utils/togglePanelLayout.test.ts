@@ -13,7 +13,7 @@ describe("computeTogglePanelOffsets", () => {
     expect(offsets.contracts).toBe(1);
     // 1rem gap + contracts' own 22rem + 1rem gap.
     expect(offsets.knobs).toBe(24);
-    expect(offsets.autopilot).toBeUndefined();
+    expect(offsets.observability).toBeUndefined();
   });
 
   it("gives every open panel a finite, unique offset", () => {
