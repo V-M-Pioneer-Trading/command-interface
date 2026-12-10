@@ -25,7 +25,7 @@ Verified against 562e1303 2026-10-29.
 
 ## Reads without sign-in
 - Gated (signed-in only) via `useGatedQuery`: agent, ships, contracts, cooldown, cargo (`src/hooks/queries.ts:51-64,77-137`).
-- Ungated: health poll, system waypoints, market, all automation reads (status, ship task, metrics, anomalies, knobs, planner model) (`src/hooks/queries.ts:69-74,107-116,140-238`); the Fleet section reads every ship's task with one GET per ship every 5 s (`useShipTaskReads`, `src/hooks/queries.ts:197-201`). WaypointPopover loads market and shipyard with no token (`src/components/map/WaypointPopover.tsx:41,53`).
+- Ungated: health poll, system waypoints, market, all automation reads (status, ship task, metrics, anomalies, knobs, planner model) (`src/hooks/queries.ts:69-74,107-116,140-238`); the Fleet section reads every ship's task with one GET per ship every 5 s (`useShipTaskReads`, `src/hooks/queries.ts:197-203`). WaypointPopover loads market and shipyard with no token (`src/components/map/WaypointPopover.tsx:41,53`).
 
 ## Money / spend paths (UI → call; `fleet:control` unless noted)
 - Buy ship: "Buy" → "Confirm (Ncr)" → `agentService.purchaseShip` (`src/components/map/WaypointPopover.tsx:24-32,105-129`).

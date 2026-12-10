@@ -174,7 +174,7 @@ describe("FleetSection filters", () => {
     expect(rowsOf()).toHaveLength(2);
   });
 
-  it("brings back All when the last ship of the chosen kind goes, and keeps All when it returns", async () => {
+  it("shows All when the last ship of the chosen kind goes, and the choice again when it returns", async () => {
     mount();
     await screen.findByRole("table");
     await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
@@ -187,7 +187,7 @@ describe("FleetSection filters", () => {
 
     act(() => { client.setQueryData(queryKeys.ships(), FLEET); });
     await waitFor(() => { expect(block(/^Scout 1$/)).toBeTruthy(); });
-    expect(block(/^All 5$/).getAttribute("aria-pressed")).toBe("true");
-    expect(rowsOf()).toHaveLength(5);
+    expect(block(/^Scout 1$/).getAttribute("aria-pressed")).toBe("true");
+    expect(rowsOf()).toHaveLength(1);
   });
 });

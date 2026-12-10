@@ -33,9 +33,8 @@ export function FleetSection() {
   const [chosen, setChosen] = useState<Chosen>({ kind: ALL, system: ALL });
 
   const view = fleetView(ships ?? [], tasks, chosen);
-  // A chosen kind or system that has no ship left falls back to All. Setting the state back during render (React's
-  // "adjust state when a prop changes") makes the fallback stick: a value that returns later is not chosen again.
-  if (view.kind !== chosen.kind || view.system !== chosen.system) setChosen({ kind: view.kind, system: view.system });
+  // `chosen` is what the operator picked and is never rewritten by data: a kind or system with no ship left is shown
+  // as All (`view.kind`, `view.system`), and the pick applies again when ships of it return.
 
   return (
     <div className="lcars-fleet">
@@ -70,7 +69,7 @@ export function FleetSection() {
                     accent="blue"
                     options={[ALL, ...view.kinds.map((k) => k.value)]}
                     value={view.kind}
-                    onChange={(kind) => { setChosen({ kind, system: view.system }); }}
+                    onChange={(kind) => { setChosen((c) => ({ ...c, kind })); }}
                     labelOf={(kind) =>
                       kind === ALL ? (
                         `All ${String(view.total)}`
@@ -87,7 +86,7 @@ export function FleetSection() {
                     accent="lavender"
                     options={[ALL, ...view.systems.map((s) => s.value)]}
                     value={view.system}
-                    onChange={(system) => { setChosen({ kind: view.kind, system }); }}
+                    onChange={(system) => { setChosen((c) => ({ ...c, system })); }}
                     labelOf={(system) =>
                       system === ALL
                         ? "All systems"

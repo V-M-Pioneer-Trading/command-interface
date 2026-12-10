@@ -62,7 +62,7 @@ export interface FleetView {
   kinds: Count<WorkKind>[];
   /** Fleet-wide, only systems with ships, in symbol order. */
   systems: Count<string>[];
-  /** The kind and system actually applied: a chosen value with no ships fleet-wide falls back to All. */
+  /** The kind and system actually applied: a chosen value with no ships fleet-wide is applied as All (the caller keeps the choice). */
   kind: WorkKind | typeof ALL;
   system: string;
 }
@@ -94,7 +94,7 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
 /**
  * Everything the Fleet section shows, from the ships, each ship's task read and the chosen filters. Counts are
  * fleet-wide, so a block's number is what it shows when chosen alone. The two filters are joined (AND): an empty
- * AND is "no rows", not a fallback. Only a chosen value with no ship anywhere in the fleet falls back to All.
+ * AND is "no rows", not a fallback. Only a chosen value with no ship anywhere in the fleet is applied as All.
  */
 export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, TaskRead>, chosen: Chosen): FleetView {
   const all = ships.map((ship) => toRow(ship, tasks.get(ship.symbol)));
