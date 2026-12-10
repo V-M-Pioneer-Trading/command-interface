@@ -417,7 +417,7 @@ CORS-simple invariant). Never call `fetch` from a component.
 operator, build it with `useGatedQuery` rather than re-writing
 `enabled: isSignedIn`.
 
-**A toggle panel** (only Contracts is left; #208 removes the row) → four edits, all required: `PANEL_ORDER`,
+**A toggle panel** (only Contracts is left; meta#208 builds a Contracts section) → four edits, all required: `PANEL_ORDER`,
 `PANEL_WIDTH_REM` and `PANEL_LABELS` in `utils/togglePanelLayout.ts`, a render branch in
 `Frame.tsx`. The panel's CSS `width` must
 match its `PANEL_WIDTH_REM`. Offsets are computed from the open set, so nothing
