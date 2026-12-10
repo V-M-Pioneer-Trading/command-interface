@@ -69,7 +69,13 @@ export interface FleetView {
 
 const collator = new Intl.Collator("en", { numeric: true });
 
-function kindOf(read: TaskRead): WorkKind {
+/** The phase words of a task read ("going to market"), or `null` when the read has none. */
+export function phaseOf(read: TaskRead): string | null {
+  return read ? read.phase.toLowerCase().replaceAll("_", " ") : null;
+}
+
+/** What a ship's task read says it is doing. A read that did not answer is "unknown", never "none" (no task). */
+export function kindOf(read: TaskRead): WorkKind {
   if (read === undefined) return "unknown";
   return read === null ? "none" : read.taskKind;
 }
@@ -85,7 +91,7 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
     where: transit ? `→ ${ship.nav.route.destination.symbol}` : ship.nav.waypointSymbol,
     status: ship.nav.status,
     kind: kindOf(read),
-    phase: read ? read.phase.toLowerCase().replaceAll("_", " ") : null,
+    phase: phaseOf(read),
     fuel: gauge(ship.fuel.current, ship.fuel.capacity),
     cargo: gauge(ship.cargo.units, ship.cargo.capacity),
   };

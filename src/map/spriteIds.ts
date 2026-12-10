@@ -1,5 +1,5 @@
 import { waypointSpriteId } from "./sprites/registry";
-import { roleBadgeId, shipFamily, traitBadgeId } from "./sprites/ships";
+import { roleBadgeId, shipSpriteId, traitBadgeId } from "./sprites/ships";
 
 /**
  * Which sprites a map draws: one per waypoint, a badge per trait, one per ship family and role. Which sprites these
@@ -27,7 +27,7 @@ export function mapSpriteIds(
     }
   }
   for (const ship of ships) {
-    ids.add(`ship-${shipFamily(ship.frame.symbol)}`);
+    ids.add(shipSpriteId(ship.frame.symbol));
     const badge = roleBadgeId(ship.registration.role);
     if (badge) ids.add(badge);
   }

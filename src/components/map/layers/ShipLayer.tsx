@@ -1,8 +1,11 @@
 import { iconLocalSize, screenToLocal } from "../../../map/viewport";
-import { SHIP_FAMILY_SIZE, roleBadgeId, shipFamily } from "../../../map/sprites/ships";
+import { SHIP_FAMILY_SIZE, roleBadgeId, shipFamily, shipSpriteId } from "../../../map/sprites/ships";
+import { statusWord } from "../../common/statusWords";
 import type { ShipPosition } from "../../../map/systemLayout";
 import type { Ship } from "../../../api/agentService";
 import type { BadgeTip } from "../badgeTip";
+import { FocusRing, SelectionRing } from "./SelectionRing";
+import { pressAttributes } from "./pressKeys";
 
 const STATUS_COLOR: Record<string, string> = {
   DOCKED: "var(--status-docked)",
@@ -16,6 +19,10 @@ const ROLE_BADGE_SCREEN_SIZE = 7;
 /**
  * Hull tones inside the sprite are `currentColor`, so setting `color` here
  * tints the whole ship by nav status while the outline and engine glow stay put.
+ *
+ * With `onSelect`, every ship is a button: Tab reaches it, Enter and Space press it like a click, and its
+ * `aria-label` is "<symbol> · <status>". Without it (a read-only map) a ship is plain drawing.
+ * shortcut: Tab can land on a ship that is panned off-screen; upgrade by scrolling it into view on focus.
  */
 export function ShipLayer({
   ships,
@@ -27,8 +34,8 @@ export function ShipLayer({
   ships: { ship: Ship; pos: ShipPosition }[];
   scale: number;
   selectedSymbol: string | null;
-  onSelect: (symbol: string, pos: ShipPosition) => void;
-  onBadgeHover: (tip: BadgeTip | null) => void;
+  onSelect?: (symbol: string, pos: ShipPosition) => void;
+  onBadgeHover?: (tip: BadgeTip | null) => void;
 }) {
   const showRole = scale >= ROLE_BADGE_MIN_SCALE;
   const badgeSize = screenToLocal(ROLE_BADGE_SCREEN_SIZE, scale);
@@ -42,35 +49,25 @@ export function ShipLayer({
         const color = STATUS_COLOR[ship.nav.status] ?? "var(--lcars-text-dim)";
         const isSelected = ship.symbol === selectedSymbol;
         const badge = showRole ? roleBadgeId(ship.registration.role) : null;
+        const press = onSelect ? () => { onSelect(ship.symbol, pos); } : undefined;
 
         return (
           <g
             key={ship.symbol}
-            className="lcars-map__ship"
+            className={`lcars-map__ship${onSelect ? "" : " is-static"}`}
             transform={`translate(${String(pos.x)}, ${String(pos.y)})`}
             style={{ color }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(ship.symbol, pos);
-            }}
+            {...(press && pressAttributes(press, `${ship.symbol} · ${statusWord(ship.nav.status)}`, isSelected))}
           >
             {/* Sprite-sized, with a floor so a probe stays catchable. No margin
                 beyond that: ships park close to the body they orbit, so padding
                 here goes straight back to covering it — which is what made
                 bodies unclickable in the first place. */}
             <circle r={Math.max(half, screenToLocal(8, scale))} fill="transparent" />
-            {isSelected && (
-              <circle
-                className="lcars-map__ship-selection"
-                r={half + screenToLocal(5, scale)}
-                fill="none"
-                stroke={color}
-                strokeWidth={screenToLocal(1.25, scale)}
-                strokeDasharray={`${String(screenToLocal(3, scale))} ${String(screenToLocal(2, scale))}`}
-              />
-            )}
+            {press && <FocusRing radius={half} scale={scale} />}
+            {isSelected && <SelectionRing radius={half} scale={scale} tone="ship" />}
             <g transform={`rotate(${String(pos.angle)})`}>
-              <use href={`#ship-${family}`} x={-half} y={-half} width={size} height={size} />
+              <use href={`#${shipSpriteId(ship.frame.symbol)}`} x={-half} y={-half} width={size} height={size} />
             </g>
             {badge && (
               <use
@@ -81,9 +78,9 @@ export function ShipLayer({
                 width={badgeSize}
                 height={badgeSize}
                 onPointerEnter={() => {
-                  onBadgeHover({ id: badge, x: pos.x + half, y: pos.y - half });
+                  onBadgeHover?.({ id: badge, x: pos.x + half, y: pos.y - half });
                 }}
-                onPointerLeave={() => { onBadgeHover(null); }}
+                onPointerLeave={() => { onBadgeHover?.(null); }}
               />
             )}
           </g>

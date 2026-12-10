@@ -3,7 +3,6 @@ import { useSystemWaypointsQuery } from "../../hooks/queries";
 import { QueryState } from "../common/QueryState";
 import { dataOnly } from "./dataOnly";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
-import { computeBounds, computeFit } from "../../map/viewport";
 import { buildSystemLayout, placeShips } from "../../map/systemLayout";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
@@ -14,6 +13,7 @@ import { OrbitRingLayer } from "../map/layers/OrbitRingLayer";
 import { TransitPathLayer, type Transit } from "../map/layers/TransitPathLayer";
 import { WaypointLayer } from "../map/layers/WaypointLayer";
 import { ShipLayer } from "../map/layers/ShipLayer";
+import { LabelLayer } from "../map/layers/LabelLayer";
 import "../map/SystemMap.css";
 
 // A fixed drawing size: the svg scales to its column through the viewBox, and nothing here needs a measured size.
@@ -21,7 +21,7 @@ const WIDTH = 320;
 const HEIGHT = 260;
 const FIT_PADDING = 24;
 const NO_WAYPOINTS: Waypoint[] = [];
-const noop = () => undefined;
+const NO_LABELS: never[] = [];
 
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 
@@ -33,7 +33,7 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
   const now = useAnimationClock(inTransit);
 
   const layout = useMemo(
-    () => buildSystemLayout(waypoints, computeFit(computeBounds(waypoints), WIDTH, HEIGHT, FIT_PADDING), { bodyRadius }),
+    () => buildSystemLayout(waypoints, { width: WIDTH, height: HEIGHT, padding: FIT_PADDING }, { bodyRadius }),
     [waypoints],
   );
   const placed = useMemo(() => placeShips([ship], layout.index, now, { bodyRadius }), [ship, layout, now]);
@@ -55,8 +55,10 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
               <SpriteDefs ids={spriteIds} />
               <OrbitRingLayer rings={layout.rings} scale={1} activeSymbol={null} />
               <TransitPathLayer transits={transits} scale={1} />
-              <WaypointLayer nodes={layout.nodes} scale={1} selectedSymbol={null} onSelect={noop} onHover={noop} onBadgeHover={noop} />
-              <ShipLayer ships={placed} scale={1} selectedSymbol={ship.symbol} onSelect={noop} onBadgeHover={noop} />
+              <WaypointLayer nodes={layout.nodes} scale={1} selectedSymbol={null} />
+              <ShipLayer ships={placed} scale={1} selectedSymbol={ship.symbol} />
+              {/* The ship's name chip, no waypoint labels: the map is too small to name every body. */}
+              <LabelLayer nodes={NO_LABELS} ships={placed} scale={1} hovered={null} selectedWaypoint={null} selectedShip={ship.symbol} />
             </svg>
             <figcaption className="lcars-ship__legend">
               {ship.nav.systemSymbol} · <span className="lcars-ship__legend-ship">Ship</span>

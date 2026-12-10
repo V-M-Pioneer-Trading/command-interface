@@ -5,24 +5,28 @@ export const SECTIONS = ["overview", "galaxy", "fleet", "autopilot", "routes", "
 export type Section = (typeof SECTIONS)[number];
 
 /**
- * Where the app is. One arm per kind of place: a menu section, or one ship. A route with a parameter is a new arm,
- * so the compiler finds every `switch` that must learn it.
+ * Where the app is. One arm per kind of place: a menu section, one ship, or one system's map (no menu entry). A route
+ * with a parameter is a new arm, so the compiler finds every `switch` that must learn it.
  */
-export type Route = { kind: "section"; section: Section } | { kind: "ship"; symbol: string };
+export type Route =
+  | { kind: "section"; section: Section }
+  | { kind: "ship"; symbol: string }
+  | { kind: "system"; symbol: string };
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };
 
 /**
- * Total: the route named by `#/<section>[/…]` or `#/ship/<symbol>[/…]`, else Overview (an unknown or empty hash, an
- * empty or undecodable ship symbol). Splits on `/` before decoding, so an encoded `%2F` stays inside the symbol.
+ * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]` or `#/system/<symbol>[/…]`, else Overview (an
+ * unknown or empty hash, an empty or undecodable ship or system symbol). Splits on `/` before decoding, so an encoded
+ * `%2F` stays inside the symbol.
  */
 export function parseHash(hash: string): Route {
   if (!hash.startsWith("#/")) return OVERVIEW;
   const [name, param] = hash.slice(2).split("/");
-  if (name === "ship") {
+  if (name === "ship" || name === "system") {
     try {
       const symbol = decodeURIComponent(param ?? "");
-      return symbol ? { kind: "ship", symbol } : OVERVIEW;
+      return symbol ? { kind: name, symbol } : OVERVIEW;
     } catch {
       return OVERVIEW;
     }
@@ -39,8 +43,20 @@ export function shipHref(symbol: string): string {
   return `#/ship/${encodeURIComponent(symbol)}`;
 }
 
+/** The link to one system's map: `#/system/<symbol>`, encoded like `shipHref`. */
+export function systemHref(symbol: string): string {
+  return `#/system/${encodeURIComponent(symbol)}`;
+}
+
 function hrefOf(route: Route): string {
-  return route.kind === "ship" ? shipHref(route.symbol) : `#/${route.section}`;
+  switch (route.kind) {
+    case "ship":
+      return shipHref(route.symbol);
+    case "system":
+      return systemHref(route.symbol);
+    case "section":
+      return `#/${route.section}`;
+  }
 }
 
 // `replaceState` raises no `hashchange`, so a replace tells its subscribers itself.

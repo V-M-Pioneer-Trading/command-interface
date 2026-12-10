@@ -7,9 +7,44 @@
   overflow: hidden;
 }
 
+/* The canvas with a bar under it (the section): the canvas takes what the bar leaves. */
+.lcars-system-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.lcars-system-canvas > .lcars-system-map__canvas {
+  flex: 1 1 0;
+  height: auto;
+}
+
+.lcars-system-canvas__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 .lcars-system-map__loading {
   padding: 1rem;
   color: var(--lcars-text-dim);
+}
+
+.lcars-system-map__full {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  z-index: 1;
+  padding: 0.15rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .lcars-system-map__svg {
@@ -44,8 +79,57 @@
   cursor: pointer;
 }
 
-.lcars-map__waypoint-selection {
+/* A read-only map (the Ship screen's small one): nothing to press. */
+.lcars-map__waypoint.is-static,
+.lcars-map__ship.is-static {
+  cursor: default;
+}
+
+/* The focus ring is a drawn circle, not an outline: Firefox paints no outline on an SVG <g>. */
+.lcars-map__waypoint:focus,
+.lcars-map__ship:focus {
+  outline: none;
+}
+
+.lcars-map__focus-ring {
+  display: none;
+  stroke: var(--lcars-blue-light);
+  pointer-events: none;
+}
+
+.lcars-map__waypoint:focus-visible .lcars-map__focus-ring,
+.lcars-map__ship:focus-visible .lcars-map__focus-ring {
+  display: inline;
+}
+
+/* The ring and glow of a picked ship (orange), a picked waypoint (white) and a course's destination (blue). */
+.lcars-map__ring,
+.lcars-map__glow {
+  pointer-events: none;
+}
+
+.lcars-map__glow {
+  opacity: 0.28;
+}
+
+.lcars-map__ring--ship,
+.lcars-map__glow--ship {
   stroke: var(--lcars-orange);
+}
+
+.lcars-map__ring--waypoint,
+.lcars-map__glow--waypoint {
+  stroke: var(--lcars-text);
+}
+
+.lcars-map__ring--destination,
+.lcars-map__glow--destination {
+  stroke: var(--lcars-blue);
+}
+
+.lcars-map__course {
+  stroke: var(--lcars-blue);
+  pointer-events: none;
 }
 
 .lcars-map__orbit-rings {
@@ -78,12 +162,25 @@
   fill: var(--lcars-text-dim);
 }
 
-.lcars-map__ship-label {
-  fill: var(--lcars-text);
-  font-weight: 700;
+/* A ship's name chip: a dark pill with the full symbol, the picked ship's in orange. */
+.lcars-map__ship-chip rect {
+  fill: var(--lcars-panel-bg);
+  fill-opacity: 0.85;
+  stroke: var(--lcars-text-dim);
+  stroke-width: 0.08em;
 }
 
-.lcars-map__ship-label.is-selected {
+.lcars-map__ship-chip text {
+  fill: var(--lcars-text);
+  font-weight: 700;
+  stroke: none;
+}
+
+.lcars-map__ship-chip.is-picked rect {
+  stroke: var(--lcars-orange);
+}
+
+.lcars-map__ship-chip.is-picked text {
   fill: var(--lcars-orange);
 }
 
@@ -144,6 +241,17 @@
 .lcars-map__control:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* Under the map (the section): out, level, in, fit in a row. */
+.lcars-map__controls--bar {
+  position: static;
+  flex-direction: row;
+  align-items: center;
+}
+
+.lcars-map__controls--bar .lcars-map__zoom-readout {
+  min-width: 2.2rem;
 }
 
 .lcars-map__zoom-readout {
@@ -263,32 +371,38 @@
   margin-top: 0.25rem;
 }
 
-.lcars-waypoint-popover__actions {
+.lcars-waypoint-trade__actions {
   display: flex;
   gap: 0.4rem;
   margin-top: 0.6rem;
 }
 
-.lcars-waypoint-popover__list {
+.lcars-waypoint-trade__list {
   margin-top: 0.6rem;
   padding-left: 1rem;
   font-size: 0.75rem;
   color: var(--lcars-text);
 }
 
-.lcars-waypoint-popover__shipyard-row {
+.lcars-waypoint-trade__none {
+  margin: 0.6rem 0 0;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-waypoint-trade__shipyard-row {
   list-style: none;
   margin-left: -1rem;
   padding: 0.3rem 0;
 }
 
-.lcars-waypoint-popover__shipyard-main {
+.lcars-waypoint-trade__shipyard-main {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.lcars-waypoint-popover__shipyard-confirm {
+.lcars-waypoint-trade__shipyard-confirm {
   margin-top: 0.3rem;
 }
 

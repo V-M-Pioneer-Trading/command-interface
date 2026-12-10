@@ -15,9 +15,11 @@
  */
 
 export const MIN_SCALE = 1;
-// A real 93-waypoint system compresses distinct bodies to ~1.7px apart at
-// fit-to-system, which 8x could not pull past their own icon widths. 32x is
-// what actually resolves the densest real clusters.
+// Before the radial compression (`compress.ts`), a real 93-waypoint system put
+// distinct bodies ~1.7px apart at fit-to-system, which 8x could not pull past
+// their own icon widths. Compression spreads the inner waypoints, but belts and
+// bodies a few dozen units apart (X1-PZ26's gas giant and fuel station: 38
+// units) still touch at fit-to-system, and 32x is what resolves them.
 export const MAX_SCALE = 32;
 // Sized so fit-to-system → max is ~13 notches rather than ~19.
 export const ZOOM_STEP = 1.3;

@@ -11,35 +11,44 @@ export function MapControls({
   onZoomIn,
   onZoomOut,
   onReset,
+  inline = false,
 }: {
   scale: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onReset: () => void;
+  /** In a row under the map (out, level, in, fit) instead of a column over it (in, level, out, fit). */
+  inline?: boolean;
 }) {
+  const zoomIn = (
+    <button
+      type="button"
+      className="lcars-map__control"
+      onClick={onZoomIn}
+      disabled={scale >= MAX_SCALE}
+      title="Zoom in"
+      aria-label="Zoom in"
+    >
+      +
+    </button>
+  );
+  const zoomOut = (
+    <button
+      type="button"
+      className="lcars-map__control"
+      onClick={onZoomOut}
+      disabled={scale <= MIN_SCALE}
+      title="Zoom out"
+      aria-label="Zoom out"
+    >
+      −
+    </button>
+  );
   return (
-    <div className="lcars-map__controls">
-      <button
-        type="button"
-        className="lcars-map__control"
-        onClick={onZoomIn}
-        disabled={scale >= MAX_SCALE}
-        title="Zoom in"
-        aria-label="Zoom in"
-      >
-        +
-      </button>
+    <div className={`lcars-map__controls${inline ? " lcars-map__controls--bar" : ""}`}>
+      {inline ? zoomOut : zoomIn}
       <span className="lcars-map__zoom-readout">{scale.toFixed(1)}x</span>
-      <button
-        type="button"
-        className="lcars-map__control"
-        onClick={onZoomOut}
-        disabled={scale <= MIN_SCALE}
-        title="Zoom out"
-        aria-label="Zoom out"
-      >
-        −
-      </button>
+      {inline ? zoomIn : zoomOut}
       <button
         type="button"
         className="lcars-map__control"

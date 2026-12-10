@@ -127,8 +127,15 @@ export function shipFamily(frameSymbol: string | undefined): ShipFamily {
   return (frameSymbol === undefined ? undefined : FRAME_FAMILY[frameSymbol]) ?? "utility";
 }
 
+const familySpriteId = (family: string) => `ship-${family}`;
+
+/** The id of the sprite a ship with this frame is drawn with: the one place the id is built from a frame. */
+export function shipSpriteId(frameSymbol: string | undefined): string {
+  return familySpriteId(shipFamily(frameSymbol));
+}
+
 export const SHIP_SPRITES: Sprite[] = Object.entries(SHIP_FAMILY_ROWS).map(([family, rows]) =>
-  spriteFromRows(`ship-${family}`, rows, HULL),
+  spriteFromRows(familySpriteId(family), rows, HULL),
 );
 
 // ── Badges ────────────────────────────────────────────────────────────────
