@@ -6,7 +6,7 @@ import { PANEL_LABELS, PANEL_ORDER, computeTogglePanelOffsets, type PanelKey } f
 import { AgentStats } from "./AgentStats";
 import { AlertBanner } from "./AlertBanner";
 import { BandControls } from "./BandControls";
-import { Overview } from "./Overview";
+import { SectionCell } from "./SectionCell";
 import { SectionMenu } from "./SectionMenu";
 import { JoinedToggles } from "../common/JoinedButtons";
 import { ContractsPanel } from "../contracts/ContractsPanel";
@@ -68,8 +68,8 @@ export function Frame() {
         )}
         <div className="lcars-frame__stage">
           <main className="lcars-frame__section">
-            {/* Every route shows Overview until its section is built; each section ticket adds its branch here and its id to BUILT_SECTIONS. */}
-            <Overview />
+            {/* Each section ticket adds its branch in SectionCell and its id to BUILT_SECTIONS. */}
+            <SectionCell current={current} />
           </main>
           {openPanels.contracts && <ContractsPanel {...panelProps("contracts")} />}
           {openPanels.observability && <ObservabilityPanel {...panelProps("observability")} />}

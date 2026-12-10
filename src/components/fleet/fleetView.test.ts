@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import type { Ship } from "../../api/agentService";
+import type { ShipTask } from "../../api/automationService";
+import { ALL, WORK_KINDS, fleetView, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
+
+const ship = (
+  symbol: string,
+  system: string,
+  extra: { status?: string; waypoint?: string; destination?: string; fuel?: [number, number]; cargo?: [number, number] } = {},
+) =>
+  ({
+    symbol,
+    nav: {
+      systemSymbol: system,
+      waypointSymbol: extra.waypoint ?? `${system}-A1`,
+      status: extra.status ?? "DOCKED",
+      route: { destination: { symbol: extra.destination ?? `${system}-B2` } },
+    },
+    fuel: { current: extra.fuel?.[0] ?? 50, capacity: extra.fuel?.[1] ?? 100 },
+    cargo: { units: extra.cargo?.[0] ?? 0, capacity: extra.cargo?.[1] ?? 40 },
+  }) as Ship;
+
+const task = (kind: ShipTask["taskKind"], phase = "EXTRACT", asteroidWaypoint: string | null = "X1-A-F1") =>
+  ({ taskKind: kind, phase, asteroidWaypoint }) as ShipTask;
+
+const FLEET = [
+  ship("S-10", "X1-A"),
+  ship("S-2", "X1-A"),
+  ship("S-3", "X1-B"),
+  ship("S-4", "X1-B"),
+  ship("S-5", "X1-C"),
+  ship("S-6", "X1-C"),
+  ship("S-7", "X1-A"),
+];
+const TASKS = new Map<string, TaskRead>([
+  ["S-10", task("mining")],
+  ["S-2", task("mining")],
+  ["S-3", task("contract", "PURCHASE")],
+  ["S-4", null],
+  ["S-5", task("scout", "TRAVEL")],
+  ["S-6", undefined],
+  // S-7 has no entry at all: unknown too
+]);
+const all: Chosen = { kind: ALL, system: ALL };
+
+describe("fleetView counts", () => {
+  const view = fleetView(FLEET, TASKS, all);
+
+  it("counts every kind and system fleet-wide and sums to the total", () => {
+    expect(view.total).toBe(7);
+    expect(view.kinds).toEqual([
+      { value: "mining", count: 2 },
+      { value: "contract", count: 1 },
+      { value: "scout", count: 1 },
+      { value: "none", count: 1 },
+      { value: "unknown", count: 2 },
+    ]);
+    expect(view.systems).toEqual([
+      { value: "X1-A", count: 3 },
+      { value: "X1-B", count: 2 },
+      { value: "X1-C", count: 2 },
+    ]);
+    expect(view.kinds.reduce((n, k) => n + k.count, 0)).toBe(view.total);
+    expect(view.systems.reduce((n, k) => n + k.count, 0)).toBe(view.total);
+  });
+
+  it("leaves out a kind with no ships", () => {
+    const v = fleetView([ship("S-1", "X1-A")], new Map([["S-1", task("mining")]]), all);
+    expect(v.kinds).toEqual([{ value: "mining", count: 1 }]);
+  });
+
+  it("keeps the kinds in the fixed order", () => {
+    expect(WORK_KINDS.map((k) => k.value)).toEqual(["mining", "contract", "scout", "none", "unknown"]);
+    expect(WORK_KINDS.map((k) => k.label)).toEqual(["Mining", "Contract", "Scout", "No task", "Task unknown"]);
+  });
+});
+
+describe("fleetView filters agree with the counts", () => {
+  const base = fleetView(FLEET, TASKS, all);
+  const kinds: (WorkKind | typeof ALL)[] = [ALL, ...base.kinds.map((k) => k.value)];
+  const systems = [ALL, ...base.systems.map((s) => s.value)];
+
+  const kindOf = (symbol: string): WorkKind => {
+    const read = TASKS.get(symbol);
+    return read === undefined ? "unknown" : read === null ? "none" : read.taskKind;
+  };
+
+  for (const kind of kinds) {
+    for (const system of systems) {
+      it(`kind ${kind} x system ${system}`, () => {
+        const v = fleetView(FLEET, TASKS, { kind, system });
+        const expected = FLEET.filter(
+          (s) => (kind === ALL || kindOf(s.symbol) === kind) && (system === ALL || s.nav.systemSymbol === system),
+        ).length;
+        expect(v.rows).toHaveLength(expected);
+        if (system === ALL) {
+          const countOfKind = kind === ALL ? base.total : base.kinds.find((k) => k.value === kind)?.count;
+          expect(v.rows).toHaveLength(countOfKind ?? -1);
+        }
+        if (kind === ALL && system !== ALL) {
+          expect(v.rows).toHaveLength(base.systems.find((s) => s.value === system)?.count ?? -1);
+        }
+        // the filters keep their choice and counts stay fleet-wide
+        expect(v.kind).toBe(kind);
+        expect(v.system).toBe(system);
+        expect(v.kinds).toEqual(base.kinds);
+        expect(v.systems).toEqual(base.systems);
+      });
+    }
+  }
+
+  it("an empty AND is no rows, not a fallback", () => {
+    // no scout in X1-A, but scouts and X1-A both exist fleet-wide
+    const v = fleetView(FLEET, TASKS, { kind: "scout", system: "X1-A" });
+    expect(v.rows).toEqual([]);
+    expect(v.kind).toBe("scout");
+    expect(v.system).toBe("X1-A");
+  });
+
+  it("falls back to All for a kind or system with no ships fleet-wide", () => {
+    const v = fleetView(FLEET, TASKS, { kind: "unknown", system: "X1-Z" });
+    expect(v.system).toBe(ALL);
+    expect(v.kind).toBe("unknown");
+    const w = fleetView(
+      [ship("S-1", "X1-A")],
+      new Map([["S-1", task("mining")]]),
+      { kind: "scout", system: "X1-A" },
+    );
+    expect(w.kind).toBe(ALL);
+    expect(w.system).toBe("X1-A");
+    expect(w.rows.map((r) => r.symbol)).toEqual(["S-1"]);
+  });
+
+  it("an empty fleet has no filters, all rows empty", () => {
+    const v = fleetView([], new Map(), { kind: "mining", system: "X1-A" });
+    expect(v).toMatchObject({ total: 0, rows: [], kinds: [], systems: [], kind: ALL, system: ALL });
+  });
+});
+
+describe("fleetView kind of a ship", () => {
+  const one = (read: TaskRead | "missing") =>
+    fleetView([ship("S-1", "X1-A")], read === "missing" ? new Map() : new Map([["S-1", read]]), all).rows[0];
+
+  it("null is no task, undefined or a missing read is unknown", () => {
+    expect(one(null)).toMatchObject({ kind: "none", phase: null });
+    expect(one(undefined)).toMatchObject({ kind: "unknown", phase: null });
+    expect(one("missing")).toMatchObject({ kind: "unknown", phase: null });
+  });
+
+  it("a task keeps its kind even with asteroidWaypoint null", () => {
+    expect(one(task("mining", "TRAVEL_TO_ASTEROID", null))).toMatchObject({ kind: "mining", phase: "travel to asteroid" });
+  });
+});
+
+describe("fleetView order", () => {
+  it("lists ships without a task first, then the rest, each in numeric symbol order", () => {
+    const ships = [ship("A-10", "X1-A"), ship("A-2", "X1-A"), ship("A-1", "X1-A"), ship("A-20", "X1-A"), ship("A-3", "X1-A")];
+    const tasks = new Map<string, TaskRead>([
+      ["A-10", task("mining")],
+      ["A-2", null],
+      ["A-1", task("scout")],
+      ["A-20", null],
+      ["A-3", null],
+    ]);
+    expect(fleetView(ships, tasks, all).rows.map((r) => r.symbol)).toEqual(["A-2", "A-3", "A-20", "A-1", "A-10"]);
+  });
+});
+
+describe("fleetView row fields", () => {
+  it("shows the waypoint, or the destination while in transit", () => {
+    const rows = fleetView(
+      [
+        ship("A-1", "X1-A", { waypoint: "X1-A-C3" }),
+        ship("A-2", "X1-A", { status: "IN_TRANSIT", waypoint: "X1-A-C3", destination: "X1-B-D4" }),
+      ],
+      new Map(),
+      all,
+    ).rows;
+    expect(rows.map((r) => r.where)).toEqual(["X1-A-C3", "→ X1-B-D4"]);
+    expect(rows.map((r) => r.status)).toEqual(["DOCKED", "IN_TRANSIT"]);
+  });
+
+  it("gives gauge fractions, and null for a capacity of 0", () => {
+    const [r] = fleetView([ship("A-1", "X1-A", { fuel: [25, 100], cargo: [10, 40] })], new Map(), all).rows;
+    expect(r?.fuel).toEqual({ current: 25, capacity: 100, fraction: 0.25 });
+    expect(r?.cargo).toEqual({ current: 10, capacity: 40, fraction: 0.25 });
+    const [probe] = fleetView([ship("P-1", "X1-A", { fuel: [0, 0], cargo: [0, 0] })], new Map(), all).rows;
+    expect(probe?.fuel.fraction).toBeNull();
+    expect(probe?.cargo.fraction).toBeNull();
+  });
+});

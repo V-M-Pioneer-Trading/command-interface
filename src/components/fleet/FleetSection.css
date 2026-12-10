@@ -1,0 +1,188 @@
+/* The section cell gives this a definite height (Frame.css); the filters stay put and the table scrolls in the Panel body. */
+.lcars-fleet {
+  min-height: 0;
+  padding: var(--gap-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.lcars-fleet__empty {
+  padding: var(--gap-md);
+  color: var(--lcars-text-dim);
+  font-size: 0.85rem;
+}
+
+.lcars-fleet__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 0.9rem;
+  background: var(--lcars-row);
+  border-radius: 1.25rem 0 0 1.25rem;
+}
+
+.lcars-fleet__title {
+  font-size: 1.2rem;
+  color: var(--lcars-tan);
+}
+
+.lcars-fleet__mix {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-fleet__bar {
+  display: flex;
+  height: 8px;
+  gap: 2px;
+}
+
+.lcars-fleet__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.8rem;
+}
+
+.lcars-fleet__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+/* One colour per kind of work, as a small square or a bar segment. */
+.lcars-fleet__seg--mining, .lcars-fleet__dot--mining { --kind-color: var(--kind-mining); }
+.lcars-fleet__seg--contract, .lcars-fleet__dot--contract { --kind-color: var(--kind-contract); }
+.lcars-fleet__seg--scout, .lcars-fleet__dot--scout { --kind-color: var(--kind-scout); }
+.lcars-fleet__seg--none, .lcars-fleet__dot--none { --kind-color: var(--kind-none); }
+.lcars-fleet__seg--unknown, .lcars-fleet__dot--unknown { --kind-color: var(--kind-unknown); }
+
+.lcars-fleet__seg {
+  background: var(--kind-color);
+}
+
+.lcars-fleet__dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 0.4rem;
+  background: var(--kind-color);
+}
+
+.lcars-fleet__legend-item .lcars-fleet__dot {
+  margin-right: 0;
+}
+
+/* The Panel fills what is left of the section; it is not a 100% child (design.md "Height contract"). */
+.lcars-fleet__panel {
+  flex: 1;
+  height: auto;
+  margin-top: 0.6rem;
+}
+
+.lcars-fleet__panel > .lcars-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  overflow: hidden;
+}
+
+.lcars-fleet__filters {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.lcars-fleet__table {
+  flex: 1;
+  min-height: 0;
+  display: block;
+  overflow-y: auto;
+  border-spacing: 0 3px;
+  border-collapse: separate;
+}
+
+.lcars-fleet__table thead,
+.lcars-fleet__table tbody {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.lcars-fleet__table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--lcars-text-dim);
+  padding: 0 0.75rem;
+}
+
+.lcars-fleet__table td {
+  background: var(--lcars-row);
+  padding: 0.55rem 0.75rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.lcars-fleet__ship {
+  font-weight: 700;
+  color: var(--lcars-tan);
+  text-decoration: none;
+}
+
+.lcars-fleet__ship:hover {
+  text-decoration: underline;
+}
+
+.lcars-fleet__phase {
+  margin-left: 0.5rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-fleet__gauge {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lcars-fleet__track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--lcars-bar-track);
+}
+
+.lcars-fleet__fill {
+  display: block;
+  height: 100%;
+}
+
+.lcars-fleet__fill--fuel {
+  background: var(--lcars-orange);
+}
+
+.lcars-fleet__fill--cargo {
+  background: var(--lcars-tan);
+}
+
+.lcars-fleet__percent {
+  width: 2.2rem;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-fleet__none {
+  color: var(--lcars-text-dim);
+}

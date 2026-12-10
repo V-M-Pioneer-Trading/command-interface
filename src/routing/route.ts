@@ -33,5 +33,10 @@ export function normalizeHash(): void {
   if (!window.location.hash) window.history.replaceState(window.history.state, "", "#/overview");
 }
 
-/** Sections that exist. Each section ticket adds its id here and its render branch in `Frame`; the rest are disabled in the menu. */
-export const BUILT_SECTIONS: readonly Section[] = ["overview"];
+/** Sections that exist. Each section ticket adds its id here and its render branch in `SectionCell`; the rest are disabled in the menu. */
+export const BUILT_SECTIONS: readonly Section[] = ["overview", "fleet"];
+
+/** The link to one ship: `#/ship/<symbol>`. The symbol is encoded, so whoever parses the route must decode it. */
+export function shipHref(symbol: string): string {
+  return `#/ship/${encodeURIComponent(symbol)}`;
+}

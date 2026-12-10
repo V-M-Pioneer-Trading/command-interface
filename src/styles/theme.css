@@ -43,4 +43,13 @@
 
   --gap-md: 1rem;
   --gap-sm: 0.5rem;
+
+  /* Fleet section (meta#204): the mock's "Idle" grey, its gauge track, and one colour per kind of work (spec "Colour": never green, yellow or red). */
+  --lcars-grey: #55555f;
+  --lcars-bar-track: #2a2a33;
+  --kind-mining: var(--lcars-orange);
+  --kind-contract: var(--lcars-lavender);
+  --kind-scout: var(--lcars-blue);
+  --kind-none: var(--lcars-grey);
+  --kind-unknown: var(--lcars-text-dim);
 }

@@ -41,12 +41,14 @@ Two more workflows keep the spec copies current (meta#174):
 | --- | --- | --- |
 | `src/main.tsx` | Root render, provider nesting, the missing-Clerk-key screen, `normalizeHash()` before render | Clerk, react-query, all four contexts, `routing/route` |
 | `src/App.tsx` | Nothing but rendering `Frame` | — |
-| `src/routing/route.ts` | Hash routes without a router library: `SECTIONS` (the seven menu ids), `parseHash` (total, unknown → `overview`), `useRoute` (`useSyncExternalStore` on `hashchange`), `navigate` (sets `location.hash`), `normalizeHash`, `BUILT_SECTIONS` | react |
-| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the Panels group (`JoinedToggles`, a grid row of its own, only while the section cell renders Overview), the stage that holds the section cell (always `Overview` for now; the route decides the lit menu block) and the three toggle overlays with their open state, `SelectionProvider`. Section ticket = a branch here + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section and overlay components |
+| `src/routing/route.ts` | Hash routes without a router library: `SECTIONS` (the seven menu ids), `parseHash` (total, unknown → `overview`), `useRoute` (`useSyncExternalStore` on `hashchange`), `navigate` (sets `location.hash`), `normalizeHash`, `BUILT_SECTIONS` (Overview, Fleet), `shipHref` (`#/ship/<encoded symbol>`, the one param link; the parser does not read it yet) | react |
+| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the Panels group (`JoinedToggles`, a grid row of its own, only while the section cell renders Overview), the stage that holds the section cell (`SectionCell`) and the three toggle overlays with their open state, `SelectionProvider`. Section ticket = a branch in `SectionCell` + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section and overlay components |
 | `src/components/layout/BandControls.tsx` | The band's right end, no props: `SystemStatus`, `AutopilotButton`, `OperatorBadge`, in the spec's order | the three components |
 | `src/components/layout/SystemStatus.tsx`, `serviceSummary.ts` | The services button ("n/n services", red naming the first failing one) and its list; `summarizeServices` is the pure text and tone | `api/healthService`, `hooks/queries`, `BandMenu` |
+| `src/components/layout/SectionCell.tsx` | Which section the frame shows: `FleetSection` for `fleet`, else `Overview` (a section nobody built shows Overview) | `routing/route`, the section components |
+| `src/components/fleet/FleetSection.tsx`, `fleetView.ts` | `#/fleet`, read only: the bar of shares and the joined kind and system filters over a table of every ship. `fleetView(ships, tasks, chosen)` is the pure rule set (kind of a ship, fleet-wide counts, the AND filter, showing All for a chosen value with no ship, no-task first then numeric symbol order, gauge fractions); the component only draws it and holds the chosen filters | `hooks/queries`, `routing/route`, `common/*` |
 | `src/components/layout/SectionMenu.tsx` | The seven menu buttons; unbuilt ones are disabled with a reason in `title` | `routing/route` |
-| `src/components/common/Panel.tsx`, `JoinedButtons.tsx`, `accent.ts` | Bracket panel; joined buttons (`JoinedButtons`: exactly one chosen; `JoinedToggles`: each block its own on/off); `ACCENTS` and the `Accent` type derived from it | nothing |
+| `src/components/common/Panel.tsx`, `JoinedButtons.tsx`, `accent.ts` | Bracket panel; joined buttons (`JoinedButtons`: exactly one chosen, optional `labelOf` for the block text; `JoinedToggles`: each block its own on/off); `ACCENTS` and the `Accent` type derived from it | nothing |
 | `src/components/common/BandMenu.tsx` | The one disclosure behind the band's three menus (services, autopilot, operator): trigger with `aria-expanded`, popover mounted only while open, one open at a time, Escape and outside press close | react |
 | `src/components/autopilot/AutopilotButton.tsx`, `ArmDialog.tsx`, `autopilotView.ts` | The autopilot button, its menu and `useAutopilotControls` (arm / pause / abort, `await getToken()` → returned invalidation → `pushAlert`, one `busy` flag); the Arm… / Go live… native `<dialog>` with its warnings read from data; `autopilotView` is the pure state → tone, label, words and actions | `api/automationService`, `hooks`, `context`, `BandMenu` |
 | `src/components/operator/OperatorBadge.tsx`, `initials.ts` | The operator block: "Log in" or initials with a menu (email, Sign out); the only component that imports Clerk | Clerk, `OperatorContext`, `BandMenu` |
@@ -64,7 +66,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/context/AlertContext.ts`, `AlertProvider.tsx` | Toast stack and its dismiss timers (context and `useAlerts`; provider) | react |
 | `src/context/SelectionContext.ts`, `SelectionProvider.tsx` | Which ship is selected (context and `useSelection`; provider) | react |
 | `src/hooks/queryKeys.ts` | **Every** react-query cache key | nothing |
-| `src/hooks/queries.ts` | Every query hook, poll intervals, the gated-read rule | api clients, `OperatorContext`, `queryKeys` |
+| `src/hooks/queries.ts` | Every query hook, poll intervals, the gated-read rule; `shipTaskQueryOptions` (one options object for a ship's task) and `useShipTaskReads` (every ship's task, one GET each every 5 s: the one `shortcut:` in `src/`) | api clients, `OperatorContext`, `queryKeys` |
 | `src/hooks/useShipSurveys.ts` | Surveys, scoped to the ship that found them | react |
 | `src/hooks/useMapViewport.ts` | React binding for viewport math: wheel, drag, keyboard, resize | `map/viewport` |
 | `src/hooks/useElementSize.ts` | Live content-box size via `ResizeObserver` | react |
@@ -202,7 +204,7 @@ Stated so you can recognise a violation.
   `#/<section>`, an unknown or empty hash shows Overview and is never rewritten
   (except the one empty-hash replace in `main.tsx`), navigation sets
   `location.hash`, never `pushState`. A section that has no component yet is
-  disabled in `SectionMenu` (`BUILT_SECTIONS`), never a link.
+  disabled in `SectionMenu` (`BUILT_SECTIONS`), never a link; Overview and Fleet are built.
 - **The section cell scrolls its section.** `Frame.css` gives the section a definite
   height (grid row `minmax(34rem, 1fr)`); a section must not set `height: 100%`
   itself, or the map's `useElementSize` can measure 0. `#root` scrolls only below
@@ -325,7 +327,7 @@ vitest under **jsdom** with `@testing-library/react`. Everything matching
 Two levels:
 
 - **Pure modules** — `map/viewport`, `map/systemLayout`, `map/sprites`,
-  `utils/togglePanelLayout`, `api/client`, `api/healthService`. No DOM needed;
+  `components/fleet/fleetView`, `utils/togglePanelLayout`, `api/client`, `api/healthService`. No DOM needed;
   they simply run under jsdom too.
 - **Hooks and small components** — `context/OperatorContext`,
   `hooks/useShipSurveys`, `hooks/useCountdown`, `components/knobs/KnobRow`,

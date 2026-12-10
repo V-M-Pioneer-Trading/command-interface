@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Accent } from "./accent";
 import "./JoinedButtons.css";
 
@@ -14,11 +15,14 @@ export function JoinedButtons<T extends string>({
   accent = "tan",
   disabled = false,
   title,
+  labelOf,
 }: {
   label: string;
   options: readonly T[];
   value: T | undefined;
   onChange: (next: T) => void;
+  /** What a block shows instead of its option (a count, a colour dot). The option stays the value and the key. */
+  labelOf?: (option: T) => ReactNode;
   accent?: Extract<Accent, "tan" | "blue" | "lavender">;
   disabled?: boolean;
   title?: string | undefined;
@@ -38,7 +42,7 @@ export function JoinedButtons<T extends string>({
               if (!chosen) onChange(option);
             }}
           >
-            {option}
+            {labelOf ? labelOf(option) : option}
           </button>
         );
       })}

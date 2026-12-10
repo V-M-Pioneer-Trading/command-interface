@@ -1,0 +1,120 @@
+import type { Ship } from "../../api/agentService";
+import type { ShipTask } from "../../api/automationService";
+import type { TaskRead } from "../../hooks/queries";
+
+export type { TaskRead };
+
+export type TaskKind = ShipTask["taskKind"];
+
+/** What a ship is doing, as the Fleet section groups it: a task kind, no task, or "automation-service did not answer". */
+export type WorkKind = TaskKind | "none" | "unknown";
+
+/** The fixed order of the kinds in the bar and the filter; a kind with no ships is left out of both. */
+export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
+  { value: "mining", label: "Mining" },
+  { value: "contract", label: "Contract" },
+  { value: "scout", label: "Scout" },
+  { value: "none", label: "No task" },
+  { value: "unknown", label: "Task unknown" },
+];
+
+export const workKindLabel = (kind: WorkKind): string => WORK_KINDS.find((k) => k.value === kind)?.label ?? kind;
+
+/** The fleet-wide count of one kind or system, 0 when it has no ship. */
+export const countOf = <T>(counts: readonly Count<T>[], value: T): number => counts.find((c) => c.value === value)?.count ?? 0;
+
+/** The "All" block of a filter; no system symbol is called this. */
+export const ALL = "all";
+
+export interface Chosen {
+  kind: WorkKind | typeof ALL;
+  system: string;
+}
+
+export interface Gauge {
+  current: number;
+  capacity: number;
+  /** 0 to 1, or `null` when the capacity is 0 (a probe has no tank): there is no fraction to draw. */
+  fraction: number | null;
+}
+
+export interface FleetRow {
+  symbol: string;
+  where: string;
+  status: string;
+  kind: WorkKind;
+  /** Lower case words ("travel to asteroid"), `null` without a task. */
+  phase: string | null;
+  fuel: Gauge;
+  cargo: Gauge;
+}
+
+export interface Count<T> {
+  value: T;
+  count: number;
+}
+
+export interface FleetView {
+  total: number;
+  /** After both filters (AND), no-task ships first. */
+  rows: FleetRow[];
+  /** Fleet-wide, only kinds with ships, in `WORK_KINDS` order. */
+  kinds: Count<WorkKind>[];
+  /** Fleet-wide, only systems with ships, in symbol order. */
+  systems: Count<string>[];
+  /** The kind and system actually applied: a chosen value with no ships fleet-wide is applied as All (the caller keeps the choice). */
+  kind: WorkKind | typeof ALL;
+  system: string;
+}
+
+const collator = new Intl.Collator("en", { numeric: true });
+
+function kindOf(read: TaskRead): WorkKind {
+  if (read === undefined) return "unknown";
+  return read === null ? "none" : read.taskKind;
+}
+
+function gauge(current: number, capacity: number): Gauge {
+  return { current, capacity, fraction: capacity > 0 ? Math.min(1, Math.max(0, current / capacity)) : null };
+}
+
+function toRow(ship: Ship, read: TaskRead): FleetRow {
+  const transit = ship.nav.status === "IN_TRANSIT";
+  return {
+    symbol: ship.symbol,
+    where: transit ? `→ ${ship.nav.route.destination.symbol}` : ship.nav.waypointSymbol,
+    status: ship.nav.status,
+    kind: kindOf(read),
+    phase: read ? read.phase.toLowerCase().replaceAll("_", " ") : null,
+    fuel: gauge(ship.fuel.current, ship.fuel.capacity),
+    cargo: gauge(ship.cargo.units, ship.cargo.capacity),
+  };
+}
+
+/**
+ * Everything the Fleet section shows, from the ships, each ship's task read and the chosen filters. Counts are
+ * fleet-wide, so a block's number is what it shows when chosen alone. The two filters are joined (AND): an empty
+ * AND is "no rows", not a fallback. Only a chosen value with no ship anywhere in the fleet is applied as All.
+ */
+export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, TaskRead>, chosen: Chosen): FleetView {
+  const all = ships.map((ship) => toRow(ship, tasks.get(ship.symbol)));
+  const systemOf = new Map(ships.map((ship) => [ship.symbol, ship.nav.systemSymbol]));
+
+  const kinds = WORK_KINDS.map(({ value }) => ({ value, count: all.filter((r) => r.kind === value).length })).filter(
+    (k) => k.count > 0,
+  );
+  const systemCounts = new Map<string, number>();
+  for (const system of systemOf.values()) systemCounts.set(system, (systemCounts.get(system) ?? 0) + 1);
+  const systems = [...systemCounts]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => collator.compare(a.value, b.value));
+
+  const kind = kinds.some((k) => k.value === chosen.kind) ? chosen.kind : ALL;
+  const system = systemCounts.has(chosen.system) ? chosen.system : ALL;
+
+  const rows = all
+    .filter((r) => (kind === ALL || r.kind === kind) && (system === ALL || systemOf.get(r.symbol) === system))
+    .sort((a, b) => Number(b.kind === "none") - Number(a.kind === "none") || collator.compare(a.symbol, b.symbol));
+
+  return { total: ships.length, rows, kinds, systems, kind, system };
+}

@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { OperatorContext, type Operator } from "../../context/OperatorContext";
+import { agentService, type Ship } from "../../api/agentService";
+import { automationService, type ShipTask } from "../../api/automationService";
+import { ApiError } from "../../api/client";
+import { queryKeys } from "../../hooks/queryKeys";
+import { FleetSection } from "./FleetSection";
+
+const operator = (isSignedIn: boolean): Operator => ({
+  isLoaded: true,
+  isSignedIn,
+  signOut: () => Promise.resolve(),
+  getToken: () => Promise.resolve("t"),
+  can: () => false,
+});
+
+const ship = (symbol: string, system: string, extra: Partial<{ fuelCap: number; transit: boolean }> = {}) =>
+  ({
+    symbol,
+    nav: {
+      systemSymbol: system,
+      waypointSymbol: `${system}-A1`,
+      status: extra.transit ? "IN_TRANSIT" : "DOCKED",
+      route: { destination: { symbol: `${system}-Z9` } },
+    },
+    fuel: { current: 50, capacity: extra.fuelCap ?? 100 },
+    cargo: { units: 10, capacity: 40 },
+  }) as Ship;
+const task = (taskKind: ShipTask["taskKind"], phase = "EXTRACT") => ({ taskKind, phase, asteroidWaypoint: null }) as ShipTask;
+
+// Per ship: a task, null (404) or "fail" (the read rejects).
+let tasks: Record<string, ShipTask | null | "fail">;
+const FLEET = [
+  ship("S-1", "X1-A"),
+  ship("S-2", "X1-A"),
+  ship("S-3", "X1-B"),
+  ship("S-4", "X1-B"),
+  ship("S-5", "X1-C", { fuelCap: 0 }),
+];
+
+let client: QueryClient;
+const mount = (signedIn = true) => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <OperatorContext.Provider value={operator(signedIn)}>
+        <FleetSection />
+      </OperatorContext.Provider>
+    </QueryClientProvider>,
+  );
+};
+
+const rowsOf = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+const block = (name: RegExp) => within(screen.getByRole("group", { name: "Kind of work" })).getByRole("button", { name });
+const systemBlock = (name: RegExp) => within(screen.getByRole("group", { name: "System" })).getByRole("button", { name });
+
+// Spying again on a spied method returns the same spy, typed.
+const getShips = () => vi.spyOn(agentService, "getShips");
+const getShipTask = () => vi.spyOn(automationService, "getShipTask");
+beforeEach(() => {
+  tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("scout", "TRAVEL"), "S-4": null, "S-5": "fail" };
+  vi.spyOn(agentService, "getShips").mockResolvedValue(FLEET);
+  vi.spyOn(automationService, "getShipTask").mockImplementation((symbol: string) => {
+    const t = tasks[symbol];
+    return t === "fail" || t === undefined ? Promise.reject(new ApiError(500, "boom")) : Promise.resolve(t);
+  });
+});
+afterEach(cleanup);
+
+describe("FleetSection no-data states", () => {
+  it("says Loading while the ships load", () => {
+    getShips().mockReturnValue(new Promise(() => undefined));
+    mount();
+    expect(screen.getByText("Loading…")).toBeTruthy();
+  });
+
+  it("shows the error of a failing ships request", async () => {
+    getShips().mockRejectedValue(new Error("agent-service down"));
+    mount();
+    expect(await screen.findByText("agent-service down")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("asks a signed-out visitor to sign in and reads no task", async () => {
+    mount(false);
+    expect(await screen.findByText("Sign in to see the fleet.")).toBeTruthy();
+    expect(getShips()).not.toHaveBeenCalled();
+    expect(getShipTask()).not.toHaveBeenCalled();
+  });
+
+  it("shows No ships, with no bar and no filters, for an empty fleet", async () => {
+    getShips().mockResolvedValue([]);
+    mount();
+    expect(await screen.findByText("No ships")).toBeTruthy();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("FleetSection rows", () => {
+  it("shows a task, No task for a 404 and Task unknown for a failed read, no-task ships first", async () => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(screen.queryAllByText("Task unknown").length).toBeGreaterThan(0); });
+    const text = rowsOf().map((r) => r.textContent);
+    expect(text).toHaveLength(5);
+    expect(text[0]).toContain("S-4");
+    expect(text[0]).toContain("No task");
+    expect(text.find((t) => t.includes("S-1"))).toMatch(/Mining.*extract/);
+    expect(text.find((t) => t.includes("S-3"))).toMatch(/Scout.*travel/);
+    expect(text.find((t) => t.includes("S-5"))).toContain("Task unknown");
+    expect(screen.getByText("Fleet · 5 ships")).toBeTruthy();
+  });
+
+  // TanStack keeps the old `data` of a read whose poll failed, with status "error": that is "not answered", not the old task.
+  it("moves a ship whose task read succeeded and then failed to Task unknown", async () => {
+    mount();
+    await screen.findByRole("table");
+    const row = () => rowsOf().find((r) => r.textContent.includes("S-1"));
+    await waitFor(() => { expect(row()?.textContent).toMatch(/Mining/); });
+
+    tasks["S-1"] = "fail";
+    await act(() => client.refetchQueries({ queryKey: queryKeys.shipTask("S-1") }));
+    await waitFor(() => { expect(row()?.textContent).toMatch(/Task unknown/); });
+    expect(row()?.textContent).not.toMatch(/Mining/);
+  });
+
+  it("links a ship's name to its page and shows — for a capacity of 0", async () => {
+    mount();
+    const link = await screen.findByRole("link", { name: "S-5" });
+    expect(link.getAttribute("href")).toBe("#/ship/S-5");
+    const row = link.closest("tr");
+    const cells = within(row as HTMLElement);
+    expect(cells.getByText("—", { selector: "[data-gauge=fuel]" })).toBeTruthy();
+    expect(cells.getByTitle("10/40")).toBeTruthy();
+  });
+
+  it("shows no tick boxes", async () => {
+    mount();
+    await screen.findByRole("table");
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+});
+
+describe("FleetSection filters", () => {
+  it("lists each kind and system with its count, All first", async () => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    expect(block(/^All 5$/)).toBeTruthy();
+    expect(block(/^Mining 2$/)).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Kind of work" })).queryByRole("button", { name: /^Contract/ })).toBeNull();
+  });
+
+  it("choosing a block makes the rows equal its count", async () => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    const groups = screen.getAllByRole("group");
+    expect(groups.length).toBeGreaterThanOrEqual(2);
+    for (const name of [/^Mining 2$/, /^Scout 1$/, /^No task 1$/, /^Task unknown 1$/]) {
+      fireEvent.click(block(name));
+      const n = Number(/(\d+)$/.exec(block(name).textContent)?.[1]);
+      expect(rowsOf()).toHaveLength(n);
+    }
+    fireEvent.click(systemBlock(/^X1-A 2$/));
+    expect(block(/Task unknown 1/).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("No ships match")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    // the filters still work from the empty answer
+    fireEvent.click(block(/^All 5$/));
+    expect(rowsOf()).toHaveLength(2);
+  });
+
+  it("shows All when the last ship of the chosen kind goes, and the choice again when it returns", async () => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    fireEvent.click(block(/^Scout 1$/));
+    expect(rowsOf()).toHaveLength(1);
+
+    act(() => { client.setQueryData(queryKeys.ships(), FLEET.filter((s) => s.symbol !== "S-3")); });
+    await waitFor(() => { expect(rowsOf()).toHaveLength(4); });
+    expect(block(/^All 4$/).getAttribute("aria-pressed")).toBe("true");
+
+    act(() => { client.setQueryData(queryKeys.ships(), FLEET); });
+    await waitFor(() => { expect(block(/^Scout 1$/)).toBeTruthy(); });
+    expect(block(/^Scout 1$/).getAttribute("aria-pressed")).toBe("true");
+    expect(rowsOf()).toHaveLength(1);
+  });
+});

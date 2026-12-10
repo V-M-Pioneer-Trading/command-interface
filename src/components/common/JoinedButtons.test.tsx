@@ -55,6 +55,29 @@ describe("JoinedButtons", () => {
   });
 });
 
+describe("JoinedButtons labelOf", () => {
+  afterEach(cleanup);
+
+  it("changes the text, not the value, the pressed state or onChange", () => {
+    const onChange = vi.fn();
+    render(
+      <JoinedButtons
+        label="Mode"
+        options={MODES}
+        value="CRUISE"
+        onChange={onChange}
+        labelOf={(m) => `mode ${m.toLowerCase()}`}
+      />,
+    );
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["mode drift", "mode cruise", "mode burn"]);
+    expect(pressed().map((b) => b.textContent)).toEqual(["mode cruise"]);
+    fireEvent.click(screen.getByRole("button", { name: "mode cruise" }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "mode burn" }));
+    expect(onChange).toHaveBeenCalledWith("BURN");
+  });
+});
+
 describe("JoinedToggles", () => {
   afterEach(cleanup);
 
