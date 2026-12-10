@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SelectionProvider } from "../../context/SelectionProvider";
 import { useContractsQuery } from "../../hooks/queries";
-import { useRoute } from "../../routing/route";
+import { menuSectionOf, useRoute } from "../../routing/route";
 import { PANEL_LABELS, PANEL_ORDER, computeTogglePanelOffsets, type PanelKey } from "../../utils/togglePanelLayout";
 import { AgentStats } from "./AgentStats";
 import { AlertBanner } from "./AlertBanner";
@@ -21,8 +21,9 @@ import "./Frame.css";
  */
 export function Frame() {
   const route = useRoute();
-  // The menu lights the section; a ship has none. A section nobody built yet is already Overview here (`useRoute`).
-  const current = route.kind === "section" ? route.section : null;
+  // The menu lights the route's section (every Autopilot tab lights Autopilot); a ship or a system has none. A section
+  // nobody built yet is already Overview here (`useRoute`).
+  const current = menuSectionOf(route);
 
   const { data: contracts } = useContractsQuery();
   const [openPanels, setOpenPanels] = useState<Partial<Record<PanelKey, boolean>>>({});

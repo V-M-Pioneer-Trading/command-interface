@@ -94,6 +94,16 @@ describe("Frame Panels group", () => {
   });
 });
 
+describe("Frame on an autopilot route", () => {
+  it.each(["status", "knobs", "model", "log"])("#/autopilot/%s lights the Autopilot block and nothing else", (tab) => {
+    window.location.hash = `#/autopilot/${tab}`;
+    mount();
+    const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
+    expect(lit.map((b) => b.textContent)).toEqual(["04Autopilot"]);
+    expect(screen.queryByRole("group", { name: "Panels" })).toBeNull();
+  });
+});
+
 describe("Frame on a ship route", () => {
   it("lights no menu block and shows no Panels group", () => {
     window.location.hash = "#/ship/S-1";

@@ -136,13 +136,15 @@ describe("AutopilotButton states", () => {
     expect(menuActions()).toEqual(["Arm…", "Abort"]);
   });
 
-  it("the page link is a disabled button saying it is not built yet", async () => {
+  it("the page link goes to the Status tab and closes the menu", async () => {
     stubReads();
     mount();
     await open("off");
-    const link = button("Open the autopilot page ›");
-    expect(link.disabled).toBe(true);
-    expect(link.title).toBe("Autopilot is not built yet");
+    const link = screen.getByRole<HTMLAnchorElement>("link", { name: "Open the autopilot page ›" });
+    expect(link.getAttribute("href")).toBe("#/autopilot/status");
+    fireEvent.click(link);
+    expect(screen.queryByRole("link", { name: "Open the autopilot page ›" })).toBeNull();
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 });
 

@@ -5,7 +5,7 @@ import type { AutopilotMode } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
-import { BUILT_SECTIONS } from "../../routing/route";
+import { autopilotHref } from "../../routing/route";
 import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useMetricsContextQuery } from "../../hooks/queries";
 import { BandMenu } from "../common/BandMenu";
 import { ArmDialog } from "./ArmDialog";
@@ -151,13 +151,10 @@ export function AutopilotButton() {
                 ))}
               </div>
             )}
-            {BUILT_SECTIONS.includes("autopilot") ? (
-              <a className="lcars-autopilot__page" href="#/autopilot/status">Open the autopilot page ›</a>
-            ) : (
-              <button type="button" className="lcars-autopilot__page" disabled title="Autopilot is not built yet">
-                Open the autopilot page ›
-              </button>
-            )}
+            {/* The popover closes only on Escape or a press outside, so the link closes it itself. */}
+            <a className="lcars-autopilot__page" href={autopilotHref("status")} onClick={close}>
+              Open the autopilot page ›
+            </a>
           </>
         )}
       </BandMenu>
