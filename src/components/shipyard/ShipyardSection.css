@@ -1,0 +1,222 @@
+/* The section cell gives this a definite height (Frame.css); the two panels scroll inside their own Panel body. */
+.lcars-shipyard {
+  min-height: 0;
+  padding: var(--gap-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-shipyard__note {
+  margin: 0;
+  padding: 0.4rem 0.25rem;
+  color: var(--lcars-text-dim);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* Top strip: back link, the title, the type, the switch between the system's yards */
+.lcars-shipyard__strip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.4rem 0.9rem;
+  background: var(--lcars-row);
+  border-radius: 1.25rem 0 0 1.25rem;
+  font-size: 0.85rem;
+}
+
+.lcars-shipyard__back {
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-weight: 700;
+  padding: 0.3rem 0.9rem;
+  text-decoration: none;
+}
+
+.lcars-shipyard__title {
+  font-size: 1.3rem;
+  color: var(--lcars-lavender);
+}
+
+.lcars-shipyard__type {
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lcars-shipyard__switch {
+  margin-left: auto;
+  display: flex;
+  gap: 3px;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.lcars-shipyard__switch a {
+  padding: 0.3rem 0.9rem;
+  background: var(--lcars-bar-track);
+  color: var(--lcars-text);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.lcars-shipyard__switch a[aria-current="page"] {
+  background: var(--lcars-tan);
+  color: var(--lcars-text-on-light);
+}
+
+/* The types on the left, the chosen ship on the right */
+.lcars-shipyard__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--gap-md);
+  grid-template-columns: minmax(0, 1fr) 28rem;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Holds the sprite symbols the rows and the head draw with <use>; it takes no room. */
+.lcars-shipyard__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.lcars-shipyard__list > .lcars-panel__body,
+.lcars-shipyard__detail > .lcars-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.lcars-shipyard__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-shipyard__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) 7rem 7rem;
+  gap: 0.9rem;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0.3rem 0.75rem;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lcars-shipyard__row[aria-pressed="true"] {
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
+}
+
+.lcars-shipyard__row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lcars-shipyard__name {
+  color: var(--lcars-tan);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lcars-shipyard__desc {
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+}
+
+.lcars-shipyard__supply {
+  color: var(--lcars-text-dim);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.lcars-shipyard__price {
+  text-align: right;
+  font-weight: 700;
+}
+
+/* The chosen ship */
+.lcars-shipyard__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lcars-shipyard__blurb {
+  margin: 0;
+  color: var(--lcars-text-dim);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.lcars-shipyard__fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.9rem;
+  align-items: center;
+  padding: 0 0.6rem;
+  background: var(--lcars-row);
+  font-size: 0.9rem;
+  text-align: right;
+}
+
+.lcars-shipyard__label {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.lcars-shipyard__pay {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: var(--gap-sm);
+}
+
+.lcars-shipyard__short {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--lcars-row);
+  box-shadow: inset 3px 0 0 var(--lcars-red-alert);
+  color: var(--lcars-red-text);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.lcars-shipyard__short a {
+  color: var(--lcars-blue-light);
+}
+
+.lcars-shipyard__pool {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--lcars-row);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.lcars-shipyard__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  margin-top: auto;
+}

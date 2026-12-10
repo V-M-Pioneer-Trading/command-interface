@@ -3,6 +3,13 @@ import { shipSpriteId } from "../../map/sprites/ships";
 import { collator } from "../fleet/fleetView";
 import { typeWords } from "../system/typeCopy";
 
+/** Under the types of a yard no ship of ours has been to: why there are no prices. */
+export const UNPRICED_NOTE =
+  "A yard lists its types to anyone. Prices and the full fit are only known once one of your ships has been there.";
+
+/** What a signed-out visitor reads when the yard is not in navigation-service's cache (the read answers 401). */
+export const NOT_CACHED_NOTE = "This yard is not in the cache yet. Sign in to read it live.";
+
 /** What the screen says for a field the yard did not give. */
 const NONE = "—";
 

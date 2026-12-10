@@ -10,6 +10,9 @@ vi.mock("../autopilot/AutopilotSection", () => ({
 vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
 vi.mock("../fleet/FleetSection", () => ({ FleetSection: () => <div>fleet section</div> }));
 vi.mock("../ship/ShipSection", () => ({ ShipSection: ({ symbol }: { symbol: string }) => <div>ship section {symbol}</div> }));
+vi.mock("../shipyard/ShipyardSection", () => ({
+  ShipyardSection: ({ symbol }: { symbol: string }) => <div>shipyard section {symbol}</div>,
+}));
 vi.mock("../system/SystemSection", () => ({ SystemSection: ({ symbol }: { symbol: string }) => <div>system section {symbol}</div> }));
 
 const section = (s: Extract<Route, { kind: "section" }>["section"]): Route => ({ kind: "section", section: s });
@@ -35,6 +38,12 @@ describe("SectionCell", () => {
     cleanup();
     render(<SectionCell route={{ kind: "system", symbol: "X1-PZ26" }} />);
     expect(screen.getByText("system section X1-PZ26")).toBeTruthy();
+    expect(screen.queryByText("overview section")).toBeNull();
+  });
+
+  it("shows the Shipyard section for a shipyard, with its waypoint symbol", () => {
+    render(<SectionCell route={{ kind: "shipyard", symbol: "X1-PZ26-C41" }} />);
+    expect(screen.getByText("shipyard section X1-PZ26-C41")).toBeTruthy();
     expect(screen.queryByText("overview section")).toBeNull();
   });
 
