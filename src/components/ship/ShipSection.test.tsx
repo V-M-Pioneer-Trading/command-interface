@@ -545,7 +545,19 @@ describe("ShipSection a waypoint list that has not answered", () => {
     expect(screen.queryByText(/No waypoints known/)).toBeNull();
     tab(/Cargo/);
     await screen.findByText("IRON_ORE");
-    expect((btn("Sell") as HTMLButtonElement).disabled).toBe(true);
+    const sell = btn("Sell") as HTMLButtonElement;
+    expect(sell.disabled).toBe(true);
+    expect(sell.title).toBe("Could not check whether this waypoint has a market");
+  });
+
+  it("answered: at a market Sell is enabled with no reason (without a market it is not drawn, see docked at a waypoint without a market)", async () => {
+    mount();
+    await ready("Orbit");
+    tab(/Cargo/);
+    await screen.findByText("IRON_ORE");
+    const sell = btn("Sell") as HTMLButtonElement;
+    expect(sell.disabled).toBe(false);
+    expect(sell.title).toBe("");
   });
 
   it("an answered empty list is what says no waypoints known, and no market here", async () => {
