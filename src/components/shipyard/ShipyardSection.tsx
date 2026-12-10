@@ -131,7 +131,6 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
   // Only when the ships read answered: an unanswered read says nothing about where our ships are.
   const nobodyHere =
     fleet.status === "success" && !fleet.data.some((s) => s.nav.waypointSymbol === symbol && s.nav.status !== "IN_TRANSIT");
-  const creditsNow = gate.creditsAfter !== null && chosen.price !== undefined ? gate.creditsAfter + chosen.price : undefined;
 
   const choose = (type: string) => {
     setPick(type);
@@ -178,7 +177,7 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
               </>
             ) : (
               <>
-                It costs {formatNumber(chosen.price)}, more than the {credits(creditsNow)} credits you have. The floor of{" "}
+                It costs {formatNumber(chosen.price)}, more than the {credits(gate.credits ?? undefined)} credits you have. The floor of{" "}
                 {floorText} needs {formatNumber(gate.short)} more.
               </>
             )}

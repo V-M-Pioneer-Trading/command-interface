@@ -42,6 +42,7 @@ describe("buyGate", () => {
     expect(buyGate(ok)).toEqual({
       buy: { disabled: false, label: "Buy", title: undefined },
       confirm: { disabled: false, title: undefined },
+      credits: 10_000,
       creditsAfter: 7000,
       floor: FLOOR,
       short: 0,
@@ -105,6 +106,13 @@ describe("buyGate", () => {
     expect(gate.floor).toBe(floor);
     expect(gate.creditsAfter).toBe(creditsAfter);
     expect(gate.short).toBe(0);
+  });
+
+  it("credits is the answered balance, and null for a pending, failed or failed-with-old-data agent read", () => {
+    expect(buyGate(withCredits(1234)).credits).toBe(1234);
+    expect(buyGate({ ...ok, agent: { status: "pending", data: undefined } }).credits).toBeNull();
+    expect(buyGate({ ...ok, agent: { status: "error", data: undefined } }).credits).toBeNull();
+    expect(buyGate({ ...ok, agent: { status: "error", data: { credits: 1_000_000 } } }).credits).toBeNull();
   });
 
   it("answers the unanswered floor before the unanswered credits", () => {

@@ -159,18 +159,15 @@ export function useMarketQuery(
  * One yard's ship types, and for a yard one of our ships has been to, prices and fit. Public like the market read: a
  * visitor gets navigation-service's cache, a session adds a live fetch on a miss. Read once on page open, no poll (the
  * Shipyard section refetches it after a purchase). A 401 is the answer for a signed-out visitor on a cache miss, so it is
- * not retried; any other failure retries once, as the global default does. The caller passes `enabled` only for a
- * waypoint that carries the SHIPYARD trait.
+ * not retried; any other failure retries once, as the global default does. The guard that only a waypoint with the
+ * SHIPYARD trait is read is the caller's mounting: `ShipyardSection` mounts `YardScreen` (the one caller) for such a
+ * waypoint only.
  */
-export function useShipyardQuery(
-  waypointSymbol: string | null | undefined,
-  { enabled = true }: { enabled?: boolean } = {},
-) {
+export function useShipyardQuery(waypointSymbol: string) {
   const { getToken } = useOperator();
   return useQuery({
     queryKey: queryKeys.shipyard(waypointSymbol),
-    queryFn: async () => navigationService.getShipyard(requireSymbol(waypointSymbol), await getToken()),
-    enabled: !!waypointSymbol && enabled,
+    queryFn: async () => navigationService.getShipyard(waypointSymbol, await getToken()),
     retry: (failureCount, error) => !(error instanceof ApiError && error.status === 401) && failureCount < 1,
   });
 }

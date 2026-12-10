@@ -159,6 +159,20 @@ describe("ShipyardSection, the moved Buy pins (reserve floor 0)", () => {
     expect(keys).toContainEqual(queryKeys.agent());
   });
 
+  it("invalidates the bought yard's own read after a purchase, so its supply and prices are read again", async () => {
+    mount();
+    await openShipyard();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const buy = screen.getAllByRole<HTMLButtonElement>("button", { name: "Buy" })[0];
+    if (!buy) throw new Error("no Buy button");
+    await waitFor(() => { expect(buy.disabled).toBe(false); });
+    fireEvent.click(buy);
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
+
+    await waitFor(() => { expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull(); });
+    expect(spy.mock.calls.map(([filter]) => filter?.queryKey)).toContainEqual(queryKeys.shipyard(YARD));
+  });
+
   it("disables Confirm with 'Not enough credits' when the agent cannot pay", async () => {
     credits = 100;
     mount();
@@ -194,8 +208,9 @@ describe("ShipyardSection, a yard that lists only its types", () => {
     mount();
     const drone = await row(/Mining drone/);
     const probe = await row(/Probe/);
-    expect(drone.textContent).toContain("—");
-    expect(probe.textContent).toContain("—");
+    // Two dashes in each row: the supply cell and the price cell.
+    expect(within(drone).getAllByText("—")).toHaveLength(2);
+    expect(within(probe).getAllByText("—")).toHaveLength(2);
     expect(screen.getByText(UNPRICED_NOTE)).toBeTruthy();
     expect(buyButton().disabled).toBe(true);
     expect(buyButton().title).toBe("Dock a ship here to see price & buy");

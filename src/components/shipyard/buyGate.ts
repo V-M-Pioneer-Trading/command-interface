@@ -22,6 +22,8 @@ export interface BuyGateInput {
 export interface BuyGate {
   buy: { disabled: boolean; label: "Buy" | "Below the cash floor"; title: string | undefined };
   confirm: { disabled: boolean; title: string | undefined };
+  /** The agent's credits; `null` until that read answered (`status` `success`). */
+  credits: number | null;
   /** `null` until the type has a price and the credits are answered. */
   creditsAfter: number | null;
   floor: number | "Checking…" | "Could not read";
@@ -74,6 +76,7 @@ export function buyGate({ price, agent, knobs, hasControl, purchasing }: BuyGate
   return {
     buy: { disabled: buyReason !== undefined, label: short > 0 ? "Below the cash floor" : "Buy", title: buyReason },
     confirm: { disabled: confirmReason !== undefined, title: confirmReason },
+    credits: credits ?? null,
     creditsAfter,
     floor,
     short,

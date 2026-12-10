@@ -28,6 +28,15 @@ const isWaypointSymbol = (symbol: string): boolean => {
   return parts.length >= 3 && parts.every((p) => p !== "");
 };
 
+/** A symbol param, decoded; "" when it is absent or does not decode. */
+const decoded = (param: string | undefined): string => {
+  try {
+    return decodeURIComponent(param ?? "");
+  } catch {
+    return "";
+  }
+};
+
 /**
  * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/shipyard/<waypoint>[/…]` or
  * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
@@ -39,20 +48,12 @@ export function parseHash(hash: string): Route {
   if (!hash.startsWith("#/")) return OVERVIEW;
   const [name, param] = hash.slice(2).split("/");
   if (name === "ship" || name === "system") {
-    try {
-      const symbol = decodeURIComponent(param ?? "");
-      return symbol ? { kind: name, symbol } : OVERVIEW;
-    } catch {
-      return OVERVIEW;
-    }
+    const symbol = decoded(param);
+    return symbol ? { kind: name, symbol } : OVERVIEW;
   }
   if (name === "shipyard") {
-    try {
-      const symbol = decodeURIComponent(param ?? "");
-      return isWaypointSymbol(symbol) ? { kind: "shipyard", symbol } : OVERVIEW;
-    } catch {
-      return OVERVIEW;
-    }
+    const symbol = decoded(param);
+    return isWaypointSymbol(symbol) ? { kind: "shipyard", symbol } : OVERVIEW;
   }
   if (name === "autopilot") return { kind: "autopilot", tab: AUTOPILOT_TABS.find((t) => t === param) ?? "status" };
   const section = SECTIONS.find((s) => s === name);
