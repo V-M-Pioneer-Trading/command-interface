@@ -139,19 +139,16 @@ time as workflow env, which is why a new one has to be added there as well as to
 
 The dashboard is one screen: a band across the top (services, autopilot, operator) with the agent's stats under it, three columns beneath
 it — fleet list, system map, ship detail — and the command-console stub below.
-Three overlay panels toggle in from the Panels group, under the band, on top of that. The band itself holds the services button, the autopilot button and the operator block.
+One overlay panel, Contracts, toggles in from the Panels group, under the band, on top of that. The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to. The band itself holds the services button, the autopilot button and the operator block.
 
-All three overlay panels can be open at once. `src/utils/togglePanelLayout.ts`
+Overlay panels can be open at once. `src/utils/togglePanelLayout.ts`
 computes each open panel's `right` offset from *only the panels currently open*,
 so one open panel always sits at the base offset no matter how many panel types
-exist. Adding a fourth means adding one entry there, not re-deriving three
-hardcoded offsets.
+exist. Adding another means adding one entry there, not re-deriving hardcoded offsets.
 
 | Panel | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
 | **Contracts** | `GET /contracts` | Accept, fulfill | `fleet:control` |
-| **Observability** | `GET /metrics/context`, `GET /anomalies/digest` | — | nothing; public |
-| **Knobs** | `GET /planner/knobs` | `PUT /planner/knobs/:name` | reads public, writes `planner:advise` |
 
 ### Autopilot
 
@@ -184,7 +181,7 @@ state, shown as a blank badge, not an error.
 
 ### Knobs
 
-Knobs are grouped by class, ordered from "safe to tune" to "think first", because
+Knobs are on the Knobs tab of the Autopilot section, grouped by class, ordered from "safe to tune" to "think first", because
 the classes mean genuinely different things:
 
 | Class | What it is | Who may change it |
@@ -197,18 +194,16 @@ Bounds are checked client-side against the same inclusive `[min, max]` the serve
 enforces, so an out-of-range value shows an inline error instead of a round trip.
 The list polls every 15s; a row with unsaved input keeps it even if the server
 value changes underneath, while an untouched row adopts the new value silently.
-Saving is last-write-wins.
+Saving is last-write-wins. The three classes are a switch on the left (all three stay mounted, so a draft survives a switch); the policy knobs sit in groups (Balance of work, Thresholds, Safety, Timing) and a policy knob nobody grouped yet shows under Other; the knobs not at their default are listed on the right. Reads are public; a write needs `planner:advise`, and without it the inputs and Save are disabled with the reason in their `title`. **Replan now**, in the section's strip on every tab, needs `planner:advise` too: it asks the fleet scheduler to replan (`POST /planner/replan`), which the server does after its debounce; a 404 means the deployment has no fleet scheduler.
 
 ### Observability
 
-Four sections over automation-service's aggregate endpoints: a hand-rolled inline
-SVG credits/hour chart (no charting library — same convention as the map), the
-planner's event/decision feed, the anomaly log with webhook-delivery state, and
-the digest's notable events. Every value the chart shows on hover is also listed
+Three tabs of the Autopilot section read automation-service's aggregate endpoints. Status: a hand-rolled inline
+SVG credits/hour chart (no charting library — same convention as the map), the open problems (one row per anomaly `dedupeKey`, with webhook-delivery state) and the plan by ship. Model: the planner's four beliefs, measured or assumed, and the credits per cycle by field. Log: the 200 newest autopilot events, filtered by type. Every value the chart shows on hover is also listed
 as plain text beneath it; nothing is hover-only.
 
 Metrics rollups and anomaly detection are both *optional* backend features. A 404
-from either means the operator never enabled it — the panel says so, which is a
+from either means the operator never enabled it — the tab says so, which is a
 different sentence from "this failed" and from "there is nothing to show".
 
 ## System map
