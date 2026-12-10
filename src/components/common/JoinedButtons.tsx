@@ -4,7 +4,9 @@ import "./JoinedButtons.css";
 
 /**
  * A group of related choices: blocks side by side, exactly one chosen (bright).
- * A click on the chosen block does nothing. A `value` outside `options` means nothing is chosen.
+ * A click on the chosen block does nothing, unless `reclickable`: then it calls `onChange` too, for a caller whose
+ * shown choice can differ from its stored one and whose `onChange` is safe to repeat (never one that sends a request).
+ * A `value` outside `options` means nothing is chosen.
  * Disabled keeps the chosen block distinct, so the current setting stays readable; give the reason in `title`.
  */
 export function JoinedButtons<T extends string>({
@@ -16,6 +18,7 @@ export function JoinedButtons<T extends string>({
   disabled = false,
   title,
   labelOf,
+  reclickable = false,
 }: {
   label: string;
   options: readonly T[];
@@ -26,6 +29,7 @@ export function JoinedButtons<T extends string>({
   accent?: Extract<Accent, "tan" | "blue" | "lavender">;
   disabled?: boolean;
   title?: string | undefined;
+  reclickable?: boolean;
 }) {
   return (
     <div role="group" aria-label={label} title={title} className={`lcars-joined lcars-joined--${accent}`}>
@@ -39,7 +43,7 @@ export function JoinedButtons<T extends string>({
             disabled={disabled}
             className="lcars-joined__block"
             onClick={() => {
-              if (!chosen) onChange(option);
+              if (!chosen || reclickable) onChange(option);
             }}
           >
             {labelOf ? labelOf(option) : option}

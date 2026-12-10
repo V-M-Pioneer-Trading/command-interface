@@ -42,6 +42,15 @@ describe("JoinedButtons", () => {
     expect(onChange).toHaveBeenCalledWith("DRIFT");
   });
 
+  it("calls onChange for the chosen block too when reclickable, and still for the others", () => {
+    const onChange = vi.fn();
+    render(<JoinedButtons label="Mode" options={MODES} value="CRUISE" onChange={onChange} reclickable />);
+    fireEvent.click(screen.getByRole("button", { name: "CRUISE" }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("CRUISE");
+    fireEvent.click(screen.getByRole("button", { name: "BURN" }));
+    expect(onChange).toHaveBeenLastCalledWith("BURN");
+  });
+
   it("chooses nothing for a value outside the options", () => {
     render(<JoinedButtons label="Mode" options={MODES} value={undefined} onChange={() => undefined} />);
     expect(screen.queryAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true")).toHaveLength(0);
