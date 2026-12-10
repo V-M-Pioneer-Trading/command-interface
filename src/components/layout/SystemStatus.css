@@ -1,13 +1,32 @@
+/* The wrapper's tone colours the trigger's dot, its outline when down, and the popover's bracket. */
 .lcars-system-status {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  --services-color: var(--lcars-text-dim);
+  --band-menu-accent: var(--services-color);
+}
+.lcars-system-status--up {
+  --services-color: var(--lcars-green);
+}
+.lcars-system-status--down {
+  --services-color: var(--lcars-red-alert);
 }
 
-.lcars-system-status__item {
+.lcars-system-status__trigger {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.5rem;
+  min-height: 30px;
+  padding: 0 0.9rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lcars-system-status--down .lcars-system-status__trigger {
+  color: var(--lcars-red-text);
+  box-shadow: inset 0 0 0 1px var(--lcars-red-alert);
 }
 
 .lcars-system-status__dot {
@@ -16,18 +35,43 @@
   border-radius: 50%;
   background: var(--lcars-text-dim);
 }
-
-.lcars-system-status__dot--up {
+.lcars-system-status--up .lcars-system-status__trigger .lcars-system-status__dot,
+.lcars-system-status__item--up .lcars-system-status__dot {
   background: var(--lcars-green);
 }
-
-.lcars-system-status__dot--down {
+.lcars-system-status--down .lcars-system-status__trigger .lcars-system-status__dot,
+.lcars-system-status__item--down .lcars-system-status__dot {
   background: var(--lcars-red-alert);
 }
 
-.lcars-system-status__label {
-  font-size: 0.65rem;
-  letter-spacing: 0.05em;
+.lcars-system-status__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lcars-system-status__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lcars-system-status__name {
+  flex: 1;
+}
+
+.lcars-system-status__state {
+  font-size: 0.75rem;
   color: var(--lcars-text-dim);
+}
+.lcars-system-status__item--up .lcars-system-status__state {
+  color: var(--lcars-green);
+}
+.lcars-system-status__item--down .lcars-system-status__state {
+  color: var(--lcars-red-text);
 }
