@@ -174,7 +174,7 @@ const NO_SHIPS: Ship[] = [];
  * `#/system/<symbol>`: the map of one system with the right panel in its three states (nothing picked, a ship, a
  * waypoint). This part only decides which no-data answer to give (Loading…, the error, "No waypoints known for …");
  * a system with waypoints goes to `SystemScreen`, keyed by the symbol so a switch drops the pick and the filters.
- * Nothing here sends a request until "Fly there" or a Buy, and the pick lives in `SystemScreen`, not in the route.
+ * Nothing here sends a request until "Fly there", and the pick lives in `SystemScreen`, not in the route.
  */
 export function SystemSection({ symbol }: { symbol: SystemRoute["symbol"] }) {
   const query = useSystemWaypointsQuery(symbol);

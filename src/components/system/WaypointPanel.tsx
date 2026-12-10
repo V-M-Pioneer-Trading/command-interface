@@ -11,8 +11,8 @@ import { Sprite } from "./Sprite";
 import { blurbOf, shortSymbol, typeWords } from "./typeCopy";
 
 /**
- * A waypoint picked, no ship: what it is, who is here, what is in orbit around it, its market and shipyard (read on
- * click), and every ship of the system that could be sent here with its real distance.
+ * A waypoint picked, no ship: what it is, who is here, what is in orbit around it, its market (read on
+ * click) and a link to its shipyard, and every ship of the system that could be sent here with its real distance.
  */
 export function WaypointPanel({
   systemSymbol: system,

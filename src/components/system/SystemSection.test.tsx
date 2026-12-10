@@ -7,8 +7,9 @@ import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError } from "../../api/client";
 import { fleetService } from "../../api/fleetService";
-import { navigationService, type Market, type Shipyard, type SystemWaypointsResponse } from "../../api/navigationService";
+import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
+import { shipyardHref } from "../../routing/route";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { SystemSection } from "./SystemSection";
 
@@ -52,7 +53,6 @@ const ship = (symbol: string, status: Status, at: string, system = SYSTEM): Ship
 
 const waypoints = { data: X1_PZ26 } as unknown as SystemWaypointsResponse;
 const market = { tradeGoods: [{ symbol: "FOOD", purchasePrice: 4708, sellPrice: 4000 }] } as unknown as Market;
-const shipyard = { shipTypes: [{ type: "SHIP_PROBE" }], ships: [{ type: "SHIP_PROBE", purchasePrice: 2000 }] } as unknown as Shipyard;
 
 let fleet: Ship[];
 let task: ShipTask | null | "fail";
@@ -85,7 +85,6 @@ const spent = () => ({
   orbit: vi.mocked(fleetService.orbit).mock.calls.length,
   dock: vi.mocked(fleetService.dock).mock.calls.length,
   navigate: vi.mocked(fleetService.navigate).mock.calls.length,
-  purchase: vi.mocked(agentService.purchaseShip).mock.calls.length,
 });
 /** Picks S-2 (in orbit at A1) and then C40 on the map: a course. */
 const plotCourse = async (to = C40, toLabel = "GAS_GIANT") => {
@@ -108,10 +107,8 @@ beforeEach(() => {
   });
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(fleet));
   vi.spyOn(agentService, "getAgent").mockImplementation(() => Promise.resolve({ credits } as never));
-  vi.spyOn(agentService, "purchaseShip").mockResolvedValue({} as never);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
-  vi.spyOn(navigationService, "getShipyard").mockResolvedValue(shipyard);
   vi.spyOn(fleetService, "orbit").mockResolvedValue({});
   vi.spyOn(fleetService, "dock").mockResolvedValue({});
   vi.spyOn(fleetService, "navigate").mockResolvedValue({});
@@ -313,7 +310,7 @@ describe("SystemSection course", () => {
     fireEvent.click(svg);
     expect(screen.getByText("Click a ship or a place")).toBeTruthy();
 
-    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0, purchase: 0 });
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0 });
     expect(fetchCalls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
@@ -347,7 +344,7 @@ describe("SystemSection course", () => {
     fireEvent.click(fly);
     await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledTimes(1); });
     expect(fleetService.navigate).toHaveBeenCalledWith("S-2", C40, "tok");
-    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 1, purchase: 0 });
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 1 });
   });
 
   it("drops the course once the ship is under way, and it does not come back when the ship returns to where it was", async () => {
@@ -430,30 +427,24 @@ describe("SystemSection course", () => {
 });
 
 describe("SystemSection market and shipyard", () => {
-  it("reads the market and the shipyard on click only, and only for the traits the waypoint has", async () => {
+  it("reads the market on click only, and offers the Shipyard link only for a waypoint with the trait", async () => {
     mount();
     await ready();
     fireEvent.click(mapButton(`${A1} · PLANET`));
-    expect(panel().queryByRole("button", { name: "Shipyard" })).toBeNull();
+    expect(panel().queryByRole("link", { name: /Shipyard/ })).toBeNull();
     expect(navigationService.getMarket).not.toHaveBeenCalled();
     fireEvent.click(panel().getByRole("button", { name: "Market" }));
     expect(await panel().findByText("FOOD — sell 4000 / buy 4708")).toBeTruthy();
     expect(navigationService.getMarket).toHaveBeenCalledWith(A1);
-    expect(navigationService.getShipyard).not.toHaveBeenCalled();
   });
 
-  it("buys a ship in two steps from the panel, through the one purchase path", async () => {
+  it("links the waypoint panel of a shipyard to the Shipyard section, and buys nothing from the panel", async () => {
     mount();
     await ready();
     fireEvent.click(mapButton(`${A2} · MOON`));
-    fireEvent.click(panel().getByRole("button", { name: "Shipyard" }));
-    await panel().findByText("SHIP_PROBE");
-    const buy = panel().getByRole<HTMLButtonElement>("button", { name: "Buy" });
-    await waitFor(() => { expect(buy.disabled).toBe(false); });
-    fireEvent.click(buy);
-    expect(spent().purchase).toBe(0);
-    fireEvent.click(await panel().findByRole("button", { name: "Confirm (2000cr)" }));
-    await waitFor(() => { expect(agentService.purchaseShip).toHaveBeenCalledWith("SHIP_PROBE", A2, "tok"); });
+    expect(panel().getByRole("link", { name: "Shipyard ›" }).getAttribute("href")).toBe(shipyardHref(A2));
+    expect(panel().queryByRole("button", { name: /Buy|Confirm/ })).toBeNull();
+    expect(fetchCalls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
   it("says 'No prices yet' for a market with no goods", async () => {
