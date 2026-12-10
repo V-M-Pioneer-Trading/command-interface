@@ -190,4 +190,49 @@ describe("FleetSection filters", () => {
     expect(block(/^Scout 1$/).getAttribute("aria-pressed")).toBe("true");
     expect(rowsOf()).toHaveLength(1);
   });
+
+  it("clears a hidden kind choice when the operator clicks the shown All, and keeps All when its ships return", async () => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    fireEvent.click(block(/^Mining 2$/));
+    expect(rowsOf()).toHaveLength(2);
+
+    // every task read fails: each ship is Task unknown, so the chosen kind has no ship and All is shown
+    const symbols = FLEET.map((s) => s.symbol);
+    for (const symbol of symbols) tasks[symbol] = "fail";
+    await act(() => Promise.all(symbols.map((symbol) => client.refetchQueries({ queryKey: queryKeys.shipTask(symbol) }))));
+    await waitFor(() => { expect(block(/^All 5$/).getAttribute("aria-pressed")).toBe("true"); });
+    expect(within(screen.getByRole("group", { name: "Kind of work" })).queryByRole("button", { name: /^Mining/ })).toBeNull();
+
+    fireEvent.click(block(/^All 5$/));
+
+    // the reads recover: the cleared choice must not come back
+    tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("scout", "TRAVEL"), "S-4": null, "S-5": "fail" };
+    await act(() => Promise.all(symbols.map((symbol) => client.refetchQueries({ queryKey: queryKeys.shipTask(symbol) }))));
+    await waitFor(() => { expect(block(/^Mining 2$/)).toBeTruthy(); });
+    expect(block(/^All 5$/).getAttribute("aria-pressed")).toBe("true");
+    expect(block(/^Mining 2$/).getAttribute("aria-pressed")).toBe("false");
+    expect(rowsOf()).toHaveLength(5);
+  });
+
+  it("clears a hidden system choice when the operator clicks the shown All systems, and keeps it when its ships return", async () => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    fireEvent.click(systemBlock(/^X1-B 2$/));
+    expect(rowsOf()).toHaveLength(2);
+
+    act(() => { client.setQueryData(queryKeys.ships(), FLEET.filter((s) => s.nav.systemSymbol !== "X1-B")); });
+    await waitFor(() => { expect(systemBlock(/^All systems$/).getAttribute("aria-pressed")).toBe("true"); });
+    expect(rowsOf()).toHaveLength(3);
+
+    fireEvent.click(systemBlock(/^All systems$/));
+
+    act(() => { client.setQueryData(queryKeys.ships(), FLEET); });
+    await waitFor(() => { expect(systemBlock(/^X1-B 2$/)).toBeTruthy(); });
+    expect(systemBlock(/^All systems$/).getAttribute("aria-pressed")).toBe("true");
+    expect(systemBlock(/^X1-B 2$/).getAttribute("aria-pressed")).toBe("false");
+    expect(rowsOf()).toHaveLength(5);
+  });
 });
