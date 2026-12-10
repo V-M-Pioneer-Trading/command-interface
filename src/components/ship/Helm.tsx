@@ -99,7 +99,7 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
       )}
       {chosen && <p className="lcars-ship__hint">Destination: {chosen.symbol}</p>}
       {status === "IN_ORBIT" && (
-          <PillButton
+        <PillButton
           accent="blue"
           disabled={blocked !== null || chosen === null}
           title={blocked ?? (chosen === null ? "Choose a destination" : undefined)}

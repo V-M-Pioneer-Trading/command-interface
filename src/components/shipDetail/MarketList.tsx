@@ -64,7 +64,7 @@ export function MarketList({
                 <PillButton
                   accent="orange"
                   disabled={busy || units < 1 || !canBuy}
-                  title={blockedReason ?? (!canAfford ? "Not enough credits" : undefined)}
+                  title={blockedReason ?? (units < 1 ? "Enter at least 1 unit" : !canAfford ? "Not enough credits" : undefined)}
                   onClick={() => {
                     onBuy(good.symbol, units);
                     setActiveSymbol(null);

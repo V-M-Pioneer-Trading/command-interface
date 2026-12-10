@@ -374,10 +374,3 @@
 .lcars-blueprint__detail p {
   margin: 0;
 }
-
-/* One breakpoint, as design.md: below it the columns stack and the section scrolls. */
-@media (max-width: 1100px) {
-  .lcars-ship__columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}

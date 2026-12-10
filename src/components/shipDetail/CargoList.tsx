@@ -21,7 +21,8 @@ export function CargoList({
 }: {
   cargo: ShipCargo | null | undefined;
   docked: boolean;
-  hasMarketplace: boolean;
+  /** `null`: the waypoint list has not answered, so "no market here" is not yet a fact. */
+  hasMarketplace: boolean | null;
   currentWaypointSymbol: string | undefined;
   contracts: Contract[] | undefined;
   otherShipsAtWaypoint: Ship[];
@@ -57,9 +58,9 @@ export function CargoList({
     setTargetShip("");
   };
 
-  const canSell = docked && hasMarketplace;
+  const canSell = docked && hasMarketplace === true;
   const hasOtherShips = otherShipsAtWaypoint.length > 0;
-  const showSell = !hideOutOfState || canSell;
+  const showSell = !hideOutOfState || canSell || (docked && hasMarketplace === null);
   const showDeliver = !hideOutOfState || docked;
   const showTransfer = !hideOutOfState || !inTransit;
 
@@ -89,6 +90,8 @@ export function CargoList({
                     blockedReason ??
                     (!docked
                       ? "Ship must be docked to sell"
+                      : hasMarketplace === null
+                      ? "Checking whether this waypoint has a market"
                       : !hasMarketplace
                       ? "No marketplace at this waypoint"
                       : undefined)
@@ -164,7 +167,18 @@ export function CargoList({
                     (activeRow.mode === "deliver" && !contractId) ||
                     (activeRow.mode === "transfer" && !targetShip)
                   }
-                  title={blockedReason ?? undefined}
+                  title={
+                    blockedReason ??
+                    (units < 1
+                      ? "Enter at least 1 unit"
+                      : units > item.units
+                      ? `Only ${String(item.units)} in the hold`
+                      : activeRow.mode === "deliver" && !contractId
+                      ? "Select a contract"
+                      : activeRow.mode === "transfer" && !targetShip
+                      ? "Select a ship"
+                      : undefined)
+                  }
                   onClick={() => {
                     if (activeRow.mode === "sell") {
                       onSell(item.symbol, units);

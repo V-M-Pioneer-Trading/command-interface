@@ -13,10 +13,12 @@ import type { Ship } from "../../api/agentService";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
+import { QueryState } from "../common/QueryState";
 import { CargoList } from "../shipDetail/CargoList";
 import { CooldownTimer } from "../shipDetail/CooldownTimer";
 import { MarketList } from "../shipDetail/MarketList";
 import { SurveyList } from "../shipDetail/SurveyList";
+import { dataOnly } from "./dataOnly";
 import { SystemsTab } from "./SystemsTab";
 import "../shipDetail/ShipDetailPanel.css";
 
@@ -30,7 +32,8 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
 
   const { data: cooldownResp } = useCooldownQuery(ship.symbol);
   const { data: cargo } = useCargoQuery(ship.symbol);
-  const { data: waypointData } = useSystemWaypointsQuery(ship.nav.systemSymbol);
+  const waypointsQuery = useSystemWaypointsQuery(ship.nav.systemSymbol);
+  const waypointData = waypointsQuery.data;
   const { data: contracts } = useContractsQuery();
   const { data: agent } = useAgentQuery();
   const cooldown = cooldownResp?.data;
@@ -41,8 +44,9 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
   const orbiting = status === "IN_ORBIT";
   const inTransit = status === "IN_TRANSIT";
   const here = waypointData?.data.find((w) => w.symbol === ship.nav.waypointSymbol);
-  const hasMarketplace = !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
-  const atMarket = docked && hasMarketplace;
+  // null = the waypoint list has not answered: not "no market", which is a fact only an answered list can state.
+  const hasMarketplace = waypointData === undefined ? null : !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
+  const atMarket = docked && hasMarketplace === true;
   const { data: market } = useMarketQuery(ship.nav.waypointSymbol, { enabled: atMarket });
 
   // A ship under way carries its destination in `nav.waypointSymbol`: only ships that are not under way are "here".
@@ -102,17 +106,25 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
       />
 
       {tab === "market" &&
-        (atMarket ? (
-          <MarketList
-            market={market}
-            docked={docked}
-            credits={agent?.credits}
-            busy={off}
-            blockedReason={blocked}
-            onBuy={(tradeSymbol, units) => { act({ kind: "buy", tradeSymbol, units }); }}
-          />
+        (docked ? (
+          <QueryState query={dataOnly(waypointsQuery)} empty="Waypoints not loaded">
+            {() =>
+              atMarket ? (
+                <MarketList
+                  market={market}
+                  docked={docked}
+                  credits={agent?.credits}
+                  busy={off}
+                  blockedReason={blocked}
+                  onBuy={(tradeSymbol, units) => { act({ kind: "buy", tradeSymbol, units }); }}
+                />
+              ) : (
+                <p className="lcars-ship__hint">No market here</p>
+              )
+            }
+          </QueryState>
         ) : (
-          <p className="lcars-ship__hint">{docked ? "No market here" : "Dock at a market to trade"}</p>
+          <p className="lcars-ship__hint">Dock at a market to trade</p>
         ))}
       {tab === "cargo" && (
         <CargoList
