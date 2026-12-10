@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
-import { OperatorContext, type Operator } from "../../context/OperatorContext";
+import {
+  NO_ADVISE_SCOPE_REASON,
+  OperatorContext,
+  SIGNED_OUT_ADVISE_REASON,
+  type Operator,
+} from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
 import {
   automationService,
@@ -141,14 +146,14 @@ describe("AutopilotSection Replan now", () => {
     mount("status", signedOut);
     const button = screen.getByRole<HTMLButtonElement>("button", { name: "Replan now" });
     expect(button.disabled).toBe(true);
-    expect(button.title).toBe("Sign in as an operator to ask for a replan.");
+    expect(button.title).toBe(SIGNED_OUT_ADVISE_REASON);
   });
 
   it("is disabled with the scope reason without planner:advise", () => {
     mount("status", signedIn(["fleet:control"]));
     const button = screen.getByRole<HTMLButtonElement>("button", { name: "Replan now" });
     expect(button.disabled).toBe(true);
-    expect(button.title).toBe("This account has no planner:advise scope, so it cannot ask for a replan.");
+    expect(button.title).toBe(NO_ADVISE_SCOPE_REASON);
   });
 
   it("sends one replan with the session token, no confirmation, and says it was requested", async () => {
@@ -158,6 +163,21 @@ describe("AutopilotSection Replan now", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Replan requested");
     expect(replan).toHaveBeenCalledTimes(1);
     expect(replan).toHaveBeenCalledWith("t");
+  });
+
+  it("stops saying it was requested after a few seconds", async () => {
+    vi.spyOn(automationService, "replan").mockResolvedValue({ requested: true });
+    // Real time keeps running, so the query client and testing-library still settle; the 5 s are skipped.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mount("status");
+      fireEvent.click(screen.getByRole("button", { name: "Replan now" }));
+      await screen.findByRole("status");
+      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.waitFor(() => { expect(screen.queryByRole("status")).toBeNull(); });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("alerts that a deployment without a fleet scheduler has no replan, on a 404", async () => {

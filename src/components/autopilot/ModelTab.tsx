@@ -6,15 +6,15 @@ import { QueryState } from "../common/QueryState";
 import { HALF_LIFE_KNOB, modelBeliefs, type Belief } from "./knobCatalogue";
 import "./ModelTab.css";
 
-const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+const formatNumber = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 function BeliefRow({ belief }: { belief: Belief }) {
   const measured = belief.provenance === "measured";
   return (
     <tr>
-      <th scope="row" className="lcars-autopilot-model__fact">{belief.label}</th>
+      <th scope="row">{belief.label}</th>
       <td className="lcars-autopilot-model__value">
-        {number(belief.value)} <span className="lcars-autopilot-model__unit">{belief.unit}</span>
+        {formatNumber(belief.value)} <span className="lcars-autopilot-model__unit">{belief.unit}</span>
       </td>
       <td>
         <span className={`lcars-autopilot-model__source ${measured ? "is-measured" : "is-assumed"}`}>
@@ -41,12 +41,12 @@ function Fields({ model }: { model: CalibratedModel }) {
   return (
     <>
       <p className="lcars-autopilot-section__note">
-        {fields.filter(([waypoint]) => own.has(waypoint)).length} of {fields.length} fields measured · fleet average {number(model.fleetCreditsPerCycle)} cr
+        {fields.filter(([waypoint]) => own.has(waypoint)).length} of {fields.length} fields measured · fleet average {formatNumber(model.fleetCreditsPerCycle)} cr
       </p>
       {fields.length === 0 ? (
         <p className="lcars-autopilot-section__note">No field is known to the planner yet</p>
       ) : (
-        <table className="lcars-autopilot-model__fields">
+        <table className="lcars-autopilot-section__table">
           <thead>
             <tr>
               <th scope="col">Field</th>
@@ -57,8 +57,8 @@ function Fields({ model }: { model: CalibratedModel }) {
           <tbody>
             {fields.map(([waypoint, credits]) => (
               <tr key={waypoint}>
-                <th scope="row" className="lcars-autopilot-model__fact">{waypoint}</th>
-                <td className="lcars-autopilot-model__value">{number(credits)} <span className="lcars-autopilot-model__unit">cr</span></td>
+                <th scope="row">{waypoint}</th>
+                <td className="lcars-autopilot-model__value">{formatNumber(credits)} <span className="lcars-autopilot-model__unit">cr</span></td>
                 <td>{own.has(waypoint) ? "own average" : "fleet average"}</td>
               </tr>
             ))}
@@ -69,7 +69,7 @@ function Fields({ model }: { model: CalibratedModel }) {
   );
 }
 
-/** What a belief's value falls back to when nothing has been measured; only read from the knob, never a number of our own. */
+/** The half-life of an observation in hours, read from its knob and never a number of our own; `null` when the knob read lacks it. */
 function halfLifeOf(knobs: readonly Knob[] | undefined): number | null {
   return knobs?.find((k) => k.name === HALF_LIFE_KNOB)?.value ?? null;
 }
@@ -95,7 +95,7 @@ export function ModelTab() {
             <div className="lcars-autopilot-model__body">
               <div className="lcars-autopilot-model__main">
                 <Panel title="What the planner believes" accent="blue">
-                  <table className="lcars-autopilot-model__beliefs">
+                  <table className="lcars-autopilot-section__table">
                     <thead>
                       <tr>
                         <th scope="col">Fact</th>
@@ -117,12 +117,9 @@ export function ModelTab() {
                 </Panel>
               </div>
               <Panel title="How it learns" accent="lavender" className="lcars-autopilot-model__learns">
-                <p className="lcars-autopilot-section__note">
-                  Measured replaces assumed as ships finish cycles, flights and refuels. Nobody has to turn a knob.
-                </p>
                 {halfLife !== null && (
                   <p className="lcars-autopilot-section__note">
-                    Old observations fade: one that is {number(halfLife)} h old counts half as much as a fresh one.
+                    Old observations fade: one that is {formatNumber(halfLife)} h old counts half as much as a fresh one.
                   </p>
                 )}
                 <p className="lcars-autopilot-section__note">

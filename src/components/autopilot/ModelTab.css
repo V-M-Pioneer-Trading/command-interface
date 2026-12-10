@@ -10,7 +10,7 @@
   flex: none;
   display: flex;
   align-items: baseline;
-  gap: 1rem;
+  gap: var(--gap-md);
   padding: 0.6rem 0.9rem;
   background: var(--lcars-row);
   font-size: 0.9rem;
@@ -53,35 +53,6 @@
 .lcars-autopilot-model__learns {
   align-self: start;
   height: auto;
-}
-
-.lcars-autopilot-model__beliefs,
-.lcars-autopilot-model__fields {
-  width: 100%;
-  border-spacing: 0 3px;
-  border-collapse: separate;
-}
-
-.lcars-autopilot-model__beliefs th,
-.lcars-autopilot-model__fields th {
-  text-align: left;
-  font-weight: 400;
-}
-
-.lcars-autopilot-model__beliefs thead th,
-.lcars-autopilot-model__fields thead th {
-  font-size: 0.75rem;
-  color: var(--lcars-text-dim);
-  padding: 0 0.75rem;
-}
-
-.lcars-autopilot-model__beliefs td,
-.lcars-autopilot-model__beliefs tbody th,
-.lcars-autopilot-model__fields td,
-.lcars-autopilot-model__fields tbody th {
-  background: var(--lcars-row);
-  padding: 0.55rem 0.75rem;
-  font-size: 0.85rem;
 }
 
 .lcars-autopilot-model__value {

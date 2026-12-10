@@ -133,7 +133,7 @@
 }
 
 /* Balance of work: the task weights next to each other. */
-.lcars-autopilot-knobs__list.is-side-by-side {
+.lcars-autopilot-knobs__list--side-by-side {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
 }
@@ -159,10 +159,6 @@
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.1rem 0.75rem;
-  background: var(--lcars-row);
-  border-left: 3px solid var(--lcars-yellow);
-  padding: 0.5rem 0.6rem;
-  font-size: 0.8rem;
 }
 
 .lcars-autopilot-knobs__changed-name {

@@ -141,10 +141,8 @@ The dashboard is one screen: a band across the top (services, autopilot, operato
 it — fleet list, system map, ship detail — and the command-console stub below.
 One overlay panel, Contracts, toggles in from the Panels group, under the band, on top of that. The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to. The band itself holds the services button, the autopilot button and the operator block.
 
-Overlay panels can be open at once. `src/utils/togglePanelLayout.ts`
-computes each open panel's `right` offset from *only the panels currently open*,
-so one open panel always sits at the base offset no matter how many panel types
-exist. Adding another means adding one entry there, not re-deriving hardcoded offsets.
+The Contracts panel is the one overlay left, and it opens at the base offset. `src/utils/togglePanelLayout.ts`
+still computes each open panel's `right` offset from *only the panels currently open*, so adding a panel means adding one entry there, not re-deriving hardcoded offsets.
 
 | Panel | Reads | Writes | Gated on |
 | --- | --- | --- | --- |

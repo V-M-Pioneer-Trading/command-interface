@@ -3,9 +3,11 @@ import { EVENT_LOG_LIMIT, useAutopilotEventsQuery } from "../../hooks/queries";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
-import { ALL } from "../fleet/fleetView";
 import { EventFeed } from "./EventFeed";
 import "./LogTab.css";
+
+/** The filter's "no filter" choice; an event type is never this. */
+const ALL = "all";
 
 /**
  * The Log tab: the newest events, newest first as the API sends them, filtered by event type. The read lives here

@@ -1,5 +1,5 @@
 import type { Ship } from "../../api/agentService";
-import { kindOf, type TaskRead, type WorkKind } from "../fleet/fleetView";
+import { collator, kindOf, phaseOf, type TaskRead, type WorkKind } from "../fleet/fleetView";
 
 export interface PlanRow {
   symbol: string;
@@ -11,8 +11,6 @@ export interface PlanRow {
   target: string | null;
 }
 
-const collator = new Intl.Collator("en", { numeric: true });
-
 /** What each ship is on, for the Status tab's plan: one row per ship in numeric symbol order. */
 export function planRows(ships: readonly Ship[], tasks: ReadonlyMap<string, TaskRead>): PlanRow[] {
   return ships
@@ -21,7 +19,7 @@ export function planRows(ships: readonly Ship[], tasks: ReadonlyMap<string, Task
       return {
         symbol: ship.symbol,
         kind: kindOf(read),
-        phase: read ? read.phase.toLowerCase().replaceAll("_", " ") : null,
+        phase: phaseOf(read),
         target: read?.asteroidWaypoint ?? null,
       };
     })

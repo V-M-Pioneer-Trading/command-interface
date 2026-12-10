@@ -64,6 +64,42 @@
   background: var(--lcars-yellow);
 }
 
+/* The table of the Status and Model tabs: one row per thing, each cell on a row tint. */
+.lcars-autopilot-section__table {
+  width: 100%;
+  border-spacing: 0 3px;
+  border-collapse: separate;
+}
+
+.lcars-autopilot-section__table th {
+  text-align: left;
+  font-weight: 400;
+}
+
+.lcars-autopilot-section__table thead th {
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+  padding: 0 0.75rem;
+}
+
+.lcars-autopilot-section__table td,
+.lcars-autopilot-section__table tbody th {
+  background: var(--lcars-row);
+  padding: 0.55rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* A listed item with a coloured left edge: an open problem (red), a knob not at its default (yellow). */
+.lcars-autopilot-section__card {
+  background: var(--lcars-row);
+  border-left: 3px solid var(--card-edge);
+  padding: 0.5rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.lcars-autopilot-section__card--red { --card-edge: var(--lcars-red-alert); }
+.lcars-autopilot-section__card--yellow { --card-edge: var(--lcars-yellow); }
+
 .lcars-autopilot-section__link {
   color: var(--lcars-blue-light);
 }

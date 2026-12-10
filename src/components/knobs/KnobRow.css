@@ -56,7 +56,7 @@
 }
 
 .lcars-knob-row__save:disabled {
-  background: var(--lcars-bar-track);
+  background: var(--lcars-tan-dark);
   color: var(--lcars-text-dim);
 }
 

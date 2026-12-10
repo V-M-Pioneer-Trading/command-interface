@@ -43,10 +43,6 @@
 }
 
 .lcars-autopilot-status__problem {
-  background: var(--lcars-row);
-  border-left: 3px solid var(--lcars-red-alert);
-  padding: 0.5rem 0.6rem;
-  font-size: 0.8rem;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -55,7 +51,7 @@
 .lcars-autopilot-status__problem-head {
   display: flex;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--gap-sm);
 }
 
 .lcars-autopilot-status__problem-type {
@@ -85,26 +81,6 @@
   color: var(--lcars-yellow);
 }
 
-.lcars-autopilot-status__plan {
-  width: 100%;
-  border-spacing: 0 3px;
-  border-collapse: separate;
-}
-
-.lcars-autopilot-status__plan th {
-  text-align: left;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--lcars-text-dim);
-  padding: 0 0.75rem;
-}
-
-.lcars-autopilot-status__plan td {
-  background: var(--lcars-row);
-  padding: 0.55rem 0.75rem;
-  font-size: 0.85rem;
-}
-
 .lcars-autopilot-status__ship {
   font-weight: 700;
   color: var(--lcars-tan);
@@ -114,18 +90,3 @@
 .lcars-autopilot-status__ship:hover {
   text-decoration: underline;
 }
-
-/* One colour per kind of work, as a small square (design.md "Kinds of work"). */
-.lcars-autopilot-status__dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 0.4rem;
-  background: var(--kind-color);
-}
-
-.lcars-autopilot-status__dot--mining { --kind-color: var(--kind-mining); }
-.lcars-autopilot-status__dot--contract { --kind-color: var(--kind-contract); }
-.lcars-autopilot-status__dot--scout { --kind-color: var(--kind-scout); }
-.lcars-autopilot-status__dot--none { --kind-color: var(--kind-none); }
-.lcars-autopilot-status__dot--unknown { --kind-color: var(--kind-unknown); }

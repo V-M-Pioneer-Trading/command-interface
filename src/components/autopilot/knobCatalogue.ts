@@ -30,7 +30,7 @@ export interface KnobCatalogue {
   /** Always policy, alert, model, in that order. */
   sections: KnobSection[];
   /** Every knob of every class whose value is not its default, in section order. */
-  changed: { knob: Knob; className: string }[];
+  changed: { knob: Knob; classTitle: string }[];
 }
 
 const CLASSES: readonly { key: KnobClass; title: string; text: string }[] = [
@@ -101,7 +101,7 @@ export function catalogueKnobs(knobs: readonly Knob[]): KnobCatalogue {
     return { key, title, text, count: inClass.length, groups };
   });
   const changed = sections.flatMap((section) =>
-    section.groups.flatMap((g) => g.knobs).filter((k) => k.value !== k.default).map((knob) => ({ knob, className: section.title })),
+    section.groups.flatMap((g) => g.knobs).filter((k) => k.value !== k.default).map((knob) => ({ knob, classTitle: section.title })),
   );
   return { sections, changed };
 }

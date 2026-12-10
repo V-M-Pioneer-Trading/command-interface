@@ -3,7 +3,8 @@ import { shipHref } from "../../routing/route";
 import { formatEventDetail, formatEventTime } from "../../utils/eventLog";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
-import { workKindLabel, type WorkKind } from "../fleet/fleetView";
+import { KindDot } from "../fleet/KindDot";
+import { workKindLabel } from "../fleet/fleetView";
 import { CreditsPerHourChart } from "./CreditsPerHourChart";
 import { groupProblems, type OpenProblem } from "./openProblems";
 import { planRows } from "./planRows";
@@ -15,11 +16,11 @@ const ANOMALIES_NOT_CONFIGURED = "Anomaly detection isn't configured on this dep
 function Problem({ problem }: { problem: OpenProblem }) {
   const detail = formatEventDetail(problem.detail);
   return (
-    <li className="lcars-autopilot-status__problem">
+    <li className="lcars-autopilot-section__card lcars-autopilot-section__card--red lcars-autopilot-status__problem">
       <div className="lcars-autopilot-status__problem-head">
         <span className="lcars-autopilot-status__problem-type">{problem.type}</span>
         <span className="lcars-autopilot-status__problem-meta">
-          fired {problem.fired}× · {formatEventTime(problem.detectedAt)}
+          fired {problem.fired}× · last {formatEventTime(problem.detectedAt)}
         </span>
       </div>
       {detail && <div className="lcars-autopilot-status__problem-detail">{detail}</div>}
@@ -66,10 +67,6 @@ function Problems() {
   );
 }
 
-function KindDot({ kind }: { kind: WorkKind }) {
-  return <span aria-hidden="true" className={`lcars-autopilot-status__dot lcars-autopilot-status__dot--${kind}`} />;
-}
-
 /** What each ship is on. A task read that has not answered is "Task unknown", never "No task" (only a 404 says that). */
 function Plan() {
   const shipsQuery = useShipsQuery();
@@ -80,7 +77,7 @@ function Plan() {
         const rows = planRows(ships, tasks);
         if (rows.length === 0) return <p className="lcars-autopilot-section__note">No ships</p>;
         return (
-          <table className="lcars-autopilot-status__plan">
+          <table className="lcars-autopilot-section__table">
             <thead>
               <tr>
                 <th scope="col">Ship</th>

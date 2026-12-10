@@ -54,7 +54,7 @@ describe("catalogueKnobs", () => {
       knob("c", "alert", 5, 3),
       knob("d", "policy", 0, 1),
     ]);
-    expect(changed.map((c) => [c.knob.name, c.className])).toEqual([["d", "Policy"], ["c", "Alerts"], ["a", "Model priors"]]);
+    expect(changed.map((c) => [c.knob.name, c.classTitle])).toEqual([["d", "Policy"], ["c", "Alerts"], ["a", "Model priors"]]);
   });
 
   it("has no groups and nothing changed for no knobs", () => {

@@ -1,8 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { automationService } from "../../api/automationService";
-import { SCOPE_PLANNER_ADVISE, useOperator } from "../../context/OperatorContext";
+import {
+  NO_ADVISE_SCOPE_REASON,
+  SCOPE_PLANNER_ADVISE,
+  SIGNED_OUT_ADVISE_REASON,
+  useOperator,
+} from "../../context/OperatorContext";
 import { useAlerts } from "../../context/AlertContext";
-import { AUTOPILOT_TABS, autopilotHref, type AutopilotTab } from "../../routing/route";
+import { AUTOPILOT_TABS, navigateAutopilot, type AutopilotTab } from "../../routing/route";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { PillButton } from "../common/PillButton";
 import { KnobsTab } from "./KnobsTab";
@@ -10,6 +15,8 @@ import { LogTab } from "./LogTab";
 import { ModelTab } from "./ModelTab";
 import { StatusTab } from "./StatusTab";
 import "./AutopilotSection.css";
+
+const REQUESTED_SHOWN_MS = 5_000;
 
 const TAB_LABEL: Record<AutopilotTab, string> = { status: "Status", knobs: "Knobs", model: "Model", log: "Log" };
 
@@ -29,11 +36,7 @@ export function AutopilotSection({ tab }: { tab: AutopilotTab }) {
     onError: (err: Error) => { pushAlert(err.message || "Replan failed"); },
   });
 
-  const replanReason = canAdvise
-    ? undefined
-    : isSignedIn
-      ? "This account has no planner:advise scope, so it cannot ask for a replan."
-      : "Sign in as an operator to ask for a replan.";
+  const replanReason = canAdvise ? undefined : isSignedIn ? NO_ADVISE_SCOPE_REASON : SIGNED_OUT_ADVISE_REASON;
 
   return (
     <div className="lcars-autopilot-section">
@@ -44,7 +47,7 @@ export function AutopilotSection({ tab }: { tab: AutopilotTab }) {
           options={AUTOPILOT_TABS}
           value={tab}
           labelOf={(t) => TAB_LABEL[t]}
-          onChange={(next) => { window.location.hash = autopilotHref(next); }}
+          onChange={navigateAutopilot}
         />
         <div className="lcars-autopilot-section__replan">
           {replan.isSuccess && replan.data !== null && (
@@ -54,7 +57,11 @@ export function AutopilotSection({ tab }: { tab: AutopilotTab }) {
             accent="tan"
             disabled={!canAdvise || replan.isPending}
             title={replanReason ?? (replan.isPending ? "Asking for a replan…" : undefined)}
-            onClick={() => { replan.mutate(); }}
+            onClick={() => {
+              // "Replan requested" is only news for a moment: the server replans after its debounce, long before the
+              // operator would still care that they asked.
+              replan.mutate(undefined, { onSuccess: () => { window.setTimeout(replan.reset, REQUESTED_SHOWN_MS); } });
+            }}
           >
             Replan now
           </PillButton>

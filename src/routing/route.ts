@@ -116,6 +116,11 @@ export function navigate(section: Section): void {
   window.location.hash = `#/${section}`;
 }
 
+/** Opens one Autopilot tab: sets the hash, so each tab is a history entry and Back works. */
+export function navigateAutopilot(tab: AutopilotTab): void {
+  window.location.hash = autopilotHref(tab);
+}
+
 /** Changes the route in place: no history entry, so Back still leaves for where the user came from. */
 export function replaceRoute(route: Route): void {
   window.history.replaceState(window.history.state, "", hrefOf(route));

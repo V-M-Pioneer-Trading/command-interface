@@ -2,7 +2,12 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { automationService, type Knob, type KnobClass } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
-import { SCOPE_PLANNER_ADVISE, useOperator } from "../../context/OperatorContext";
+import {
+  NO_ADVISE_SCOPE_REASON,
+  SCOPE_PLANNER_ADVISE,
+  SIGNED_OUT_ADVISE_REASON,
+  useOperator,
+} from "../../context/OperatorContext";
 import { useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import type { Accent } from "../common/accent";
@@ -23,7 +28,7 @@ interface Editing {
 
 function Group({ group, editing }: { group: KnobGroup; editing: Editing }) {
   const list = (
-    <ul className={`lcars-autopilot-knobs__list${group.sideBySide ? " is-side-by-side" : ""}`}>
+    <ul className={`lcars-autopilot-knobs__list${group.sideBySide ? " lcars-autopilot-knobs__list--side-by-side" : ""}`}>
       {group.knobs.map((knob) => (
         <KnobRow key={knob.name} knob={knob} busy={editing.busy} reason={editing.reason} onSave={editing.onSave} />
       ))}
@@ -91,11 +96,11 @@ function KnobsBody({ knobs, editing, gate }: { knobs: readonly Knob[]; editing: 
           <p className="lcars-autopilot-section__note">Every knob is at its default</p>
         ) : (
           <ul className="lcars-autopilot-knobs__changed-list">
-            {changed.map(({ knob, className }) => (
-              <li key={knob.name} className="lcars-autopilot-knobs__changed-row">
+            {changed.map(({ knob, classTitle }) => (
+              <li key={knob.name} className="lcars-autopilot-section__card lcars-autopilot-section__card--yellow lcars-autopilot-knobs__changed-row">
                 <span className="lcars-autopilot-knobs__changed-name">{knob.name}</span>
                 <span className="lcars-autopilot-knobs__changed-value">{knob.value}</span>
-                <span className="lcars-autopilot-knobs__changed-meta">default {knob.default} · {className}</span>
+                <span className="lcars-autopilot-knobs__changed-meta">default {knob.default} · {classTitle}</span>
               </li>
             ))}
           </ul>
@@ -130,11 +135,7 @@ export function KnobsTab() {
     onError: (err: Error) => { pushAlert(err.message || "Failed to update knob"); },
   });
 
-  const gate = canAdvise
-    ? undefined
-    : isSignedIn
-      ? "This account has no planner:advise scope. Values are read-only."
-      : "Sign in as an operator to change knob values.";
+  const gate = canAdvise ? undefined : isSignedIn ? NO_ADVISE_SCOPE_REASON : SIGNED_OUT_ADVISE_REASON;
   const editing: Editing = {
     busy: setMutation.isPending || !canAdvise,
     reason: gate,

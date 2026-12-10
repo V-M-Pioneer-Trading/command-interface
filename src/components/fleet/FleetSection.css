@@ -58,27 +58,18 @@
   white-space: nowrap;
 }
 
-/* One colour per kind of work, as a small square or a bar segment. */
-.lcars-fleet__seg--mining, .lcars-fleet__dot--mining { --kind-color: var(--kind-mining); }
-.lcars-fleet__seg--contract, .lcars-fleet__dot--contract { --kind-color: var(--kind-contract); }
-.lcars-fleet__seg--scout, .lcars-fleet__dot--scout { --kind-color: var(--kind-scout); }
-.lcars-fleet__seg--none, .lcars-fleet__dot--none { --kind-color: var(--kind-none); }
-.lcars-fleet__seg--unknown, .lcars-fleet__dot--unknown { --kind-color: var(--kind-unknown); }
+/* One colour per kind of work as a bar segment (the small square is KindDot). */
+.lcars-fleet__seg--mining { --kind-color: var(--kind-mining); }
+.lcars-fleet__seg--contract { --kind-color: var(--kind-contract); }
+.lcars-fleet__seg--scout { --kind-color: var(--kind-scout); }
+.lcars-fleet__seg--none { --kind-color: var(--kind-none); }
+.lcars-fleet__seg--unknown { --kind-color: var(--kind-unknown); }
 
 .lcars-fleet__seg {
   background: var(--kind-color);
 }
 
-.lcars-fleet__dot {
-  display: inline-block;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: 0.4rem;
-  background: var(--kind-color);
-}
-
-.lcars-fleet__legend-item .lcars-fleet__dot {
+.lcars-fleet__legend-item .lcars-kind-dot {
   margin-right: 0;
 }
 
