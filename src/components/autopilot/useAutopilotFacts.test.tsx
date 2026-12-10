@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { queryKeys } from "../../hooks/queryKeys";
 import { automationService, type Anomaly, type AutopilotSnapshot } from "../../api/automationService";
 import { useAutopilotFacts, useAutopilotView } from "./useAutopilotFacts";
 
@@ -18,6 +19,12 @@ function setup<T>(hook: () => T) {
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return { client, ...renderHook(hook, { wrapper }) };
 }
+
+// Where the two reads stand, so a test waits for them to settle instead of sleeping.
+const statuses = (client: QueryClient) => [
+  client.getQueryState(queryKeys.metricsContext())?.status,
+  client.getQueryState(queryKeys.anomaliesDigest())?.status,
+];
 
 const NONE = { creditsPerHour: "—", windowAverage: "—", rollupCount: null, openProblems: "—" };
 
@@ -44,20 +51,18 @@ describe("useAutopilotFacts", () => {
   });
 
   it("is a dash for a read that failed", async () => {
-    const m = vi.spyOn(automationService, "getMetricsContext").mockRejectedValue(new Error("down"));
-    const d = vi.spyOn(automationService, "getAnomaliesDigest").mockRejectedValue(new Error("down"));
-    const { result } = setup(useAutopilotFacts);
-    await waitFor(() => { expect(m).toHaveBeenCalled(); expect(d).toHaveBeenCalled(); });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.spyOn(automationService, "getMetricsContext").mockRejectedValue(new Error("down"));
+    vi.spyOn(automationService, "getAnomaliesDigest").mockRejectedValue(new Error("down"));
+    const { result, client } = setup(useAutopilotFacts);
+    await waitFor(() => { expect(statuses(client)).toEqual(["error", "error"]); });
     expect(result.current).toEqual(NONE);
   });
 
   it("is a dash for a null answer (the scheduler is off)", async () => {
-    const m = vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
-    const d = vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
-    const { result } = setup(useAutopilotFacts);
-    await waitFor(() => { expect(m).toHaveBeenCalled(); expect(d).toHaveBeenCalled(); });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
+    const { result, client } = setup(useAutopilotFacts);
+    await waitFor(() => { expect(statuses(client)).toEqual(["success", "success"]); });
     expect(result.current).toEqual(NONE);
   });
 

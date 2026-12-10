@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
+import { queryKeys } from "../../hooks/queryKeys";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Agent, type Ship } from "../../api/agentService";
 import { automationService, type Anomaly, type ShipTask } from "../../api/automationService";
@@ -225,6 +226,9 @@ describe("OverviewSection status band", () => {
     expect(bandValues()).toEqual(["—", "—"]);
     expect(band().textContent).toContain("Average —");
     expect(band().textContent).not.toContain("None in the digest");
+    // Red means a problem, not "no answer".
+    expect(first(band(), ".lcars-overview-band__cell--grey").textContent).toContain("Open problems");
+    expect(band().querySelector(".lcars-overview-band__cell--problems")).toBeNull();
   });
 
   it("says a status that has not arrived is unknown, in words", async () => {
@@ -327,7 +331,7 @@ describe("OverviewSection tabs", () => {
   it("shows a dash in the Problems label until the digest has answered", async () => {
     world.digest = "fail";
     mount();
-    await waitFor(() => { expect(automationService.getAnomaliesDigest).toHaveBeenCalled(); });
+    await waitFor(() => { expect(client.getQueryState(queryKeys.anomaliesDigest())?.status).toBe("error"); });
     expect(tab(/^Problems/).textContent).toBe("Problems · —");
   });
 

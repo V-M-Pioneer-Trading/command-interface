@@ -1,4 +1,4 @@
-import { useAutopilotFacts, useAutopilotView } from "../autopilot/useAutopilotFacts";
+import { NO_ANSWER, useAutopilotFacts, useAutopilotView } from "../autopilot/useAutopilotFacts";
 import "./StatusBand.css";
 
 /**
@@ -10,8 +10,10 @@ export function StatusBand() {
   const { creditsPerHour, windowAverage, rollupCount, openProblems } = useAutopilotFacts();
   const view = useAutopilotView();
 
-  const answered = openProblems !== "—";
+  const answered = openProblems !== NO_ANSWER;
   const noProblems = openProblems === "0";
+  // Red means a problem, not "no answer": an unanswered digest is grey.
+  const problemsTone = !answered ? "grey" : noProblems ? "calm" : "problems";
 
   return (
     <div className="lcars-overview-band" role="group" aria-label="Status">
@@ -27,7 +29,7 @@ export function StatusBand() {
         </span>
       </div>
       <div
-        className={`lcars-overview-band__cell lcars-overview-band__cell--${noProblems ? "calm" : "problems"}`}
+        className={`lcars-overview-band__cell lcars-overview-band__cell--${problemsTone}`}
       >
         <span className="lcars-overview-band__value">{openProblems}</span>
         <span className="lcars-overview-band__text">
