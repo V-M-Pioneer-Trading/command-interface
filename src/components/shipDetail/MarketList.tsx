@@ -7,12 +7,15 @@ export function MarketList({
   docked,
   credits,
   busy,
+  blockedReason,
   onBuy,
 }: {
   market: Market | undefined;
   docked: boolean;
   credits: number | undefined;
   busy: boolean;
+  /** Why `busy` is on (no scope, signed out, another action running); it leads a disabled control's `title`. */
+  blockedReason?: string | null;
   onBuy: (symbol: string, units: number) => void;
 }) {
   const [activeSymbol, setActiveSymbol] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export function MarketList({
               <PillButton
                 accent="blue"
                 disabled={!docked || busy}
-                title={!docked ? "Ship must be docked to buy" : undefined}
+                title={blockedReason ?? (!docked ? "Ship must be docked to buy" : undefined)}
                 onClick={() => { openRow(good.symbol); }}
               >
                 Buy
@@ -61,7 +64,7 @@ export function MarketList({
                 <PillButton
                   accent="orange"
                   disabled={busy || units < 1 || !canBuy}
-                  title={!canAfford ? "Not enough credits" : undefined}
+                  title={blockedReason ?? (!canAfford ? "Not enough credits" : undefined)}
                   onClick={() => {
                     onBuy(good.symbol, units);
                     setActiveSymbol(null);

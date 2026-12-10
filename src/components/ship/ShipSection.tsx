@@ -1,0 +1,43 @@
+import { useOperator } from "../../context/OperatorContext";
+import { useShipsQuery } from "../../hooks/queries";
+import { nonEmpty } from "../../utils/nonEmpty";
+import { ShipScreen } from "./ShipScreen";
+import "./ShipSection.css";
+
+/**
+ * `#/ship/<symbol>`: one ship on a full screen. This part only decides which of the no-data answers to give; a
+ * found ship goes to `ShipScreen`, which owns every per-ship hook, so nothing per-ship runs for an unknown symbol.
+ */
+export function ShipSection({ symbol }: { symbol: string }) {
+  const { isLoaded, isSignedIn } = useOperator();
+  const query = useShipsQuery();
+
+  if (!isLoaded) return <p className="lcars-ship__note">Loading…</p>;
+  if (!isSignedIn) return <p className="lcars-ship__note">Sign in to see the ship.</p>;
+  const ships = query.data;
+  if (ships === undefined) {
+    return query.isError ? (
+      <p className="lcars-ship__note lcars-ship__note--error">{nonEmpty(query.error.message) ?? "Request failed"}</p>
+    ) : (
+      <p className="lcars-ship__note">Loading…</p>
+    );
+  }
+  const ship = ships.find((s) => s.symbol === symbol);
+  if (!ship) {
+    return (
+      <div className="lcars-ship__note">
+        <p>No such ship {symbol}</p>
+        <a className="lcars-ship__link" href="#/fleet">Back to the fleet</a>
+      </div>
+    );
+  }
+  return (
+    <div className="lcars-ship">
+      {/* A failed poll that still has data keeps the screen: replacing it would drop an open confirmation mid-purchase. */}
+      {query.isError && (
+        <p className="lcars-ship__note lcars-ship__note--error">{nonEmpty(query.error.message) ?? "Request failed"}</p>
+      )}
+      <ShipScreen key={symbol} ship={ship} />
+    </div>
+  );
+}

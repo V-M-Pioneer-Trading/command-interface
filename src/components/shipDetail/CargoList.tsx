@@ -15,6 +15,9 @@ export function CargoList({
   onDeliver,
   onTransfer,
   busy,
+  blockedReason,
+  hideOutOfState = false,
+  inTransit = false,
 }: {
   cargo: ShipCargo | null | undefined;
   docked: boolean;
@@ -26,6 +29,14 @@ export function CargoList({
   onDeliver: (contractId: string, symbol: string, units: number) => void;
   onTransfer: (targetShipSymbol: string, symbol: string, units: number) => void;
   busy: boolean;
+  /** Why `busy` is on (no scope, signed out, another action running); it leads every disabled control's `title`. */
+  blockedReason?: string | null;
+  /**
+   * The Ship section's rule: a control that cannot apply in the ship's state is not rendered (Sell and Deliver only
+   * docked, Sell only at a market, Transfer not under way). Off, as on Overview's panel, it renders disabled with a reason.
+   */
+  hideOutOfState?: boolean;
+  inTransit?: boolean;
 }) {
   const [activeRow, setActiveRow] = useState<{ symbol: string; mode: RowMode } | null>(null);
   const [units, setUnits] = useState(1);
@@ -48,6 +59,9 @@ export function CargoList({
 
   const canSell = docked && hasMarketplace;
   const hasOtherShips = otherShipsAtWaypoint.length > 0;
+  const showSell = !hideOutOfState || canSell;
+  const showDeliver = !hideOutOfState || docked;
+  const showTransfer = !hideOutOfState || !inTransit;
 
   return (
     <ul className="lcars-cargo-list">
@@ -67,42 +81,50 @@ export function CargoList({
             <div className="lcars-cargo-list__main">
               <span className="lcars-cargo-list__symbol">{item.symbol}</span>
               <span className="lcars-cargo-list__units">{item.units}</span>
-              <PillButton
-                accent="green"
-                disabled={!canSell || busy}
-                title={
-                  !docked
-                    ? "Ship must be docked to sell"
-                    : !hasMarketplace
-                    ? "No marketplace at this waypoint"
-                    : undefined
-                }
-                onClick={() => { openRow(item.symbol, "sell"); }}
-              >
-                Sell
-              </PillButton>
-              <PillButton
-                accent="lavender"
-                disabled={!canDeliver || busy}
-                title={
-                  !docked
-                    ? "Ship must be docked to deliver"
-                    : deliverableContracts.length === 0
-                    ? "No contract needs this cargo delivered here"
-                    : undefined
-                }
-                onClick={() => { openRow(item.symbol, "deliver"); }}
-              >
-                Deliver
-              </PillButton>
-              <PillButton
-                accent="blue"
-                disabled={!hasOtherShips || busy}
-                title={!hasOtherShips ? "No other ship at this waypoint" : undefined}
-                onClick={() => { openRow(item.symbol, "transfer"); }}
-              >
-                Transfer
-              </PillButton>
+              {showSell && (
+                <PillButton
+                  accent="green"
+                  disabled={!canSell || busy}
+                  title={
+                    blockedReason ??
+                    (!docked
+                      ? "Ship must be docked to sell"
+                      : !hasMarketplace
+                      ? "No marketplace at this waypoint"
+                      : undefined)
+                  }
+                  onClick={() => { openRow(item.symbol, "sell"); }}
+                >
+                  Sell
+                </PillButton>
+              )}
+              {showDeliver && (
+                <PillButton
+                  accent="lavender"
+                  disabled={!canDeliver || busy}
+                  title={
+                    blockedReason ??
+                    (!docked
+                      ? "Ship must be docked to deliver"
+                      : deliverableContracts.length === 0
+                      ? "No contract needs this cargo delivered here"
+                      : undefined)
+                  }
+                  onClick={() => { openRow(item.symbol, "deliver"); }}
+                >
+                  Deliver
+                </PillButton>
+              )}
+              {showTransfer && (
+                <PillButton
+                  accent="blue"
+                  disabled={!hasOtherShips || busy}
+                  title={blockedReason ?? (!hasOtherShips ? "No other ship at this waypoint" : undefined)}
+                  onClick={() => { openRow(item.symbol, "transfer"); }}
+                >
+                  Transfer
+                </PillButton>
+              )}
             </div>
             {activeRow?.symbol === item.symbol && (
               <div className="lcars-cargo-list__expand">
@@ -142,6 +164,7 @@ export function CargoList({
                     (activeRow.mode === "deliver" && !contractId) ||
                     (activeRow.mode === "transfer" && !targetShip)
                   }
+                  title={blockedReason ?? undefined}
                   onClick={() => {
                     if (activeRow.mode === "sell") {
                       onSell(item.symbol, units);

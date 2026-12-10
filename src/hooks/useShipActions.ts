@@ -155,3 +155,6 @@ export function useShipActions(symbol: string | null) {
 
   return { act, blocked, pending, surveys };
 }
+
+/** What `useShipActions` returns: one instance per screen, handed down to its parts so they share one `pending`. */
+export type ShipActions = ReturnType<typeof useShipActions>;
