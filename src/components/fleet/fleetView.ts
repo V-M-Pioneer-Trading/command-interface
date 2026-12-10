@@ -69,7 +69,8 @@ export interface FleetView {
 
 const collator = new Intl.Collator("en", { numeric: true });
 
-function kindOf(read: TaskRead): WorkKind {
+/** What a ship's task read says it is doing. A read that did not answer is "unknown", never "none" (no task). */
+export function kindOf(read: TaskRead): WorkKind {
   if (read === undefined) return "unknown";
   return read === null ? "none" : read.taskKind;
 }

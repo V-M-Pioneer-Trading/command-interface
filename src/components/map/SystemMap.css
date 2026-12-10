@@ -356,32 +356,38 @@
   margin-top: 0.25rem;
 }
 
-.lcars-waypoint-popover__actions {
+.lcars-waypoint-trade__actions {
   display: flex;
   gap: 0.4rem;
   margin-top: 0.6rem;
 }
 
-.lcars-waypoint-popover__list {
+.lcars-waypoint-trade__list {
   margin-top: 0.6rem;
   padding-left: 1rem;
   font-size: 0.75rem;
   color: var(--lcars-text);
 }
 
-.lcars-waypoint-popover__shipyard-row {
+.lcars-waypoint-trade__none {
+  margin: 0.6rem 0 0;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-waypoint-trade__shipyard-row {
   list-style: none;
   margin-left: -1rem;
   padding: 0.3rem 0;
 }
 
-.lcars-waypoint-popover__shipyard-main {
+.lcars-waypoint-trade__shipyard-main {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.lcars-waypoint-popover__shipyard-confirm {
+.lcars-waypoint-trade__shipyard-confirm {
   margin-top: 0.3rem;
 }
 

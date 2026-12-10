@@ -1,0 +1,329 @@
+/* The section cell gives this a definite height (Frame.css); the right panel scrolls inside its own Panel body. */
+.lcars-system {
+  min-height: 0;
+  padding: var(--gap-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-system__note {
+  padding: var(--gap-md);
+  color: var(--lcars-text-dim);
+  font-size: 0.9rem;
+}
+
+/* Top strip: back link, the system, its counts */
+.lcars-system__strip {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.4rem 0.9rem;
+  background: var(--lcars-row);
+  border-radius: 1.25rem 0 0 1.25rem;
+  font-size: 0.85rem;
+}
+
+.lcars-system__back {
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-weight: 700;
+  padding: 0.3rem 0.9rem;
+  text-decoration: none;
+}
+
+.lcars-system__title {
+  font-size: 1.3rem;
+  color: var(--lcars-orange);
+}
+
+.lcars-system__count {
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lcars-system__count b {
+  color: var(--lcars-text);
+}
+
+/* Map left, right panel right */
+.lcars-system__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--gap-md);
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.lcars-system__map {
+  min-height: 0;
+  position: relative;
+}
+
+/* The bar under the map: nine type blocks wrap inside the outline, as in the Helm. */
+.lcars-system__map .lcars-joined {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: 1rem;
+}
+
+.lcars-system__map .lcars-joined__block {
+  border-radius: 0;
+}
+
+.lcars-system__hint {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  padding: 0 0.4rem;
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.lcars-system__panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lcars-system__list > .lcars-panel__body,
+.lcars-system__detail > .lcars-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+/* Rows (ships, waypoints, send-a-ship): a kind colour on the left edge */
+.lcars-system__rows,
+.lcars-system__plain,
+.lcars-system__chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lcars-system__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-system__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.75rem;
+  padding: 0.4rem 0.75rem;
+  border: none;
+  border-left: 3px solid var(--row-color, var(--lcars-grey));
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.lcars-system__row:hover:not(:disabled) {
+  filter: brightness(1.4);
+}
+
+.lcars-system__row:disabled {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-system__row--mining { --row-color: var(--kind-mining); }
+.lcars-system__row--contract { --row-color: var(--kind-contract); }
+.lcars-system__row--scout { --row-color: var(--kind-scout); }
+.lcars-system__row--none { --row-color: var(--kind-none); }
+.lcars-system__row--unknown { --row-color: var(--kind-unknown); }
+.lcars-system__row--plain { --row-color: var(--lcars-tan); }
+
+.lcars-system__row-name {
+  color: var(--lcars-tan);
+  font-weight: 700;
+}
+
+.lcars-system__row-right {
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.lcars-system__row-sub {
+  grid-column: 1 / -1;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lcars-system__hint-text,
+.lcars-system__none,
+.lcars-system__line,
+.lcars-system__blurb {
+  margin: 0;
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+}
+
+.lcars-system__blurb {
+  color: var(--lcars-text);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+/* Detail head: sprite, name, line */
+.lcars-system__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lcars-system__head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.lcars-system__sprite {
+  flex: none;
+  background: var(--lcars-bg);
+}
+
+.lcars-system__big {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.lcars-system__kind {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--kind-color, var(--lcars-text-dim));
+}
+
+.lcars-system__kind--mining { --kind-color: var(--kind-mining); }
+.lcars-system__kind--contract { --kind-color: var(--kind-contract); }
+.lcars-system__kind--scout { --kind-color: var(--kind-scout); }
+.lcars-system__kind--none { --kind-color: var(--kind-none); }
+.lcars-system__kind--unknown { --kind-color: var(--kind-unknown); }
+
+.lcars-system__where {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  color: var(--lcars-text);
+}
+
+.lcars-system__sub {
+  margin: 0.4rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-system__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.lcars-system__chip {
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lcars-system__chip--button {
+  border: none;
+}
+
+.lcars-system__chip--button:hover {
+  filter: brightness(1.4);
+}
+
+.lcars-system__plain {
+  font-size: 0.85rem;
+  color: var(--lcars-tan);
+  font-weight: 700;
+}
+
+/* Gauges */
+.lcars-system__gauge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.lcars-system__gauge-label {
+  width: 2.6rem;
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+}
+
+.lcars-system__gauge-track {
+  flex: 1;
+  height: 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-bar-track);
+  overflow: hidden;
+}
+
+.lcars-system__gauge-fill {
+  display: block;
+  height: 100%;
+  background: var(--lcars-tan);
+}
+
+.lcars-system__gauge-value {
+  color: var(--lcars-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The course block: a blue-tinted card */
+.lcars-system__course {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--lcars-blue-dark);
+  border-left: 3px solid var(--lcars-blue);
+  color: var(--lcars-text);
+}
+
+.lcars-system__buttons {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lcars-system__spacer {
+  flex: 1;
+}
+
+.lcars-system__link {
+  color: var(--lcars-blue-light);
+  font-size: 0.85rem;
+}
+
+/* A market or shipyard list inside the panel (the popover styles the same parts in SystemMap.css). */
+.lcars-system__detail .lcars-waypoint-trade__list {
+  margin-top: 0;
+}

@@ -5,6 +5,8 @@ import { SectionCell } from "./SectionCell";
 
 vi.mock("./Overview", () => ({ Overview: () => <div>overview section</div> }));
 vi.mock("../fleet/FleetSection", () => ({ FleetSection: () => <div>fleet section</div> }));
+vi.mock("../ship/ShipSection", () => ({ ShipSection: ({ symbol }: { symbol: string }) => <div>ship section {symbol}</div> }));
+vi.mock("../system/SystemSection", () => ({ SystemSection: ({ symbol }: { symbol: string }) => <div>system section {symbol}</div> }));
 
 const section = (s: Extract<Route, { kind: "section" }>["section"]): Route => ({ kind: "section", section: s });
 
@@ -14,6 +16,15 @@ describe("SectionCell", () => {
   it("shows Fleet for the fleet section", () => {
     render(<SectionCell route={section("fleet")} />);
     expect(screen.getByText("fleet section")).toBeTruthy();
+    expect(screen.queryByText("overview section")).toBeNull();
+  });
+
+  it("shows the Ship screen for a ship and the System map for a system, each with its symbol", () => {
+    render(<SectionCell route={{ kind: "ship", symbol: "S-1" }} />);
+    expect(screen.getByText("ship section S-1")).toBeTruthy();
+    cleanup();
+    render(<SectionCell route={{ kind: "system", symbol: "X1-PZ26" }} />);
+    expect(screen.getByText("system section X1-PZ26")).toBeTruthy();
     expect(screen.queryByText("overview section")).toBeNull();
   });
 

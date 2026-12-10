@@ -1,0 +1,532 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AlertContext } from "../../context/AlertContext";
+import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
+import { agentService, type Ship } from "../../api/agentService";
+import { automationService, type ShipTask } from "../../api/automationService";
+import { ApiError } from "../../api/client";
+import { fleetService } from "../../api/fleetService";
+import { navigationService, type Market, type Shipyard, type SystemWaypointsResponse } from "../../api/navigationService";
+import { X1_PZ26 } from "../../map/x1Pz26.fixture";
+import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
+import { SystemSection } from "./SystemSection";
+
+// The System map section on the recorded home system: every pick path, the course, the filters and the keyboard.
+
+const SYSTEM = "X1-PZ26";
+const A1 = "X1-PZ26-A1"; // a planet with a market and moons
+const A2 = "X1-PZ26-A2"; // its moon with a market and a shipyard (raw x/y equal A1's)
+const C40 = "X1-PZ26-C40"; // a gas giant
+
+const operator = (over: Partial<Operator> = {}): Operator => ({
+  isLoaded: true,
+  isSignedIn: true,
+  signOut: () => Promise.resolve(),
+  getToken: () => Promise.resolve("tok"),
+  can: () => true,
+  ...over,
+});
+
+type Status = "DOCKED" | "IN_ORBIT" | "IN_TRANSIT";
+const ship = (symbol: string, status: Status, at: string, system = SYSTEM): Ship =>
+  ({
+    symbol,
+    registration: { role: "COMMAND" },
+    nav: {
+      systemSymbol: system,
+      waypointSymbol: at,
+      status,
+      flightMode: "CRUISE",
+      route: {
+        origin: { symbol: A1 },
+        destination: { symbol: at },
+        departureTime: "2099-01-01T00:00:00.000Z",
+        arrival: "2099-01-01T00:05:00.000Z",
+      },
+    },
+    frame: { symbol: "FRAME_FRIGATE", name: "Frigate" },
+    fuel: { current: 50, capacity: 100 },
+    cargo: { units: 5, capacity: 40 },
+  }) as unknown as Ship;
+
+const waypoints = { data: X1_PZ26 } as unknown as SystemWaypointsResponse;
+const market = { tradeGoods: [{ symbol: "FOOD", purchasePrice: 4708, sellPrice: 4000 }] } as unknown as Market;
+const shipyard = { shipTypes: [{ type: "SHIP_PROBE" }], ships: [{ type: "SHIP_PROBE", purchasePrice: 2000 }] } as unknown as Shipyard;
+
+let fleet: Ship[];
+let task: ShipTask | null | "fail";
+let credits: number;
+let alerts: string[];
+let fetchCalls: { method: string; url: string }[];
+let client: QueryClient;
+
+function mount(symbol = SYSTEM, op: Operator = operator()) {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
+  const tree = (sym: string) => (
+    <QueryClientProvider client={client}>
+      <OperatorContext.Provider value={op}>
+        <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
+          <SystemSection symbol={sym} />
+        </AlertContext.Provider>
+      </OperatorContext.Provider>
+    </QueryClientProvider>
+  );
+  const view = render(tree(symbol));
+  return { ...view, show: (sym: string) => { view.rerender(tree(sym)); } };
+}
+
+const panel = () => within(screen.getByRole("complementary"));
+const mapButton = (name: string | RegExp) => screen.getByRole("button", { name });
+const ready = async () => { await screen.findByRole("button", { name: `${A1} · PLANET` }); };
+const flyButton = () => panel().getByRole<HTMLButtonElement>("button", { name: "Fly there" });
+const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("group", { name: "Ships or waypoints" })).getByRole("button", { name })); };
+const spent = () => ({
+  orbit: vi.mocked(fleetService.orbit).mock.calls.length,
+  dock: vi.mocked(fleetService.dock).mock.calls.length,
+  navigate: vi.mocked(fleetService.navigate).mock.calls.length,
+  purchase: vi.mocked(agentService.purchaseShip).mock.calls.length,
+});
+/** Picks S-2 (in orbit at A1) and then C40 on the map: a course. */
+const plotCourse = async (to = C40, toLabel = "GAS_GIANT") => {
+  await ready();
+  fireEvent.click(await screen.findByRole("button", { name: "S-2 · in orbit" }));
+  fireEvent.click(mapButton(`${to} · ${toLabel}`));
+};
+
+beforeEach(() => {
+  installMapSize();
+  fleet = [ship("S-1", "DOCKED", A1), ship("S-2", "IN_ORBIT", A1), ship("OTHER-1", "IN_ORBIT", "X1-ZZ9-A1", "X1-ZZ9")];
+  task = null;
+  credits = 100_000;
+  alerts = [];
+  fetchCalls = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    const request = input instanceof Request ? input : undefined;
+    fetchCalls.push({ method: request?.method ?? init?.method ?? "GET", url: request?.url ?? (typeof input === "string" ? input : input instanceof URL ? input.href : "") });
+    return Promise.resolve(new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
+  });
+  vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(fleet));
+  vi.spyOn(agentService, "getAgent").mockImplementation(() => Promise.resolve({ credits } as never));
+  vi.spyOn(agentService, "purchaseShip").mockResolvedValue({} as never);
+  vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
+  vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+  vi.spyOn(navigationService, "getShipyard").mockResolvedValue(shipyard);
+  vi.spyOn(fleetService, "orbit").mockResolvedValue({});
+  vi.spyOn(fleetService, "dock").mockResolvedValue({});
+  vi.spyOn(fleetService, "navigate").mockResolvedValue({});
+  vi.spyOn(automationService, "getShipTask").mockImplementation(() =>
+    task === "fail" ? Promise.reject(new ApiError(500, "boom")) : Promise.resolve(task),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  uninstallMapSize();
+});
+
+describe("SystemSection no-data states", () => {
+  it("says Loading… while the waypoints load, and draws no map", () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation(() => new Promise(() => undefined));
+    mount();
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(document.querySelector("svg.lcars-system-map__svg")).toBeNull();
+  });
+
+  it("says the error, never a blank map", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockRejectedValue(new ApiError(502, "gateway down"));
+    mount();
+    expect(await screen.findByText("gateway down")).toBeTruthy();
+    expect(document.querySelector("svg.lcars-system-map__svg")).toBeNull();
+  });
+
+  it("says 'No waypoints known for <symbol>' for an empty list, with the way back", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
+    mount();
+    expect(await screen.findByText(`No waypoints known for ${SYSTEM}`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "‹ Overview" }).getAttribute("href")).toBe("#/overview");
+  });
+
+  it("works signed out: the map and the Waypoints tab answer, the Ships tab asks to sign in and never says 'No ships'", async () => {
+    mount(SYSTEM, operator({ isSignedIn: false, can: () => false }));
+    await ready();
+    expect(agentService.getShips).not.toHaveBeenCalled();
+    expect(panel().getByText("Sign in to see ships.")).toBeTruthy();
+    expect(screen.queryByText(/No ships/)).toBeNull();
+    tab(/^Waypoints/);
+    expect(panel().getByRole("button", { name: /A1.*Planet/ })).toBeTruthy();
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    expect(panel().getByText("Sign in to see ships.")).toBeTruthy();
+    expect(screen.queryByText("Nobody")).toBeNull();
+  });
+});
+
+describe("SystemSection panel states", () => {
+  it("shows the Ships and Waypoints tabs with counts when nothing is picked, listing only this system's ships", async () => {
+    mount();
+    await ready();
+    await panel().findByRole("button", { name: /^S-1 / });
+    expect(panel().queryByRole("button", { name: /^OTHER-1/ })).toBeNull();
+    expect(panel().getByRole("button", { name: "Ships 2" })).toBeTruthy();
+    const listed = X1_PZ26.filter((w) => w.type !== "ASTEROID" && w.type !== "ENGINEERED_ASTEROID").length;
+    expect(panel().getByRole("button", { name: `Waypoints ${String(listed)}` })).toBeTruthy();
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+  });
+
+  it("lists waypoints in symbol order without the asteroids, with Market and Shipyard marks", async () => {
+    mount();
+    await ready();
+    tab(/^Waypoints/);
+    const rows = panel().getAllByRole("button").filter((b) => b.classList.contains("lcars-system__row"));
+    expect(rows.some((r) => r.textContent.startsWith("C40"))).toBe(true);
+    // asteroids are picked on the map; the asteroid base (it has a market) stays in the list
+    expect(rows.every((r) => !/Asteroid(?! base)/i.test(r.textContent))).toBe(true);
+    const names = rows.map((r) => r.querySelector(".lcars-system__row-name")?.textContent ?? "");
+    expect(names.slice(0, 3)).toEqual(["A1", "A2", "A3"]);
+    expect(within(rows[0] ?? document.body).getByText("Market")).toBeTruthy();
+  });
+
+  it("says the kind of work per ship, and 'Task unknown' for a read that failed, never 'No task'", async () => {
+    task = "fail";
+    mount();
+    await ready();
+    const row = await panel().findByRole("button", { name: /^S-1 / });
+    await waitFor(() => { expect(row.textContent).toContain("Task unknown"); });
+    expect(row.textContent).not.toContain("No task");
+  });
+
+  it("picks a ship from a row exactly as from the map", async () => {
+    mount();
+    await ready();
+    fireEvent.click(await panel().findByRole("button", { name: /^S-2 / }));
+    const fromRow = panel().getByRole("heading", { name: "S-2" });
+    expect(fromRow).toBeTruthy();
+    expect(panel().getByText("In orbit of A1")).toBeTruthy();
+    expect(mapButton("S-2 · in orbit").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole("button", { name: "S-2 · in orbit" }));
+    expect(panel().getByRole("heading", { name: "S-2" })).toBeTruthy();
+    expect(panel().getByText("In orbit of A1")).toBeTruthy();
+    expect(mapButton("S-2 · in orbit").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows the ship panel: kind, where, flight mode, fuel, cargo, the switch, Ship details", async () => {
+    task = { taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-PZ26-B1" } as ShipTask;
+    mount();
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-1 · docked" }));
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    expect(panel().getByText("Docked at A1")).toBeTruthy();
+    expect(panel().getByText("COMMAND · Frigate")).toBeTruthy();
+    expect(panel().getByText("Flight mode CRUISE")).toBeTruthy();
+    expect(panel().getByText("50/100")).toBeTruthy();
+    expect(panel().getByText("5/40")).toBeTruthy();
+    await waitFor(() => { expect(panel().getByText(/Mining · extract/)).toBeTruthy(); });
+    expect(panel().getByRole("button", { name: "Docked" }).getAttribute("aria-pressed")).toBe("true");
+    expect(panel().getByRole("link", { name: "Ship details ›" }).getAttribute("href")).toBe("#/ship/S-1");
+  });
+
+  it("shows a ship under way with 'Under way to' and no course block", async () => {
+    fleet = [ship("S-3", "IN_TRANSIT", C40)];
+    mount();
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-3 · in transit" }));
+    expect(panel().getByText(/Under way to C40/)).toBeTruthy();
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    expect(panel().queryByRole("region", { name: "Course" })).toBeNull();
+    expect(document.querySelector(".lcars-map__course")).toBeNull();
+  });
+
+  it("shows the waypoint panel: type, line, traits, who is here, orbiting bodies, the real distance of every ship", async () => {
+    mount();
+    await ready();
+    await panel().findByRole("button", { name: /^S-1 / });
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    expect(panel().getByRole("heading", { name: "A1" })).toBeTruthy();
+    expect(panel().getByText("Planet")).toBeTruthy();
+    expect(panel().getByText(/A settled world/)).toBeTruthy();
+    expect(panel().getByText("Marketplace")).toBeTruthy();
+    await panel().findByText("S-1", { selector: ".lcars-system__plain li" });
+    expect(panel().getByRole("button", { name: "A2" })).toBeTruthy();
+    // A ship at the waypoint is "Here"; one elsewhere gets the real distance of the two raw positions.
+    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    const a1 = X1_PZ26.find((w) => w.symbol === A1);
+    const c40 = X1_PZ26.find((w) => w.symbol === C40);
+    if (!a1 || !c40) throw new Error("fixture");
+    const units = Math.round(Math.hypot(a1.x - c40.x, a1.y - c40.y));
+    expect(await panel().findByRole("button", { name: new RegExp(`^S-2\\s*${String(units)} units`) })).toBeTruthy();
+  });
+
+  it("clears the pick on a click on empty map, and a pan drag ending on empty map keeps it", async () => {
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    const svg = document.querySelector("svg.lcars-system-map__svg");
+    if (!svg) throw new Error("no svg");
+    fireEvent.pointerDown(svg, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(svg, { buttons: 1, clientX: 170, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(svg, { button: 0, clientX: 170, clientY: 100, pointerId: 1 });
+    fireEvent.click(svg);
+    expect(panel().getByRole("heading", { name: "A1" })).toBeTruthy();
+    fireEvent.click(svg);
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+  });
+
+  it("picks the same way from the keyboard: Enter on a waypoint, Space on a ship", async () => {
+    mount();
+    await ready();
+    fireEvent.keyDown(mapButton(`${A1} · PLANET`), { key: "Enter" });
+    expect(panel().getByRole("heading", { name: "A1" })).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "S-2 · in orbit" }), { key: " " });
+    expect(panel().getByRole("heading", { name: "S-2" })).toBeTruthy();
+  });
+});
+
+describe("SystemSection course", () => {
+  it("draws a course with its distance and sends nothing: Cancel, Deselect and empty map end it", async () => {
+    mount();
+    await plotCourse();
+    const course = panel().getByRole("region", { name: "Course" });
+    const a1 = X1_PZ26.find((w) => w.symbol === A1);
+    const c40 = X1_PZ26.find((w) => w.symbol === C40);
+    if (!a1 || !c40) throw new Error("fixture");
+    expect(within(course).getByText("Course to C40")).toBeTruthy();
+    expect(within(course).getByText(`${String(Math.round(Math.hypot(a1.x - c40.x, a1.y - c40.y)))} units`)).toBeTruthy();
+    expect(document.querySelector(".lcars-map__course")).not.toBeNull();
+    expect(document.querySelector(".lcars-map__ring--destination")).not.toBeNull();
+
+    fireEvent.click(within(course).getByRole("button", { name: "Cancel" }));
+    expect(panel().queryByRole("region", { name: "Course" })).toBeNull();
+    expect(document.querySelector(".lcars-map__course")).toBeNull();
+    expect(panel().getByRole("heading", { name: "S-2" })).toBeTruthy();
+
+    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    fireEvent.click(await screen.findByRole("button", { name: "S-2 · in orbit" }));
+    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    const svg = document.querySelector("svg.lcars-system-map__svg");
+    if (!svg) throw new Error("no svg");
+    fireEvent.click(svg);
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0, purchase: 0 });
+    expect(fetchCalls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("replaces the destination on the next waypoint, and says 'Already here' for the ship's own", async () => {
+    mount();
+    await plotCourse();
+    fireEvent.click(mapButton(`${A2} · MOON`));
+    expect(panel().getByText("Course to A2")).toBeTruthy();
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    expect(panel().getByText("Course to A1")).toBeTruthy();
+    expect(panel().getByText("Already here")).toBeTruthy();
+    expect(panel().queryByRole("button", { name: "Fly there" })).toBeNull();
+  });
+
+  it("ends a moon's course on the moon's own place, not its planet's (raw coordinates are equal)", async () => {
+    mount();
+    await plotCourse(A2, "MOON");
+    const line = document.querySelector(".lcars-map__course");
+    const moon = document.querySelector(`.lcars-map__waypoint[aria-label="${A2} · MOON"]`);
+    const planet = document.querySelector(`.lcars-map__waypoint[aria-label="${A1} · PLANET"]`);
+    const at = (el: Element | null) => /translate\(([-\d.e]+),\s*([-\d.e]+)\)/.exec(el?.getAttribute("transform") ?? "")?.slice(1).map(Number) ?? [];
+    expect(at(moon)).not.toEqual(at(planet));
+    expect([Number(line?.getAttribute("x2")), Number(line?.getAttribute("y2"))]).toEqual(at(moon));
+  });
+
+  it("calls navigate once with the ship and the destination on Fly there, nothing else", async () => {
+    mount();
+    await plotCourse();
+    const fly = flyButton();
+    await waitFor(() => { expect(fly.disabled).toBe(false); });
+    fireEvent.click(fly);
+    await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledTimes(1); });
+    expect(fleetService.navigate).toHaveBeenCalledWith("S-2", C40, "tok");
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 1, purchase: 0 });
+  });
+
+  it("drops the course once the ship is under way, and it does not come back when the ship returns to where it was", async () => {
+    mount();
+    await plotCourse();
+    const fly = flyButton();
+    await waitFor(() => { expect(fly.disabled).toBe(false); });
+    fleet = [ship("S-1", "DOCKED", A1), ship("S-2", "IN_TRANSIT", C40)];
+    fireEvent.click(fly);
+    await waitFor(() => { expect(panel().getByText(/Under way to C40/)).toBeTruthy(); });
+    expect(panel().queryByRole("region", { name: "Course" })).toBeNull();
+    expect(document.querySelector(".lcars-map__course")).toBeNull();
+
+    // Back where it started, in orbit: the old course is gone for good.
+    fleet = [ship("S-1", "DOCKED", A1), ship("S-2", "IN_ORBIT", A1)];
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => { expect(panel().getByText("In orbit of A1")).toBeTruthy(); });
+    expect(panel().queryByRole("region", { name: "Course" })).toBeNull();
+  });
+
+  it("keeps the course after an error and says why", async () => {
+    vi.spyOn(fleetService, "navigate").mockRejectedValue(new ApiError(400, "Not enough fuel"));
+    mount();
+    await plotCourse();
+    const fly = flyButton();
+    await waitFor(() => { expect(fly.disabled).toBe(false); });
+    fireEvent.click(fly);
+    await waitFor(() => { expect(alerts).toEqual(["Not enough fuel"]); });
+    expect(panel().getByRole("region", { name: "Course" })).toBeTruthy();
+    expect(document.querySelector(".lcars-map__course")).not.toBeNull();
+  });
+
+  it("disables Fly there with the reason in title when the operator lacks fleet:control", async () => {
+    mount(SYSTEM, operator({ can: () => false }));
+    await plotCourse();
+    const fly = flyButton();
+    expect(fly.disabled).toBe(true);
+    expect(fly.title).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+
+  it("disables Fly there for a docked ship: 'Put the ship in orbit first'", async () => {
+    mount();
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-1 · docked" }));
+    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    const fly = flyButton();
+    await waitFor(() => { expect(fly.title).toBe("Put the ship in orbit first"); });
+    expect(fly.disabled).toBe(true);
+    // Orbiting it keeps the course: the operator confirms right after.
+    fireEvent.click(panel().getByRole("button", { name: "Orbit" }));
+    await waitFor(() => { expect(fleetService.orbit).toHaveBeenCalledWith("S-1", "tok"); });
+    fleet = [ship("S-1", "IN_ORBIT", A1), ship("S-2", "IN_ORBIT", A1)];
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => { expect((flyButton()).disabled).toBe(false); });
+  });
+
+  it("disables Fly there while another action of the ship runs", async () => {
+    let finish: () => void = () => undefined;
+    vi.spyOn(fleetService, "dock").mockImplementation(() => new Promise((resolve) => { finish = () => { resolve({}); }; }));
+    mount();
+    await plotCourse();
+    const fly = flyButton();
+    await waitFor(() => { expect(fly.disabled).toBe(false); });
+    fireEvent.click(panel().getByRole("button", { name: "Docked" }));
+    await waitFor(() => { expect(fly.disabled).toBe(true); });
+    expect(fly.title).toBe("Another action is running");
+    act(() => { finish(); });
+  });
+
+  it("sends a ship from the waypoint panel: the same state as picking the ship and then the waypoint", async () => {
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    fireEvent.click(await panel().findByRole("button", { name: /^S-2/ }));
+    expect(panel().getByRole("heading", { name: "S-2" })).toBeTruthy();
+    expect(panel().getByText("Course to C40")).toBeTruthy();
+    expect(document.querySelector(".lcars-map__course")).not.toBeNull();
+    expect(spent().navigate).toBe(0);
+  });
+});
+
+describe("SystemSection market and shipyard", () => {
+  it("reads the market and the shipyard on click only, and only for the traits the waypoint has", async () => {
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    expect(panel().queryByRole("button", { name: "Shipyard" })).toBeNull();
+    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    fireEvent.click(panel().getByRole("button", { name: "Market" }));
+    expect(await panel().findByText("FOOD — sell 4000 / buy 4708")).toBeTruthy();
+    expect(navigationService.getMarket).toHaveBeenCalledWith(A1);
+    expect(navigationService.getShipyard).not.toHaveBeenCalled();
+  });
+
+  it("buys a ship in two steps from the panel, through the one purchase path", async () => {
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${A2} · MOON`));
+    fireEvent.click(panel().getByRole("button", { name: "Shipyard" }));
+    await panel().findByText("SHIP_PROBE");
+    const buy = panel().getByRole<HTMLButtonElement>("button", { name: "Buy" });
+    await waitFor(() => { expect(buy.disabled).toBe(false); });
+    fireEvent.click(buy);
+    expect(spent().purchase).toBe(0);
+    fireEvent.click(await panel().findByRole("button", { name: "Confirm (2000cr)" }));
+    await waitFor(() => { expect(agentService.purchaseShip).toHaveBeenCalledWith("SHIP_PROBE", A2, "tok"); });
+  });
+
+  it("says 'No prices yet' for a market with no goods", async () => {
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [] } as unknown as Market);
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    fireEvent.click(panel().getByRole("button", { name: "Market" }));
+    expect(await panel().findByText("No prices yet")).toBeTruthy();
+  });
+});
+
+describe("SystemSection filters", () => {
+  const filter = (name: RegExp) => within(screen.getByRole("group", { name: "Show on map" })).getByRole("button", { name });
+
+  it("has one block per type that occurs, labelled with its count, all on at the start, under the map", async () => {
+    mount();
+    await ready();
+    const group = screen.getByRole("group", { name: "Show on map" });
+    expect(group.closest(".lcars-system-canvas__bar")).not.toBeNull();
+    const labels = within(group).getAllByRole("button").map((b) => b.textContent);
+    expect(labels).toContain(`ASTEROID ${String(X1_PZ26.filter((w) => w.type === "ASTEROID").length)}`);
+    expect(labels).toContain("PLANET 7");
+    expect(labels.every((l) => !l.endsWith(" 0"))).toBe(true);
+    expect(within(group).getAllByRole("button").every((b) => b.getAttribute("aria-pressed") === "true")).toBe(true);
+  });
+
+  it("removes a hidden type from the map and from the tab order, and keeps its rows in the lists", async () => {
+    mount();
+    await ready();
+    fireEvent.click(filter(/^MOON /));
+    expect(screen.queryByRole("button", { name: `${A2} · MOON` })).toBeNull();
+    expect(document.querySelectorAll(".lcars-map__waypoint[aria-label$='· MOON']")).toHaveLength(0);
+    expect(mapButton("S-2 · in orbit")).toBeTruthy();
+    tab(/^Waypoints/);
+    expect(panel().getByRole("button", { name: /^A2 / })).toBeTruthy();
+    fireEvent.click(filter(/^MOON /));
+    expect(mapButton(`${A2} · MOON`)).toBeTruthy();
+  });
+
+  it("keeps a picked waypoint picked when its type is hidden, without a ring", async () => {
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    expect(document.querySelector(".lcars-map__ring--waypoint")).not.toBeNull();
+    fireEvent.click(filter(/^PLANET /));
+    expect(panel().getByRole("heading", { name: "A1" })).toBeTruthy();
+    expect(document.querySelector(".lcars-map__ring--waypoint")).toBeNull();
+  });
+
+  it("keeps a course's block when its destination type is hidden, and draws no line", async () => {
+    mount();
+    await plotCourse();
+    fireEvent.click(filter(/^GAS GIANT /));
+    expect(panel().getByText("Course to C40")).toBeTruthy();
+    expect(document.querySelector(".lcars-map__course")).toBeNull();
+    fireEvent.click(filter(/^GAS GIANT /));
+    expect(document.querySelector(".lcars-map__course")).not.toBeNull();
+  });
+
+  it("resets the filters and the pick when the system changes", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) =>
+      Promise.resolve(system === SYSTEM ? waypoints : ({ data: [{ symbol: "X1-ZZ9-A1", type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse)),
+    );
+    const view = mount();
+    await ready();
+    fireEvent.click(filter(/^PLANET /));
+    fireEvent.click(mapButton(`${A2} · MOON`));
+    view.show("X1-ZZ9");
+    expect(await screen.findByRole("button", { name: "X1-ZZ9-A1 · PLANET" })).toBeTruthy();
+    expect(filter(/^PLANET /).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+    view.show(SYSTEM);
+    expect(filter(/^PLANET /).getAttribute("aria-pressed")).toBe("true");
+  });
+});

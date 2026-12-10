@@ -9,12 +9,14 @@ import {
   parseHash,
   replaceRoute,
   shipHref,
+  systemHref,
   useRoute,
   type Route,
 } from "./route";
 
 const section = (s: (typeof SECTIONS)[number]): Route => ({ kind: "section", section: s });
 const ship = (symbol: string): Route => ({ kind: "ship", symbol });
+const system = (symbol: string): Route => ({ kind: "system", symbol });
 
 describe("parseHash", () => {
   it.each([
@@ -62,6 +64,26 @@ describe("parseHash", () => {
     }
   });
 
+  it.each([
+    ["#/system/X1-PZ26", system("X1-PZ26")],
+    ["#/system/X1%2DPZ26", system("X1-PZ26")],
+    ["#/system/A%2FB%20%231", system("A/B #1")],
+    ["#/system/X1-PZ26/anything", system("X1-PZ26")],
+    ["#/system/X1-PZ26/", system("X1-PZ26")],
+  ])("%j → system", (hash, route) => {
+    expect(parseHash(hash)).toEqual(route);
+  });
+
+  it.each(["#/system", "#/system/", "#/system//x", "#/system/%E0%A4%A", "#/systemx/X1-PZ26"])("%j → Overview, never throws", (hash) => {
+    expect(parseHash(hash)).toEqual(section("overview"));
+  });
+
+  it("round-trips systemHref, symbols with reserved characters included", () => {
+    for (const symbol of ["X1-PZ26", "A/B #1", "ü?x=1&y", "100%"]) {
+      expect(parseHash(systemHref(symbol))).toEqual(system(symbol));
+    }
+  });
+
   it("knows the seven menu sections", () => {
     expect(SECTIONS).toHaveLength(7);
   });
@@ -97,6 +119,15 @@ describe("useRoute", () => {
     act(() => { window.location.hash = "#/nowhere"; });
     await waitFor(() => { expect(window.location.hash).toBe("#/nowhere"); });
     expect(result.current).toEqual(section("overview"));
+  });
+
+  it("follows a system hash, and replaceRoute can move to one", async () => {
+    const { result } = renderHook(() => useRoute());
+    act(() => { window.location.hash = systemHref("X1-PZ26"); });
+    await waitFor(() => { expect(result.current).toEqual(system("X1-PZ26")); });
+    act(() => { replaceRoute(system("X1-AB")); });
+    expect(result.current).toEqual(system("X1-AB"));
+    expect(window.location.hash).toBe("#/system/X1-AB");
   });
 
   it("returns the same object until the hash changes", () => {
@@ -211,6 +242,13 @@ describe("shipHref", () => {
 
   it("encodes the symbol, so a symbol cannot break out of the route", () => {
     expect(shipHref("A/B #1")).toBe("#/ship/A%2FB%20%231");
+  });
+});
+
+describe("systemHref", () => {
+  it("links to the system's own hash, with the symbol encoded", () => {
+    expect(systemHref("X1-PZ26")).toBe("#/system/X1-PZ26");
+    expect(systemHref("A/B #1")).toBe("#/system/A%2FB%20%231");
   });
 });
 
