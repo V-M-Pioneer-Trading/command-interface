@@ -252,7 +252,7 @@ describe("AutopilotButton dialog and single clicks", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  // Regression guard (carried over from AutopilotPanel): the invalidation is returned, so the mutation stays
+  // Regression guard (carried over from the old autopilot panel): the invalidation is returned, so the mutation stays
   // pending until the status refetch lands; a second click cannot hit a stale status.
   it("keeps Pause disabled until the status refetch resolves", async () => {
     let finishRefetch: (s: AutopilotSnapshot) => void = () => undefined;
