@@ -81,7 +81,7 @@
   top: 0.6rem;
   right: 0.75rem;
   padding: 0 0.4rem;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--lcars-bg);
   color: var(--lcars-text-dim);
   font-size: 0.8rem;
   pointer-events: none;

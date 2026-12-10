@@ -164,7 +164,8 @@
 
 /* A ship's name chip: a dark pill with the full symbol, the picked ship's in orange. */
 .lcars-map__ship-chip rect {
-  fill: rgba(10, 10, 10, 0.85);
+  fill: var(--lcars-panel-bg);
+  fill-opacity: 0.85;
   stroke: var(--lcars-text-dim);
   stroke-width: 0.08em;
 }
