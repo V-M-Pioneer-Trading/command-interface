@@ -5,7 +5,7 @@ Verified against 562e1303 2026-10-29.
 - LCARS-styled React/Vite SPA: one-system live map plus operator controls; no server of its own; static files on S3 behind CloudFront (`README.md:1-8`, `package.json:5`).
 
 ## Layout
-- `src/main.tsx` root render, provider nesting, missing-Clerk-key screen; `src/App.tsx` renders `Frame` only (`src/App.tsx:8-10`); `Frame` (`src/components/layout/Frame.tsx`) is the LCARS frame and picks the section from the hash route (`src/routing/route.ts`), `Overview` is the one built section (`src/components/layout/Overview.tsx`). Module table: `CLAUDE.md:40-82`.
+- `src/main.tsx` root render, provider nesting, missing-Clerk-key screen; `src/App.tsx` renders `Frame` only (`src/App.tsx:8-10`); `Frame` (`src/components/layout/Frame.tsx`) is the LCARS frame; the hash route (`src/routing/route.ts`) decides the lit menu block, and the section cell always renders `Overview`, the one built section (`src/components/layout/Overview.tsx`). Module table: `CLAUDE.md:40-82`.
 - `src/api/` one function per backend route (`agentService.ts`, `navigationService.ts`, `fleetService.ts`, `src/api/automationService.ts`, `src/api/healthService.ts`); shared `ApiError`/`errorMessage` in `src/api/client.ts:2-35`, `serviceClient`/`bearer`/`unwrap`/`unwrapOrNull` in `src/api/serviceClient.ts:16-81`; env → URLs `src/api/config.ts:3-13`; types generated into `src/generated/*.ts`, none hand-written.
 - `src/context/` Operator (Clerk identity + scopes), Alert (toasts), Selection (selected ship) (`src/context/OperatorContext.ts:26-47`, `src/context/AlertProvider.tsx:20-24`).
 - `src/hooks/` every query hook and poll interval `src/hooks/queries.ts:11-21`; every cache key `src/hooks/queryKeys.ts:24-41`; map viewport binding `src/hooks/useMapViewport.ts`.
@@ -16,8 +16,8 @@ Verified against 562e1303 2026-10-29.
 - `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:6`, `README.md:364-368`).
 
 ## Entry points and auth
-- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:46-62`, `CLAUDE.md:178-189`).
-- Empty `VITE_CLERK_PUBLISHABLE_KEY` renders a setup screen instead of the app (`src/main.tsx:29-44`).
+- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md:178-189`).
+- Empty `VITE_CLERK_PUBLISHABLE_KEY` renders a setup screen instead of the app (`src/main.tsx:32-47`).
 - No login wall: the whole dashboard renders signed out (`src/App.tsx:3-7`).
 - Sign-in: Clerk Google OAuth redirect (`src/components/operator/OperatorBadge.tsx:77-84`).
 - One credential: `Authorization: Bearer <Clerk getToken()>`, sent only when a token exists (`src/api/serviceClient.ts:39-41`, `src/api/automationService.ts:42-44`). Game token never in the browser; st-gateway injects it (`src/api/serviceClient.ts:31-37`).
@@ -46,7 +46,7 @@ Verified against 562e1303 2026-10-29.
 
 ## Persistence
 - None: no localStorage / sessionStorage / indexedDB / cookie in `src` (verified 2026-10-29 @ 562e1303: grep 0). Surveys memory-only, lost on reload (`CLAUDE.md:265-266`).
-- React Query in memory, `retry: 1`, `refetchOnWindowFocus: false` (`src/main.tsx:12-19`).
+- React Query in memory, `retry: 1`, `refetchOnWindowFocus: false` (`src/main.tsx:13-20`).
 
 ## Build / run
 - `npm run dev` = vite on 3000, `strictPort` (`package.json:8`, `vite.config.js:6-9`); preview config `.claude/launch.json:1-11`.

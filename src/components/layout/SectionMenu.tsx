@@ -26,7 +26,7 @@ export function SectionMenu({ current }: { current: Section }) {
             title={built ? undefined : `${NAMES[section]} is not built yet`}
             onClick={() => { navigate(section); }}
           >
-            <span className="lcars-menu__number">{String(i + 1).padStart(2, "0")}</span>
+            <span className="lcars-menu__number" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
             <span>{NAMES[section]}</span>
           </button>
         );

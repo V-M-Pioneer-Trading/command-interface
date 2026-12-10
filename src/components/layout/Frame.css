@@ -1,45 +1,47 @@
-/* Sizes from the redesign spec: menu 128px, band 30px (grows to fit its controls), elbow radius 44px, 4px gaps. */
+/*
+ * Sizes from the redesign spec: menu 128px, band 30px, elbow outer radius 44px, 4px black gaps between blocks.
+ * The elbow spans the band row and the agent-stats row (60px in the mock); the band's filler touches it.
+ * The band grows past 30px only if today's controls do not fit; it wraps rather than clips.
+ */
 .lcars-frame {
   --frame-menu-width: 128px;
   --frame-gap: 4px;
   /* Where the toggle overlays start: below the band and the agent stats. */
-  --frame-overlay-top: 6.5rem;
+  --frame-overlay-top: 4.5rem;
 
   position: relative;
   height: 100%;
   min-height: 720px;
   display: grid;
   grid-template-columns: var(--frame-menu-width) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--frame-gap);
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
 .lcars-frame__elbow {
-  grid-area: 1 / 1;
-  position: relative;
-  min-height: 44px;
+  grid-area: 1 / 1 / 3 / 2;
+  min-height: 60px;
   background: var(--lcars-orange);
   border-top-left-radius: 44px;
 }
 
-/* The inner curve where the elbow meets the band's lower edge. */
-.lcars-frame__elbow::after {
-  content: "";
-  position: absolute;
-  right: -16px;
-  bottom: 0;
-  width: 16px;
-  height: 16px;
-  background: radial-gradient(circle at 100% 100%, transparent 15px, var(--lcars-orange) 16px);
-}
-
 .lcars-frame__band {
   grid-area: 1 / 2;
+  position: relative;
   display: flex;
   align-items: stretch;
   min-height: 30px;
   gap: var(--frame-gap);
-  padding-left: 16px;
+}
+
+/* The inner curve where the band's lower edge meets the elbow's right edge. */
+.lcars-frame__band::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 16px;
+  height: 16px;
+  background: radial-gradient(circle at 100% 100%, transparent 15px, var(--lcars-orange) 16px);
 }
 
 .lcars-frame__filler {
@@ -60,8 +62,14 @@
   background: var(--lcars-blue);
 }
 
+.lcars-frame__stats {
+  grid-area: 2 / 2;
+  min-width: 0;
+}
+
 .lcars-frame__side {
-  grid-area: 2 / 1;
+  grid-area: 3 / 1;
+  margin-top: var(--frame-gap);
   display: flex;
   flex-direction: column;
   gap: var(--frame-gap);
@@ -75,17 +83,16 @@
   border-bottom-left-radius: 44px;
 }
 
-.lcars-frame__content {
-  grid-area: 2 / 2;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-/* The scroller. A section taller than the cell scrolls here, not the page. The row is the section's definite height (stretch), with a floor, so the map measures a non-zero box. */
+/*
+ * The section's scroller. The row below is its definite height (stretch, 34rem floor), so the map's
+ * useElementSize measures a non-zero box; a section taller than the cell scrolls here. A window shorter than
+ * the frame's 720px minimum scrolls #root instead (global.css).
+ */
 .lcars-frame__section {
-  flex: 1;
+  grid-area: 3 / 2;
+  margin-top: var(--frame-gap);
+  margin-left: var(--frame-gap);
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   display: grid;

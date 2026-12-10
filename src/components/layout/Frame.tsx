@@ -50,13 +50,13 @@ export function Frame() {
           <SectionMenu current={current} />
           <div className="lcars-frame__peach" />
         </div>
-        <div className="lcars-frame__content">
+        <div className="lcars-frame__stats">
           <AgentStats />
-          <main className="lcars-frame__section">
-            {/* Each section ticket adds its branch here and its id to BUILT_SECTIONS. */}
-            <Overview />
-          </main>
         </div>
+        <main className="lcars-frame__section">
+          {/* Every route shows Overview until its section is built; each section ticket adds its branch here and its id to BUILT_SECTIONS. */}
+          <Overview />
+        </main>
         {openPanels.contracts && <ContractsPanel {...panelProps("contracts")} />}
         {openPanels.autopilot && <AutopilotPanel {...panelProps("autopilot")} />}
         {openPanels.observability && <ObservabilityPanel {...panelProps("observability")} />}

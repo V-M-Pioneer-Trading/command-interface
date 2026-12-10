@@ -1,3 +1,4 @@
+import type { Accent } from "./accent";
 import "./JoinedButtons.css";
 
 /**
@@ -18,7 +19,7 @@ export function JoinedButtons<T extends string>({
   options: readonly T[];
   value: T | undefined;
   onChange: (next: T) => void;
-  accent?: "tan" | "blue" | "lavender";
+  accent?: Extract<Accent, "tan" | "blue" | "lavender">;
   disabled?: boolean;
   title?: string | undefined;
 }) {

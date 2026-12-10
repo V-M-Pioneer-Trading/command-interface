@@ -42,7 +42,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/main.tsx` | Root render, provider nesting, the missing-Clerk-key screen, `normalizeHash()` before render | Clerk, react-query, all four contexts, `routing/route` |
 | `src/App.tsx` | Nothing but rendering `Frame` | — |
 | `src/routing/route.ts` | Hash routes without a router library: `SECTIONS` (the seven menu ids), `parseHash` (total, unknown → `overview`), `useRoute` (`useSyncExternalStore` on `hashchange`), `navigate` (sets `location.hash`), `normalizeHash`, `BUILT_SECTIONS` | react |
-| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the section for the route, the four toggle overlays and their open state, `SelectionProvider`. Section ticket = a branch here + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section and overlay components |
+| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the section cell (always `Overview` for now; the route decides the lit menu block), the four toggle overlays and their open state, `SelectionProvider`. Section ticket = a branch here + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section and overlay components |
 | `src/components/layout/SectionMenu.tsx` | The seven menu buttons; unbuilt ones are disabled with a reason in `title` | `routing/route` |
 | `src/components/common/Panel.tsx`, `JoinedButtons.tsx`, `accent.ts` | Bracket panel; joined buttons (one chosen); `ACCENTS` and the `Accent` type derived from it | nothing |
 | `src/api/config.ts` | Env vars → service base URLs, with localhost defaults | `import.meta.env` |
@@ -198,11 +198,11 @@ Stated so you can recognise a violation.
   (except the one empty-hash replace in `main.tsx`), navigation sets
   `location.hash`, never `pushState`. A section that has no component yet is
   disabled in `SectionMenu` (`BUILT_SECTIONS`), never a link.
-- **The content cell is the scroller.** `Frame.css` gives the section a definite
+- **The section cell scrolls its section.** `Frame.css` gives the section a definite
   height (grid row `minmax(34rem, 1fr)`); a section must not set `height: 100%`
-  itself, or the map's `useElementSize` can measure 0. The four toggle overlays
-  render in `Frame`, outside the scroller, and take `top` from
-  `--frame-overlay-top`.
+  itself, or the map's `useElementSize` can measure 0. `#root` scrolls only below
+  the frame's 720px minimum. The four toggle overlays render in `Frame`, outside
+  the section cell, and take `top` from `--frame-overlay-top`.
 - A `Panel` is a bracket (thick left edge, thin top line, title in the line); a
   filled title bar is only for open problems (red) and "not at default" (yellow).
   Every `ACCENTS` value needs a `lcars-accent-*` class in `Panel.css`.
