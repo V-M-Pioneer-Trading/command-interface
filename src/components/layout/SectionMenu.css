@@ -9,10 +9,10 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 0.5rem;
-  height: 3rem;
+  height: 44px;
+  flex: none;
   padding: 0 0.5rem 0.2rem;
   border: none;
-  border-radius: 0 0.75rem 0.75rem 0;
   background: var(--block-color);
   color: var(--lcars-text-on-light);
   font-size: 0.95rem;
@@ -61,7 +61,10 @@
   background: var(--lcars-text);
 }
 
+/* An unbuilt section keeps its own colour at 35% strength over black, with the dim text token on it: 3.8:1 and better
+   for Galaxy and Trading (lavender) and Routes (peach), where whole-button opacity gave a black label on a fill at 3.1:1. */
 .lcars-menu__block:disabled {
+  background: color-mix(in srgb, var(--block-color) 35%, var(--lcars-bg));
+  color: var(--lcars-text-dim);
   cursor: not-allowed;
-  opacity: 0.55;
 }
