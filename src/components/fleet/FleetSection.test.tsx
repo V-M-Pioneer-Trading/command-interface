@@ -114,6 +114,19 @@ describe("FleetSection rows", () => {
     expect(screen.getByText("Fleet · 5 ships")).toBeTruthy();
   });
 
+  // TanStack keeps the old `data` of a read whose poll failed, with status "error": that is "not answered", not the old task.
+  it("moves a ship whose task read succeeded and then failed to Task unknown", async () => {
+    mount();
+    await screen.findByRole("table");
+    const row = () => rowsOf().find((r) => r.textContent.includes("S-1"));
+    await waitFor(() => { expect(row()?.textContent).toMatch(/Mining/); });
+
+    tasks["S-1"] = "fail";
+    await act(() => client.refetchQueries({ queryKey: queryKeys.shipTask("S-1") }));
+    await waitFor(() => { expect(row()?.textContent).toMatch(/Task unknown/); });
+    expect(row()?.textContent).not.toMatch(/Mining/);
+  });
+
   it("links a ship's name to its page and shows — for a capacity of 0", async () => {
     mount();
     const link = await screen.findByRole("link", { name: "S-5" });

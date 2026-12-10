@@ -5,11 +5,8 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { StatusPill } from "../common/StatusPill";
-import { ALL, WORK_KINDS, fleetView, type Chosen, type Gauge, type WorkKind } from "./fleetView";
+import { ALL, countOf, fleetView, workKindLabel, type Chosen, type Gauge, type WorkKind } from "./fleetView";
 import "./FleetSection.css";
-
-const LABEL = new Map(WORK_KINDS.map((k) => [k.value, k.label]));
-const label = (kind: WorkKind) => LABEL.get(kind) ?? kind;
 
 function KindDot({ kind }: { kind: WorkKind }) {
   return <span aria-hidden="true" className={`lcars-fleet__dot lcars-fleet__dot--${kind}`} />;
@@ -54,14 +51,14 @@ export function FleetSection() {
               <div className="lcars-fleet__mix">
                 <div className="lcars-fleet__bar" aria-hidden="true">
                   {view.kinds.map((k) => (
-                    <span key={k.value} className={`lcars-fleet__seg lcars-fleet__dot--${k.value}`} style={{ flex: `${String(k.count)} 0 0` }} />
+                    <span key={k.value} className={`lcars-fleet__seg lcars-fleet__seg--${k.value}`} style={{ flex: `${String(k.count)} 0 0` }} />
                   ))}
                 </div>
                 <ul className="lcars-fleet__legend">
                   {view.kinds.map((k) => (
                     <li key={k.value} className="lcars-fleet__legend-item">
                       <KindDot kind={k.value} />
-                      {label(k.value)} <b>{k.count}</b>
+                      {workKindLabel(k.value)} <b>{k.count}</b>
                     </li>
                   ))}
                 </ul>
@@ -73,14 +70,14 @@ export function FleetSection() {
                     accent="blue"
                     options={[ALL, ...view.kinds.map((k) => k.value)]}
                     value={view.kind}
-                    onChange={(kind) => { setChosen({ ...view, kind }); }}
+                    onChange={(kind) => { setChosen({ kind, system: view.system }); }}
                     labelOf={(kind) =>
                       kind === ALL ? (
                         `All ${String(view.total)}`
                       ) : (
                         <>
                           <KindDot kind={kind} />
-                          {`${label(kind)} ${String(view.kinds.find((k) => k.value === kind)?.count ?? 0)}`}
+                          {`${workKindLabel(kind)} ${String(countOf(view.kinds, kind))}`}
                         </>
                       )
                     }
@@ -90,11 +87,11 @@ export function FleetSection() {
                     accent="lavender"
                     options={[ALL, ...view.systems.map((s) => s.value)]}
                     value={view.system}
-                    onChange={(system) => { setChosen({ ...view, system }); }}
+                    onChange={(system) => { setChosen({ kind: view.kind, system }); }}
                     labelOf={(system) =>
                       system === ALL
                         ? "All systems"
-                        : `${system} ${String(view.systems.find((s) => s.value === system)?.count ?? 0)}`
+                        : `${system} ${String(countOf(view.systems, system))}`
                     }
                   />
                 </div>
@@ -122,7 +119,7 @@ export function FleetSection() {
                           <td><StatusPill status={row.status} /></td>
                           <td className="lcars-fleet__task">
                             <KindDot kind={row.kind} />
-                            {label(row.kind)}
+                            {workKindLabel(row.kind)}
                             <span className="lcars-fleet__phase">· {row.phase ?? "—"}</span>
                           </td>
                           <td><GaugeCell gauge={row.fuel} name="fuel" /></td>

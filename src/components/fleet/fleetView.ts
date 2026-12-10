@@ -1,13 +1,13 @@
 import type { Ship } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
+import type { TaskRead } from "../../hooks/queries";
+
+export type { TaskRead };
 
 export type TaskKind = ShipTask["taskKind"];
 
 /** What a ship is doing, as the Fleet section groups it: a task kind, no task, or "automation-service did not answer". */
 export type WorkKind = TaskKind | "none" | "unknown";
-
-/** One ship's task read: a task, `null` (404, no task) or `undefined` (not answered, or failed). */
-export type TaskRead = ShipTask | null | undefined;
 
 /** The fixed order of the kinds in the bar and the filter; a kind with no ships is left out of both. */
 export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
@@ -17,6 +17,11 @@ export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
   { value: "none", label: "No task" },
   { value: "unknown", label: "Task unknown" },
 ];
+
+export const workKindLabel = (kind: WorkKind): string => WORK_KINDS.find((k) => k.value === kind)?.label ?? kind;
+
+/** The fleet-wide count of one kind or system, 0 when it has no ship. */
+export const countOf = <T>(counts: readonly Count<T>[], value: T): number => counts.find((c) => c.value === value)?.count ?? 0;
 
 /** The "All" block of a filter; no system symbol is called this. */
 export const ALL = "all";

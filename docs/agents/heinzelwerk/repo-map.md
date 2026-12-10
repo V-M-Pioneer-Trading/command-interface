@@ -16,7 +16,7 @@ Verified against 562e1303 2026-10-29.
 - `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:6`, `README.md:364-368`).
 
 ## Entry points and auth
-- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md:212-220`).
+- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md:214-222`).
 - Empty `VITE_CLERK_PUBLISHABLE_KEY` renders a setup screen instead of the app (`src/main.tsx:32-47`).
 - No login wall: the whole dashboard renders signed out (`src/App.tsx:3-7`).
 - Sign-in: the "Log in" block starts the Clerk Google OAuth redirect (`src/components/operator/OperatorBadge.tsx:72-91`).
@@ -25,7 +25,7 @@ Verified against 562e1303 2026-10-29.
 
 ## Reads without sign-in
 - Gated (signed-in only) via `useGatedQuery`: agent, ships, contracts, cooldown, cargo (`src/hooks/queries.ts:51-64,77-137`).
-- Ungated: health poll, system waypoints, market, all automation reads (status, ship task, metrics, anomalies, knobs, planner model) (`src/hooks/queries.ts:69-74,107-116,140-235`); the Fleet section reads every ship's task with one GET per ship every 5 s (`useShipTaskReads`, `src/hooks/queries.ts:194-198`). WaypointPopover loads market and shipyard with no token (`src/components/map/WaypointPopover.tsx:41,53`).
+- Ungated: health poll, system waypoints, market, all automation reads (status, ship task, metrics, anomalies, knobs, planner model) (`src/hooks/queries.ts:69-74,107-116,140-238`); the Fleet section reads every ship's task with one GET per ship every 5 s (`useShipTaskReads`, `src/hooks/queries.ts:197-201`). WaypointPopover loads market and shipyard with no token (`src/components/map/WaypointPopover.tsx:41,53`).
 
 ## Money / spend paths (UI → call; `fleet:control` unless noted)
 - Buy ship: "Buy" → "Confirm (Ncr)" → `agentService.purchaseShip` (`src/components/map/WaypointPopover.tsx:24-32,105-129`).
@@ -45,7 +45,7 @@ Verified against 562e1303 2026-10-29.
 - Called by: nothing, it is a static SPA with no server (`README.md:7-8`). Port 3000 is the backends' default CORS origin (`vite.config.js:6-9`; e.g. `../automation-service/src/config.ts:193`).
 
 ## Persistence
-- None: no localStorage / sessionStorage / indexedDB / cookie in `src` (verified 2026-10-29 @ 562e1303: grep 0). Surveys memory-only, lost on reload (`CLAUDE.md:265-266`).
+- None: no localStorage / sessionStorage / indexedDB / cookie in `src` (verified 2026-10-29 @ 562e1303: grep 0). Surveys memory-only, lost on reload (`CLAUDE.md:267-268`).
 - React Query in memory, `retry: 1`, `refetchOnWindowFocus: false` (`src/main.tsx:13-20`).
 
 ## Build / run
@@ -78,13 +78,13 @@ Verified against 562e1303 2026-10-29.
 - Shared lint config from release tarball eslint-config v1.1.0 (`package.json:25`, `eslint.config.mjs:1-7`).
 
 ## Traps
-- Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md:106-109`).
+- Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md:108-111`).
 - Never `setPointerCapture` in `pointerdown` (`CLAUDE.md:122-126`).
-- Sprite grid writes need integer indices (`CLAUDE.md:93-96`).
+- Sprite grid writes need integer indices (`CLAUDE.md:95-98`).
 - automation-service GETs stay CORS-simple: no headers at all when unauthenticated (`src/api/automationService.ts:26-57`).
 - `getToken()` per request, never cached (`src/api/automationService.ts:22-24`).
 - 404 on ship task / metrics / anomalies is normal (`src/api/automationService.ts:71-87`).
-- Refuel `units === 0` = full tank or no tank (`CLAUDE.md:262-264`, `src/components/shipDetail/ShipDetailPanel.tsx:93-99`).
-- jsdom lacks `ResizeObserver`: no `SystemMap` tests (`CLAUDE.md:290-292`); it also lacks `HTMLDialogElement.showModal`, so `ArmDialog` tests stub it on the prototype (`src/components/autopilot/AutopilotButton.test.tsx`).
+- Refuel `units === 0` = full tank or no tank (`CLAUDE.md:264-266`, `src/components/shipDetail/ShipDetailPanel.tsx:93-99`).
+- jsdom lacks `ResizeObserver`: no `SystemMap` tests (`CLAUDE.md:292-294`); it also lacks `HTMLDialogElement.showModal`, so `ArmDialog` tests stub it on the prototype (`src/components/autopilot/AutopilotButton.test.tsx`).
 - A `VITE_*` missing from .github/workflows/deploy.yml ships a localhost URL to production (`CLAUDE.md:224`); deliberate only for `VITE_AI_SERVICE_URL`, whose localhost health probe https pages drop (`src/api/healthService.ts:69-77`).
 - Stale code comments: `accent.ts` says `lcars-accent-*` live in src/styles/theme.css, they live in `src/components/common/Panel.css:45-59` / `src/components/common/PillButton.css:23-46` (`src/components/common/accent.ts:1`); the `unwrap` Boundary comment is circular (`src/api/serviceClient.ts:58-59`); fleet's header comment says "not through `bearer`" though `authHeader` is built from it (`src/api/fleetService.ts:21-22`); `errorMessage`'s comment says "Both are handled" after naming three shapes, ProblemDetail not read (`src/api/client.ts:16`).
