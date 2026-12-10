@@ -78,7 +78,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("accept and fulfill (as the old panel did)", () => {
+describe("accept and fulfill", () => {
   it("Accept sends the contract id and the token, then refreshes contracts and agent", async () => {
     const accept = vi.spyOn(agentService, "acceptContract").mockResolvedValue({} as never);
     const { invalidate } = mount(resolved([contract("OFF00001")]));
@@ -146,7 +146,17 @@ describe("accept and fulfill (as the old panel did)", () => {
     expect(button("Fulfill").title).toBe(NO_CONTROL_SCOPE_REASON);
   });
 
-  it("while one mutation is pending both buttons are disabled", async () => {
+  it("while a fulfill is pending both buttons are disabled, and Accept says why", async () => {
+    vi.spyOn(agentService, "fulfillContract").mockReturnValue(new Promise(() => undefined));
+    mount(resolved([contract("OFF00001"), contract("RUN00001", { accepted: true })]));
+    fireEvent.click(await screen.findByRole("button", { name: "Fulfill" }));
+    await waitFor(() => { expect(button("Fulfill").disabled).toBe(true); });
+    expect(button("Accept").disabled).toBe(true);
+    expect(button("Accept").title).toBe("Another contract action is still running");
+    expect(button("Fulfill").title).toBe("Another contract action is still running");
+  });
+
+  it("while an accept is pending both buttons are disabled", async () => {
     vi.spyOn(agentService, "acceptContract").mockReturnValue(new Promise(() => undefined));
     mount(resolved([contract("OFF00001"), contract("RUN00001", { accepted: true })]));
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
 import { OperatorContext, SCOPE_FLEET_CONTROL, type Operator } from "../../context/OperatorContext";
@@ -7,6 +7,7 @@ import { agentService } from "../../api/agentService";
 import type { Contract } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
 import { healthService } from "../../api/healthService";
+import { queryKeys } from "../../hooks/queryKeys";
 import { Frame } from "./Frame";
 
 // The frame's own pieces are under test: the map and the fleet need ResizeObserver and a lot of data, and Clerk
@@ -58,9 +59,11 @@ const signedOut: Operator = { ...operator, isSignedIn: false, getToken: () => Pr
 
 const menuBlock = () => within(screen.getByRole("navigation", { name: "Sections" })).getByRole<HTMLButtonElement>("button", { name: /Contracts/ });
 
-const mount = (op: Operator = operator) =>
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+const mount = (op: Operator = operator, client: QueryClient = newClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <AlertProvider>
         <OperatorContext.Provider value={op}>
           <Frame />
@@ -68,6 +71,17 @@ const mount = (op: Operator = operator) =>
       </AlertProvider>
     </QueryClientProvider>,
   );
+
+// The answer is in the cache once the read has settled, but the menu hears of it a batch later: let both happen, so an
+// assertion that nothing is drawn is made after the answer and not before it.
+async function answered(client: QueryClient) {
+  await waitFor(() => {
+    const state = client.getQueryState(queryKeys.contracts());
+    expect(state?.fetchStatus).toBe("idle");
+    expect(state?.status).not.toBe("pending");
+  });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+}
 
 describe("Frame without toggle panels", () => {
   it("has no Panels group and no overlay on Overview, and the section fills the stage", () => {
@@ -91,8 +105,10 @@ describe("Frame menu count of running contracts", () => {
 
   it("draws nothing at 0: an accepted contract past its deadline is not running", async () => {
     vi.spyOn(agentService, "getContracts").mockResolvedValue([contract("a", true, false, "2000-01-01T00:00:00Z")]);
-    mount();
-    await waitFor(() => { expect(agentService.getContracts).toHaveBeenCalled(); });
+    const client = newClient();
+    mount(operator, client);
+    await answered(client);
+    expect(client.getQueryData(queryKeys.contracts())).toHaveLength(1);
     expect(menuBlock().textContent).toBe("07Contracts");
   });
 
@@ -102,10 +118,33 @@ describe("Frame menu count of running contracts", () => {
     expect(agentService.getContracts).not.toHaveBeenCalled();
   });
 
-  it("draws nothing for a failed read: an unknown is not a 0", async () => {
+  it("draws nothing signed out even with running contracts still in the cache: a sign-out does not clear it", () => {
+    const client = newClient();
+    client.setQueryData(queryKeys.contracts(), [contract("a", true, false)]);
+    mount(signedOut, client);
+    expect(menuBlock().textContent).toBe("07Contracts");
+    expect(agentService.getContracts).not.toHaveBeenCalled();
+  });
+
+  it("draws nothing for a failed read", async () => {
     vi.spyOn(agentService, "getContracts").mockRejectedValue(new Error("down"));
-    mount();
-    await waitFor(() => { expect(agentService.getContracts).toHaveBeenCalled(); });
+    const client = newClient();
+    mount(operator, client);
+    await answered(client);
+    expect(client.getQueryState(queryKeys.contracts())?.status).toBe("error");
+    expect(menuBlock().textContent).toBe("07Contracts");
+  });
+
+  it("draws nothing for a failed refetch, though the cache still holds a running contract", async () => {
+    vi.spyOn(agentService, "getContracts").mockRejectedValue(new Error("down"));
+    const client = newClient();
+    client.setQueryData(queryKeys.contracts(), [contract("a", true, false)]);
+    mount(operator, client);
+    // Before the refetch fails the old answer is the read, and the menu counts it.
+    expect(screen.getByRole("button", { name: "Contracts, 1 running" })).toBeTruthy();
+    await answered(client);
+    expect(client.getQueryState(queryKeys.contracts())?.status).toBe("error");
+    expect(client.getQueryData(queryKeys.contracts())).toHaveLength(1);
     expect(menuBlock().textContent).toBe("07Contracts");
   });
 
