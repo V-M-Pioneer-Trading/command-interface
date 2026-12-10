@@ -121,8 +121,8 @@ origin. Copy `.env.example` to `.env.local` to point at non-default URLs.
 | `VITE_ST_GATEWAY_URL` | `http://localhost:3002` | Health probe only |
 | `VITE_AI_SERVICE_URL` | `http://localhost:3004` | Health probe only, and only locally |
 
-`/dev-map.html` renders the map alone against stubbed responses — no token, no
-Clerk instance, no backends. Its generated system mirrors a real one's density
+`/dev-map.html` renders the map alone with a generated system and ships — no
+token, no Clerk instance, no backends, no requests. Its generated system mirrors a real one's density
 (83 waypoints, 58 of them asteroids, ships parked on planets, one ship in
 transit), because that density is what surfaces the layout and hit-testing bugs
 a four-waypoint mock never will. Vite only bundles `index.html`, so it never
@@ -137,8 +137,7 @@ time as workflow env, which is why a new one has to be added there as well as to
 
 ## What is on screen
 
-The dashboard is one screen: a band across the top (services, autopilot, operator) with the agent's stats under it, three columns beneath
-it — fleet list, system map, ship detail — and the command-console stub below.
+A band runs across the top (services button, autopilot button, operator block) with the agent's stats under it and a menu of sections down the left. The start screen, Overview (`#/overview`), is read only: a status band (credits per hour with the average of the latest rollups, open problems, the autopilot's state), the home system's map, and a right panel with two tabs, Activity (the ships worth a look) and Problems (one card per open problem). A click on the map opens the System section for that system. The Fleet, Ship and System sections hold the ship list, one ship, and the map with its right panel and the manual controls.
 The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to, and the Contracts section (`#/contracts`) what the Contracts overlay panel did. The band itself holds the services button, the autopilot button and the operator block.
 
 | Section | Reads | Writes | Gated on |
@@ -265,7 +264,7 @@ One trap cost a release: **do not `setPointerCapture` on the `<svg>` when the
 press starts.** `click` fires at the nearest common ancestor of the pointerdown
 and pointerup targets, and capture retargets pointerup to the capture element —
 so every click on a waypoint was delivered to the `<svg>`, which read it as
-"clicked empty space" and closed the popover instead of opening it.
+"clicked empty space" and cleared the pick instead of making it.
 
 Capture is taken lazily, at exactly the threshold that suppresses the click, so a
 captured gesture is only ever one whose click was going to be discarded anyway.
@@ -276,7 +275,7 @@ stateDiagram-v2
     Idle --> Pressed: pointerdown, left button
     Pressed --> Nudging: moved > 4px — cursor becomes 'grabbing'
     Nudging --> Panning: moved > 10px — setPointerCapture here, not earlier
-    Pressed --> Idle: pointerup — click passes through, popover opens
+    Pressed --> Idle: pointerup — click passes through, the pick is made
     Nudging --> Idle: pointerup — still counts as a click
     Panning --> Released: pointerup / lostpointercapture
     Panning --> Released: pointermove with buttons === 0 (released off-map)
@@ -312,21 +311,18 @@ glyph can hint at a meaning but never state one.
 | Arrow keys | Pan by 48px |
 | `0` | Fit to system |
 | `+` / `−` / `⌂` buttons | Same, for trackpads and discoverability |
-| Click a waypoint or ship | Centres it *and* opens its popover |
+| Click a waypoint or ship | Centres it *and* picks it: on the System section the right panel shows it, on Overview the click opens the System section of that system |
 
-Only one popover is open at a time. The ship popover re-reads from the live ships
-list, so its ETA and gauges stay current as the poll refreshes underneath it.
 In-transit ships interpolate between departure and arrival on a **single** shared
 rAF clock that stops when nothing is moving.
 
 ## Testing
 
-`npm test` runs vitest under jsdom: 115 tests across the pure map modules (layout,
-viewport math, sprite compilation, panel offsets), the API response layer, and
-the hooks and small components that decide what a panel says when it has no data.
-
-There are no tests for the large panels. The dev map harness is the manual level
-above that — every hit-testing and overlap number quoted here was measured there.
+`npm test` runs vitest under jsdom: the pure map modules (layout, viewport math,
+sprite compilation), each section's pure rules (which ship is worth a look, which
+contract is running), the API response layer, the hooks, and every section and
+small component that decides what a panel says when it has no data. The dev map
+harness is the manual level above that — every hit-testing and overlap number quoted here was measured there.
 
 ## Known limitations
 
