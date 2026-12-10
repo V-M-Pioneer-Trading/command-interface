@@ -20,7 +20,6 @@ const WIDTH = 320;
 const HEIGHT = 260;
 const FIT_PADDING = 24;
 const NO_WAYPOINTS: Waypoint[] = [];
-const noop = () => undefined;
 
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 
@@ -54,8 +53,8 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
               <SpriteDefs ids={spriteIds} />
               <OrbitRingLayer rings={layout.rings} scale={1} activeSymbol={null} />
               <TransitPathLayer transits={transits} scale={1} />
-              <WaypointLayer nodes={layout.nodes} scale={1} selectedSymbol={null} onSelect={noop} onHover={noop} onBadgeHover={noop} />
-              <ShipLayer ships={placed} scale={1} selectedSymbol={ship.symbol} onSelect={noop} onBadgeHover={noop} />
+              <WaypointLayer nodes={layout.nodes} scale={1} selectedSymbol={null} />
+              <ShipLayer ships={placed} scale={1} selectedSymbol={ship.symbol} />
             </svg>
             <figcaption className="lcars-ship__legend">
               {ship.nav.systemSymbol} · <span className="lcars-ship__legend-ship">Ship</span>

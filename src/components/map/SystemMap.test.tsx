@@ -9,8 +9,8 @@ import { navigationService, type SystemWaypointsResponse } from "../../api/navig
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { SystemMap } from "./SystemMap";
 
-// Pins Overview's map before it is split into a canvas and a section: a waypoint click opens its popover, a ship click
-// selects the ship and opens its popover, a click on empty map closes the popover.
+// Overview's map: a waypoint click opens its popover, a ship click selects the ship and opens its popover, a click on
+// empty map closes the popover. (Written before the map was split into a canvas and a section, and green on both sides.)
 
 const operator: Operator = {
   isLoaded: true,
@@ -127,6 +127,27 @@ describe("SystemMap (Overview's map)", () => {
 
     expect(screen.queryByRole("heading", { name: "X1-A-A1" })).toBeNull();
     expect(screen.getByRole("heading", { name: "S-1" })).toBeTruthy();
+  });
+
+  it("opens the same popovers from the keyboard (Enter on a waypoint, Space on a ship)", async () => {
+    const { container } = mount();
+    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(1); });
+
+    fireEvent.keyDown(screen.getByRole("button", { name: "X1-A-C3 · GAS_GIANT" }), { key: "Enter" });
+    expect(screen.getByRole("heading", { name: "X1-A-C3" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", { name: "S-1 · in orbit" }), { key: " " });
+    expect(select).toHaveBeenCalledWith("S-1");
+    expect(screen.getByRole("heading", { name: "S-1" })).toBeTruthy();
+  });
+
+  it("draws the picked waypoint's ring and every ship's name chip, as every map does", async () => {
+    const { container } = mount();
+    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(1); });
+    expect(container.querySelectorAll(".lcars-map__ship-chip")).toHaveLength(1);
+    expect(container.querySelector(".lcars-map__ring")).toBeNull();
+
+    fireEvent.click(waypointGroup(container, "GAS_GIANT"));
+    expect(waypointGroup(container, "GAS_GIANT").querySelector(".lcars-map__ring--waypoint")).not.toBeNull();
   });
 
   it("keeps the zoom controls inside the canvas", async () => {

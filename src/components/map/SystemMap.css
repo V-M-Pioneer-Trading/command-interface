@@ -7,6 +7,27 @@
   overflow: hidden;
 }
 
+/* The canvas with a bar under it (the section): the canvas takes what the bar leaves. */
+.lcars-system-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.lcars-system-canvas > .lcars-system-map__canvas {
+  flex: 1 1 0;
+  height: auto;
+}
+
+.lcars-system-canvas__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 .lcars-system-map__loading {
   padding: 1rem;
   color: var(--lcars-text-dim);
@@ -44,8 +65,57 @@
   cursor: pointer;
 }
 
-.lcars-map__waypoint-selection {
+/* A read-only map (the Ship screen's small one): nothing to press. */
+.lcars-map__waypoint.is-static,
+.lcars-map__ship.is-static {
+  cursor: default;
+}
+
+/* The focus ring is a drawn circle, not an outline: Firefox paints no outline on an SVG <g>. */
+.lcars-map__waypoint:focus,
+.lcars-map__ship:focus {
+  outline: none;
+}
+
+.lcars-map__focus-ring {
+  display: none;
+  stroke: var(--lcars-blue-light);
+  pointer-events: none;
+}
+
+.lcars-map__waypoint:focus-visible .lcars-map__focus-ring,
+.lcars-map__ship:focus-visible .lcars-map__focus-ring {
+  display: inline;
+}
+
+/* The ring and glow of a picked ship (orange), a picked waypoint (white) and a course's destination (blue). */
+.lcars-map__ring,
+.lcars-map__glow {
+  pointer-events: none;
+}
+
+.lcars-map__glow {
+  opacity: 0.28;
+}
+
+.lcars-map__ring--ship,
+.lcars-map__glow--ship {
   stroke: var(--lcars-orange);
+}
+
+.lcars-map__ring--waypoint,
+.lcars-map__glow--waypoint {
+  stroke: var(--lcars-text);
+}
+
+.lcars-map__ring--destination,
+.lcars-map__glow--destination {
+  stroke: var(--lcars-blue);
+}
+
+.lcars-map__course {
+  stroke: var(--lcars-blue);
+  pointer-events: none;
 }
 
 .lcars-map__orbit-rings {
@@ -78,12 +148,24 @@
   fill: var(--lcars-text-dim);
 }
 
-.lcars-map__ship-label {
-  fill: var(--lcars-text);
-  font-weight: 700;
+/* A ship's name chip: a dark pill with the full symbol, the picked ship's in orange. */
+.lcars-map__ship-chip rect {
+  fill: rgba(10, 10, 10, 0.85);
+  stroke: var(--lcars-text-dim);
+  stroke-width: 0.08em;
 }
 
-.lcars-map__ship-label.is-selected {
+.lcars-map__ship-chip text {
+  fill: var(--lcars-text);
+  font-weight: 700;
+  stroke: none;
+}
+
+.lcars-map__ship-chip.is-picked rect {
+  stroke: var(--lcars-orange);
+}
+
+.lcars-map__ship-chip.is-picked text {
   fill: var(--lcars-orange);
 }
 
@@ -144,6 +226,17 @@
 .lcars-map__control:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* Under the map (the section): out, level, in, fit in a row. */
+.lcars-map__controls--bar {
+  position: static;
+  flex-direction: row;
+  align-items: center;
+}
+
+.lcars-map__controls--bar .lcars-map__zoom-readout {
+  min-width: 2.2rem;
 }
 
 .lcars-map__zoom-readout {

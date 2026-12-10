@@ -1,0 +1,219 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { useElementSize } from "../../hooks/useElementSize";
+import { useAnimationClock } from "../../hooks/useAnimationClock";
+import { useMapViewport } from "../../hooks/useMapViewport";
+import { ZOOM_STEP } from "../../map/viewport";
+import { MAP_FIT_PADDING, buildSystemLayout, placeShips } from "../../map/systemLayout";
+import { waypointBaseSize } from "../../map/sprites/registry";
+import { mapSpriteIds } from "../../map/spriteIds";
+import { BADGE_LABEL } from "../../map/sprites/ships";
+import { activeRingSymbol } from "../../map/activeRing";
+import type { Ship } from "../../api/agentService";
+import type { Waypoint } from "../../api/navigationService";
+import { SpriteDefs } from "./SpriteDefs";
+import { MapControls } from "./MapControls";
+import { OrbitRingLayer } from "./layers/OrbitRingLayer";
+import { TransitPathLayer, type Transit } from "./layers/TransitPathLayer";
+import { CourseLayer } from "./layers/CourseLayer";
+import { WaypointLayer } from "./layers/WaypointLayer";
+import { ShipLayer } from "./layers/ShipLayer";
+import { LabelLayer } from "./layers/LabelLayer";
+import type { BadgeTip } from "./badgeTip";
+import "./SystemMap.css";
+
+/** A body's drawn radius at zoom 1, in base units. Injected into the layout modules so they stay free of sprite metrics. */
+const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
+
+/** What the map marks: the picked ship (orange ring), the picked waypoint (white), a course's destination (blue). */
+export interface CanvasMarks {
+  ship: string | null;
+  waypoint: string | null;
+  destination: string | null;
+}
+
+/** What a click or a keypress on the map picked. */
+export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; symbol: string };
+
+/**
+ * The drawing of one system: sprites, orbit rings, ships and their transits, zoom, pan, and a ring on whatever
+ * `marks` names. It holds no data and no selection: waypoints and this system's ships come as props, and a pick goes
+ * out through `onPick` (`null` = a click on empty map; the click that ends a pan drag never reaches it). Without
+ * `onPick` the map is read only: nothing is a button.
+ *
+ * - `hiddenTypes`: waypoints of these types are not drawn, so they cannot be clicked or focused, and the orbit rings
+ *   around them and their labels are gone. Ships stay.
+ * - `bar`: nodes shown in a row under the map, after the zoom buttons. Without it the zoom buttons float over the map.
+ * - `overlay`: nodes drawn over the map (Overview's popovers and loading line).
+ *
+ * A pick from the map pans to the picked thing, in this component's own handlers: `marks` changing never moves the
+ * view (a ship in transit changes it on every frame).
+ */
+export function SystemCanvas({
+  waypoints,
+  ships,
+  marks,
+  onPick,
+  hiddenTypes,
+  bar,
+  overlay,
+}: {
+  waypoints: readonly Waypoint[];
+  ships: readonly Ship[];
+  marks: CanvasMarks;
+  onPick?: (pick: CanvasPick | null) => void;
+  hiddenTypes?: ReadonlySet<string>;
+  bar?: ReactNode;
+  overlay?: ReactNode;
+}) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  // {id, x, y} in base coords — a 5x5 glyph can't state its own meaning.
+  const [badgeTip, setBadgeTip] = useState<BadgeTip | null>(null);
+
+  const { ref: canvasRef, size } = useElementSize();
+  const { width, height } = size;
+  const { view, isDragging, svgRef, zoomBy, reset, centerOnPoint, bind } = useMapViewport({ width, height });
+
+  const layout = useMemo(
+    () => buildSystemLayout(waypoints, { width, height, padding: MAP_FIT_PADDING }, { bodyRadius }),
+    [waypoints, width, height],
+  );
+
+  const hasTransit = ships.some((s) => s.nav.status === "IN_TRANSIT");
+  const now = useAnimationClock(hasTransit);
+  const placedShips = useMemo(() => placeShips(ships, layout.index, now, { bodyRadius }), [ships, layout, now]);
+
+  const transits = useMemo(
+    () =>
+      ships
+        .filter((s) => s.nav.status === "IN_TRANSIT")
+        .flatMap((s): Transit[] => {
+          const from = layout.index.get(s.nav.route.origin.symbol);
+          const to = layout.index.get(s.nav.route.destination.symbol);
+          return from && to ? [{ key: s.symbol, from, to }] : [];
+        }),
+    [ships, layout],
+  );
+
+  const isHidden = (type: string) => hiddenTypes?.has(type) ?? false;
+  const shownNodes = useMemo(
+    () => (hiddenTypes && hiddenTypes.size > 0 ? layout.nodes.filter((n) => !hiddenTypes.has(n.type)) : layout.nodes),
+    [layout, hiddenTypes],
+  );
+  const shownRings = useMemo(
+    () => (hiddenTypes && hiddenTypes.size > 0 ? layout.rings.filter((r) => !hiddenTypes.has(layout.index.get(r.symbol)?.type ?? "")) : layout.rings),
+    [layout, hiddenTypes],
+  );
+
+  // Only the symbols actually on screen get emitted into <defs>. Which sprites those are depends on *what* is on the
+  // map, never on where it currently is, so this is keyed off `ships` rather than `placedShips`: keyed off the placed
+  // ships it was recomputed (and the whole <defs> tree reconciled) on every animation frame of every transit.
+  const spriteIds = useMemo(() => mapSpriteIds(layout.nodes, ships), [layout, ships]);
+
+  // A drawn course: from where the ship is drawn to the destination's place in the layout (a moon's ends on its ring).
+  const courseFrom = marks.ship === null ? undefined : placedShips.find((p) => p.ship.symbol === marks.ship)?.pos;
+  const courseTo = marks.destination === null ? undefined : layout.index.get(marks.destination);
+  const showCourse = courseFrom !== undefined && courseTo !== undefined && !isHidden(courseTo.type);
+
+  const ready = waypoints.length > 0 && width > 0 && height > 0;
+  const destinationShown = courseTo !== undefined && !isHidden(courseTo.type) ? marks.destination : null;
+
+  const canvas = (
+    <div className="lcars-system-map__canvas" ref={canvasRef}>
+      {ready && (
+        <svg
+          ref={svgRef}
+          width={width}
+          height={height}
+          viewBox={`0 0 ${String(width)} ${String(height)}`}
+          className={`lcars-system-map__svg${isDragging ? " is-dragging" : ""}`}
+          tabIndex={0}
+          onClick={() => { onPick?.(null); }}
+          {...bind}
+        >
+          <SpriteDefs ids={spriteIds} />
+          <g transform={`translate(${String(view.tx)},${String(view.ty)}) scale(${String(view.scale)})`}>
+            <OrbitRingLayer rings={shownRings} scale={view.scale} activeSymbol={activeRingSymbol(hovered, layout.index)} />
+            <TransitPathLayer transits={transits} scale={view.scale} />
+            {showCourse && <CourseLayer from={courseFrom} to={courseTo} scale={view.scale} />}
+            <WaypointLayer
+              nodes={shownNodes}
+              scale={view.scale}
+              selectedSymbol={marks.waypoint}
+              destinationSymbol={destinationShown}
+              {...(onPick && {
+                onSelect: (node) => {
+                  centerOnPoint(node.x, node.y);
+                  onPick({ kind: "waypoint", symbol: node.symbol });
+                },
+                onHover: setHovered,
+                onBadgeHover: setBadgeTip,
+              })}
+            />
+            <ShipLayer
+              ships={placedShips}
+              scale={view.scale}
+              selectedSymbol={marks.ship}
+              {...(onPick && {
+                onSelect: (symbol, pos) => {
+                  centerOnPoint(pos.x, pos.y);
+                  onPick({ kind: "ship", symbol });
+                },
+                onBadgeHover: setBadgeTip,
+              })}
+            />
+            <LabelLayer
+              nodes={shownNodes}
+              ships={placedShips}
+              scale={view.scale}
+              hovered={hovered}
+              selectedWaypoint={marks.waypoint}
+              destination={destinationShown}
+              selectedShip={marks.ship}
+            />
+          </g>
+        </svg>
+      )}
+      {/* Rendered as HTML over the canvas rather than inside the scaled <g>, so it needs no counter-scaling and can use
+          the LCARS type styles. */}
+      {badgeTip && BADGE_LABEL[badgeTip.id] && (
+        <div
+          className="lcars-map__tooltip"
+          style={{
+            left: `${String(badgeTip.x * view.scale + view.tx)}px`,
+            top: `${String(badgeTip.y * view.scale + view.ty)}px`,
+          }}
+        >
+          {BADGE_LABEL[badgeTip.id]}
+        </div>
+      )}
+      {ready && !bar && (
+        <MapControls
+          scale={view.scale}
+          onZoomIn={() => { zoomBy(ZOOM_STEP); }}
+          onZoomOut={() => { zoomBy(1 / ZOOM_STEP); }}
+          onReset={reset}
+        />
+      )}
+      {overlay}
+    </div>
+  );
+
+  if (!bar) return canvas;
+  return (
+    <div className="lcars-system-canvas">
+      {canvas}
+      <div className="lcars-system-canvas__bar">
+        {ready && (
+          <MapControls
+            inline
+            scale={view.scale}
+            onZoomIn={() => { zoomBy(ZOOM_STEP); }}
+            onZoomOut={() => { zoomBy(1 / ZOOM_STEP); }}
+            onReset={reset}
+          />
+        )}
+        {bar}
+      </div>
+    </div>
+  );
+}

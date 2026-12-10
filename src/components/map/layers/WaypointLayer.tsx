@@ -4,6 +4,8 @@ import { traitBadgeId } from "../../../map/sprites/ships";
 import type { LayoutNode } from "../../../map/systemLayout";
 import type { Waypoint } from "../../../api/navigationService";
 import type { BadgeTip } from "../badgeTip";
+import { FocusRing, SelectionRing } from "./SelectionRing";
+import { pressKeys } from "./pressKeys";
 
 const BADGE_SCREEN_SIZE = 7;
 const BADGE_MIN_SCALE = 2;
@@ -31,10 +33,16 @@ function badgesFor(waypoint: Waypoint) {
   return out.filter((b): b is { id: string; corner: [number, number] } => b.id !== null);
 }
 
+/**
+ * With `onSelect`, every waypoint is a button: Tab reaches it, Enter and Space press it like a click, and its
+ * `aria-label` is "<symbol> · <type>". Without it (a read-only map) a waypoint is plain drawing: no role, no tab stop.
+ * shortcut: Tab can land on a waypoint that is panned off-screen; upgrade by scrolling it into view on focus.
+ */
 export function WaypointLayer({
   nodes,
   scale,
   selectedSymbol,
+  destinationSymbol = null,
   onSelect,
   onHover,
   onBadgeHover,
@@ -42,9 +50,11 @@ export function WaypointLayer({
   nodes: LayoutNode<Waypoint>[];
   scale: number;
   selectedSymbol: string | null;
-  onSelect: (node: LayoutNode<Waypoint>) => void;
-  onHover: (symbol: string | null) => void;
-  onBadgeHover: (tip: BadgeTip | null) => void;
+  /** The waypoint a drawn course ends at: a blue ring. */
+  destinationSymbol?: string | null;
+  onSelect?: (node: LayoutNode<Waypoint>) => void;
+  onHover?: (symbol: string | null) => void;
+  onBadgeHover?: (tip: BadgeTip | null) => void;
 }) {
   const showBadges = scale >= BADGE_MIN_SCALE;
   const badgeSize = screenToLocal(BADGE_SCREEN_SIZE, scale);
@@ -59,29 +69,31 @@ export function WaypointLayer({
         const budget = node.clearance;
         const hitRadius = Math.max(half, Math.min(half + screenToLocal(HIT_PAD_SCREEN, scale), budget));
         const isSelected = node.symbol === selectedSymbol;
+        const press = onSelect ? () => { onSelect(node); } : undefined;
 
         return (
           <g
             key={node.symbol}
-            className="lcars-map__waypoint"
+            className={`lcars-map__waypoint${onSelect ? "" : " is-static"}`}
             transform={`translate(${String(node.x)}, ${String(node.y)})`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(node);
-            }}
-            onPointerEnter={() => { onHover(node.symbol); }}
-            onPointerLeave={() => { onHover(null); }}
+            {...(press && {
+              role: "button",
+              tabIndex: 0,
+              "aria-label": `${node.symbol} · ${node.type}`,
+              "aria-pressed": isSelected,
+              onClick: (e: { stopPropagation: () => void }) => {
+                e.stopPropagation();
+                press();
+              },
+              onKeyDown: pressKeys(press),
+            })}
+            onPointerEnter={() => { onHover?.(node.symbol); }}
+            onPointerLeave={() => { onHover?.(null); }}
           >
             <circle r={hitRadius} fill="transparent" />
-            {isSelected && (
-              <circle
-                className="lcars-map__waypoint-selection"
-                r={half + screenToLocal(5, scale)}
-                fill="none"
-                strokeWidth={screenToLocal(1.25, scale)}
-                strokeDasharray={`${String(screenToLocal(3, scale))} ${String(screenToLocal(2.5, scale))}`}
-              />
-            )}
+            {press && <FocusRing radius={half} scale={scale} />}
+            {isSelected && <SelectionRing radius={half} scale={scale} tone="waypoint" />}
+            {node.symbol === destinationSymbol && !isSelected && <SelectionRing radius={half} scale={scale} tone="destination" />}
             <use
               href={`#${waypointSpriteId(node.symbol, node.type)}`}
               x={-half}
@@ -102,8 +114,8 @@ export function WaypointLayer({
                     y={by - badgeSize / 2}
                     width={badgeSize}
                     height={badgeSize}
-                    onPointerEnter={() => { onBadgeHover({ id: badge.id, x: node.x + bx, y: node.y + by }); }}
-                    onPointerLeave={() => { onBadgeHover(null); }}
+                    onPointerEnter={() => { onBadgeHover?.({ id: badge.id, x: node.x + bx, y: node.y + by }); }}
+                    onPointerLeave={() => { onBadgeHover?.(null); }}
                   />
                 );
               })}

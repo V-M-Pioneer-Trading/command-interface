@@ -1,39 +1,22 @@
 import { useMemo, useState } from "react";
 import { useSystemWaypointsQuery, useShipsQuery } from "../../hooks/queries";
 import { useSelection } from "../../context/SelectionContext";
-import { useElementSize } from "../../hooks/useElementSize";
-import { useAnimationClock } from "../../hooks/useAnimationClock";
-import { useMapViewport } from "../../hooks/useMapViewport";
-import { ZOOM_STEP } from "../../map/viewport";
-import { MAP_FIT_PADDING, buildSystemLayout, placeShips } from "../../map/systemLayout";
-import { waypointBaseSize } from "../../map/sprites/registry";
-import { mapSpriteIds } from "../../map/spriteIds";
-import { BADGE_LABEL } from "../../map/sprites/ships";
 import type { Waypoint } from "../../api/navigationService";
-import type { LayoutNode, ShipPosition } from "../../map/systemLayout";
 import { Panel } from "../common/Panel";
-import { SpriteDefs } from "./SpriteDefs";
-import { MapControls } from "./MapControls";
-import { OrbitRingLayer } from "./layers/OrbitRingLayer";
-import { activeRingSymbol } from "../../map/activeRing";
-import { TransitPathLayer, type Transit } from "./layers/TransitPathLayer";
-import { WaypointLayer } from "./layers/WaypointLayer";
-import { ShipLayer } from "./layers/ShipLayer";
-import { LabelLayer } from "./layers/LabelLayer";
-import type { BadgeTip } from "./badgeTip";
+import { SystemCanvas, type CanvasPick } from "./SystemCanvas";
 import { WaypointPopover } from "./WaypointPopover";
 import { ShipPopover } from "./ShipPopover";
-import "./SystemMap.css";
 
 // Stable identity: `waypointData?.data || []` handed the layout memo a fresh
 // array on every render before the query resolved, rebuilding the whole layout
 // each time.
 const NO_WAYPOINTS: Waypoint[] = [];
 
-/** A body's drawn radius at zoom 1, in base units. Injected into the layout
- *  modules so they stay free of sprite metrics. */
-const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
-
+/**
+ * Overview's map: the canvas for one system with its two popovers. A click on a waypoint or a ship opens its popover
+ * (one at a time), a ship click also selects the ship for the detail panel, a click on empty map closes the popover.
+ * The System map section does not use this: it composes `SystemCanvas` with its own right panel.
+ */
 export function SystemMap({ systemSymbol }: { systemSymbol: string | null }) {
   const { data: waypointData, isLoading } = useSystemWaypointsQuery(systemSymbol);
   const { data: ships } = useShipsQuery();
@@ -42,75 +25,30 @@ export function SystemMap({ systemSymbol }: { systemSymbol: string | null }) {
   const [detail, setDetail] = useState<
     { kind: "waypoint"; waypoint: Waypoint } | { kind: "ship"; symbol: string } | null
   >(null);
-  const [hovered, setHovered] = useState<string | null>(null);
-  // {id, x, y} in base coords — a 5x5 glyph can't state its own meaning.
-  const [badgeTip, setBadgeTip] = useState<BadgeTip | null>(null);
-
-  const { ref: canvasRef, size } = useElementSize();
-  const { width, height } = size;
-  const { view, isDragging, svgRef, zoomBy, reset, centerOnPoint, bind } = useMapViewport({
-    width,
-    height,
-  });
 
   const waypoints = waypointData?.data ?? NO_WAYPOINTS;
-
-  const layout = useMemo(
-    () => buildSystemLayout(waypoints, { width, height, padding: MAP_FIT_PADDING }, { bodyRadius }),
-    [waypoints, width, height],
-  );
-
   const shipsInSystem = useMemo(
     () => (ships ?? []).filter((s) => s.nav.systemSymbol === systemSymbol),
     [ships, systemSymbol],
   );
-  const hasTransit = shipsInSystem.some((s) => s.nav.status === "IN_TRANSIT");
-  const now = useAnimationClock(hasTransit);
 
-  const placedShips = useMemo(
-    () =>
-      placeShips(shipsInSystem, layout.index, now, { bodyRadius }),
-    [shipsInSystem, layout, now],
-  );
-
-  const transits = useMemo(
-    () =>
-      shipsInSystem
-        .filter((s) => s.nav.status === "IN_TRANSIT")
-        .flatMap((s): Transit[] => {
-          const from = layout.index.get(s.nav.route.origin.symbol);
-          const to = layout.index.get(s.nav.route.destination.symbol);
-          return from && to ? [{ key: s.symbol, from, to }] : [];
-        }),
-    [shipsInSystem, layout],
-  );
-
-  // Only the symbols actually on screen get emitted into <defs>. Which sprites
-  // those are depends on *what* is on the map, never on where it currently is —
-  // so this is deliberately keyed off `shipsInSystem` rather than `placedShips`.
-  // Keyed off the placed ships it was recomputed (and the whole <defs> tree
-  // reconciled) on every animation frame of every transit.
-  const spriteIds = useMemo(() => mapSpriteIds(layout.nodes, shipsInSystem), [layout, shipsInSystem]);
-
-  // Clicking anything on the map both opens its popover and pans it to centre,
+  // Clicking anything on the map both opens its popover and pans it to centre (the canvas pans),
   // so the popover always describes something you can see.
-  const selectWaypoint = (node: LayoutNode<Waypoint>) => {
-    setDetail({ kind: "waypoint", waypoint: node.waypoint });
-    centerOnPoint(node.x, node.y);
-  };
-
-  const selectShip = (symbol: string, pos: ShipPosition) => {
-    setSelectedShipSymbol(symbol);
-    setDetail({ kind: "ship", symbol });
-    centerOnPoint(pos.x, pos.y);
+  const onPick = (pick: CanvasPick | null) => {
+    if (pick === null) {
+      setDetail(null);
+    } else if (pick.kind === "waypoint") {
+      const waypoint = waypoints.find((w) => w.symbol === pick.symbol);
+      if (waypoint) setDetail({ kind: "waypoint", waypoint });
+    } else {
+      setSelectedShipSymbol(pick.symbol);
+      setDetail({ kind: "ship", symbol: pick.symbol });
+    }
   };
 
   // Re-read from the live ships list rather than snapshotting on click, so the
   // popover's fuel/cargo/ETA stay current as the poll refreshes underneath it.
-  const detailShip =
-    detail?.kind === "ship" ? shipsInSystem.find((s) => s.symbol === detail.symbol) : null;
-
-  const ready = !isLoading && waypoints.length > 0 && width > 0 && height > 0;
+  const detailShip = detail?.kind === "ship" ? shipsInSystem.find((s) => s.symbol === detail.symbol) : null;
 
   return (
     <Panel
@@ -118,79 +56,25 @@ export function SystemMap({ systemSymbol }: { systemSymbol: string | null }) {
       accent="blue"
       className="lcars-system-map"
     >
-      <div className="lcars-system-map__canvas" ref={canvasRef}>
-        {isLoading && <div className="lcars-system-map__loading">Loading system...</div>}
-        {ready && (
-          <svg
-            ref={svgRef}
-            width={width}
-            height={height}
-            viewBox={`0 0 ${String(width)} ${String(height)}`}
-            className={`lcars-system-map__svg${isDragging ? " is-dragging" : ""}`}
-            tabIndex={0}
-            onClick={() => { setDetail(null); }}
-            {...bind}
-          >
-            <SpriteDefs ids={spriteIds} />
-            <g transform={`translate(${String(view.tx)},${String(view.ty)}) scale(${String(view.scale)})`}>
-              <OrbitRingLayer
-                rings={layout.rings}
-                scale={view.scale}
-                activeSymbol={activeRingSymbol(hovered, layout.index)}
-              />
-              <TransitPathLayer transits={transits} scale={view.scale} />
-              <WaypointLayer
-                nodes={layout.nodes}
-                scale={view.scale}
-                selectedSymbol={detail?.kind === "waypoint" ? detail.waypoint.symbol : null}
-                onSelect={selectWaypoint}
-                onHover={setHovered}
-                onBadgeHover={setBadgeTip}
-              />
-              <ShipLayer
-                ships={placedShips}
-                scale={view.scale}
-                selectedSymbol={selectedShipSymbol}
-                onSelect={selectShip}
-                onBadgeHover={setBadgeTip}
-              />
-              <LabelLayer
-                nodes={layout.nodes}
-                ships={placedShips}
-                scale={view.scale}
-                hovered={hovered}
-                selectedWaypoint={detail?.kind === "waypoint" ? detail.waypoint.symbol : null}
-                selectedShip={selectedShipSymbol}
-              />
-            </g>
-          </svg>
-        )}
-        {/* Rendered as HTML over the canvas rather than inside the scaled <g>,
-            so it needs no counter-scaling and can use the LCARS type styles. */}
-        {badgeTip && BADGE_LABEL[badgeTip.id] && (
-          <div
-            className="lcars-map__tooltip"
-            style={{
-              left: `${String(badgeTip.x * view.scale + view.tx)}px`,
-              top: `${String(badgeTip.y * view.scale + view.ty)}px`,
-            }}
-          >
-            {BADGE_LABEL[badgeTip.id]}
-          </div>
-        )}
-        {ready && (
-          <MapControls
-            scale={view.scale}
-            onZoomIn={() => { zoomBy(ZOOM_STEP); }}
-            onZoomOut={() => { zoomBy(1 / ZOOM_STEP); }}
-            onReset={reset}
-          />
-        )}
-        {detail?.kind === "waypoint" && (
-          <WaypointPopover waypoint={detail.waypoint} onClose={() => { setDetail(null); }} />
-        )}
-        {detailShip && <ShipPopover ship={detailShip} onClose={() => { setDetail(null); }} />}
-      </div>
+      <SystemCanvas
+        waypoints={waypoints}
+        ships={shipsInSystem}
+        marks={{
+          ship: selectedShipSymbol,
+          waypoint: detail?.kind === "waypoint" ? detail.waypoint.symbol : null,
+          destination: null,
+        }}
+        onPick={onPick}
+        overlay={
+          <>
+            {isLoading && <div className="lcars-system-map__loading">Loading system...</div>}
+            {detail?.kind === "waypoint" && (
+              <WaypointPopover waypoint={detail.waypoint} onClose={() => { setDetail(null); }} />
+            )}
+            {detailShip && <ShipPopover ship={detailShip} onClose={() => { setDetail(null); }} />}
+          </>
+        }
+      />
     </Panel>
   );
 }
