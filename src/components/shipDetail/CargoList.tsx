@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { PillButton } from "../common/PillButton";
 import type { Contract, Ship, ShipCargo } from "../../api/agentService";
+import { contractGroups } from "../contracts/contractView";
+import { useNow } from "../../hooks/useNow";
 
 type RowMode = "sell" | "deliver" | "transfer";
 
@@ -39,8 +41,10 @@ export function CargoList({
   const [contractId, setContractId] = useState("");
   const [targetShip, setTargetShip] = useState("");
 
+  const now = useNow();
   const inventory = cargo?.inventory ?? [];
-  const activeContracts = (contracts ?? []).filter((c) => c.accepted && !c.fulfilled);
+  // The one rule for a running contract (accepted, not fulfilled, deadline not past), at the shared clock.
+  const activeContracts = contractGroups(contracts ?? [], now).running;
 
   if (inventory.length === 0) {
     return <div className="lcars-cargo-list__empty">Cargo hold empty</div>;
@@ -72,6 +76,8 @@ export function CargoList({
               d.unitsFulfilled < d.unitsRequired
           )
         );
+        // A contract picked before it passed its deadline is no longer offered, so it no longer counts as picked.
+        const contractPicked = deliverableContracts.some((c) => c.id === contractId);
         const canDeliver = docked && deliverableContracts.length > 0;
 
         return (
@@ -148,7 +154,7 @@ export function CargoList({
                     busy ||
                     units < 1 ||
                     units > item.units ||
-                    (activeRow.mode === "deliver" && !contractId) ||
+                    (activeRow.mode === "deliver" && !contractPicked) ||
                     (activeRow.mode === "transfer" && !targetShip)
                   }
                   title={
@@ -157,7 +163,7 @@ export function CargoList({
                       ? "Enter at least 1 unit"
                       : units > item.units
                       ? `Only ${String(item.units)} in the hold`
-                      : activeRow.mode === "deliver" && !contractId
+                      : activeRow.mode === "deliver" && !contractPicked
                       ? "Select a contract"
                       : activeRow.mode === "transfer" && !targetShip
                       ? "Select a ship"

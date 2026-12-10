@@ -65,14 +65,19 @@ const waypoints = {
   ],
 } as unknown as SystemWaypointsResponse;
 const market = { tradeGoods: [{ symbol: "IRON_ORE", purchasePrice: 10, sellPrice: 5 }] } as unknown as Market;
-const contracts = [
-  {
-    id: "contract-123456",
-    accepted: true,
-    fulfilled: false,
-    terms: { deliver: [{ tradeSymbol: "IRON_ORE", destinationSymbol: WP, unitsRequired: 10, unitsFulfilled: 0 }] },
+const running = {
+  id: "contract-123456",
+  accepted: true,
+  fulfilled: false,
+  terms: {
+    deadline: "2099-01-01T00:00:00.000Z",
+    payment: { onAccepted: 100, onFulfilled: 900 },
+    deliver: [{ tradeSymbol: "IRON_ORE", destinationSymbol: WP, unitsRequired: 10, unitsFulfilled: 0 }],
   },
-] as unknown as Contract[];
+} as unknown as Contract;
+const contracts = [running];
+/** Accepted and not fulfilled like `running`, but its `terms.deadline` is long past. */
+const expired = { ...running, id: "expired-999999", terms: { ...running.terms, deadline: "2000-01-01T00:00:00.000Z" } };
 const survey = { signature: "sig", symbol: OTHER, size: "SMALL", deposits: [{ symbol: "IRON_ORE" }], expiration: "2099-01-01T00:00:00.000Z" } as ShipSurvey;
 
 let client: QueryClient;
@@ -233,6 +238,51 @@ describe("ShipSection docked at a market", () => {
     fireEvent.change(screen.getByDisplayValue("Select contract..."), { target: { value: "contract-123456" } });
     fireEvent.click(btn("Confirm"));
     await waitFor(() => { expect(deliver).toHaveBeenCalledWith("contract-123456", "S-1", "IRON_ORE", 1, "tok"); });
+  });
+
+  it("deliver: a contract past its deadline is not offered, the running one still is (meta#225)", async () => {
+    vi.spyOn(agentService, "getContracts").mockResolvedValue([expired, running]);
+    mount();
+    await ready("Orbit");
+    tab(/Cargo/);
+    await ready("Deliver");
+    fireEvent.click(btn("Deliver"));
+    const options = within(screen.getByDisplayValue("Select contract...")).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["Select contract...", "contract"]);
+  });
+
+  it("deliver: with only an expired contract, Deliver is disabled and says no contract needs the cargo (meta#225)", async () => {
+    vi.spyOn(agentService, "getContracts").mockResolvedValue([expired]);
+    mount();
+    await ready("Orbit");
+    tab(/Cargo/);
+    await waitFor(() => { expect(btn("Deliver").title).toBe("No contract needs this cargo delivered here"); });
+    expect(off("Deliver")).toBe(true);
+  });
+
+  it("deliver: a contract picked while open that passes its deadline can no longer be confirmed (meta#225)", async () => {
+    const NOW = Date.parse("2026-12-10T12:00:00Z");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(NOW);
+    const deliver = vi.spyOn(fleetService, "deliverContract").mockResolvedValue({});
+    const soon = { ...running, terms: { ...running.terms, deadline: "2026-12-10T12:00:40.000Z" } };
+    vi.spyOn(agentService, "getContracts").mockResolvedValue([soon]);
+    try {
+      mount();
+      await ready("Orbit");
+      tab(/Cargo/);
+      await ready("Deliver");
+      fireEvent.click(btn("Deliver"));
+      fireEvent.change(screen.getByDisplayValue("Select contract..."), { target: { value: "contract-123456" } });
+      expect(off("Confirm")).toBe(false);
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(off("Confirm")).toBe(true);
+      expect(btn("Confirm").title).toBe("Select a contract");
+      fireEvent.click(btn("Confirm"));
+      expect(deliver).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("transfer: only to a ship that is here and not under way; units row, then Confirm", async () => {
