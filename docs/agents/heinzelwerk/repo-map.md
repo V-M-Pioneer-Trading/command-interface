@@ -34,7 +34,7 @@ Verified against 562e1303 2026-10-29.
 - Navigate (fuel) `src/hooks/useShipActions.ts:81-83`, refuel (credits) `:84-87,116-123`, extract `:88-93`, deliver `:107-109`; the Ship section reaches the same actions (`src/components/ship/ShipScreen.tsx`, `src/components/ship/ShipBay.tsx`, `src/components/ship/Helm.tsx`), and so does the System section's "Fly there" (`navigate`, `src/components/system/ShipPanel.tsx:111-116`) and its Docked / Orbit switch (`:85-94`); a course drawn on the map sends nothing.
 - Contract accept / fulfill (payout) `src/components/contracts/ContractsPanel.tsx:78-87`.
 - Autopilot arm, no default mode: Arm… opens the dialog on Shadow, Go live… on Live, Resume re-arms in the status's mode (`src/components/autopilot/AutopilotButton.tsx:25-58,98-121`, `src/components/autopilot/ArmDialog.tsx`).
-- Knob set and Replan now need `planner:advise`, not `fleet:control` (`src/components/autopilot/KnobsTab.tsx:125-136,140`, `src/components/autopilot/AutopilotSection.tsx:31-37,58`); neither asks for a confirmation.
+- Knob set and Replan now need `planner:advise`, not `fleet:control` (`src/components/autopilot/KnobsTab.tsx:125-136,140`, `src/components/autopilot/AutopilotSection.tsx:33-39,62`); neither asks for a confirmation.
 - Controls render disabled, not hidden (`src/components/autopilot/AutopilotButton.tsx:96,145`).
 
 ## Calls (all from `src/api/`)

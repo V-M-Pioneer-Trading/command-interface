@@ -7,7 +7,7 @@ import {
   useOperator,
 } from "../../context/OperatorContext";
 import { useAlerts } from "../../context/AlertContext";
-import { AUTOPILOT_TABS, navigateAutopilot, type AutopilotTab } from "../../routing/route";
+import { AUTOPILOT_TABS, navigateRoute, type AutopilotTab } from "../../routing/route";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { PillButton } from "../common/PillButton";
 import { KnobsTab } from "./KnobsTab";
@@ -16,7 +16,9 @@ import { ModelTab } from "./ModelTab";
 import { StatusTab } from "./StatusTab";
 import "./AutopilotSection.css";
 
-const REQUESTED_SHOWN_MS = 5_000;
+/** The time a replan was asked for, so the line says when it was news and does not pose as a status. */
+const requestedAt = (submittedAt: number) =>
+  new Date(submittedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 const TAB_LABEL: Record<AutopilotTab, string> = { status: "Status", knobs: "Knobs", model: "Model", log: "Log" };
 
@@ -47,21 +49,19 @@ export function AutopilotSection({ tab }: { tab: AutopilotTab }) {
           options={AUTOPILOT_TABS}
           value={tab}
           labelOf={(t) => TAB_LABEL[t]}
-          onChange={navigateAutopilot}
+          onChange={(next) => { navigateRoute({ kind: "autopilot", tab: next }); }}
         />
         <div className="lcars-autopilot-section__replan">
           {replan.isSuccess && replan.data !== null && (
-            <span role="status" className="lcars-autopilot-section__requested">Replan requested</span>
+            <span role="status" className="lcars-autopilot-section__requested">
+              Replan requested at {requestedAt(replan.submittedAt)}
+            </span>
           )}
           <PillButton
             accent="tan"
             disabled={!canAdvise || replan.isPending}
             title={replanReason ?? (replan.isPending ? "Asking for a replan…" : undefined)}
-            onClick={() => {
-              // "Replan requested" is only news for a moment: the server replans after its debounce, long before the
-              // operator would still care that they asked.
-              replan.mutate(undefined, { onSuccess: () => { window.setTimeout(replan.reset, REQUESTED_SHOWN_MS); } });
-            }}
+            onClick={() => { replan.mutate(); }}
           >
             Replan now
           </PillButton>

@@ -160,24 +160,9 @@ describe("AutopilotSection Replan now", () => {
     const replan = vi.spyOn(automationService, "replan").mockResolvedValue({ requested: true });
     mount("status");
     fireEvent.click(screen.getByRole("button", { name: "Replan now" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Replan requested");
+    expect((await screen.findByRole("status")).textContent).toMatch(/^Replan requested at \d{1,2}[:.]\d{2}/);
     expect(replan).toHaveBeenCalledTimes(1);
     expect(replan).toHaveBeenCalledWith("t");
-  });
-
-  it("stops saying it was requested after a few seconds", async () => {
-    vi.spyOn(automationService, "replan").mockResolvedValue({ requested: true });
-    // Real time keeps running, so the query client and testing-library still settle; the 5 s are skipped.
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      mount("status");
-      fireEvent.click(screen.getByRole("button", { name: "Replan now" }));
-      await screen.findByRole("status");
-      await vi.advanceTimersByTimeAsync(5_000);
-      await vi.waitFor(() => { expect(screen.queryByRole("status")).toBeNull(); });
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("alerts that a deployment without a fleet scheduler has no replan, on a 404", async () => {
