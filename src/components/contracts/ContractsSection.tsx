@@ -1,0 +1,298 @@
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { agentService, type Contract } from "../../api/agentService";
+import { useAlerts } from "../../context/AlertContext";
+import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { useKnobsQuery } from "../../hooks/queries";
+import { queryKeys } from "../../hooks/queryKeys";
+import { autopilotHref } from "../../routing/route";
+import { JoinedButtons } from "../common/JoinedButtons";
+import { Panel } from "../common/Panel";
+import { PillButton } from "../common/PillButton";
+import { QueryState } from "../common/QueryState";
+import { formatWhen, type ContractGroups, type HistoryRow } from "./contractView";
+import { useContractGroups } from "./useContractGroups";
+import "./ContractsSection.css";
+
+const VIEWS = ["now", "history"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_LABEL: Record<View, string> = { now: "Now", history: "History" };
+
+const NOT_DELIVERED_REASON = "Deliver all required cargo first";
+const PENDING_REASON = "Another contract action is still running";
+const SIGN_IN_TEXT = "Sign in to see contracts.";
+
+const MIN_PROFIT_KNOB = "contract.minProfitThreshold";
+const TASK_WEIGHT_KNOB = "contract.taskWeight";
+
+const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+interface Actions {
+  /** Disabled while either mutation runs or without `fleet:control`; the reason is the `title` of a disabled button. */
+  busy: boolean;
+  reason: string | undefined;
+  onAccept: (contractId: string) => void;
+  onFulfill: (contractId: string) => void;
+}
+
+function Terms({ contract }: { contract: Contract }) {
+  return (
+    <ul className="lcars-contracts__terms">
+      {(contract.terms.deliver ?? []).map((d) => (
+        <li key={`${d.tradeSymbol}-${d.destinationSymbol}`}>
+          {d.tradeSymbol} → {d.destinationSymbol}: {d.unitsFulfilled}/{d.unitsRequired}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ContractCard({ contract, action }: { contract: Contract; action: React.ReactNode }) {
+  const { onAccepted, onFulfilled } = contract.terms.payment;
+  return (
+    <li className="lcars-contracts__card">
+      <div className="lcars-contracts__card-head">
+        <span className="lcars-contracts__id">{contract.id.slice(0, 8)}</span>
+        <span>{contract.type}</span>
+      </div>
+      <div className="lcars-contracts__payment">
+        Pays {number(onAccepted)} cr on accept, {number(onFulfilled)} cr on fulfill
+      </div>
+      <Terms contract={contract} />
+      {action}
+    </li>
+  );
+}
+
+function RunningCard({ contract, actions }: { contract: Contract; actions: Actions }) {
+  // A contract with no deliver terms has nothing left to deliver, as today.
+  const allDelivered = (contract.terms.deliver ?? []).every((d) => d.unitsFulfilled >= d.unitsRequired);
+  const reason = actions.reason ?? (allDelivered ? undefined : NOT_DELIVERED_REASON);
+  return (
+    <ContractCard
+      contract={contract}
+      action={
+        <div className="lcars-contracts__foot">
+          <span className="lcars-contracts__when">Due {formatWhen(contract.terms.deadline)}</span>
+          <PillButton
+            accent="orange"
+            disabled={actions.busy || !allDelivered}
+            title={reason}
+            onClick={() => { actions.onFulfill(contract.id); }}
+          >
+            Fulfill
+          </PillButton>
+        </div>
+      }
+    />
+  );
+}
+
+function OfferedCard({ contract, actions }: { contract: Contract; actions: Actions }) {
+  return (
+    <ContractCard
+      contract={contract}
+      action={
+        <div className="lcars-contracts__foot">
+          <span className="lcars-contracts__when">Accept by {formatWhen(contract.deadlineToAccept)}</span>
+          <PillButton accent="green" disabled={actions.busy} title={actions.reason} onClick={() => { actions.onAccept(contract.id); }}>
+            Accept
+          </PillButton>
+        </div>
+      }
+    />
+  );
+}
+
+/** The two knobs that decide what the autopilot accepts, read only. Its own read: a failing one never hides the contracts. */
+function AcceptRules() {
+  const knobsQuery = useKnobsQuery();
+  return (
+    <Panel title="What the autopilot accepts" accent="lavender" className="lcars-contracts__rules">
+      <QueryState query={knobsQuery} empty="Knob values are unavailable." notConfigured="Knob values are unavailable.">
+        {(knobs) => {
+          const value = (name: string, unit: string) => {
+            const knob = knobs.find((k) => k.name === name);
+            return knob ? `${number(knob.value)}${unit}` : "—";
+          };
+          return (
+            <dl className="lcars-contracts__knobs">
+              <div className="lcars-contracts__knob">
+                <dt>Minimum profit to accept</dt>
+                <dd>{value(MIN_PROFIT_KNOB, " cr")}</dd>
+              </div>
+              <div className="lcars-contracts__knob">
+                <dt>Weight against mining</dt>
+                <dd>{value(TASK_WEIGHT_KNOB, "")}</dd>
+              </div>
+            </dl>
+          );
+        }}
+      </QueryState>
+      <a className="lcars-contracts__link" href={autopilotHref("knobs")}>
+        Change in Knobs ›
+      </a>
+    </Panel>
+  );
+}
+
+function Lists({ groups, actions }: { groups: ContractGroups; actions: Actions }) {
+  const { running, offered, total } = groups;
+  const nothing = running.length === 0 && offered.length === 0;
+  return (
+    <div className="lcars-contracts__lists">
+      {nothing ? (
+        <Panel title="Today" accent="lavender" className="lcars-contracts__empty-panel">
+          {total === 0 ? (
+            <>
+              <h3 className="lcars-contracts__empty-title">No contracts</h3>
+              <p className="lcars-contracts__note">
+                The autopilot looks for new contracts right before every assignment and takes any that clears the minimum profit.
+              </p>
+            </>
+          ) : (
+            <h3 className="lcars-contracts__empty-title">No contract is running or offered</h3>
+          )}
+        </Panel>
+      ) : (
+        <>
+          <Panel title="Running" accent="blue">
+            {running.length === 0 ? (
+              <p className="lcars-contracts__note">No contract is running.</p>
+            ) : (
+              <ul className="lcars-contracts__cards">
+                {running.map((c) => (
+                  <RunningCard key={c.id} contract={c} actions={actions} />
+                ))}
+              </ul>
+            )}
+          </Panel>
+          <Panel title="Offered" accent="tan">
+            {offered.length === 0 ? (
+              <p className="lcars-contracts__note">No contract is offered.</p>
+            ) : (
+              <ul className="lcars-contracts__cards">
+                {offered.map((c) => (
+                  <OfferedCard key={c.id} contract={c} actions={actions} />
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The Now / History switch and the two counts the menu's block shares; a count is drawn only for an answered read. */
+function Strip({ view, onView, groups }: { view: View; onView: (next: View) => void; groups: ContractGroups | null | undefined }) {
+  return (
+    <div className="lcars-contracts__strip">
+      <h2 className="lcars-contracts__title">Contracts</h2>
+      {groups && (
+        <span className="lcars-contracts__counts">
+          Running {groups.running.length} · Offered {groups.offered.length}
+        </span>
+      )}
+      <JoinedButtons label="Contracts view" options={VIEWS} value={view} labelOf={(v) => VIEW_LABEL[v]} onChange={onView} />
+    </div>
+  );
+}
+
+function HistoryTable({ rows }: { rows: HistoryRow[] }) {
+  return (
+    <Panel title="History" accent="tan" className="lcars-contracts__history">
+      {rows.length === 0 ? (
+        <>
+          <h3 className="lcars-contracts__empty-title">No contract has finished yet</h3>
+          <p className="lcars-contracts__note">A row appears when one is fulfilled or expires.</p>
+        </>
+      ) : (
+        <table className="lcars-contracts__table">
+          <thead>
+            <tr>
+              <th scope="col">Contract</th>
+              <th scope="col">Due</th>
+              <th scope="col">Paid (cr)</th>
+              <th scope="col">Outcome</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ contract, outcome, paid }) => (
+              <tr key={contract.id}>
+                <td>
+                  <span className="lcars-contracts__id">{contract.id.slice(0, 8)}</span>
+                  <ul className="lcars-contracts__terms">
+                    {(contract.terms.deliver ?? []).map((d) => (
+                      <li key={`${d.tradeSymbol}-${d.destinationSymbol}`}>
+                        {number(d.unitsRequired)} × {d.tradeSymbol} → {d.destinationSymbol}
+                      </li>
+                    ))}
+                  </ul>
+                </td>
+                <td>{formatWhen(contract.terms.deadline)}</td>
+                <td>{number(paid)}</td>
+                <td>{outcome === "fulfilled" ? "Fulfilled" : "Expired"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+}
+
+/**
+ * `#/contracts`: what runs and what is offered (Now), and what finished (History). Accept and fulfill are the old
+ * panel's, one click each: both disabled while either runs and without `fleet:control` (the reason in `title`).
+ * Where a contract belongs is `contractGroups`' rule at the shared clock's time, the menu's count included.
+ */
+export function ContractsSection() {
+  const { pushAlert } = useAlerts();
+  const queryClient = useQueryClient();
+  const { can, getToken } = useOperator();
+  const { read } = useContractGroups();
+  const [view, setView] = useState<View>("now");
+  const hasControl = can(SCOPE_FLEET_CONTROL);
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
+  };
+  const acceptMutation = useMutation({
+    mutationFn: async (contractId: string) => agentService.acceptContract(contractId, await getToken()),
+    onSuccess: invalidate,
+    onError: (err: Error) => { pushAlert(err.message || "Failed to accept contract"); },
+  });
+  const fulfillMutation = useMutation({
+    mutationFn: async (contractId: string) => agentService.fulfillContract(contractId, await getToken()),
+    onSuccess: invalidate,
+    onError: (err: Error) => { pushAlert(err.message || "Failed to fulfill contract"); },
+  });
+
+  const actions: Actions = {
+    busy: acceptMutation.isPending || fulfillMutation.isPending || !hasControl,
+    // Signed out there are no cards (the read is not asked), so the only account without the scope here is a signed-in one.
+    reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
+    onAccept: acceptMutation.mutate,
+    onFulfill: fulfillMutation.mutate,
+  };
+
+  return (
+    <div className="lcars-contracts">
+      <Strip view={view} onView={setView} groups={read.data} />
+      {view === "now" ? (
+        <div className="lcars-contracts__now">
+          <QueryState query={read} empty={SIGN_IN_TEXT}>
+            {(groups) => <Lists groups={groups} actions={actions} />}
+          </QueryState>
+          <AcceptRules />
+        </div>
+      ) : (
+        <QueryState query={read} empty={SIGN_IN_TEXT}>
+          {(groups) => <HistoryTable rows={groups.history} />}
+        </QueryState>
+      )}
+    </div>
+  );
+}

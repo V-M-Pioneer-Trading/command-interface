@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SelectionProvider } from "../../context/SelectionProvider";
 import { useContractsQuery } from "../../hooks/queries";
-import { menuSectionOf, useRoute } from "../../routing/route";
+import { menuSectionOf, useRoute, type Section } from "../../routing/route";
 import { PANEL_LABELS, PANEL_ORDER, computeTogglePanelOffsets, type PanelKey } from "../../utils/togglePanelLayout";
 import { AgentStats } from "./AgentStats";
 import { AlertBanner } from "./AlertBanner";
@@ -10,7 +10,14 @@ import { SectionCell } from "./SectionCell";
 import { SectionMenu } from "./SectionMenu";
 import { JoinedToggles } from "../common/JoinedButtons";
 import { ContractsPanel } from "../contracts/ContractsPanel";
+import { useContractGroups } from "../contracts/useContractGroups";
 import "./Frame.css";
+
+/** The menu with the count of running contracts. Its own component, so the shared clock's tick re-renders the menu and not the frame, the section or the map. */
+function Menu({ current }: { current: Section | null }) {
+  const { runningCount } = useContractGroups();
+  return <SectionMenu current={current} runningContracts={runningCount} />;
+}
 
 /**
  * The L-shaped LCARS frame: elbow, band along the top, menu down the left. The same on every section; only the
@@ -50,7 +57,7 @@ export function Frame() {
           <BandControls />
         </header>
         <div className="lcars-frame__side">
-          <SectionMenu current={current} />
+          <Menu current={current} />
           <div className="lcars-frame__peach" />
         </div>
         <div className="lcars-frame__stats">

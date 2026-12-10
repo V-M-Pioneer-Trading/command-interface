@@ -26,16 +26,42 @@ describe("SectionMenu", () => {
     expect(current.map((b) => b.textContent)).toEqual(["03Fleet"]);
   });
 
-  it("disables the four unbuilt entries, each with a reason; Overview, Fleet and Autopilot are enabled without one", () => {
+  it("disables the three unbuilt entries, each with a reason; Overview, Fleet, Autopilot and Contracts are enabled without one", () => {
     render(<SectionMenu current="overview" />);
     const buttons = screen.getAllByRole<HTMLButtonElement>("button");
     const disabled = buttons.filter((b) => b.disabled);
-    expect(disabled).toHaveLength(4);
+    expect(disabled).toHaveLength(3);
     for (const b of disabled) expect(b.title).toMatch(/not built yet/);
     const enabled = buttons.filter((b) => !b.disabled);
-    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "03Fleet", "04Autopilot"]);
+    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "03Fleet", "04Autopilot", "07Contracts"]);
     for (const b of enabled) expect(b.title).toBe("");
     expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("marks Contracts, and only Contracts, when it is current", () => {
+    render(<SectionMenu current="contracts" />);
+    const current = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
+    expect(current.map((b) => b.textContent)).toEqual(["07Contracts"]);
+  });
+
+  it("draws the running count beside Contracts only above 0, and names it in words", () => {
+    render(<SectionMenu current="overview" runningContracts={3} />);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "01Overview", "02Galaxy", "03Fleet", "04Autopilot", "05Routes", "06Trading", "07Contracts3",
+    ]);
+    expect(screen.getByRole("button", { name: "Contracts, 3 running" })).toBeTruthy();
+  });
+
+  it.each([0, null])("draws no count for %s: an unknown is not a 0", (count) => {
+    render(<SectionMenu current="overview" runningContracts={count} />);
+    expect(screen.getByRole("button", { name: /Contracts/ }).textContent).toBe("07Contracts");
+    expect(screen.queryByRole("button", { name: /running/ })).toBeNull();
+  });
+
+  it("a click on Contracts sets the hash", () => {
+    render(<SectionMenu current="overview" />);
+    fireEvent.click(screen.getByRole("button", { name: /Contracts/ }));
+    expect(window.location.hash).toBe("#/contracts");
   });
 
   // Enter and Space activation is the native button's own; jsdom does not synthesize it, so a click stands for it.

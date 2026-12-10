@@ -6,8 +6,9 @@ import { OperatorContext, type Operator } from "../context/OperatorContext";
 import { SelectionContext } from "../context/SelectionContext";
 import { agentService } from "../api/agentService";
 import type { Contract } from "../api/agentService";
+import { automationService } from "../api/automationService";
 import { FleetList } from "./fleet/FleetList";
-import { ContractsPanel } from "./contracts/ContractsPanel";
+import { ContractsSection } from "./contracts/ContractsSection";
 
 const operator: Operator = {
   isLoaded: true,
@@ -52,24 +53,27 @@ describe("null list answers from agent-service", () => {
   });
 
   it("renders the empty contracts state for a null /contracts", async () => {
+    vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
     vi.spyOn(agentService, "getContracts").mockResolvedValue(null);
-    renderPanel(<ContractsPanel onClose={() => undefined} />);
+    renderPanel(<ContractsSection />);
     expect(await screen.findByText("No contracts")).toBeTruthy();
   });
 
   it("renders a contract whose terms.deliver is null", async () => {
+    vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
+    // Dates far ahead: an offer whose deadline to accept has passed is shown nowhere.
     const contract: Contract = {
       id: "contract-12345678",
       factionSymbol: "COSMIC",
       type: "PROCUREMENT",
       accepted: false,
       fulfilled: false,
-      expiration: "2026-01-02T00:00:00Z",
-      deadlineToAccept: "2026-01-01T00:00:00Z",
-      terms: { deadline: "2026-01-03T00:00:00Z", payment: { onAccepted: 1, onFulfilled: 2 }, deliver: null },
+      expiration: "2099-01-02T00:00:00Z",
+      deadlineToAccept: "2099-01-01T00:00:00Z",
+      terms: { deadline: "2099-01-03T00:00:00Z", payment: { onAccepted: 1, onFulfilled: 2 }, deliver: null },
     };
     vi.spyOn(agentService, "getContracts").mockResolvedValue([contract]);
-    renderPanel(<ContractsPanel onClose={() => undefined} />);
+    renderPanel(<ContractsSection />);
     expect(await screen.findByText("contract")).toBeTruthy();
   });
 });

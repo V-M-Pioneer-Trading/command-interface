@@ -138,6 +138,12 @@ describe("useRoute", () => {
     await waitFor(() => { expect(result.current).toEqual(ship("S-1")); });
   });
 
+  it("follows #/contracts, a built section", async () => {
+    const { result } = renderHook(() => useRoute());
+    act(() => { window.location.hash = "#/contracts"; });
+    await waitFor(() => { expect(result.current).toEqual(section("contracts")); });
+  });
+
   it("shows Overview for an unbuilt section, and for an unknown hash, and leaves the hash alone", async () => {
     const { result } = renderHook(() => useRoute());
     act(() => { window.location.hash = "#/trading"; });
@@ -289,7 +295,7 @@ describe("systemHref", () => {
 });
 
 describe("BUILT_SECTIONS", () => {
-  it("holds Overview, Fleet and Autopilot", () => {
-    expect(BUILT_SECTIONS).toEqual(["overview", "fleet", "autopilot"]);
+  it("holds Overview, Fleet, Autopilot and Contracts", () => {
+    expect(BUILT_SECTIONS).toEqual(["overview", "fleet", "autopilot", "contracts"]);
   });
 });
