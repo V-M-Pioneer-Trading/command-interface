@@ -16,7 +16,6 @@ export function CargoList({
   onTransfer,
   busy,
   blockedReason,
-  hideOutOfState = false,
   inTransit = false,
 }: {
   cargo: ShipCargo | null | undefined;
@@ -32,11 +31,7 @@ export function CargoList({
   busy: boolean;
   /** Why `busy` is on (no scope, signed out, another action running); it leads every disabled control's `title`. */
   blockedReason?: string | null;
-  /**
-   * The Ship section's rule: a control that cannot apply in the ship's state is not rendered (Sell and Deliver only
-   * docked, Sell only at a market, Transfer not under way). Off, as on Overview's panel, it renders disabled with a reason.
-   */
-  hideOutOfState?: boolean;
+  /** Under way: Transfer is not rendered. */
   inTransit?: boolean;
 }) {
   const [activeRow, setActiveRow] = useState<{ symbol: string; mode: RowMode } | null>(null);
@@ -60,9 +55,11 @@ export function CargoList({
 
   const canSell = docked && hasMarketplace === true;
   const hasOtherShips = otherShipsAtWaypoint.length > 0;
-  const showSell = !hideOutOfState || canSell || (docked && hasMarketplace === null);
-  const showDeliver = !hideOutOfState || docked;
-  const showTransfer = !hideOutOfState || !inTransit;
+  // The Ship section's rule: a control that cannot apply in the ship's state is not rendered (Sell and Deliver only
+  // docked, Sell only at a market, Transfer not under way); one that is only forbidden renders disabled with a reason.
+  const showSell = canSell || (docked && hasMarketplace === null);
+  const showDeliver = docked;
+  const showTransfer = !inTransit;
 
   return (
     <ul className="lcars-cargo-list">
@@ -86,16 +83,8 @@ export function CargoList({
                 <PillButton
                   accent="green"
                   disabled={!canSell || busy}
-                  title={
-                    blockedReason ??
-                    (!docked
-                      ? "Ship must be docked to sell"
-                      : hasMarketplace === null
-                      ? "Checking whether this waypoint has a market"
-                      : !hasMarketplace
-                      ? "No marketplace at this waypoint"
-                      : undefined)
-                  }
+                  // Shown only docked and at a market, or while the waypoint list has not answered.
+                  title={blockedReason ?? (hasMarketplace === null ? "Checking whether this waypoint has a market" : undefined)}
                   onClick={() => { openRow(item.symbol, "sell"); }}
                 >
                   Sell
@@ -106,12 +95,7 @@ export function CargoList({
                   accent="lavender"
                   disabled={!canDeliver || busy}
                   title={
-                    blockedReason ??
-                    (!docked
-                      ? "Ship must be docked to deliver"
-                      : deliverableContracts.length === 0
-                      ? "No contract needs this cargo delivered here"
-                      : undefined)
+                    blockedReason ?? (deliverableContracts.length === 0 ? "No contract needs this cargo delivered here" : undefined)
                   }
                   onClick={() => { openRow(item.symbol, "deliver"); }}
                 >

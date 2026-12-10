@@ -28,25 +28,6 @@
   gap: 0.75rem;
 }
 
-.lcars-system-map__loading {
-  padding: 1rem;
-  color: var(--lcars-text-dim);
-}
-
-.lcars-system-map__full {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.75rem;
-  z-index: 1;
-  padding: 0.15rem 0.7rem;
-  border-radius: var(--radius-pill);
-  background: var(--lcars-blue);
-  color: var(--lcars-text-on-light);
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
 .lcars-system-map__svg {
   display: block;
   /* Plain arrow at rest, like a slippy map — the grab hand implied the map was
@@ -261,115 +242,7 @@
   color: var(--lcars-text-dim);
 }
 
-/* ── Map popovers (waypoint + ship share one shell) ─────────────────────── */
-
-.lcars-waypoint-popover,
-.lcars-map-popover {
-  position: absolute;
-  bottom: 0.75rem;
-  right: 0.75rem;
-  width: 16rem;
-  max-height: calc(100% - 1.5rem);
-  overflow-y: auto;
-  background: rgba(10, 10, 10, 0.95);
-  border: 1px solid var(--lcars-blue);
-  border-radius: 0.5rem;
-  padding: 0.75rem 1rem;
-}
-
-.lcars-waypoint-popover h3,
-.lcars-map-popover h3 {
-  font-size: 1rem;
-  color: var(--lcars-orange);
-  margin-bottom: 0.25rem;
-}
-
-.lcars-waypoint-popover__close,
-.lcars-map-popover__close {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.6rem;
-  background: transparent;
-  border: none;
-  color: var(--lcars-text-dim);
-  font-size: 1rem;
-}
-
-.lcars-waypoint-popover__type,
-.lcars-map-popover__type {
-  color: var(--lcars-tan);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-}
-
-/* ── Ship popover ───────────────────────────────────────────────────────── */
-
-.lcars-map-popover__facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.15rem 0.6rem;
-  margin-top: 0.6rem;
-  font-size: 0.75rem;
-}
-
-.lcars-map-popover__facts dt {
-  color: var(--lcars-text-dim);
-}
-
-.lcars-map-popover__facts dd {
-  color: var(--lcars-text);
-  text-align: right;
-}
-
-.lcars-map-popover__facts dd.is-docked {
-  color: var(--status-docked);
-}
-
-.lcars-map-popover__facts dd.is-in_orbit {
-  color: var(--status-in-orbit);
-}
-
-.lcars-map-popover__facts dd.is-in_transit {
-  color: var(--status-in-transit);
-}
-
-.lcars-map-popover__meter {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.4rem;
-  font-size: 0.7rem;
-}
-
-.lcars-map-popover__meter-label {
-  color: var(--lcars-text-dim);
-  width: 2.6rem;
-}
-
-.lcars-map-popover__meter-track {
-  flex: 1;
-  height: 0.4rem;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-
-.lcars-map-popover__meter-fill {
-  display: block;
-  height: 100%;
-  background: var(--lcars-tan);
-}
-
-.lcars-map-popover__meter-value {
-  color: var(--lcars-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.lcars-waypoint-popover__traits {
-  font-size: 0.7rem;
-  color: var(--lcars-text-dim);
-  margin-top: 0.25rem;
-}
+/* ── WaypointTrade: the market and shipyard lists, mounted by the System section's waypoint panel ── */
 
 .lcars-waypoint-trade__actions {
   display: flex;
@@ -404,11 +277,4 @@
 
 .lcars-waypoint-trade__shipyard-confirm {
   margin-top: 0.3rem;
-}
-
-.lcars-map-popover__open {
-  display: inline-block;
-  margin-top: 0.5rem;
-  color: var(--lcars-blue-light);
-  font-size: 0.8rem;
 }

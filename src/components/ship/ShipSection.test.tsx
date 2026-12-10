@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
-import { SelectionContext } from "../../context/SelectionContext";
 import { agentService, type Contract, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError } from "../../api/client";
@@ -80,7 +79,6 @@ let client: QueryClient;
 let fleet: Ship[];
 let cooldown: unknown;
 let task: ShipTask | null | "fail" | "pending";
-const select = vi.fn();
 
 const mount = (symbol = "S-1", op: Operator = operator()) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
@@ -88,9 +86,7 @@ const mount = (symbol = "S-1", op: Operator = operator()) => {
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={op}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
-          <SelectionContext.Provider value={{ selectedShipSymbol: "SELECTED", setSelectedShipSymbol: select }}>
-            <ShipSection symbol={sym} />
-          </SelectionContext.Provider>
+          <ShipSection symbol={sym} />
         </AlertContext.Provider>
       </OperatorContext.Provider>
     </QueryClientProvider>
@@ -113,7 +109,6 @@ beforeEach(() => {
   fleet = [ship("S-1")];
   cooldown = null;
   task = null;
-  select.mockReset();
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(fleet));
   vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
   vi.spyOn(agentService, "getContracts").mockResolvedValue(contracts);
@@ -170,10 +165,9 @@ describe("ShipSection no-data states", () => {
     expect(screen.getByRole("heading", { name: /S-1 · Frigate/ })).toBeTruthy();
   });
 
-  it("never reads or writes the selection", async () => {
+  it("reads the cargo of the route's ship with the session token", async () => {
     mount();
     await screen.findByRole("heading", { name: /S-1 · Frigate/ });
-    expect(select).not.toHaveBeenCalled();
     expect(fleetService.getCargo).toHaveBeenCalledWith("S-1", "tok");
   });
 });

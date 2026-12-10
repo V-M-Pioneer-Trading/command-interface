@@ -6,7 +6,7 @@ export interface Course {
 
 /**
  * What the System map has picked: a ship (with a course once a waypoint was clicked), a waypoint, or nothing. The
- * right panel is a function of this; it lives in the section (not in the hash, not in `SelectionContext`).
+ * right panel is a function of this; it lives in the section (not in the hash).
  */
 export type Pick = { kind: "ship"; symbol: string; course: Course | null } | { kind: "waypoint"; symbol: string } | null;
 

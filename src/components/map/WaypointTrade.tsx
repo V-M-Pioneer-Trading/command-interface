@@ -8,7 +8,7 @@ import { useAlerts } from "../../context/AlertContext";
 import { useAgentQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { useOperator, SCOPE_FLEET_CONTROL } from "../../context/OperatorContext";
-import "./SystemMap.css";
+import "./SystemCanvas.css";
 
 /**
  * A waypoint's market and shipyard, for the map's two places that describe a waypoint (Overview's popover and the

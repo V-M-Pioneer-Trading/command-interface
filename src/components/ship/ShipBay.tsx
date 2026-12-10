@@ -20,7 +20,7 @@ import { MarketList } from "../shipDetail/MarketList";
 import { SurveyList } from "../shipDetail/SurveyList";
 import { dataOnly } from "./dataOnly";
 import { SystemsTab } from "./SystemsTab";
-import "../shipDetail/ShipDetailPanel.css";
+import "../shipDetail/ShipLists.css";
 
 const TABS = ["market", "cargo", "systems"] as const;
 type Tab = (typeof TABS)[number];
@@ -136,7 +136,6 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
           otherShipsAtWaypoint={sharing}
           busy={off}
           blockedReason={blocked}
-          hideOutOfState
           inTransit={inTransit}
           onSell={(tradeSymbol, units) => { act({ kind: "sell", tradeSymbol, units }); }}
           onDeliver={(contractId, tradeSymbol, units) => { act({ kind: "deliver", contractId, tradeSymbol, units }); }}

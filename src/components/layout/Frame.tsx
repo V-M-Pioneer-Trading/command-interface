@@ -1,4 +1,3 @@
-import { SelectionProvider } from "../../context/SelectionProvider";
 import { menuSectionOf, useRoute, type Section } from "../../routing/route";
 import { AgentStats } from "./AgentStats";
 import { AlertBanner } from "./AlertBanner";
@@ -25,30 +24,28 @@ export function Frame() {
   const current = menuSectionOf(route);
 
   return (
-    <SelectionProvider>
-      <div className="lcars-frame">
-        <AlertBanner />
-        <div className="lcars-frame__elbow" />
-        <header className="lcars-frame__band">
-          <div className="lcars-frame__filler" />
-          <div className="lcars-frame__block lcars-frame__block--peach" />
-          <div className="lcars-frame__block lcars-frame__block--blue" />
-          <BandControls />
-        </header>
-        <div className="lcars-frame__side">
-          <Menu current={current} />
-          <div className="lcars-frame__peach" />
-        </div>
-        <div className="lcars-frame__stats">
-          <AgentStats />
-        </div>
-        <div className="lcars-frame__stage">
-          <main className="lcars-frame__section">
-            {/* Each section ticket adds its branch in SectionCell and its id to BUILT_SECTIONS; a route with a parameter adds an arm to `Route`. */}
-            <SectionCell route={route} />
-          </main>
-        </div>
+    <div className="lcars-frame">
+      <AlertBanner />
+      <div className="lcars-frame__elbow" />
+      <header className="lcars-frame__band">
+        <div className="lcars-frame__filler" />
+        <div className="lcars-frame__block lcars-frame__block--peach" />
+        <div className="lcars-frame__block lcars-frame__block--blue" />
+        <BandControls />
+      </header>
+      <div className="lcars-frame__side">
+        <Menu current={current} />
+        <div className="lcars-frame__peach" />
       </div>
-    </SelectionProvider>
+      <div className="lcars-frame__stats">
+        <AgentStats />
+      </div>
+      <div className="lcars-frame__stage">
+        <main className="lcars-frame__section">
+          {/* Each section ticket adds its branch in SectionCell and its id to BUILT_SECTIONS; a route with a parameter adds an arm to `Route`. */}
+          <SectionCell route={route} />
+        </main>
+      </div>
+    </div>
   );
 }
