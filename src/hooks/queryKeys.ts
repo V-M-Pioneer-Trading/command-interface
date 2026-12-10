@@ -30,6 +30,8 @@ export const queryKeys = {
   cooldown: (shipSymbol: SymbolArg) => ["cooldown", shipSymbol] as const,
   cargo: (shipSymbol: SymbolArg) => ["cargo", shipSymbol] as const,
   market: (waypointSymbol: SymbolArg) => ["market", waypointSymbol] as const,
+  /** Surveys one ship took in this browser: written by `useShipActions`, never fetched (the API has no read for them). */
+  surveys: (shipSymbol: SymbolArg) => ["surveys", shipSymbol] as const,
 
   autopilotStatus: () => ["autopilotStatus"] as const,
   shipTask: (shipSymbol: SymbolArg) => ["shipTask", shipSymbol] as const,
