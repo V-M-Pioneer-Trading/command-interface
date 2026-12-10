@@ -468,7 +468,46 @@ describe("ShipyardSection, the purchase", () => {
     fireEvent.click(buyButton());
     fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
     await waitFor(() => { expect(alerts).toEqual(["no funds"]); });
-    expect(screen.getByRole("button", { name: "Confirm (3000cr)" })).toBeTruthy();
+    // Confirm reads "Purchasing..." while the failed purchase's re-read runs.
+    expect(await screen.findByRole("button", { name: "Confirm (3000cr)" })).toBeTruthy();
+  });
+
+  // The reply of a purchase that landed upstream can fail (gateway 5xx, timeout): the balance in the cache is then from
+  // before it. The failed purchase must stay pending until the agent was read again, as a successful one does.
+  const failedReplyKeepsBuyShut = async (reserveFloor: number, creditsAfterReply: number) => {
+    floor = reserveFloor;
+    vi.mocked(agentService.purchaseShip).mockRejectedValue(new Error("gateway timeout"));
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().disabled).toBe(false); });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    credits = creditsAfterReply;
+    vi.mocked(agentService.getAgent).mockImplementation(async () => { await held; return { credits } as never; });
+    fireEvent.click(buyButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
+    await waitFor(() => { expect(alerts).toEqual(["gateway timeout"]); });
+    await waitFor(() => { expect(vi.mocked(agentService.getAgent)).toHaveBeenCalledTimes(2); });
+    // A macrotask: a mutation that settled without waiting for the re-read has dropped `purchasing` by now.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+    expect(buyButton().title).toBe("A purchase is under way");
+    expect(buyButton().disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Purchasing..." })).toBeTruthy();
+
+    await act(async () => { release(); await held; });
+    return await screen.findByRole<HTMLButtonElement>("button", { name: "Confirm (3000cr)" });
+  };
+
+  it("keeps Buy disabled after a failed purchase reply until the agent has been read again, then gates Confirm on the new balance", async () => {
+    const confirm = await failedReplyKeepsBuyShut(0, 1000);
+    expect(confirm.disabled).toBe(true);
+    expect(confirm.title).toBe("Not enough credits");
+  });
+
+  it("keeps Buy disabled after a failed purchase reply, then labels it below the cash floor on the new balance", async () => {
+    await failedReplyKeepsBuyShut(2000, 4000);
+    expect(buyButton("Below the cash floor").disabled).toBe(true);
+    expect(buyButton("Below the cash floor").title).toBe("Below the reserve floor");
   });
 
   it("a purchase under way at one yard disables Buy at the other yard", async () => {

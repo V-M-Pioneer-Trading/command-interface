@@ -104,19 +104,26 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
   const knobs = useKnobsQuery();
   const fleet = useShipsQuery();
 
+  // Awaited by both callbacks, so the mutation stays pending until the agent read is refetched: no Buy on the balance
+  // from before the purchase, also when the purchase landed but its reply failed (5xx, timeout).
+  const reread = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.ships() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.agent() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.shipyard(symbol) }),
+    ]);
   const purchase = useMutation({
     mutationKey: PURCHASE_KEY,
     mutationFn: async (shipType: string) => agentService.purchaseShip(shipType, symbol, await getToken()),
-    // Returned, so the mutation stays pending until the agent read is refetched: no Buy on the balance from before the purchase.
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.ships() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.agent() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.shipyard(symbol) }),
-      ]);
+      await reread();
       setConfirming(null);
     },
-    onError: (err: Error) => { pushAlert(err.message || "Purchase failed"); },
+    // The alert first, so the failure shows at once; Confirm stays open and is gated again on the re-read balance.
+    onError: async (err: Error) => {
+      pushAlert(err.message || "Purchase failed");
+      await reread();
+    },
   });
   const purchasing = useIsMutating({ mutationKey: PURCHASE_KEY }) > 0;
 
