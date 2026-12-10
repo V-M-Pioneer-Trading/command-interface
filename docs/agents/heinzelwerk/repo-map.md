@@ -5,19 +5,19 @@ Verified against 562e1303 2026-10-29.
 - LCARS-styled React/Vite SPA: one-system live map plus operator controls; no server of its own; static files on S3 behind CloudFront (`README.md:1-8`, `package.json:5`).
 
 ## Layout
-- `src/main.tsx` root render, provider nesting, missing-Clerk-key screen; `src/App.tsx` renders `Frame` only (`src/App.tsx:8-10`); `Frame` (`src/components/layout/Frame.tsx`) is the LCARS frame; the hash route (`src/routing/route.ts`) decides the lit menu block, and the section cell is `SectionCell` (`src/components/layout/SectionCell.tsx`): `FleetSection` (`src/components/fleet/FleetSection.tsx`, rules in `fleetView.ts`) for `#/fleet`, `ShipSection` (`src/components/ship/ShipSection.tsx`, three columns: `Helm.tsx`, `ShipBay.tsx`, `ShipRight.tsx`; pure rules in `helmRows.ts` and `blueprint.ts`) for `#/ship/<symbol>`, `SystemSection` (`src/components/system/SystemSection.tsx`; panels `ListPanel.tsx`, `ShipPanel.tsx`, `WaypointPanel.tsx`; the pick rule in the pure `pick.ts`) for `#/system/<symbol>`, `ContractsSection` (`src/components/contracts/ContractsSection.tsx`; the pure rule `contractView.ts`, the read `useContractGroups.ts`, the shared clock `src/hooks/useNow.ts`) for `#/contracts`, `AutopilotSection` (`src/components/autopilot/AutopilotSection.tsx`; one tab at a time: `StatusTab.tsx`, `KnobsTab.tsx`, `ModelTab.tsx`, `LogTab.tsx`; pure rules `knobCatalogue.ts`, `openProblems.ts`, `planRows.ts`) for `#/autopilot/<tab>`, else `Overview` (`src/components/layout/Overview.tsx`); Overview, Fleet, Autopilot and Contracts are the built sections (`BUILT_SECTIONS`), the ship and system pages are reached by links (`shipHref`, `systemHref`), and an autopilot tab is a link too (`autopilotHref`). Module table: `CLAUDE.md:40-107`.
+- `src/main.tsx` root render, provider nesting, missing-Clerk-key screen; `src/App.tsx` renders `Frame` only (`src/App.tsx:8-10`); `Frame` (`src/components/layout/Frame.tsx`) is the LCARS frame; the hash route (`src/routing/route.ts`) decides the lit menu block, and the section cell is `SectionCell` (`src/components/layout/SectionCell.tsx`): `FleetSection` (`src/components/fleet/FleetSection.tsx`, rules in `fleetView.ts`) for `#/fleet`, `ShipSection` (`src/components/ship/ShipSection.tsx`, three columns: `Helm.tsx`, `ShipBay.tsx`, `ShipRight.tsx`; pure rules in `helmRows.ts` and `blueprint.ts`) for `#/ship/<symbol>`, `SystemSection` (`src/components/system/SystemSection.tsx`; panels `ListPanel.tsx`, `ShipPanel.tsx`, `WaypointPanel.tsx`; the pick rule in the pure `pick.ts`) for `#/system/<symbol>`, `ContractsSection` (`src/components/contracts/ContractsSection.tsx`; the pure rule `contractView.ts`, the read `useContractGroups.ts`, the shared clock `src/hooks/useNow.ts`) for `#/contracts`, `AutopilotSection` (`src/components/autopilot/AutopilotSection.tsx`; one tab at a time: `StatusTab.tsx`, `KnobsTab.tsx`, `ModelTab.tsx`, `LogTab.tsx`; pure rules `knobCatalogue.ts`, `openProblems.ts`, `planRows.ts`) for `#/autopilot/<tab>`, else `Overview` (`src/components/layout/Overview.tsx`); Overview, Fleet, Autopilot and Contracts are the built sections (`BUILT_SECTIONS`), the ship and system pages are reached by links (`shipHref`, `systemHref`), and an autopilot tab is a link too (`autopilotHref`). Module table: `CLAUDE.md:40-108`.
 - `src/api/` one function per backend route (`agentService.ts`, `navigationService.ts`, `fleetService.ts`, `src/api/automationService.ts`, `src/api/healthService.ts`); shared `ApiError`/`errorMessage` in `src/api/client.ts:2-35`, `serviceClient`/`bearer`/`unwrap`/`unwrapOrNull` in `src/api/serviceClient.ts:16-81`; env → URLs `src/api/config.ts:3-13`; types generated into `src/generated/*.ts`, none hand-written.
 - `src/context/` Operator (Clerk identity + scopes), Alert (toasts), Selection (selected ship) (`src/context/OperatorContext.ts:26-54`, `src/context/AlertProvider.tsx:20-24`).
 - `src/hooks/` every query hook and poll interval `src/hooks/queries.ts:12-24`; every cache key `src/hooks/queryKeys.ts:24-45`; every ship action (both its callers, Overview's panel and the Ship section) `useShipActions` (`src/hooks/useShipActions.ts`); map viewport binding `src/hooks/useMapViewport.ts`.
-- `src/map/` pure layout/viewport/sprite math (distance compression `compress.ts`, layout and fit `systemLayout.ts`, the recorded X1-PZ26 fixture `x1Pz26.fixture.ts`), non-test code imports nothing outside `src/map/` (`CLAUDE.md:113-115`; holds, verified 2026-12-10 @ a0bb272c: `grep -rhoE 'from "[^"]+"' src/map` finds only relative imports inside `src/map`, plus `vitest` in the six `*.test.ts`).
+- `src/map/` pure layout/viewport/sprite math (distance compression `compress.ts`, layout and fit `systemLayout.ts`, the recorded X1-PZ26 fixture `x1Pz26.fixture.ts`), non-test code imports nothing outside `src/map/` (`CLAUDE.md:114-116`; holds, verified 2026-12-10 @ a0bb272c: `grep -rhoE 'from "[^"]+"' src/map` finds only relative imports inside `src/map`, plus `vitest` in the six `*.test.ts`).
 - `src/components/<area>/` panels + co-located CSS (`src/components/fleet/`: `FleetList` is Overview's ship list, `FleetSection` the Fleet page; `src/components/map/`: `SystemCanvas` is the one map, `SystemMap` Overview's with its popovers; `src/components/system/`: the System section); shared pieces in `src/components/common/` (`src/components/common/Panel.tsx`, `src/components/common/PillButton.tsx`, `src/components/common/QueryState.tsx`, `src/components/common/StatusPill.tsx`, `src/components/common/JoinedButtons.tsx`, `src/components/common/BandMenu.tsx`). The band's controls: `src/components/layout/BandControls.tsx` renders `SystemStatus`, `src/components/autopilot/AutopilotButton.tsx` (with `ArmDialog.tsx`, `autopilotView.ts`) and `src/components/operator/OperatorBadge.tsx`. Design rules: `docs/agents/heinzelwerk/design.md`.
 - `src/styles/` tokens `src/styles/theme.css:1-55`, fonts `src/styles/fonts.css:1-15`, globals `src/styles/global.css:1-52`.
-- `src/testing/mapSize.ts`: `installMapSize` / `uninstallMapSize`, the test stub that gives jsdom a `ResizeObserver` and a size so a map mounts (`CLAUDE.md:389-392`).
+- `src/testing/mapSize.ts`: `installMapSize` / `uninstallMapSize`, the test stub that gives jsdom a `ResizeObserver` and a size so a map mounts (`CLAUDE.md:390-393`).
 - `src/devMap.tsx` + `dev-map.html`: dev-only map harness with stubbed fetch and operator, never bundled (`README.md:122-129`, `CLAUDE.md:12,21`).
 - `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:6`, `README.md:364-368`).
 
 ## Entry points and auth
-- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md:269-280`).
+- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md:270-281`).
 - Empty `VITE_CLERK_PUBLISHABLE_KEY` renders a setup screen instead of the app (`src/main.tsx:32-47`).
 - No login wall: the whole dashboard renders signed out (`src/App.tsx:3-7`).
 - Sign-in: the "Log in" block starts the Clerk Google OAuth redirect (`src/components/operator/OperatorBadge.tsx:72-91`).
@@ -32,7 +32,7 @@ Verified against 562e1303 2026-10-29.
 - Buy ship: "Buy" → "Confirm (Ncr)" → `agentService.purchaseShip` (`src/components/map/WaypointTrade.tsx:34-42,113-137`, shared by Overview's popover and the System section's waypoint panel).
 - Buy cargo: MarketList "Confirm (Ncr)" → `purchaseCargo` (`src/components/shipDetail/MarketList.tsx:64-74`, `src/hooks/useShipActions.ts:104-106`); sell via CargoList → `agentService.sell` (`src/hooks/useShipActions.ts:101-103`, `src/components/shipDetail/ShipDetailPanel.tsx:148`).
 - Navigate (fuel) `src/hooks/useShipActions.ts:81-83`, refuel (credits) `:84-87,116-123`, extract `:88-93`, deliver `:107-109`; the Ship section reaches the same actions (`src/components/ship/ShipScreen.tsx`, `src/components/ship/ShipBay.tsx`, `src/components/ship/Helm.tsx`), and so does the System section's "Fly there" (`navigate`, `src/components/system/ShipPanel.tsx:111-116`) and its Docked / Orbit switch (`:85-94`); a course drawn on the map sends nothing.
-- Contract accept / fulfill (payout) `src/components/contracts/ContractsSection.tsx:258-271`.
+- Contract accept / fulfill (payout) `src/components/contracts/ContractsSection.tsx:261-270`.
 - Autopilot arm, no default mode: Arm… opens the dialog on Shadow, Go live… on Live, Resume re-arms in the status's mode (`src/components/autopilot/AutopilotButton.tsx:25-58,98-121`, `src/components/autopilot/ArmDialog.tsx`).
 - Knob set and Replan now need `planner:advise`, not `fleet:control` (`src/components/autopilot/KnobsTab.tsx:125-136,140`, `src/components/autopilot/AutopilotSection.tsx:33-39,62`); neither asks for a confirmation.
 - Controls render disabled, not hidden (`src/components/autopilot/AutopilotButton.tsx:96,145`).
@@ -46,7 +46,7 @@ Verified against 562e1303 2026-10-29.
 - Called by: nothing, it is a static SPA with no server (`README.md:7-8`). Port 3000 is the backends' default CORS origin (`vite.config.js:6-9`; e.g. `../automation-service/src/config.ts:193`).
 
 ## Persistence
-- None: no localStorage / sessionStorage / indexedDB / cookie in `src` (verified 2026-10-29 @ 562e1303: grep 0). Surveys memory-only, lost on reload (`CLAUDE.md:363-364`).
+- None: no localStorage / sessionStorage / indexedDB / cookie in `src` (verified 2026-10-29 @ 562e1303: grep 0). Surveys memory-only, lost on reload (`CLAUDE.md:364-365`).
 - React Query in memory, `retry: 1`, `refetchOnWindowFocus: false` (`src/main.tsx:13-20`).
 
 ## Build / run
@@ -68,23 +68,23 @@ Verified against 562e1303 2026-10-29.
 - `main` protected, required checks `test` and `spec-drift` (the latter since 2026-11-30, meta#174), enforce_admins on (verified 2026-11-30: `gh api repos/V-M-Pioneer-Trading/command-interface/branches/main/protection/required_status_checks/contexts` → `["test","spec-drift"]`).
 
 ## Patterns
-- Backend call = one function in `src/api/*Service.ts`; no `fetch` outside `src/api/` (`CLAUDE.md:408-410`; holds, verified 2026-11-15 @ 583f2008: grep `fetch(` outside tests hits only `src/api/serviceClient.ts:19`, `src/api/healthService.ts:98`, plus the `devMap.tsx` stub).
-- Cache keys only from `src/hooks/queryKeys.ts`, no array literals (`CLAUDE.md:127-128`).
+- Backend call = one function in `src/api/*Service.ts`; no `fetch` outside `src/api/` (`CLAUDE.md:409-411`; holds, verified 2026-11-15 @ 583f2008: grep `fetch(` outside tests hits only `src/api/serviceClient.ts:19`, `src/api/healthService.ts:98`, plus the `devMap.tsx` stub).
+- Cache keys only from `src/hooks/queryKeys.ts`, no array literals (`CLAUDE.md:128-129`).
 - Signed-in reads via `useGatedQuery`, intervals as named `*_POLL_MS` (`src/hooks/queries.ts:12-24,54-67`).
-- Mutation: call with `await getToken()` → invalidate keys (table `CLAUDE.md:297-305`) → `pushAlert` on error (`src/components/autopilot/AutopilotButton.tsx:25-58`).
-- `@clerk/clerk-react` imported only by `main.tsx`, `src/context/OperatorProvider.tsx`, `OperatorBadge.tsx` (+1 test) (`CLAUDE.md:120-124`).
-- `undefined` / `null` / rejection stay distinct through `QueryState` (`src/components/common/QueryState.tsx:16-61`, `CLAUDE.md:187-191`).
-- New `VITE_*` = 4 edits: `config.ts`, `vite-env.d.ts`, `.env.example`, `.github/workflows/deploy.yml` (`CLAUDE.md:434-436`).
+- Mutation: call with `await getToken()` → invalidate keys (table `CLAUDE.md:298-306`) → `pushAlert` on error (`src/components/autopilot/AutopilotButton.tsx:25-58`).
+- `@clerk/clerk-react` imported only by `main.tsx`, `src/context/OperatorProvider.tsx`, `OperatorBadge.tsx` (+1 test) (`CLAUDE.md:121-125`).
+- `undefined` / `null` / rejection stay distinct through `QueryState` (`src/components/common/QueryState.tsx:16-61`, `CLAUDE.md:188-192`).
+- New `VITE_*` = 4 edits: `config.ts`, `vite-env.d.ts`, `.env.example`, `.github/workflows/deploy.yml` (`CLAUDE.md:435-437`).
 - Shared lint config from release tarball eslint-config v1.1.0 (`package.json:25`, `eslint.config.mjs:1-7`).
 
 ## Traps
-- Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md:149-152`).
-- Never `setPointerCapture` in `pointerdown` (`CLAUDE.md:174-178`).
-- Sprite grid writes need integer indices (`CLAUDE.md:136-139`).
+- Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md:150-153`).
+- Never `setPointerCapture` in `pointerdown` (`CLAUDE.md:175-179`).
+- Sprite grid writes need integer indices (`CLAUDE.md:137-140`).
 - automation-service GETs stay CORS-simple: no headers at all when unauthenticated (`src/api/automationService.ts:26-57`).
 - `getToken()` per request, never cached (`src/api/automationService.ts:22-24`).
 - 404 on ship task / metrics / anomalies is normal (`src/api/automationService.ts:71-87`).
-- Refuel `units === 0` = full tank or no tank (`CLAUDE.md:360-362`, `src/hooks/useShipActions.ts:116-123`).
-- jsdom lacks `ResizeObserver` and measures every element as 0 x 0: a test that renders a map calls `installMapSize()` first (`src/testing/mapSize.ts`, `CLAUDE.md:389-392`); it also lacks `HTMLDialogElement.showModal`, so `ArmDialog` tests stub it on the prototype (`src/components/autopilot/AutopilotButton.test.tsx`).
-- A `VITE_*` missing from .github/workflows/deploy.yml ships a localhost URL to production (`CLAUDE.md:317`); deliberate only for `VITE_AI_SERVICE_URL`, whose localhost health probe https pages drop (`src/api/healthService.ts:69-77`).
+- Refuel `units === 0` = full tank or no tank (`CLAUDE.md:361-363`, `src/hooks/useShipActions.ts:116-123`).
+- jsdom lacks `ResizeObserver` and measures every element as 0 x 0: a test that renders a map calls `installMapSize()` first (`src/testing/mapSize.ts`, `CLAUDE.md:390-393`); it also lacks `HTMLDialogElement.showModal`, so `ArmDialog` tests stub it on the prototype (`src/components/autopilot/AutopilotButton.test.tsx`).
+- A `VITE_*` missing from .github/workflows/deploy.yml ships a localhost URL to production (`CLAUDE.md:318`); deliberate only for `VITE_AI_SERVICE_URL`, whose localhost health probe https pages drop (`src/api/healthService.ts:69-77`).
 - Stale code comments: `accent.ts` says `lcars-accent-*` live in src/styles/theme.css, they live in `src/components/common/Panel.css:45-59` / `src/components/common/PillButton.css:23-46` (`src/components/common/accent.ts:1`); the `unwrap` Boundary comment is circular (`src/api/serviceClient.ts:58-59`); fleet's header comment says "not through `bearer`" though `authHeader` is built from it (`src/api/fleetService.ts:21-22`); `errorMessage`'s comment says "Both are handled" after naming three shapes, ProblemDetail not read (`src/api/client.ts:16`).

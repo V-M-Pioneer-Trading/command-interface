@@ -141,7 +141,7 @@ The dashboard is one screen: a band across the top (services, autopilot, operato
 it — fleet list, system map, ship detail — and the command-console stub below.
 The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to, and the Contracts section (`#/contracts`) what the Contracts overlay panel did. The band itself holds the services button, the autopilot button and the operator block.
 
-| Panel | Reads | Writes | Gated on |
+| Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
 | **Contracts** | `GET /contracts` | Accept, fulfill | `fleet:control` |
 

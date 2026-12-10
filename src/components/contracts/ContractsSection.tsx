@@ -6,6 +6,7 @@ import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../..
 import { useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref } from "../../routing/route";
+import { formatNumber } from "../../utils/formatNumber";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
@@ -25,8 +26,6 @@ const SIGN_IN_TEXT = "Sign in to see contracts.";
 const MIN_PROFIT_KNOB = "contract.minProfitThreshold";
 const TASK_WEIGHT_KNOB = "contract.taskWeight";
 
-const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
-
 interface Actions {
   /** Disabled while either mutation runs or without `fleet:control`; the reason is the `title` of a disabled button. */
   busy: boolean;
@@ -38,8 +37,8 @@ interface Actions {
 function Terms({ contract }: { contract: Contract }) {
   return (
     <ul className="lcars-contracts__terms">
-      {(contract.terms.deliver ?? []).map((d) => (
-        <li key={`${d.tradeSymbol}-${d.destinationSymbol}`}>
+      {(contract.terms.deliver ?? []).map((d, i) => (
+        <li key={`${String(i)}-${d.tradeSymbol}-${d.destinationSymbol}`}>
           {d.tradeSymbol} → {d.destinationSymbol}: {d.unitsFulfilled}/{d.unitsRequired}
         </li>
       ))}
@@ -56,7 +55,7 @@ function ContractCard({ contract, action }: { contract: Contract; action: React.
         <span>{contract.type}</span>
       </div>
       <div className="lcars-contracts__payment">
-        Pays {number(onAccepted)} cr on accept, {number(onFulfilled)} cr on fulfill
+        Pays {formatNumber(onAccepted)} cr on accept, {formatNumber(onFulfilled)} cr on fulfill
       </div>
       <Terms contract={contract} />
       {action}
@@ -65,7 +64,7 @@ function ContractCard({ contract, action }: { contract: Contract; action: React.
 }
 
 function RunningCard({ contract, actions }: { contract: Contract; actions: Actions }) {
-  // A contract with no deliver terms has nothing left to deliver, as today.
+  // A contract with no deliver terms has nothing left to deliver, so Fulfill is open.
   const allDelivered = (contract.terms.deliver ?? []).every((d) => d.unitsFulfilled >= d.unitsRequired);
   const reason = actions.reason ?? (allDelivered ? undefined : NOT_DELIVERED_REASON);
   return (
@@ -113,7 +112,7 @@ function AcceptRules() {
         {(knobs) => {
           const value = (name: string, unit: string) => {
             const knob = knobs.find((k) => k.name === name);
-            return knob ? `${number(knob.value)}${unit}` : "—";
+            return knob ? `${formatNumber(knob.value)}${unit}` : "—";
           };
           return (
             <dl className="lcars-contracts__knobs">
@@ -142,7 +141,7 @@ function Lists({ groups, actions }: { groups: ContractGroups; actions: Actions }
   return (
     <div className="lcars-contracts__lists">
       {nothing ? (
-        <Panel title="Today" accent="lavender" className="lcars-contracts__empty-panel">
+        <Panel title="Today" accent="lavender">
           {total === 0 ? (
             <>
               <h3 className="lcars-contracts__empty-title">No contracts</h3>
@@ -184,7 +183,7 @@ function Lists({ groups, actions }: { groups: ContractGroups; actions: Actions }
   );
 }
 
-/** The Now / History switch and the two counts the menu's block shares; a count is drawn only for an answered read. */
+/** The title, the Now / History switch and the Running and Offered counts; the counts are drawn only for an answered read. */
 function Strip({ view, onView, groups }: { view: View; onView: (next: View) => void; groups: ContractGroups | null | undefined }) {
   return (
     <div className="lcars-contracts__strip">
@@ -223,15 +222,15 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
                 <td>
                   <span className="lcars-contracts__id">{contract.id.slice(0, 8)}</span>
                   <ul className="lcars-contracts__terms">
-                    {(contract.terms.deliver ?? []).map((d) => (
-                      <li key={`${d.tradeSymbol}-${d.destinationSymbol}`}>
-                        {number(d.unitsRequired)} × {d.tradeSymbol} → {d.destinationSymbol}
+                    {(contract.terms.deliver ?? []).map((d, i) => (
+                      <li key={`${String(i)}-${d.tradeSymbol}-${d.destinationSymbol}`}>
+                        {formatNumber(d.unitsRequired)} × {d.tradeSymbol} → {d.destinationSymbol}
                       </li>
                     ))}
                   </ul>
                 </td>
                 <td>{formatWhen(contract.terms.deadline)}</td>
-                <td>{number(paid)}</td>
+                <td>{formatNumber(paid)}</td>
                 <td>{outcome === "fulfilled" ? "Fulfilled" : "Expired"}</td>
               </tr>
             ))}
@@ -243,8 +242,8 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
 }
 
 /**
- * `#/contracts`: what runs and what is offered (Now), and what finished (History). Accept and fulfill are the old
- * panel's, one click each: both disabled while either runs and without `fleet:control` (the reason in `title`).
+ * `#/contracts`: what runs and what is offered (Now), and what finished (History). Accept and fulfill are one click
+ * each: both disabled while either runs and without `fleet:control` (the reason in `title`).
  * Where a contract belongs is `contractGroups`' rule at the shared clock's time, the menu's count included.
  */
 export function ContractsSection() {

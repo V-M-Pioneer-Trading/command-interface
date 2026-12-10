@@ -1,12 +1,11 @@
 import type { CalibratedModel, Knob } from "../../api/automationService";
 import { useKnobsQuery, usePlannerModelQuery } from "../../hooks/queries";
 import { autopilotHref } from "../../routing/route";
+import { formatNumber } from "../../utils/formatNumber";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { HALF_LIFE_KNOB, modelBeliefs, type Belief } from "./knobCatalogue";
 import "./ModelTab.css";
-
-const formatNumber = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 function BeliefRow({ belief }: { belief: Belief }) {
   const measured = belief.provenance === "measured";
