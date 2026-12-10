@@ -1,0 +1,25 @@
+.lcars-agent-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 0.4rem 1rem;
+}
+
+.lcars-agent-stats__symbol {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  color: var(--lcars-orange);
+  font-weight: 700;
+}
+
+.lcars-agent-stats__stat {
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+  letter-spacing: 0.05em;
+}
+
+.lcars-agent-stats__stat strong {
+  color: var(--lcars-text);
+  font-size: 0.95rem;
+}

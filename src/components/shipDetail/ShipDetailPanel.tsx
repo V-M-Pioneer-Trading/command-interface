@@ -17,6 +17,7 @@ import { FLIGHT_MODES, fleetService, type FlightMode, type ShipSurvey } from "..
 import { agentService } from "../../api/agentService";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
+import { JoinedButtons } from "../common/JoinedButtons";
 import { StatusPill } from "../common/StatusPill";
 import { CooldownTimer } from "./CooldownTimer";
 import { TransitTimer } from "./TransitTimer";
@@ -211,20 +212,16 @@ export function ShipDetailPanel() {
         <span>{ship.nav.waypointSymbol}</span>
         <CooldownTimer cooldown={cooldown} />
         <TransitTimer nav={ship.nav} />
-        <select
-          value={ship.nav.flightMode || "CRUISE"}
+      </div>
+
+      <div className="lcars-ship-detail__flight-mode">
+        <JoinedButtons
+          label="Flight mode"
+          options={FLIGHT_MODES}
+          value={FLIGHT_MODES.find((m) => m === ship.nav.flightMode) ?? "CRUISE"}
           disabled={anyMutating || !hasControl}
-          onChange={(e) => {
-            const mode = FLIGHT_MODES.find((m) => m === e.target.value);
-            if (mode) flightModeMutation.mutate(mode);
-          }}
-        >
-          {FLIGHT_MODES.map((mode) => (
-            <option key={mode} value={mode}>
-              {mode}
-            </option>
-          ))}
-        </select>
+          onChange={(mode) => { flightModeMutation.mutate(mode); }}
+        />
       </div>
 
       <div className="lcars-ship-detail__stats">

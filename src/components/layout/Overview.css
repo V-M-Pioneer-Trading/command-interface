@@ -1,0 +1,32 @@
+/* Stretched to the section cell's definite height by Frame.css (grid row, 34rem floor). */
+.lcars-overview {
+  min-height: 0;
+  padding: var(--gap-md);
+  display: grid;
+  gap: var(--gap-md);
+  grid-template-areas:
+    "fleet map detail"
+    "chat chat chat";
+  grid-template-rows: minmax(0, 1fr) 12rem;
+  grid-template-columns: 18rem minmax(0, 1fr) 22rem;
+}
+
+.lcars-overview__fleet {
+  grid-area: fleet;
+  min-height: 0;
+}
+
+.lcars-overview__map {
+  grid-area: map;
+  min-height: 0;
+}
+
+.lcars-overview__detail {
+  grid-area: detail;
+  min-height: 0;
+}
+
+.lcars-overview__chat {
+  grid-area: chat;
+  min-height: 0;
+}

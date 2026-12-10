@@ -1,0 +1,52 @@
+.lcars-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lcars-menu__block {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 3rem;
+  padding: 0 0.5rem 0.2rem;
+  border: none;
+  border-radius: 0 0.75rem 0.75rem 0;
+  background: var(--block-color);
+  color: var(--lcars-text-on-light);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lcars-menu__number {
+  font-size: 0.7rem;
+}
+
+.lcars-menu__block--overview,
+.lcars-menu__block--galaxy,
+.lcars-menu__block--trading {
+  --block-color: var(--lcars-lavender);
+}
+.lcars-menu__block--fleet,
+.lcars-menu__block--contracts {
+  --block-color: var(--lcars-blue);
+}
+.lcars-menu__block--autopilot {
+  --block-color: var(--lcars-orange);
+}
+.lcars-menu__block--routes {
+  --block-color: var(--lcars-peach);
+}
+
+/* The current section is the light block. */
+.lcars-menu__block--current {
+  background: var(--lcars-text);
+}
+
+.lcars-menu__block:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

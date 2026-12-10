@@ -35,7 +35,7 @@ export function ChatStub() {
   };
 
   return (
-    <Panel title="Command Console (stub)" accent="violet" className="lcars-chat-stub">
+    <Panel title="Command Console (stub)" accent="blue" className="lcars-chat-stub">
       <div className="lcars-chat-stub__body">
         <div className="lcars-chat-stub__log" ref={logRef}>
           {messages.length === 0 && (

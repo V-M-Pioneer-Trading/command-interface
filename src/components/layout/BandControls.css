@@ -1,0 +1,22 @@
+/* Compact so today's controls fit one row at 1440px and the band stays near the spec's 30px. */
+.lcars-band-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  padding: 0 0.5rem;
+  background: var(--lcars-bg);
+}
+
+.lcars-band-controls .lcars-pill-button {
+  font-size: 0.8rem;
+  padding: 0.2rem 0.8rem;
+}
+
+.lcars-band-controls .lcars-system-status {
+  gap: 0.5rem;
+  margin-right: 0.25rem;
+  padding-right: 0.5rem;
+  border-right: 1px solid var(--lcars-text-dim);
+}
