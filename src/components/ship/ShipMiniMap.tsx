@@ -13,6 +13,7 @@ import { OrbitRingLayer } from "../map/layers/OrbitRingLayer";
 import { TransitPathLayer, type Transit } from "../map/layers/TransitPathLayer";
 import { WaypointLayer } from "../map/layers/WaypointLayer";
 import { ShipLayer } from "../map/layers/ShipLayer";
+import { LabelLayer } from "../map/layers/LabelLayer";
 import "../map/SystemMap.css";
 
 // A fixed drawing size: the svg scales to its column through the viewBox, and nothing here needs a measured size.
@@ -20,6 +21,7 @@ const WIDTH = 320;
 const HEIGHT = 260;
 const FIT_PADDING = 24;
 const NO_WAYPOINTS: Waypoint[] = [];
+const NO_LABELS: never[] = [];
 
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 
@@ -55,6 +57,8 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
               <TransitPathLayer transits={transits} scale={1} />
               <WaypointLayer nodes={layout.nodes} scale={1} selectedSymbol={null} />
               <ShipLayer ships={placed} scale={1} selectedSymbol={ship.symbol} />
+              {/* The ship's name chip, no waypoint labels: the map is too small to name every body. */}
+              <LabelLayer nodes={NO_LABELS} ships={placed} scale={1} hovered={null} selectedWaypoint={null} selectedShip={ship.symbol} />
             </svg>
             <figcaption className="lcars-ship__legend">
               {ship.nav.systemSymbol} · <span className="lcars-ship__legend-ship">Ship</span>
