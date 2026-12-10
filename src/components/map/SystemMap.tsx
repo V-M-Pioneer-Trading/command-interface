@@ -4,8 +4,8 @@ import { useSelection } from "../../context/SelectionContext";
 import { useElementSize } from "../../hooks/useElementSize";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
-import { ZOOM_STEP, computeBounds, computeFit } from "../../map/viewport";
-import { buildSystemLayout, placeShips } from "../../map/systemLayout";
+import { ZOOM_STEP } from "../../map/viewport";
+import { MAP_FIT_PADDING, buildSystemLayout, placeShips } from "../../map/systemLayout";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
 import { BADGE_LABEL } from "../../map/sprites/ships";
@@ -24,9 +24,6 @@ import type { BadgeTip } from "./badgeTip";
 import { WaypointPopover } from "./WaypointPopover";
 import { ShipPopover } from "./ShipPopover";
 import "./SystemMap.css";
-
-// Leaves room for orbit-ring offsets and labels at the edge of the system.
-const FIT_PADDING = 44;
 
 // Stable identity: `waypointData?.data || []` handed the layout memo a fresh
 // array on every render before the query resolved, rebuilding the whole layout
@@ -58,10 +55,10 @@ export function SystemMap({ systemSymbol }: { systemSymbol: string | null }) {
 
   const waypoints = waypointData?.data ?? NO_WAYPOINTS;
 
-  const layout = useMemo(() => {
-    const fit = computeFit(computeBounds(waypoints), width, height, FIT_PADDING);
-    return buildSystemLayout(waypoints, fit, { bodyRadius });
-  }, [waypoints, width, height]);
+  const layout = useMemo(
+    () => buildSystemLayout(waypoints, { width, height, padding: MAP_FIT_PADDING }, { bodyRadius }),
+    [waypoints, width, height],
+  );
 
   const shipsInSystem = useMemo(
     () => (ships ?? []).filter((s) => s.nav.systemSymbol === systemSymbol),

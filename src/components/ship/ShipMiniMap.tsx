@@ -3,7 +3,6 @@ import { useSystemWaypointsQuery } from "../../hooks/queries";
 import { QueryState } from "../common/QueryState";
 import { dataOnly } from "./dataOnly";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
-import { computeBounds, computeFit } from "../../map/viewport";
 import { buildSystemLayout, placeShips } from "../../map/systemLayout";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
@@ -33,7 +32,7 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
   const now = useAnimationClock(inTransit);
 
   const layout = useMemo(
-    () => buildSystemLayout(waypoints, computeFit(computeBounds(waypoints), WIDTH, HEIGHT, FIT_PADDING), { bodyRadius }),
+    () => buildSystemLayout(waypoints, { width: WIDTH, height: HEIGHT, padding: FIT_PADDING }, { bodyRadius }),
     [waypoints],
   );
   const placed = useMemo(() => placeShips([ship], layout.index, now, { bodyRadius }), [ship, layout, now]);

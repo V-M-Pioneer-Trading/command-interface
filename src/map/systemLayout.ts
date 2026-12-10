@@ -1,5 +1,6 @@
+import { compressRadial } from "./compress";
 import { hash32 } from "./rand";
-import { project, type Fit } from "./viewport";
+import { computeBounds, computeFit, project } from "./viewport";
 
 /** The slice of a waypoint the layout reads; the caller's full record rides along on `node.waypoint`. */
 export interface LayoutWaypoint {
@@ -88,8 +89,23 @@ function ringRadius(childCount: number, depth: number): number {
 }
 
 /**
+ * Leaves room for orbit-ring offsets and labels at the edge of the system. One value for every map that measures its
+ * container (`SystemCanvas`), so a test of the layout fits with the padding the app uses.
+ */
+export const MAP_FIT_PADDING = 44;
+
+/** The container a layout is fitted into, in px at zoom 1, and the margin kept free along its edges. */
+export interface MapFrame {
+  width: number;
+  height: number;
+  padding: number;
+}
+
+/**
  * @param waypoints raw SpaceTraders waypoints (needs symbol, type, x, y, orbits)
- * @param fit       projection from `computeFit`
+ * @param frame     the container to fit the system into. Distances from the star are compressed first (see
+ *                  `compressRadial`), then the compressed system is fitted: no caller computes a fit of its own.
+ *                  `node.waypoint` keeps the raw record, so every distance shown to a reader uses its real x/y.
  * @param bodyRadius reports a waypoint's drawn radius at zoom 1, used to budget
  *                   click targets. Injected rather than imported so this module
  *                   stays free of sprite metrics.
@@ -97,11 +113,19 @@ function ringRadius(childCount: number, depth: number): number {
  */
 export function buildSystemLayout<W extends LayoutWaypoint>(
   waypoints: readonly W[] | null | undefined,
-  fit: Fit,
+  frame: MapFrame,
   { bodyRadius }: BodyRadiusOptions<LayoutNode<W>> = {},
 ): SystemLayout<W> {
   // `Array.isArray` narrows a readonly array to `any[]`; the cast puts `W` back.
   const list: readonly W[] = Array.isArray(waypoints) ? (waypoints as readonly W[]) : [];
+  // One compressed position per symbol: roots and the orbit-cycle fallback below both read this, never raw x/y.
+  const compressed = compressRadial(list);
+  const where = new Map(list.map((w, i) => [w.symbol, compressed[i] ?? w]));
+  const fit = computeFit(computeBounds(compressed), frame.width, frame.height, frame.padding);
+  const projected = (w: W) => {
+    const c = where.get(w.symbol) ?? w;
+    return project(fit, c.x, c.y);
+  };
   const radiusOf = (node: LayoutNode<W>) => {
     return finiteOr(bodyRadius ? bodyRadius(node) : null, DEFAULT_BODY_RADIUS);
   };
@@ -206,7 +230,7 @@ export function buildSystemLayout<W extends LayoutWaypoint>(
 
   roots.sort((a, b) => a.symbol.localeCompare(b.symbol));
   const rootPositions = roots.map((root) => {
-    const p = project(fit, root.x, root.y);
+    const p = projected(root);
     return { symbol: root.symbol, x: p.x, y: p.y };
   });
 
@@ -216,10 +240,10 @@ export function buildSystemLayout<W extends LayoutWaypoint>(
   }
 
   // A cycle among orbitals would leave members unplaced — drop them at their
-  // raw position rather than silently losing waypoints off the map.
+  // compressed position rather than silently losing waypoints off the map.
   for (const w of list) {
     if (visited.has(w.symbol)) continue;
-    const p = project(fit, w.x, w.y);
+    const p = projected(w);
     place(w, p.x, p.y, 0, null);
   }
 

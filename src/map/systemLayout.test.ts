@@ -7,7 +7,6 @@ import {
   type LayoutNode,
   type LayoutWaypoint,
 } from "./systemLayout";
-import { computeBounds, computeFit } from "./viewport";
 
 // `traits` rides along to prove the layout hands the caller's record back untouched.
 type TestWaypoint = LayoutWaypoint & { traits: never[] };
@@ -40,8 +39,7 @@ const SYSTEM = [
 ];
 
 function layoutOf(waypoints: TestWaypoint[], opts?: BodyRadiusOptions<LayoutNode<TestWaypoint>>) {
-  const fit = computeFit(computeBounds(waypoints), 400, 400, 40);
-  return buildSystemLayout(waypoints, fit, opts);
+  return buildSystemLayout(waypoints, { width: 400, height: 400, padding: 40 }, opts);
 }
 
 describe("buildSystemLayout", () => {
@@ -113,6 +111,30 @@ describe("buildSystemLayout", () => {
       expect(nodeAt(b.index, node.symbol).x).toBeCloseTo(node.x, 9);
       expect(nodeAt(b.index, node.symbol).y).toBeCloseTo(node.y, 9);
     }
+  });
+
+  // Distances from the star (0, 0) 10, 100 and 1000 are drawn at 1000 * (r / 1000) ^ 0.45: 125.9, 354.8 and 1000.
+  const COMPRESSED_GAP_RATIO = (354.8 - 125.9) / (1000 - 354.8);
+  const gapRatio = (index: ReadonlyMap<string, LayoutNode>) =>
+    (nodeAt(index, "MID").x - nodeAt(index, "NEAR").x) / (nodeAt(index, "FAR").x - nodeAt(index, "MID").x);
+
+  it("compresses distances from the star before fitting, keeping order", () => {
+    const line = [wp("NEAR", "PLANET", 10, 0), wp("MID", "PLANET", 100, 0), wp("FAR", "PLANET", 1000, 0)];
+    const ratio = gapRatio(layoutOf(line).index);
+    expect(ratio).toBeCloseTo(COMPRESSED_GAP_RATIO, 2);
+    // Uncompressed it would be (100 - 10) / (1000 - 100) = 0.1.
+    expect(ratio).toBeGreaterThan(0.3);
+  });
+
+  it("compresses an orbit cycle's members too, away from the origin", () => {
+    const cyclic = [
+      wp("NEAR", "PLANET", 10, 0),
+      wp("MID", "MOON", 100, 0, "CYCLE"),
+      wp("CYCLE", "MOON", 100, 0, "MID"),
+      wp("FAR", "PLANET", 1000, 0),
+    ];
+    const { index } = layoutOf(cyclic);
+    expect(gapRatio(index)).toBeCloseTo(COMPRESSED_GAP_RATIO, 2);
   });
 
   it("does not hang or drop waypoints when `orbits` forms a cycle", () => {
