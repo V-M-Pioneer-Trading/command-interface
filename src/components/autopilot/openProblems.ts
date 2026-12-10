@@ -1,4 +1,47 @@
+import type { Anomaly } from "../../api/automationService";
+
 /** Open problems = distinct `dedupeKey` among the digest's anomalies (the digest has no open/closed flag). */
 export function openProblemCount(anomalies: readonly { dedupeKey: string }[]): number {
   return new Set(anomalies.map((a) => a.dedupeKey)).size;
+}
+
+/** One open problem: every anomaly row with one `dedupeKey`, shown as the newest of them. */
+export interface OpenProblem {
+  dedupeKey: string;
+  /** The newest row's type, detail and time. */
+  type: string;
+  detail: Anomaly["detail"];
+  detectedAt: string;
+  /** How many rows carry this key. Counted inside the digest's own window and row cap (its 50 newest anomalies by default), so it is a floor, not a lifetime total. */
+  fired: number;
+  /** The newest row's delivery state: `null` = not delivered yet. */
+  deliveredAt: string | null;
+  deliveryAttempts: number;
+}
+
+/**
+ * The digest's anomalies grouped one per `dedupeKey`, the problem with the newest row first. A group's state is its
+ * newest row's (by `detectedAt`; the first listed wins a tie). Its length is `openProblemCount` of the same rows.
+ */
+export function groupProblems(anomalies: readonly Anomaly[]): OpenProblem[] {
+  const groups = new Map<string, { newest: Anomaly; fired: number }>();
+  for (const a of anomalies) {
+    const group = groups.get(a.dedupeKey);
+    if (!group) groups.set(a.dedupeKey, { newest: a, fired: 1 });
+    else {
+      group.fired += 1;
+      if (Date.parse(a.detectedAt) > Date.parse(group.newest.detectedAt)) group.newest = a;
+    }
+  }
+  return [...groups.values()]
+    .map(({ newest, fired }) => ({
+      dedupeKey: newest.dedupeKey,
+      type: newest.type,
+      detail: newest.detail,
+      detectedAt: newest.detectedAt,
+      fired,
+      deliveredAt: newest.deliveredAt,
+      deliveryAttempts: newest.deliveryAttempts,
+    }))
+    .sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt));
 }

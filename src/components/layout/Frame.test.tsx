@@ -12,6 +12,9 @@ import { Frame } from "./Frame";
 // The frame's own pieces are under test: the map and the fleet need ResizeObserver and a lot of data, and Clerk
 // is replaced like in OperatorBadge.test.tsx.
 vi.mock("./Overview", () => ({ Overview: () => <div>overview section</div> }));
+vi.mock("../autopilot/AutopilotSection", () => ({
+  AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
+}));
 vi.mock("@clerk/clerk-react", () => ({
   useSignIn: () => ({ isLoaded: true, signIn: { firstFactorVerification: { status: "idle" } } }),
   useSignUp: () => ({ isLoaded: true, signUp: {}, setActive: () => undefined }),
@@ -101,6 +104,7 @@ describe("Frame on an autopilot route", () => {
     const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
     expect(lit.map((b) => b.textContent)).toEqual(["04Autopilot"]);
     expect(screen.queryByRole("group", { name: "Panels" })).toBeNull();
+    expect(screen.getByText(`autopilot section ${tab}`)).toBeTruthy();
   });
 });
 

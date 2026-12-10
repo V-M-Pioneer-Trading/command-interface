@@ -2,8 +2,8 @@ import { useMetricsContextQuery, useAnomaliesDigestQuery } from "../../hooks/que
 import type { ReactNode } from "react";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import type { TogglePanelProps } from "../common/TogglePanelProps";
-import { CreditsPerHourChart } from "./CreditsPerHourChart";
-import { EventFeed } from "./EventFeed";
+import { CreditsPerHourChart } from "../autopilot/CreditsPerHourChart";
+import { EventFeed } from "../autopilot/EventFeed";
 import { AnomalyLog } from "./AnomalyLog";
 import "./ObservabilityPanel.css";
 

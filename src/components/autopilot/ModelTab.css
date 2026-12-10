@@ -1,0 +1,115 @@
+.lcars-autopilot-model {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-autopilot-model__headline {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--lcars-row);
+  font-size: 0.9rem;
+  color: var(--lcars-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lcars-autopilot-model__count {
+  font-size: 2rem;
+  color: var(--lcars-yellow);
+}
+
+.lcars-autopilot-model__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap-md);
+}
+
+.lcars-autopilot-model__main {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-autopilot-model__main > .lcars-panel {
+  flex: 1;
+  height: auto;
+}
+
+.lcars-autopilot-model__learns {
+  align-self: start;
+  height: auto;
+}
+
+.lcars-autopilot-model__beliefs,
+.lcars-autopilot-model__fields {
+  width: 100%;
+  border-spacing: 0 3px;
+  border-collapse: separate;
+}
+
+.lcars-autopilot-model__beliefs th,
+.lcars-autopilot-model__fields th {
+  text-align: left;
+  font-weight: 400;
+}
+
+.lcars-autopilot-model__beliefs thead th,
+.lcars-autopilot-model__fields thead th {
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+  padding: 0 0.75rem;
+}
+
+.lcars-autopilot-model__beliefs td,
+.lcars-autopilot-model__beliefs tbody th,
+.lcars-autopilot-model__fields td,
+.lcars-autopilot-model__fields tbody th {
+  background: var(--lcars-row);
+  padding: 0.55rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.lcars-autopilot-model__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lcars-autopilot-model__unit {
+  font-weight: 400;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-autopilot-model__evidence,
+.lcars-autopilot-model__prior {
+  color: var(--lcars-text-dim);
+}
+
+/* Measured and assumed are states: green for the fleet's own measurement, yellow for what is still a guess. */
+.lcars-autopilot-model__source {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius-pill);
+  color: var(--lcars-text-on-light);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.lcars-autopilot-model__source.is-measured {
+  background: var(--lcars-green);
+}
+
+.lcars-autopilot-model__source.is-assumed {
+  background: var(--lcars-yellow);
+}

@@ -17,10 +17,13 @@ export function KnobRow({
   knob,
   onSave,
   busy,
+  reason,
 }: {
   knob: Knob;
   onSave: (name: string, value: number) => void;
   busy: boolean;
+  /** Why the row cannot be edited (signed out, no scope): shown as the `title` of the disabled input and Save. */
+  reason?: string | undefined;
 }) {
   const [draft, setDraft] = useState(String(knob.value));
   const [baseline, setBaseline] = useState(knob.value);
@@ -44,6 +47,16 @@ export function KnobRow({
     }
   }
 
+  // Every rendered-disabled control says why (design.md "Missing scope").
+  const busyReason = reason ?? "Saving…";
+  const saveReason = busy
+    ? busyReason
+    : invalid
+      ? `Must be a number between ${String(knob.min)} and ${String(knob.max)}`
+      : !dirty
+        ? "Nothing to save: the value is unchanged"
+        : undefined;
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (invalid || !dirty) return;
@@ -65,10 +78,11 @@ export function KnobRow({
           value={draft}
           onChange={(e) => { setDraft(e.target.value); }}
           disabled={busy}
+          title={busy ? busyReason : undefined}
           step="any"
           className={`lcars-knob-row__input ${invalid ? "is-invalid" : ""}`}
         />
-        <button type="submit" className="lcars-knob-row__save" disabled={busy || invalid || !dirty}>
+        <button type="submit" className="lcars-knob-row__save" disabled={busy || invalid || !dirty} title={saveReason}>
           Save
         </button>
       </form>

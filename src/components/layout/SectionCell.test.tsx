@@ -4,6 +4,9 @@ import type { Route } from "../../routing/route";
 import { SectionCell } from "./SectionCell";
 
 vi.mock("./Overview", () => ({ Overview: () => <div>overview section</div> }));
+vi.mock("../autopilot/AutopilotSection", () => ({
+  AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
+}));
 vi.mock("../fleet/FleetSection", () => ({ FleetSection: () => <div>fleet section</div> }));
 vi.mock("../ship/ShipSection", () => ({ ShipSection: ({ symbol }: { symbol: string }) => <div>ship section {symbol}</div> }));
 vi.mock("../system/SystemSection", () => ({ SystemSection: ({ symbol }: { symbol: string }) => <div>system section {symbol}</div> }));
@@ -28,7 +31,13 @@ describe("SectionCell", () => {
     expect(screen.queryByText("overview section")).toBeNull();
   });
 
-  it.each(["overview", "galaxy", "autopilot", "routes", "trading", "contracts"] as const)("shows Overview for %s", (s) => {
+  it.each(["status", "knobs", "model", "log"] as const)("shows the Autopilot section on the %s tab", (tab) => {
+    render(<SectionCell route={{ kind: "autopilot", tab }} />);
+    expect(screen.getByText(`autopilot section ${tab}`)).toBeTruthy();
+    expect(screen.queryByText("overview section")).toBeNull();
+  });
+
+  it.each(["overview", "galaxy", "routes", "trading", "contracts"] as const)("shows Overview for %s", (s) => {
     render(<SectionCell route={section(s)} />);
     expect(screen.getByText("overview section")).toBeTruthy();
     expect(screen.queryByText("fleet section")).toBeNull();

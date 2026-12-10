@@ -1,0 +1,69 @@
+/* The section cell gives this a definite height (Frame.css); each tab's panels scroll inside their own Panel body. */
+.lcars-autopilot-section {
+  min-height: 0;
+  padding: var(--gap-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+.lcars-autopilot-section__strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.4rem 0.9rem;
+  background: var(--lcars-row);
+  border-radius: 1.25rem 0 0 1.25rem;
+}
+
+.lcars-autopilot-section__title {
+  font-size: 1.3rem;
+  color: var(--lcars-orange);
+  margin-right: auto;
+}
+
+.lcars-autopilot-section__replan {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lcars-autopilot-section__requested {
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+/* What every tab shows for a read with no data, a note, or a sentence under a title. */
+.lcars-autopilot-section__note {
+  color: var(--lcars-text-dim);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  margin: 0;
+}
+
+/* A solid title bar is kept for open problems (red) and "not at default" (yellow) only (design.md "Panel"). */
+.lcars-autopilot-section__bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.35rem 0.9rem;
+  border-radius: 0.9rem 0 0 0.9rem;
+  color: var(--lcars-text-on-light);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.lcars-autopilot-section__bar--red {
+  background: var(--lcars-red-alert);
+}
+
+.lcars-autopilot-section__bar--yellow {
+  background: var(--lcars-yellow);
+}
+
+.lcars-autopilot-section__link {
+  color: var(--lcars-blue-light);
+}
