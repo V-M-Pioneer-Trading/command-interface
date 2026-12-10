@@ -1,0 +1,142 @@
+.lcars-overview-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.lcars-overview-activity__mix {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lcars-overview-activity__bar {
+  display: flex;
+  height: 14px;
+  gap: 2px;
+}
+
+/* One colour per kind of work, from the tokens the Fleet section uses (design.md "Kinds of work"). */
+.lcars-overview-activity__seg { background: var(--kind-color); }
+.lcars-overview-activity__seg--mining { --kind-color: var(--kind-mining); }
+.lcars-overview-activity__seg--contract { --kind-color: var(--kind-contract); }
+.lcars-overview-activity__seg--scout { --kind-color: var(--kind-scout); }
+.lcars-overview-activity__seg--none { --kind-color: var(--kind-none); }
+.lcars-overview-activity__seg--unknown { --kind-color: var(--kind-unknown); }
+
+.lcars-overview-activity__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 4px;
+}
+
+.lcars-overview-activity__legend-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0.35rem 0.2rem;
+  background: var(--lcars-row);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lcars-overview-activity__count {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lcars-overview-activity__look {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lcars-overview-activity__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+  font-size: 0.95rem;
+  color: var(--lcars-peach);
+}
+
+.lcars-overview-activity__of {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-overview-activity__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-overview-activity__row {
+  --row-color: var(--lcars-grey);
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  background: var(--lcars-row);
+  box-shadow: inset 3px 0 0 var(--row-color);
+  color: var(--lcars-text);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.lcars-overview-activity__row--failures { --row-color: var(--lcars-red-alert); }
+.lcars-overview-activity__row--no-task { --row-color: var(--lcars-grey); }
+.lcars-overview-activity__row--in-transit { --row-color: var(--lcars-tan); }
+
+.lcars-overview-activity__row:hover {
+  filter: brightness(1.3);
+}
+
+.lcars-overview-activity__ship,
+.lcars-overview-activity__reason,
+.lcars-overview-activity__where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lcars-overview-activity__reason {
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-overview-activity__where {
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-overview-activity__all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.9rem;
+  margin-top: 0.15rem;
+  box-shadow: inset 0 0 0 1px var(--lcars-bar-track);
+  color: var(--lcars-text);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.lcars-overview-activity__all:hover {
+  filter: brightness(1.3);
+}

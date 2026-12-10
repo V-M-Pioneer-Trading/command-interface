@@ -12,7 +12,7 @@ import { Frame } from "./Frame";
 
 // The frame's own pieces are under test: the map and the fleet need ResizeObserver and a lot of data, and Clerk
 // is replaced like in OperatorBadge.test.tsx.
-vi.mock("./Overview", () => ({ Overview: () => <div>overview section</div> }));
+vi.mock("../overview/OverviewSection", () => ({ OverviewSection: () => <div>overview section</div> }));
 vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
 vi.mock("../autopilot/AutopilotSection", () => ({
   AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
