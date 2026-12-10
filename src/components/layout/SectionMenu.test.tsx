@@ -20,14 +20,29 @@ describe("SectionMenu", () => {
     expect(current.map((b) => b.textContent)).toEqual(["01Overview"]);
   });
 
-  it("disables the six unbuilt entries, each with a reason", () => {
+  it("marks Fleet, and only Fleet, when it is current", () => {
+    render(<SectionMenu current="fleet" />);
+    const current = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
+    expect(current.map((b) => b.textContent)).toEqual(["03Fleet"]);
+  });
+
+  it("disables the five unbuilt entries, each with a reason; Overview and Fleet are enabled without one", () => {
     render(<SectionMenu current="overview" />);
     const buttons = screen.getAllByRole<HTMLButtonElement>("button");
     const disabled = buttons.filter((b) => b.disabled);
-    expect(disabled).toHaveLength(6);
+    expect(disabled).toHaveLength(5);
     for (const b of disabled) expect(b.title).toMatch(/not built yet/);
-    expect(buttons.find((b) => !b.disabled)?.textContent).toBe("01Overview");
+    const enabled = buttons.filter((b) => !b.disabled);
+    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "03Fleet"]);
+    for (const b of enabled) expect(b.title).toBe("");
     expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+
+  // Enter and Space activation is the native button's own; jsdom does not synthesize it, so a click stands for it.
+  it("a click on Fleet sets the hash", () => {
+    render(<SectionMenu current="overview" />);
+    fireEvent.click(screen.getByRole("button", { name: /Fleet/ }));
+    expect(window.location.hash).toBe("#/fleet");
   });
 
   it("a click on Overview sets the hash", () => {

@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { SECTIONS, navigate, normalizeHash, parseHash, useRoute } from "./route";
+import { BUILT_SECTIONS, SECTIONS, navigate, normalizeHash, parseHash, shipHref, useRoute } from "./route";
 
 describe("parseHash", () => {
   it.each([
     ["#/overview", "overview"],
     ["#/galaxy", "galaxy"],
     ["#/fleet", "fleet"],
+    ["#/fleet/x", "fleet"],
+    ["#/ship/AGENT-1", "overview"],
     ["#/autopilot", "autopilot"],
     ["#/autopilot/knobs", "autopilot"],
     ["#/routes", "routes"],
@@ -71,5 +73,21 @@ describe("normalizeHash", () => {
     window.history.replaceState(null, "", "#/fleet");
     normalizeHash();
     expect(window.location.hash).toBe("#/fleet");
+  });
+});
+
+describe("shipHref", () => {
+  it("links to the ship's own hash", () => {
+    expect(shipHref("AGENT-1")).toBe("#/ship/AGENT-1");
+  });
+
+  it("encodes the symbol, so a symbol cannot break out of the route", () => {
+    expect(shipHref("A/B #1")).toBe("#/ship/A%2FB%20%231");
+  });
+});
+
+describe("BUILT_SECTIONS", () => {
+  it("holds Overview and Fleet", () => {
+    expect(BUILT_SECTIONS).toEqual(["overview", "fleet"]);
   });
 });
