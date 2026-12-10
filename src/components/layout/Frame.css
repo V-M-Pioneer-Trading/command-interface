@@ -85,7 +85,6 @@
 /* The section's box: the grid row left under the band and the stats. */
 .lcars-frame__stage {
   grid-area: 3 / 2;
-  position: relative;
   margin-top: var(--frame-gap);
   margin-left: var(--frame-gap);
   min-width: 0;
