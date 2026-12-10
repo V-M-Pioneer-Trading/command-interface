@@ -29,6 +29,10 @@ export const SCOPE_PLANNER_ADVISE = "planner:advise";
 /** What a signed-in account without `fleet:control` is told, wherever its controls are disabled or explained. */
 export const NO_CONTROL_SCOPE_REASON = "This account has no fleet:control scope. Controls are read-only.";
 
+/** The same for `planner:advise`, which gates knob edits and "Replan now" (the Autopilot section). */
+export const NO_ADVISE_SCOPE_REASON = "This account has no planner:advise scope. Knobs and Replan are read-only.";
+export const SIGNED_OUT_ADVISE_REASON = "Sign in as an operator to change knobs or ask for a replan.";
+
 /** What a tree with no OperatorProvider sees: a signed-out observer. */
 export interface Operator {
   isLoaded: boolean;

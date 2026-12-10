@@ -1,0 +1,92 @@
+/* Left: the chart over the open problems; right: the plan by ship. Each Panel scrolls inside its own body. */
+.lcars-autopilot-status {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 24rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap-md);
+}
+
+.lcars-autopilot-status__left {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+}
+
+/* A Panel is not a 100% child inside a flex column (design.md "Height contract"). */
+.lcars-autopilot-status__chart {
+  flex: none;
+  height: auto;
+}
+
+.lcars-autopilot-status__problems-panel,
+.lcars-autopilot-status__plan-panel {
+  flex: 1;
+  height: auto;
+}
+
+.lcars-autopilot-status__problems-panel > .lcars-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.lcars-autopilot-status__problems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lcars-autopilot-status__problem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.lcars-autopilot-status__problem-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+}
+
+.lcars-autopilot-status__problem-type {
+  color: var(--lcars-red-text);
+  font-weight: 700;
+}
+
+.lcars-autopilot-status__problem-meta {
+  color: var(--lcars-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.lcars-autopilot-status__problem-detail {
+  color: var(--lcars-text-dim);
+  overflow-wrap: anywhere;
+}
+
+.lcars-autopilot-status__delivery {
+  font-size: 0.7rem;
+}
+
+.lcars-autopilot-status__delivery.is-delivered {
+  color: var(--lcars-green);
+}
+
+.lcars-autopilot-status__delivery.is-pending {
+  color: var(--lcars-yellow);
+}
+
+.lcars-autopilot-status__ship {
+  font-weight: 700;
+  color: var(--lcars-tan);
+  text-decoration: none;
+}
+
+.lcars-autopilot-status__ship:hover {
+  text-decoration: underline;
+}

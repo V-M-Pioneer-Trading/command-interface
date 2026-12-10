@@ -1,25 +1,21 @@
-// Toggled panels (Contracts, Observability, Knobs, ...) can all be
+// Toggled panels (only Contracts is left; the Autopilot section took Observability and Knobs) can all be
 // open at once — each is `position: absolute` with a computed `right` offset
 // so they tile left-to-right instead of stacking on identical coordinates.
 // Order and width here must match the panel components' own CSS widths.
 const GAP_REM = 1;
-export const PANEL_ORDER = ["contracts", "observability", "knobs"] as const;
+export const PANEL_ORDER = ["contracts"] as const;
 export type PanelKey = (typeof PANEL_ORDER)[number];
 
 // The label of each panel's button in the Panels group. Here, not in a component, so a panel's four edits stay
 // in one import-free module plus its render branch.
 export const PANEL_LABELS: Record<PanelKey, string> = {
   contracts: "Contracts",
-  observability: "Observability",
-  knobs: "Knobs",
 };
 
 // Partial on purpose: the lookup below must cope with a key that has no width
 // yet (see DEFAULT_WIDTH_REM), and the type should not claim otherwise.
 const PANEL_WIDTH_REM: Partial<Record<PanelKey, number>> = {
   contracts: 22,
-  observability: 28,
-  knobs: 24,
 };
 // Used if a panel key is opened without a matching PANEL_WIDTH_REM entry, so a
 // missing width degrades to an overly generous offset instead of `NaN`/`undefined`

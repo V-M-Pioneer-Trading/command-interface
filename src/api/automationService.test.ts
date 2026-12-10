@@ -13,6 +13,7 @@ const bodies: Record<string, unknown> = {
   anomalies: { anomalies: [], events: [] },
   model: { model: { provenance: { fuel: "prior", overhead: "prior", speed: "prior", creditsPerCycle: "prior" } } },
   knobs: { knobs: [knob] },
+  events: { events: [{ id: "e1", occurredAt: "2026-12-10T05:00:00Z", type: "knob_changed", detail: {} }] },
   knob: { knob },
 };
 
@@ -34,10 +35,11 @@ describe("automationService Authorization", () => {
     ["pause", (t) => automationService.pause(t)],
     ["abort", (t) => automationService.abort(t)],
     ["setKnob", (t) => automationService.setKnob("minMargin", 3, t)],
+    ["replan", (t) => automationService.replan(t)],
   ];
 
   it.each(writes)("%s sends the Clerk session as a Bearer token", async (_name, run) => {
-    const seen = capture(() => json({ ...bodies.status as object, ...bodies.knob as object }));
+    const seen = capture(() => json({ ...bodies.status as object, ...bodies.knob as object, requested: true }));
     await run("clerk-jwt");
     expect(seen[0]?.headers.get("Authorization")).toBe("Bearer clerk-jwt");
   });
@@ -57,6 +59,7 @@ describe("automationService Authorization", () => {
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest({ windowMinutes: 30 }), bodies.anomalies],
     ["getKnobs", () => automationService.getKnobs(), bodies.knobs],
     ["getPlannerModel", () => automationService.getPlannerModel(), bodies.model],
+    ["getEvents", () => automationService.getEvents(200), bodies.events],
   ];
 
   it.each(reads)("%s sends no headers on a public read", async (_name, run, body) => {
@@ -85,6 +88,35 @@ describe("automationService requests", () => {
     expect(seen[1]?.method).toBe("PUT");
     expect(new URL(seen[1]?.url ?? "").pathname).toBe("/api/automation/v1/planner/knobs/minMargin");
     expect(await seen[1]?.json()).toEqual({ value: 4 });
+  });
+});
+
+describe("automationService events and replan", () => {
+  it("getEvents sends the limit as the spec's string and returns the events, not the wrapper", async () => {
+    const seen = capture(() => json(bodies.events));
+    const events = await automationService.getEvents(200);
+    const url = new URL(seen[0]?.url ?? "");
+    expect(url.pathname).toBe("/api/automation/v1/autopilot/events");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ limit: "200" });
+    expect(events).toEqual((bodies.events as { events: unknown[] }).events);
+  });
+
+  it("replan is a bodiless POST to the planner route", async () => {
+    const seen = capture(() => json({ requested: true }));
+    expect(await automationService.replan("t")).toEqual({ requested: true });
+    expect(seen[0]?.method).toBe("POST");
+    expect(new URL(seen[0]?.url ?? "").pathname).toBe("/api/automation/v1/planner/replan");
+    expect(await seen[0]?.text()).toBe("");
+  });
+
+  it("replan returns null on 404: the route is absent without a fleet scheduler", async () => {
+    capture(() => json({ error: { message: "not found" } }, 404));
+    expect(await automationService.replan("t")).toBeNull();
+  });
+
+  it("replan raises ApiError with the nested message on another non-2xx", async () => {
+    capture(() => json({ error: { message: "forbidden" } }, 403));
+    await expect(automationService.replan("t")).rejects.toMatchObject({ status: 403, message: "forbidden" });
   });
 });
 

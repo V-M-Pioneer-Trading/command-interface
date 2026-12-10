@@ -4,21 +4,28 @@ import { useMemo, useSyncExternalStore } from "react";
 export const SECTIONS = ["overview", "galaxy", "fleet", "autopilot", "routes", "trading", "contracts"] as const;
 export type Section = (typeof SECTIONS)[number];
 
+/** The Autopilot section's tabs, in the order of the strip. */
+export const AUTOPILOT_TABS = ["status", "knobs", "model", "log"] as const;
+export type AutopilotTab = (typeof AUTOPILOT_TABS)[number];
+
 /**
- * Where the app is. One arm per kind of place: a menu section, one ship, or one system's map (no menu entry). A route
- * with a parameter is a new arm, so the compiler finds every `switch` that must learn it.
+ * Where the app is. One arm per kind of place: a menu section, one ship, one system's map (no menu entry), or the
+ * Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`). A route with a parameter is a new
+ * arm, so the compiler finds every `switch` that must learn it.
  */
 export type Route =
   | { kind: "section"; section: Section }
   | { kind: "ship"; symbol: string }
-  | { kind: "system"; symbol: string };
+  | { kind: "system"; symbol: string }
+  | { kind: "autopilot"; tab: AutopilotTab };
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };
 
 /**
- * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]` or `#/system/<symbol>[/…]`, else Overview (an
- * unknown or empty hash, an empty or undecodable ship or system symbol). Splits on `/` before decoding, so an encoded
- * `%2F` stays inside the symbol.
+ * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]` or
+ * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship or system symbol). An
+ * Autopilot hash with no tab or an unknown one shows Status and is never rewritten. Splits on `/` before decoding, so
+ * an encoded `%2F` stays inside the symbol.
  */
 export function parseHash(hash: string): Route {
   if (!hash.startsWith("#/")) return OVERVIEW;
@@ -31,12 +38,26 @@ export function parseHash(hash: string): Route {
       return OVERVIEW;
     }
   }
+  if (name === "autopilot") return { kind: "autopilot", tab: AUTOPILOT_TABS.find((t) => t === param) ?? "status" };
   const section = SECTIONS.find((s) => s === name);
   return section ? { kind: "section", section } : OVERVIEW;
 }
 
+/** The menu block a route lights: its section, or none (a ship and a system have no menu entry). Exhaustive, so a new arm must answer. */
+export function menuSectionOf(route: Route): Section | null {
+  switch (route.kind) {
+    case "section":
+      return route.section;
+    case "autopilot":
+      return "autopilot";
+    case "ship":
+    case "system":
+      return null;
+  }
+}
+
 /** Sections that exist. Each section ticket adds its id here and its render branch in `SectionCell`; the rest are disabled in the menu. */
-export const BUILT_SECTIONS: readonly Section[] = ["overview", "fleet"];
+export const BUILT_SECTIONS: readonly Section[] = ["overview", "fleet", "autopilot"];
 
 /** The link to one ship: `#/ship/<symbol>`. The symbol is encoded, so whoever parses the route must decode it. */
 export function shipHref(symbol: string): string {
@@ -48,8 +69,15 @@ export function systemHref(symbol: string): string {
   return `#/system/${encodeURIComponent(symbol)}`;
 }
 
+/** The link to one Autopilot tab: `#/autopilot/<tab>`. A tab click sets it, so it is a history entry. */
+export function autopilotHref(tab: AutopilotTab): string {
+  return `#/autopilot/${tab}`;
+}
+
 function hrefOf(route: Route): string {
   switch (route.kind) {
+    case "autopilot":
+      return autopilotHref(route.tab);
     case "ship":
       return shipHref(route.symbol);
     case "system":
@@ -86,6 +114,11 @@ export function useRoute(): Route {
 /** Sets the hash, so the browser's back and forward buttons move between sections. */
 export function navigate(section: Section): void {
   window.location.hash = `#/${section}`;
+}
+
+/** Opens any route by setting the hash, so it is a history entry and Back works (`navigate` is for a menu section). */
+export function navigateRoute(route: Route): void {
+  window.location.hash = hrefOf(route);
 }
 
 /** Changes the route in place: no history entry, so Back still leaves for where the user came from. */

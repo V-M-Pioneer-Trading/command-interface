@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import {
+  AUTOPILOT_TABS,
   BUILT_SECTIONS,
   SECTIONS,
+  autopilotHref,
   goBack,
+  menuSectionOf,
   navigate,
   normalizeHash,
   parseHash,
@@ -17,6 +20,7 @@ import {
 const section = (s: (typeof SECTIONS)[number]): Route => ({ kind: "section", section: s });
 const ship = (symbol: string): Route => ({ kind: "ship", symbol });
 const system = (symbol: string): Route => ({ kind: "system", symbol });
+const autopilot = (tab: (typeof AUTOPILOT_TABS)[number]): Route => ({ kind: "autopilot", tab });
 
 describe("parseHash", () => {
   it.each([
@@ -24,8 +28,6 @@ describe("parseHash", () => {
     ["#/galaxy", section("galaxy")],
     ["#/fleet", section("fleet")],
     ["#/fleet/x", section("fleet")],
-    ["#/autopilot", section("autopilot")],
-    ["#/autopilot/knobs", section("autopilot")],
     ["#/routes", section("routes")],
     ["#/trading", section("trading")],
     ["#/contracts", section("contracts")],
@@ -84,6 +86,31 @@ describe("parseHash", () => {
     }
   });
 
+  it.each([
+    ["#/autopilot/status", autopilot("status")],
+    ["#/autopilot/knobs", autopilot("knobs")],
+    ["#/autopilot/model", autopilot("model")],
+    ["#/autopilot/log", autopilot("log")],
+    ["#/autopilot/log/x", autopilot("log")],
+    ["#/autopilot", autopilot("status")],
+    ["#/autopilot/", autopilot("status")],
+    ["#/autopilot/nope", autopilot("status")],
+    ["#/autopilot/KNOBS", autopilot("status")],
+  ])("%j → autopilot, Status for no tab or an unknown one", (hash, route) => {
+    expect(parseHash(hash)).toEqual(route);
+  });
+
+  it("round-trips autopilotHref for every tab", () => {
+    for (const tab of AUTOPILOT_TABS) expect(parseHash(autopilotHref(tab))).toEqual(autopilot(tab));
+  });
+
+  it("lights the menu block of a section and of the autopilot arm, none on a ship or a system", () => {
+    expect(menuSectionOf(section("fleet"))).toBe("fleet");
+    for (const tab of AUTOPILOT_TABS) expect(menuSectionOf(autopilot(tab))).toBe("autopilot");
+    expect(menuSectionOf(ship("S-1"))).toBeNull();
+    expect(menuSectionOf(system("X1-PZ26"))).toBeNull();
+  });
+
   it("knows the seven menu sections", () => {
     expect(SECTIONS).toHaveLength(7);
   });
@@ -119,6 +146,15 @@ describe("useRoute", () => {
     act(() => { window.location.hash = "#/nowhere"; });
     await waitFor(() => { expect(window.location.hash).toBe("#/nowhere"); });
     expect(result.current).toEqual(section("overview"));
+  });
+
+  it("follows an autopilot tab hash, an unknown tab shows Status and the hash stays", async () => {
+    const { result } = renderHook(() => useRoute());
+    act(() => { window.location.hash = autopilotHref("log"); });
+    await waitFor(() => { expect(result.current).toEqual(autopilot("log")); });
+    act(() => { window.location.hash = "#/autopilot/nope"; });
+    await waitFor(() => { expect(result.current).toEqual(autopilot("status")); });
+    expect(window.location.hash).toBe("#/autopilot/nope");
   });
 
   it("follows a system hash, and replaceRoute can move to one", async () => {
@@ -253,7 +289,7 @@ describe("systemHref", () => {
 });
 
 describe("BUILT_SECTIONS", () => {
-  it("holds Overview and Fleet", () => {
-    expect(BUILT_SECTIONS).toEqual(["overview", "fleet"]);
+  it("holds Overview, Fleet and Autopilot", () => {
+    expect(BUILT_SECTIONS).toEqual(["overview", "fleet", "autopilot"]);
   });
 });

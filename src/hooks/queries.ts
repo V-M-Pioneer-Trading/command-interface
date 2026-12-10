@@ -21,6 +21,9 @@ const METRICS_CONTEXT_POLL_MS = 15_000;
 const ANOMALIES_DIGEST_POLL_MS = 15_000;
 const KNOBS_POLL_MS = 15_000;
 const PLANNER_MODEL_POLL_MS = 15_000;
+const AUTOPILOT_EVENTS_POLL_MS = 15_000;
+/** How many events the Log tab reads: the newest, no knob. The route has no cursor, so there is no "load older". */
+export const EVENT_LOG_LIMIT = 200;
 
 // Where a hook below passes its symbol argument to the API through
 // `requireSymbol`: the hook also sets `enabled: !!symbol`, so the query function
@@ -219,6 +222,15 @@ export function useAnomaliesDigestQuery(params?: AnomaliesDigestParams) {
     queryKey: queryKeys.anomaliesDigest(params),
     queryFn: () => automationService.getAnomaliesDigest(params),
     refetchInterval: ANOMALIES_DIGEST_POLL_MS,
+  });
+}
+
+// The whole event log, newest first. Public. Mounted by the Log tab only: 200 rows every 15 s is not paid on the other tabs.
+export function useAutopilotEventsQuery() {
+  return useQuery({
+    queryKey: queryKeys.autopilotEvents(),
+    queryFn: () => automationService.getEvents(EVENT_LOG_LIMIT),
+    refetchInterval: AUTOPILOT_EVENTS_POLL_MS,
   });
 }
 

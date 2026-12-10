@@ -26,14 +26,14 @@ describe("SectionMenu", () => {
     expect(current.map((b) => b.textContent)).toEqual(["03Fleet"]);
   });
 
-  it("disables the five unbuilt entries, each with a reason; Overview and Fleet are enabled without one", () => {
+  it("disables the four unbuilt entries, each with a reason; Overview, Fleet and Autopilot are enabled without one", () => {
     render(<SectionMenu current="overview" />);
     const buttons = screen.getAllByRole<HTMLButtonElement>("button");
     const disabled = buttons.filter((b) => b.disabled);
-    expect(disabled).toHaveLength(5);
+    expect(disabled).toHaveLength(4);
     for (const b of disabled) expect(b.title).toMatch(/not built yet/);
     const enabled = buttons.filter((b) => !b.disabled);
-    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "03Fleet"]);
+    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "03Fleet", "04Autopilot"]);
     for (const b of enabled) expect(b.title).toBe("");
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });

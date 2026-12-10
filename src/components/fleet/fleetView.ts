@@ -67,7 +67,8 @@ export interface FleetView {
   system: string;
 }
 
-const collator = new Intl.Collator("en", { numeric: true });
+/** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
+export const collator = new Intl.Collator("en", { numeric: true });
 
 /** The phase words of a task read ("going to market"), or `null` when the read has none. */
 export function phaseOf(read: TaskRead): string | null {

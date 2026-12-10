@@ -39,6 +39,8 @@ export const queryKeys = {
     params ? (["metricsContext", params] as const) : (["metricsContext"] as const),
   anomaliesDigest: (params?: AnomaliesDigestParams) =>
     params ? (["anomaliesDigest", params] as const) : (["anomaliesDigest"] as const),
+  /** The Log tab's read of every autopilot event (a fixed limit, so one key). */
+  autopilotEvents: () => ["autopilotEvents"] as const,
   knobs: () => ["knobs"] as const,
   plannerModel: () => ["plannerModel"] as const,
 };

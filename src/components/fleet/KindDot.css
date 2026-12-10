@@ -1,0 +1,14 @@
+.lcars-kind-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 0.4rem;
+  background: var(--kind-color);
+}
+
+.lcars-kind-dot--mining { --kind-color: var(--kind-mining); }
+.lcars-kind-dot--contract { --kind-color: var(--kind-contract); }
+.lcars-kind-dot--scout { --kind-color: var(--kind-scout); }
+.lcars-kind-dot--none { --kind-color: var(--kind-none); }
+.lcars-kind-dot--unknown { --kind-color: var(--kind-unknown); }

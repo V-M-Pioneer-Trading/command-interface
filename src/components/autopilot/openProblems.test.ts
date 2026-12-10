@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import type { Anomaly } from "../../api/automationService";
+import { groupProblems, openProblemCount } from "./openProblems";
+
+let n = 0;
+const row = (dedupeKey: string, over: Partial<Anomaly> = {}): Anomaly => ({
+  id: String(++n),
+  type: "earnings_stalled",
+  dedupeKey,
+  detectedAt: "2026-12-10T10:00:00Z",
+  detail: {},
+  deliveredAt: null,
+  deliveryAttempts: 0,
+  ...over,
+});
+
+describe("groupProblems", () => {
+  it("groups one problem per dedupeKey and counts how often each fired, as many as the band counts", () => {
+    const rows = [row("a"), row("a"), row("a"), row("a"), row("b")];
+    const problems = groupProblems(rows);
+    expect(problems.map((p) => [p.dedupeKey, p.fired])).toEqual([["a", 4], ["b", 1]]);
+    expect(problems).toHaveLength(openProblemCount(rows));
+  });
+
+  it("takes type, detail and delivery state from the newest row of a group, not the first listed", () => {
+    const problems = groupProblems([
+      row("a", { type: "old", detectedAt: "2026-12-10T09:00:00Z", deliveredAt: "2026-12-10T09:01:00Z" }),
+      row("a", { type: "new", detectedAt: "2026-12-10T11:00:00Z", detail: { ship: "S-1" }, deliveryAttempts: 3 }),
+      row("a", { type: "mid", detectedAt: "2026-12-10T10:00:00Z", deliveredAt: "2026-12-10T10:01:00Z" }),
+    ]);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ type: "new", detail: { ship: "S-1" }, deliveredAt: null, deliveryAttempts: 3, fired: 3 });
+  });
+
+  it("lists the problem with the newest row first", () => {
+    const problems = groupProblems([
+      row("old", { detectedAt: "2026-12-10T08:00:00Z" }),
+      row("new", { detectedAt: "2026-12-10T12:00:00Z" }),
+    ]);
+    expect(problems.map((p) => p.dedupeKey)).toEqual(["new", "old"]);
+  });
+
+  it("is empty for no anomalies", () => {
+    expect(groupProblems([])).toEqual([]);
+  });
+});

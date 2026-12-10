@@ -5,12 +5,9 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { StatusPill } from "../common/StatusPill";
-import { ALL, countOf, fleetView, workKindLabel, type Chosen, type Gauge, type WorkKind } from "./fleetView";
+import { KindDot } from "./KindDot";
+import { ALL, countOf, fleetView, workKindLabel, type Chosen, type Gauge } from "./fleetView";
 import "./FleetSection.css";
-
-function KindDot({ kind }: { kind: WorkKind }) {
-  return <span aria-hidden="true" className={`lcars-fleet__dot lcars-fleet__dot--${kind}`} />;
-}
 
 function GaugeCell({ gauge, name }: { gauge: Gauge; name: "fuel" | "cargo" }) {
   if (gauge.fraction === null) return <span className="lcars-fleet__none" data-gauge={name}>—</span>;

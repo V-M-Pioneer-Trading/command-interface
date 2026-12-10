@@ -1,0 +1,30 @@
+/* The Panel fills what is left of the section; the filter stays put and the feed scrolls in the Panel body. */
+.lcars-autopilot-log {
+  flex: 1;
+  height: auto;
+}
+
+.lcars-autopilot-log > .lcars-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.lcars-autopilot-log__filter {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lcars-autopilot-log__filter .lcars-joined {
+  flex-wrap: wrap;
+  border-radius: 1rem;
+}
+
+/* The Panel body scrolls the whole log; the feed's own 12rem cap (EventFeed.css) is for no tab of its own. */
+.lcars-autopilot-log .lcars-event-feed {
+  max-height: none;
+  overflow-y: visible;
+}

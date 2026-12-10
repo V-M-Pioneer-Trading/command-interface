@@ -1,5 +1,5 @@
 .lcars-knob-row {
-  background: #1a1a1a;
+  background: var(--lcars-row);
   border-radius: 0.3rem;
   padding: 0.5rem 0.6rem;
   display: flex;
@@ -31,7 +31,7 @@
 
 .lcars-knob-row__input {
   flex: 1;
-  background: #0a0a0a;
+  background: var(--lcars-panel-bg);
   border: 1px solid var(--lcars-text-dim);
   border-radius: 0.3rem;
   padding: 0.3rem 0.5rem;
@@ -56,7 +56,7 @@
 }
 
 .lcars-knob-row__save:disabled {
-  background: #3a3a3a;
+  background: var(--lcars-tan-dark);
   color: var(--lcars-text-dim);
 }
 
