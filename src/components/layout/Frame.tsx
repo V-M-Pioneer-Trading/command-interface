@@ -16,7 +16,7 @@ import "./Frame.css";
 
 /**
  * The L-shaped LCARS frame: elbow, band along the top, menu down the left. The same on every section; only the
- * content cell changes. The toggle overlays live here, outside the scrolling content cell, so it cannot clip them.
+ * section cell changes. The toggle overlays live here, outside the scrolling section cell, so it cannot clip them.
  */
 export function Frame() {
   const route = useRoute();

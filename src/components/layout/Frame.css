@@ -6,7 +6,7 @@
 .lcars-frame {
   --frame-menu-width: 128px;
   --frame-gap: 4px;
-  /* Where the toggle overlays start: below the band and the agent stats. */
+  /* Where the toggle overlays start: the band + agent stats height (they cover both if those wrap). */
   --frame-overlay-top: 4.5rem;
 
   position: relative;

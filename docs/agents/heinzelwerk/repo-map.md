@@ -16,7 +16,7 @@ Verified against 562e1303 2026-10-29.
 - `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:6`, `README.md:364-368`).
 
 ## Entry points and auth
-- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md:178-189`).
+- Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md:212-220`).
 - Empty `VITE_CLERK_PUBLISHABLE_KEY` renders a setup screen instead of the app (`src/main.tsx:32-47`).
 - No login wall: the whole dashboard renders signed out (`src/App.tsx:3-7`).
 - Sign-in: Clerk Google OAuth redirect (`src/components/operator/OperatorBadge.tsx:77-84`).

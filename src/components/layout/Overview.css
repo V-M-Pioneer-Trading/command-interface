@@ -1,4 +1,4 @@
-/* Stretched to the content cell's definite height by Frame.css (grid row, 34rem floor). */
+/* Stretched to the section cell's definite height by Frame.css (grid row, 34rem floor). */
 .lcars-overview {
   min-height: 0;
   padding: var(--gap-md);
