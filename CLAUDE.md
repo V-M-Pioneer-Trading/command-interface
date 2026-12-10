@@ -41,11 +41,11 @@ Two more workflows keep the spec copies current (meta#174):
 | --- | --- | --- |
 | `src/main.tsx` | Root render, provider nesting, the missing-Clerk-key screen, `normalizeHash()` before render | Clerk, react-query, all four contexts, `routing/route` |
 | `src/App.tsx` | Nothing but rendering `Frame` | — |
-| `src/routing/route.ts` | Hash routes without a router library: `SECTIONS` (the seven menu ids), the `Route` union (`{ kind: "section" }`, `{ kind: "ship", symbol }`, `{ kind: "system", symbol }` or `{ kind: "autopilot", tab }`: a route with a parameter is a new arm), `AUTOPILOT_TABS` (status, knobs, model, log), `parseHash` (total, splits on `/` before decoding, unknown or undecodable → Overview; `#/autopilot` and an unknown tab → the Status tab, never rewritten), `menuSectionOf` (the menu block a route lights, an exhaustive switch: none on a ship or a system), `useRoute` (`useSyncExternalStore` on `hashchange` and its own replace emitter; applies `BUILT_SECTIONS`: an unbuilt section is Overview), `navigate` (sets `location.hash`), `replaceRoute` (`history.replaceState`, no entry), `goBack` (history back when the entry came from inside the app, else Fleet), `normalizeHash` (empty hash → `#/overview`; stamps `history.state["ci:nav"]` `entry` / `in-app` through one `hashchange` listener), `BUILT_SECTIONS` (Overview, Fleet, Autopilot), `shipHref` (`#/ship/<encoded symbol>`), `systemHref` (`#/system/<encoded symbol>`), `autopilotHref` (`#/autopilot/<tab>`), `navigateRoute` (sets the hash for any route: a tab click) | react |
-| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the Panels group (`JoinedToggles`, Contracts only, a grid row of its own, only while the route is the Overview section), the stage that holds the section cell (`SectionCell`) and the Contracts overlay with its open state, `SelectionProvider`. The menu lights `menuSectionOf(route)`: the route's section, Autopilot on every tab, none on a ship or a system. Section ticket = a branch in `SectionCell` + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section and overlay components |
+| `src/routing/route.ts` | Hash routes without a router library: `SECTIONS` (the seven menu ids), the `Route` union (`{ kind: "section" }`, `{ kind: "ship", symbol }`, `{ kind: "system", symbol }` or `{ kind: "autopilot", tab }`: a route with a parameter is a new arm), `AUTOPILOT_TABS` (status, knobs, model, log), `parseHash` (total, splits on `/` before decoding, unknown or undecodable → Overview; `#/autopilot` and an unknown tab → the Status tab, never rewritten), `menuSectionOf` (the menu block a route lights, an exhaustive switch: none on a ship or a system), `useRoute` (`useSyncExternalStore` on `hashchange` and its own replace emitter; applies `BUILT_SECTIONS`: an unbuilt section is Overview), `navigate` (sets `location.hash`), `replaceRoute` (`history.replaceState`, no entry), `goBack` (history back when the entry came from inside the app, else Fleet), `normalizeHash` (empty hash → `#/overview`; stamps `history.state["ci:nav"]` `entry` / `in-app` through one `hashchange` listener), `BUILT_SECTIONS` (Overview, Fleet, Autopilot, Contracts), `shipHref` (`#/ship/<encoded symbol>`), `systemHref` (`#/system/<encoded symbol>`), `autopilotHref` (`#/autopilot/<tab>`), `navigateRoute` (sets the hash for any route: a tab click) | react |
+| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the stage that holds the section cell (`SectionCell`), `SelectionProvider`. The grid rows are the band, the stats and the stage; there is no toggle panel and no Panels row. The menu is `Menu`, a small component of its own that reads `useContractGroups` and hands the running count to `SectionMenu`, so the shared clock's tick re-renders the menu and not the frame, the section or the map. The menu lights `menuSectionOf(route)`: the route's section, Autopilot on every tab, none on a ship or a system. Section ticket = a branch in `SectionCell` + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section components, `contracts/useContractGroups` |
 | `src/components/layout/BandControls.tsx` | The band's right end, no props: `SystemStatus`, `AutopilotButton`, `OperatorBadge`, in the spec's order | the three components |
 | `src/components/layout/SystemStatus.tsx`, `serviceSummary.ts` | The services button ("n/n services", red naming the first failing one) and its list; `summarizeServices` is the pure text and tone | `api/healthService`, `hooks/queries`, `BandMenu` |
-| `src/components/layout/SectionCell.tsx` | What the frame shows for a `Route`, an exhaustive switch: `FleetSection` for `fleet`, `AutopilotSection` for an autopilot route (its tab), `ShipSection` for a ship, `SystemSection` for a system, else `Overview` (a section nobody built shows Overview) | `routing/route`, the section components |
+| `src/components/layout/SectionCell.tsx` | What the frame shows for a `Route`, an exhaustive switch: `FleetSection` for `fleet`, `ContractsSection` for `contracts`, `AutopilotSection` for an autopilot route (its tab), `ShipSection` for a ship, `SystemSection` for a system, else `Overview` (a section nobody built shows Overview) | `routing/route`, the section components |
 | `src/components/ship/ShipSection.tsx`, `ShipScreen.tsx` | `#/ship/<symbol>`: `ShipSection` picks the no-data answer (Loading…, sign in, error, "No such ship") and mounts `ShipScreen` with `key={symbol}` so a switch drops every per-ship state; `ShipScreen` holds the one `useShipActions` and the top strip (back, ship switcher, Docked / Orbit switch or transit countdown, fuel, cargo) over the three columns. Reads the route's symbol, never the selection | `hooks`, `routing/route`, `shipDetail/*`, `common/*` |
 | `src/components/system/SystemSection.tsx`, `pick.ts` | `#/system/<symbol>`: `SystemSection` picks the no-data answer (Loading…, the error, "No waypoints known for …") and mounts `SystemScreen` with `key={symbol}`, so a switch of system drops the pick and the filters. `SystemScreen` holds the pick (`useState`, the pure `nextPick` in `pick.ts` is the one rule for a map hit and a panel row; `standingCourse` says whether a course still stands), the hidden types, the one `useShipActions` for the picked ship, and composes `SystemCanvas` (marks, `onPick`, `hiddenTypes`, the type filters as the canvas `bar`) with the right panel in its three states. Reads the route's symbol, never `SelectionContext`; nothing is sent before "Fly there" | `api/*` types, `hooks`, `components/map/*`, `routing/route`, `common/*`, `ship/helmRows`, `ship/dataOnly` |
 | `src/components/system/ListPanel.tsx`, `ShipPanel.tsx`, `WaypointPanel.tsx`, `Gauge.tsx`, `Sprite.tsx`, `distance.ts`, `typeCopy.ts` | The three panel states and what they share: Ships / Waypoints tabs (asteroids are picked on the map, not listed), the ship panel with its course block, the waypoint panel (traits, who is here, `WaypointTrade`, "Send a ship here"). `distanceUnits` is `helmRows`' rounding of the raw distance, never a screen distance; `Sprite` draws with `<use>` from the map's own `<defs>`; `typeCopy` holds the one-line blurb per waypoint type | `api/*` and `hooks/*` types, `map/sprites/ships` and `map/sprites/registry` (sprite ids, directly), `components/map/WaypointTrade`, `routing/route`, `utils/nonEmpty`, `shipDetail/TransitTimer`, `ship/helmRows` (`HelmRow`, `HelmWaypoint`, rounding), `fleet/fleetView` (`kindOf`, `phaseOf`, `workKindLabel`), `common/*` (`statusWords` too) |
@@ -54,7 +54,9 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/components/ship/ShipRight.tsx`, `ShipMiniMap.tsx` | The ship's autopilot task through `QueryState` and a read-only small map of its system (fixed drawing size, no selection or popovers, the one ship ringed and named in a chip, no waypoint labels; loading and error through `QueryState`) | `hooks/queries`, `components/map/*`, `src/map` |
 | `src/components/shipDetail/*` | Overview's `ShipDetailPanel` and the parts the Ship section shares (`CargoList` with `hideOutOfState`, `MarketList`, `SurveyList`, timers). Every ship action goes through `useShipActions` | `hooks`, `common/*` |
 | `src/components/fleet/FleetSection.tsx`, `fleetView.ts` | `#/fleet`, read only: the bar of shares and the joined kind and system filters over a table of every ship. `fleetView(ships, tasks, chosen)` is the pure rule set (kind of a ship, fleet-wide counts, the AND filter, showing All for a chosen value with no ship, no-task first then numeric symbol order, gauge fractions); the component only draws it and holds the chosen filters; `KindDot` is the one small square per kind of work, also drawn by the Autopilot Status tab | `hooks/queries`, `routing/route`, `common/*` |
-| `src/components/layout/SectionMenu.tsx` | The seven menu buttons; unbuilt ones are disabled with a reason in `title` | `routing/route` |
+| `src/components/contracts/ContractsSection.tsx` | `#/contracts`: a strip (title, "Running n · Offered n" once the read answered, the Now / History switch as `JoinedButtons`, local `useState` starting on Now, not in the hash) over Now (Running and Offered cards, the read-only "What the autopilot accepts" panel with its own `QueryState` on `useKnobsQuery`: `contract.minProfitThreshold`, `contract.taskWeight`, "—" for a missing knob, a link to `autopilotHref("knobs")`) or History (a table: contract, due, paid, outcome). Owns the accept and fulfill mutations (`await getToken()` → invalidate `contracts` and `agent` → `pushAlert`), one click each, no confirmation | `api/agentService`, `hooks`, `context`, `routing/route`, `common/*` |
+| `src/components/contracts/contractView.ts`, `useContractGroups.ts` | `contractGroups(contracts, now)` is the one rule for where a contract belongs (Running: accepted, not fulfilled, `terms.deadline` not past; Offered: not accepted, `deadlineToAccept` not past; History: fulfilled, or accepted and past its deadline, with `paid`; a lapsed unaccepted offer shows nowhere; a date that does not parse is not past; every list sorted, ties by id), pure, the clock is an argument. `formatWhen` words a date. `useContractGroups` = `useContractsQuery` + `isSignedIn` + `useNow` + `contractGroups`, read by the section and by the menu's count: signed out counts as never asked even with contracts in the cache, a failed read (a failed refetch included) is the error, the count is `null` unless the read is signed in and answered | `api/agentService` (type), `hooks`, `common/QueryState` (type) |
+| `src/components/layout/SectionMenu.tsx` | The seven menu buttons; unbuilt ones are disabled with a reason in `title`. The optional `runningContracts` prop draws a number on the Contracts block only above 0 (`null` and 0 draw nothing) and puts "n running" in the button's name | `routing/route` |
 | `src/components/common/Panel.tsx`, `JoinedButtons.tsx`, `accent.ts`, `statusWords.ts` | Bracket panel; joined buttons (`JoinedButtons`: exactly one chosen, optional `labelOf` for the block text; `JoinedToggles`: each block its own on/off); `ACCENTS` and the `Accent` type derived from it; `statusWord` / `statusWhere`, the one table that says a nav status in words (the map's `aria-label`s and the System section's rows and panels) | nothing |
 | `src/components/common/BandMenu.tsx` | The one disclosure behind the band's three menus (services, autopilot, operator): trigger with `aria-expanded`, popover mounted only while open, one open at a time, Escape and outside press close | react |
 | `src/components/autopilot/AutopilotButton.tsx`, `ArmDialog.tsx`, `autopilotView.ts` | The autopilot button, its menu and `useAutopilotControls` (arm / pause / abort, `await getToken()` → returned invalidation → `pushAlert`, one `busy` flag); the Arm… / Go live… native `<dialog>` with its warnings read from data; `autopilotView` is the pure state → tone, label, words and actions | `api/automationService`, `hooks`, `context`, `BandMenu` |
@@ -82,6 +84,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/hooks/useElementSize.ts` | Live content-box size via `ResizeObserver` | react |
 | `src/hooks/useAnimationClock.ts` | One rAF clock for the whole map, stopped when idle | react |
 | `src/hooks/useCountdown.ts` | 1s ticking remainder from an ISO expiry | react |
+| `src/hooks/useNow.ts` | The shared clock: `useNow()` is the time in ms, one module-level store behind `useSyncExternalStore`, one `setInterval` (`NOW_TICK_MS` 30 s, fixed) while anything is subscribed. The snapshot is a cached value, refreshed when the first listener subscribes; `Date.now()` in render fails `react-hooks/purity`, and a refetch with equal data does not re-render, so only a clock moves a contract past its deadline | react |
 | `src/map/rand.ts` | `hash32` (FNV-1a) and `mulberry32` — the map's determinism | nothing |
 | `src/map/viewport.ts` | Zoom/pan/fit/project math and the scale constants | nothing |
 | `src/map/labelVisibility.ts`, `activeRing.ts` | Which labels show at a zoom; which orbit ring a hover reveals | `map/sprites/registry`, `map/systemLayout` (type) |
@@ -98,7 +101,6 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/components/map/SystemCanvas.tsx` | The one map: data in as props (waypoints, ships, `marks {ship, waypoint, destination}`, `onPick`, `hiddenTypes`, `bar`, `overlay`), no queries and no selection of its own. Owns the element size, viewport, layout, ship placement, animation clock, the course line and the click-to-centre; a hit centres the map and then calls `onPick`, an effect on `marks` never pans. Without `onPick` it is read only (no `role`, no `tabIndex`); with it every waypoint and ship is a `role="button"` that Enter and Space press. A hidden type is not drawn, not clickable, not focusable | `src/map`, `hooks`, `components/map/layers/*` |
 | `src/components/map/SystemMap.tsx`, `WaypointPopover.tsx`, `ShipPopover.tsx`, `WaypointTrade.tsx` | Overview's map: `SystemCanvas` plus the two popovers (one at a time; a ship click also selects the ship) and a "Full map ›" link to `systemHref`. `WaypointTrade` is the market list, shipyard list and the two-step Buy, the one purchase path, shared by the popover and the System section's waypoint panel | `SystemCanvas`, `hooks`, `context` |
 | `src/components/map/*` (the rest) | Thin SVG layers that draw what `src/map` produced: `SelectionRing` (ring and glow: ship orange, waypoint white, course destination blue; `FocusRing`), `CourseLayer` (dashed blue line), the ship name chip in `LabelLayer`, keyboard picking in `WaypointLayer` / `ShipLayer` (`pressKeys.ts`: `pressKeys`, and `pressAttributes`, the one set of button attributes both layers spread) | `src/map`, hooks |
-| `src/utils/togglePanelLayout.ts` | Panel order, widths, button labels (`PANEL_LABELS`), computed `right` offsets | nothing |
 | `src/utils/nonEmpty.ts` | `nonEmpty(s) ?? fallback`: `||`'s "empty string is absent" rule without `||` | nothing |
 | `src/utils/eventLog.ts` | Formatting for event/anomaly `detail` blobs | nothing |
 | `src/utils/spaceTraders.ts` | Symbol parsing, countdown formatting | nothing |
@@ -220,15 +222,10 @@ Stated so you can recognise a violation.
 
 **Layout**
 
-- Every key in `PANEL_ORDER` needs an entry in `PANEL_WIDTH_REM` and a label in
-  `PANEL_LABELS` (both in `utils/togglePanelLayout.ts`; the label is its button in the Panels
-  group), and a render branch in `Frame.tsx`.
-- A panel's own CSS `width` must equal its `PANEL_WIDTH_REM` entry. Nothing
-  enforces this; a mismatch shows up as overlapping panels.
 - **Routes are hash routes, no router library** (`routing/route.ts`): a section is
   `#/<section>`, a ship `#/ship/<encoded symbol>`, a system `#/system/<encoded symbol>`, the Autopilot section `#/autopilot/<tab>` (status, knobs, model, log: a tab click sets the hash, so Back works); an unknown or empty hash shows Overview and is never rewritten
   (except the one empty-hash replace in `main.tsx`), and `#/autopilot` or an unknown tab shows Status, also unrewritten; navigation sets `location.hash`, never `pushState`. A section
-  that has no component yet is disabled in `SectionMenu` (`BUILT_SECTIONS`), never a link; Overview, Fleet and Autopilot are built.
+  that has no component yet is disabled in `SectionMenu` (`BUILT_SECTIONS`), never a link; Overview, Fleet, Autopilot and Contracts are built.
   The Ship screen's switcher uses `replaceRoute` (no history entry), Back is `goBack`, which reads the stamp that
   `normalizeHash` and one `hashchange` listener keep in `history.state["ci:nav"]` beside whatever others keep there.
   Never use the route object as an effect dependency (compare its fields).
@@ -249,13 +246,10 @@ Stated so you can recognise a violation.
 - **The section cell scrolls its section.** `Frame.css` gives the section a definite
   height (grid row `minmax(34rem, 1fr)`); a section must not set `height: 100%`
   itself, or the map's `useElementSize` can measure 0. `#root` scrolls only below
-  the frame's 720px minimum. The Contracts overlay (the only toggle panel left) renders in `Frame` beside the section cell
-  in the same positioned stage (`lcars-frame__stage`), outside the scroller, and hangs from its top
-  (`top: 0`), so it never covers the band, the stats or the Panels group. The Panels group is
-  its own grid row (column 2): inside the section cell, a one-row grid, it would starve the map.
+  the frame's 720px minimum. The frame has no toggle panel and no overlay: its grid rows are the band, the stats and the stage
+  (`lcars-frame__stage`) that holds the section cell, and a section is the whole area right of the menu.
 - **Band menus share `BandMenu`**: services, autopilot and operator. A disclosure, not an ARIA
-  menu (no `role="menu"`, no `aria-haspopup`); popover z-index 600, between the overlays (500)
-  and the alerts (1000). Arm… and Go live… close the menu and open a native `<dialog>` that
+  menu (no `role="menu"`, no `aria-haspopup`); popover z-index 600, below the alerts (1000). Arm… and Go live… close the menu and open a native `<dialog>` that
   is a sibling of the menu, never inside the popover; its open state follows the `close` event.
 - **`arm` is never called without a mode the user chose or the status reports**: Arm… preselects
   Shadow, Go live… Live, Resume re-arms in the status's mode (and is not offered when it is null).
@@ -265,6 +259,7 @@ Stated so you can recognise a violation.
   `title` (signed out, or no scope), never hidden. A knob the group map (`knobCatalogue.ts`) does not know is shown under "Other",
   never dropped: the test for it is red when the fallback goes. **Replan now** is the second `planner:advise` mutation: a 404 means the
   deployment has no fleet scheduler and is alerted, nothing is invalidated (the server only sets a flag), no confirmation.
+- **Where a contract belongs is one rule, `contractGroups(contracts, now)`**, read by the Contracts section, its title strip and the menu's count (`useContractGroups`), so they cannot disagree; never classify a contract anywhere else. The clock is `useNow` (one shared interval): a running contract leaves Now, and the count, when the clock passes its deadline, with no new data. Signed out is never asked: the section says "Sign in to see contracts." and the count draws nothing, though a sign-out leaves the cache full. A failed read is the error, never the old list and never 0. **Accept** and **Fulfill** keep the old panel's gating: both rendered disabled while either runs and without `fleet:control` (the reason in `title`), Fulfill also until every deliver term is complete (a null `deliver` counts as delivered, "Deliver all required cargo first"); one click, no confirmation (Accept spends nothing). The contracts read takes no page or limit, so History is what one upstream page returned and is never worded as complete (meta#223).
 - A `Panel` is a bracket (thick left edge, thin top line, title in the line); a
   filled title bar is only for open problems (red) and "not at default" (yellow).
   Every `ACCENTS` value needs a `lcars-accent-*` class in `Panel.css`.
@@ -303,7 +298,7 @@ stale numbers. Ship actions run through `useShipActions` for both the Overview p
 | --- | --- |
 | Any ship action | `ships`, `cooldown`, `cargo` |
 | Refuel, sell, purchase cargo, purchase ship | the above plus `agent` |
-| Contract accept / fulfil | `contracts`, `agent` |
+| Contract accept / fulfil (`ContractsSection`) | `contracts`, `agent` |
 | Contract deliver | `ships`, `cooldown`, `cargo`, `contracts` |
 | Autopilot arm / pause / abort (Resume is an arm) | `autopilotStatus` |
 | Knob set | `knobs`, `autopilotEvents` (a save is logged as an event), `plannerModel` (a prior edit changes what the planner believes) |
@@ -378,15 +373,15 @@ vitest under **jsdom** with `@testing-library/react`. Everything matching
 Two levels:
 
 - **Pure modules** — `map/viewport`, `map/compress`, `map/systemLayout` (and its X1-PZ26 fixture test), `map/sprites`,
-  `components/system/pick`, `components/fleet/fleetView`, `components/autopilot/knobCatalogue`, `components/autopilot/openProblems`, `utils/togglePanelLayout`, `api/client`, `api/healthService`. No DOM needed;
+  `components/system/pick`, `components/fleet/fleetView`, `components/autopilot/knobCatalogue`, `components/autopilot/openProblems`, `components/contracts/contractView`, `api/client`, `api/healthService`. No DOM needed;
   they simply run under jsdom too.
 - **Hooks and small components** — `context/OperatorContext`,
-  `hooks/useShipActions`, `hooks/useCountdown`, `components/knobs/KnobRow`,
+  `hooks/useShipActions`, `hooks/useCountdown`, `hooks/useNow`, `components/knobs/KnobRow`,
   `components/common/QueryState`, `components/common/BandMenu`, `components/autopilot/AutopilotButton`,
   `components/layout/SystemStatus`, `components/operator/OperatorBadge` (Clerk's hooks replaced with `vi.mock`). `renderHook` and
   `render` from testing-library.
 
-The map is tested through `SystemCanvas` (`map/SystemCanvas.test.tsx`: marks, rings, course, keyboard, hidden types), Overview's `SystemMap` and `WaypointPopover` (`map/SystemMap.test.tsx`, `map/WaypointPopover.test.tsx`) and the System section (`system/SystemSection.test.tsx`: the three panel states, the course, that nothing is sent before "Fly there", the filters). `ShipDetailPanel` is pinned by `shipDetail/ShipDetailPanel.test.tsx` (every mutation, service and arguments), the Ship section by `ship/ShipSection.test.tsx` (one test per mutation in its state); the Autopilot section by `autopilot/AutopilotSection.test.tsx` (every tab, Replan now) and `autopilot/KnobsTab.test.tsx` (knob gating, save, the class switch, the group map and its "Other" fallback); `Frame` is tested only for its Panels group and the lit menu block (`layout/Frame.test.tsx`, with `Overview`, `AutopilotSection` and Clerk replaced); the autopilot button's reads and writes are tested with spied `automationService` methods.
+The map is tested through `SystemCanvas` (`map/SystemCanvas.test.tsx`: marks, rings, course, keyboard, hidden types), Overview's `SystemMap` and `WaypointPopover` (`map/SystemMap.test.tsx`, `map/WaypointPopover.test.tsx`) and the System section (`system/SystemSection.test.tsx`: the three panel states, the course, that nothing is sent before "Fly there", the filters). `ShipDetailPanel` is pinned by `shipDetail/ShipDetailPanel.test.tsx` (every mutation, service and arguments), the Ship section by `ship/ShipSection.test.tsx` (one test per mutation in its state); the Autopilot section by `autopilot/AutopilotSection.test.tsx` (every tab, Replan now) and `autopilot/KnobsTab.test.tsx` (knob gating, save, the class switch, the group map and its "Other" fallback); the Contracts section by `contracts/ContractsSection.test.tsx` (accept and fulfill with the services spied, every no-data answer, the classification and the clock, History, the knobs panel); `Frame` is tested for the lit menu block, the running count and the absence of any Panels group (`layout/Frame.test.tsx`, with `Overview`, `AutopilotSection`, `ContractsSection` and Clerk replaced); the autopilot button's reads and writes are tested with spied `automationService` methods.
 The manual level above the suite is `/dev-map.html`.
 
 ### Traps in this harness
@@ -399,10 +394,12 @@ The manual level above the suite is `/dev-map.html`.
 - **jsdom has no `HTMLDialogElement.showModal`** and hides a `<dialog>` without `open`. A test of
   `ArmDialog` assigns `showModal` (sets `open`) and `close` (removes it, dispatches `close`) on
   the prototype and puts the originals back afterwards.
-- Nothing in the suite currently depends on wall-clock time, and five
-  consecutive runs are green. If you add tests for `useCountdown` or
+- Nothing in the suite currently depends on the real clock. If you add tests for `useCountdown` or
   `useAnimationClock`, use `vi.useFakeTimers()` — a 1s interval and a real clock
-  is the obvious way to introduce the suite's first flake.
+  is the obvious way to introduce the suite's first flake. A test that moves the shared clock
+  (`useNow`, the Contracts section) fakes only what it needs: `vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })`,
+  then `await act(() => vi.advanceTimersByTimeAsync(ms))`; plain fake timers also fake the `setTimeout` TanStack Query and
+  `findBy*` wait on, and the test hangs.
 - A regression test must fail against the pre-fix code. Verify it by temporarily
   restoring the old behaviour, not by assuming.
 
@@ -416,12 +413,6 @@ CORS-simple invariant). Never call `fetch` from a component.
 `hooks/queries.ts` with a named `*_POLL_MS` constant. If it needs a signed-in
 operator, build it with `useGatedQuery` rather than re-writing
 `enabled: isSignedIn`.
-
-**A toggle panel** (only Contracts is left; meta#208 builds a Contracts section) → four edits, all required: `PANEL_ORDER`,
-`PANEL_WIDTH_REM` and `PANEL_LABELS` in `utils/togglePanelLayout.ts`, a render branch in
-`Frame.tsx`. The panel's CSS `width` must
-match its `PANEL_WIDTH_REM`. Offsets are computed from the open set, so nothing
-else needs re-deriving.
 
 **A waypoint type** → a variant list in `WAYPOINT_VARIANTS` and a size in
 `WAYPOINT_BASE_SIZE` (`sprites/registry.ts`), plus `MAJOR_TYPES` if it should
