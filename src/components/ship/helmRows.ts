@@ -12,7 +12,7 @@ export interface HelmRow {
   type: string;
   /** Whole distance units from the ship's waypoint; null while that waypoint is not in the list. */
   distance: number | null;
-  /** The waypoint the distances are measured from: it cannot be chosen as a destination. */
+  /** The waypoint the ship itself is at, docked or in orbit (never set in transit): it cannot be chosen as a destination. */
   here: boolean;
   market: boolean;
   shipyard: boolean;
@@ -23,15 +23,15 @@ const byNaturalSymbol = (a: { symbol: string }, b: { symbol: string }) =>
 
 /**
  * One row per waypoint of the system, in natural symbol order (A2 before A10), with the real distance from
- * `fromSymbol`. A from-waypoint the list does not contain gives every row a null distance.
+ * `fromSymbol`; only when `shipAtFrom` is it also marked here. A from-waypoint the list does not contain gives every row a null distance.
  */
-export function helmRows(waypoints: readonly HelmWaypoint[], fromSymbol: string): HelmRow[] {
+export function helmRows(waypoints: readonly HelmWaypoint[], fromSymbol: string, shipAtFrom: boolean): HelmRow[] {
   const from = waypoints.find((w) => w.symbol === fromSymbol);
   return [...waypoints].sort(byNaturalSymbol).map((w) => ({
     symbol: w.symbol,
     type: w.type,
     distance: from ? Math.round(Math.hypot(w.x - from.x, w.y - from.y)) : null,
-    here: w.symbol === fromSymbol,
+    here: shipAtFrom && w.symbol === fromSymbol,
     market: w.traits.some((t) => t.symbol === "MARKETPLACE"),
     shipyard: w.traits.some((t) => t.symbol === "SHIPYARD"),
   }));

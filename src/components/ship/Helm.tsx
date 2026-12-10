@@ -22,9 +22,9 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
   const [destination, setDestination] = useState<string | null>(null);
 
   const waypoints = query.data?.data ?? NO_WAYPOINTS;
-  // A ship under way carries its destination in `nav.waypointSymbol`: that is where the distances are measured from.
+  // In transit `nav.waypointSymbol` is the destination: distances are measured from it, but the ship is not there (no HERE).
   const from = ship.nav.waypointSymbol;
-  const rows = useMemo(() => helmRows(waypoints, from), [waypoints, from]);
+  const rows = useMemo(() => helmRows(waypoints, from, ship.nav.status !== "IN_TRANSIT"), [waypoints, from, ship.nav.status]);
   const types = useMemo(() => typeCounts(rows), [rows]);
   // A filter whose type left the list shows All, without rewriting the choice.
   const shownFilter = types.some((t) => t.type === filter) ? filter : ALL;

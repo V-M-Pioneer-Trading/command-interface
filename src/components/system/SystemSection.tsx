@@ -66,7 +66,7 @@ function SystemScreen({ symbol, waypoints }: { symbol: string; waypoints: readon
   const choose = (hit: Hit) => { setPick((p) => nextPick(p, hit, waypointOf)); };
   const onMapPick = (hit: CanvasPick | null) => { choose(hit); };
 
-  const rows = useMemo(() => helmRows(waypoints, ""), [waypoints]);
+  const rows = useMemo(() => helmRows(waypoints, "", false), [waypoints]);
   const types = useMemo(() => typeCounts(rows), [rows]);
   const toggle = (type: string) => {
     setHidden((prev) => {
