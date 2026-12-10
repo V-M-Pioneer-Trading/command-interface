@@ -41,11 +41,16 @@ Two more workflows keep the spec copies current (meta#174):
 | --- | --- | --- |
 | `src/main.tsx` | Root render, provider nesting, the missing-Clerk-key screen, `normalizeHash()` before render | Clerk, react-query, all four contexts, `routing/route` |
 | `src/App.tsx` | Nothing but rendering `Frame` | — |
-| `src/routing/route.ts` | Hash routes without a router library: `SECTIONS` (the seven menu ids), `parseHash` (total, unknown → `overview`), `useRoute` (`useSyncExternalStore` on `hashchange`), `navigate` (sets `location.hash`), `normalizeHash`, `BUILT_SECTIONS` (Overview, Fleet), `shipHref` (`#/ship/<encoded symbol>`, the one param link; the parser does not read it yet) | react |
-| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the Panels group (`JoinedToggles`, a grid row of its own, only while the section cell renders Overview), the stage that holds the section cell (`SectionCell`) and the three toggle overlays with their open state, `SelectionProvider`. Section ticket = a branch in `SectionCell` + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section and overlay components |
+| `src/routing/route.ts` | Hash routes without a router library: `SECTIONS` (the seven menu ids), the `Route` union (`{ kind: "section" }` or `{ kind: "ship", symbol }`: a route with a parameter is a new arm), `parseHash` (total, splits on `/` before decoding, unknown or undecodable → Overview), `useRoute` (`useSyncExternalStore` on `hashchange` and its own replace emitter; applies `BUILT_SECTIONS`: an unbuilt section is Overview), `navigate` (sets `location.hash`), `replaceRoute` (`history.replaceState`, no entry), `goBack` (history back when the entry came from inside the app, else Fleet), `normalizeHash` (empty hash → `#/overview`; stamps `history.state["ci:nav"]` `entry` / `in-app` through one `hashchange` listener), `BUILT_SECTIONS` (Overview, Fleet), `shipHref` (`#/ship/<encoded symbol>`) | react |
+| `src/components/layout/Frame.tsx` | The LCARS frame (elbow, band, `SectionMenu`, `AgentStats`), the Panels group (`JoinedToggles`, a grid row of its own, only while the route is the Overview section), the stage that holds the section cell (`SectionCell`) and the three toggle overlays with their open state, `SelectionProvider`. The menu lights the route's section, none on a ship. Section ticket = a branch in `SectionCell` + its id in `BUILT_SECTIONS` | `routing/route`, hooks, section and overlay components |
 | `src/components/layout/BandControls.tsx` | The band's right end, no props: `SystemStatus`, `AutopilotButton`, `OperatorBadge`, in the spec's order | the three components |
 | `src/components/layout/SystemStatus.tsx`, `serviceSummary.ts` | The services button ("n/n services", red naming the first failing one) and its list; `summarizeServices` is the pure text and tone | `api/healthService`, `hooks/queries`, `BandMenu` |
-| `src/components/layout/SectionCell.tsx` | Which section the frame shows: `FleetSection` for `fleet`, else `Overview` (a section nobody built shows Overview) | `routing/route`, the section components |
+| `src/components/layout/SectionCell.tsx` | What the frame shows for a `Route`, an exhaustive switch: `FleetSection` for `fleet`, `ShipSection` for a ship, else `Overview` (a section nobody built shows Overview) | `routing/route`, the section components |
+| `src/components/ship/ShipSection.tsx`, `ShipScreen.tsx` | `#/ship/<symbol>`: `ShipSection` picks the no-data answer (Loading…, sign in, error, "No such ship") and mounts `ShipScreen` with `key={symbol}` so a switch drops every per-ship state; `ShipScreen` holds the one `useShipActions` and the top strip (back, ship switcher, Docked / Orbit switch or transit countdown, fuel, cargo) over the three columns. Reads the route's symbol, never the selection | `hooks`, `routing/route`, `shipDetail/*`, `common/*` |
+| `src/components/ship/Helm.tsx`, `helmRows.ts` | Destinations with real distances, joined type filters, flight mode (Drift, Stealth, Cruise, Burn), Navigate (orbit only). `helmRows` / `typeCounts` are the pure rules | `hooks/queries`, `common/*` |
+| `src/components/ship/ShipBay.tsx`, `SystemsTab.tsx`, `blueprint.ts` | The ship at its waypoint: the state's own controls (a control that cannot apply is not rendered) and the Market, Cargo and Systems tabs. `blueprint(parts)` is the pure slot rule (a module covers `max(1, requirements.slots)` cells, free cells dashed, clipped at the frame's slots), typed structurally so a yard ship can reuse it | `shipDetail/*`, `hooks`, `common/*` |
+| `src/components/ship/ShipRight.tsx`, `ShipMiniMap.tsx` | The ship's autopilot task through `QueryState` and a read-only small map of its system (fixed drawing size, no selection or popovers) | `hooks/queries`, `components/map/*`, `src/map` |
+| `src/components/shipDetail/*` | Overview's `ShipDetailPanel` and the parts the Ship section shares (`CargoList` with `hideOutOfState`, `MarketList`, `SurveyList`, timers). Every ship action goes through `useShipActions` | `hooks`, `common/*` |
 | `src/components/fleet/FleetSection.tsx`, `fleetView.ts` | `#/fleet`, read only: the bar of shares and the joined kind and system filters over a table of every ship. `fleetView(ships, tasks, chosen)` is the pure rule set (kind of a ship, fleet-wide counts, the AND filter, showing All for a chosen value with no ship, no-task first then numeric symbol order, gauge fractions); the component only draws it and holds the chosen filters | `hooks/queries`, `routing/route`, `common/*` |
 | `src/components/layout/SectionMenu.tsx` | The seven menu buttons; unbuilt ones are disabled with a reason in `title` | `routing/route` |
 | `src/components/common/Panel.tsx`, `JoinedButtons.tsx`, `accent.ts` | Bracket panel; joined buttons (`JoinedButtons`: exactly one chosen, optional `labelOf` for the block text; `JoinedToggles`: each block its own on/off); `ACCENTS` and the `Accent` type derived from it | nothing |
@@ -67,7 +72,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/context/SelectionContext.ts`, `SelectionProvider.tsx` | Which ship is selected (context and `useSelection`; provider) | react |
 | `src/hooks/queryKeys.ts` | **Every** react-query cache key | nothing |
 | `src/hooks/queries.ts` | Every query hook, poll intervals, the gated-read rule; `shipTaskQueryOptions` (one options object for a ship's task) and `useShipTaskReads` (every ship's task, one GET each every 5 s: the one `shortcut:` in `src/`) | api clients, `OperatorContext`, `queryKeys` |
-| `src/hooks/useShipSurveys.ts` | Surveys, scoped to the ship that found them | react |
+| `src/hooks/useShipActions.ts` | `useShipActions(symbol)` → `{ act, blocked, pending, surveys }`: the twelve ship actions as one union, one mutation (one action in flight), the symbol pinned into the variables at the call, `blocked` = first of no ship, signed out, no `fleet:control`, another action running; invalidation, refuel alerts and error texts. Surveys live in the query cache per ship (`queryKeys.surveys`), never stale, never collected | api clients, `OperatorContext`, `AlertContext`, `queryKeys` |
 | `src/hooks/useMapViewport.ts` | React binding for viewport math: wheel, drag, keyboard, resize | `map/viewport` |
 | `src/hooks/useElementSize.ts` | Live content-box size via `ResizeObserver` | react |
 | `src/hooks/useAnimationClock.ts` | One rAF clock for the whole map, stopped when idle | react |
@@ -76,6 +81,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/map/viewport.ts` | Zoom/pan/fit/project math and the scale constants | nothing |
 | `src/map/labelVisibility.ts`, `activeRing.ts` | Which labels show at a zoom; which orbit ring a hover reveals | `map/sprites/registry`, `map/systemLayout` (type) |
 | `src/map/systemLayout.ts` | Waypoints → positioned nodes, orbit rings, clearance, ship placement | `map/rand`, `map/viewport` |
+| `src/map/spriteIds.ts` | Which sprite ids a map draws, from its layout nodes and ships (structural types), shared by `SystemMap` and `ShipMiniMap` | `map/sprites/*` |
 | `src/map/sprites/pixel.ts` | Grids, palettes, grid→rect compilation, noise, shading | nothing |
 | `src/map/sprites/generators.ts` | Procedural body/structure generators | `pixel`, `rand` |
 | `src/map/sprites/ships.ts` | Hand-drawn ship + badge sprites, frame→family map, badge labels | `pixel` |
@@ -201,10 +207,16 @@ Stated so you can recognise a violation.
 - A panel's own CSS `width` must equal its `PANEL_WIDTH_REM` entry. Nothing
   enforces this; a mismatch shows up as overlapping panels.
 - **Routes are hash routes, no router library** (`routing/route.ts`): a section is
-  `#/<section>`, an unknown or empty hash shows Overview and is never rewritten
-  (except the one empty-hash replace in `main.tsx`), navigation sets
-  `location.hash`, never `pushState`. A section that has no component yet is
-  disabled in `SectionMenu` (`BUILT_SECTIONS`), never a link; Overview and Fleet are built.
+  `#/<section>`, a ship `#/ship/<encoded symbol>`; an unknown or empty hash shows Overview and is never rewritten
+  (except the one empty-hash replace in `main.tsx`), navigation sets `location.hash`, never `pushState`. A section
+  that has no component yet is disabled in `SectionMenu` (`BUILT_SECTIONS`), never a link; Overview and Fleet are built.
+  The Ship screen's switcher uses `replaceRoute` (no history entry), Back is `goBack`, which reads the stamp that
+  `normalizeHash` and one `hashchange` listener keep in `history.state["ci:nav"]` beside whatever others keep there.
+  Never use the route object as an effect dependency (compare its fields).
+- **The Ship screen's rule is not the scope rule**: a control that cannot apply in the ship's state (docked, in orbit,
+  in transit; no market here) is not rendered there, while a control that is only forbidden (no scope, signed out,
+  another action running) is rendered disabled with the reason in `title`. Overview's panel keeps disabled-with-title
+  for both until the Ship section replaces it (`CargoList`'s `hideOutOfState` is the switch).
 - **The section cell scrolls its section.** `Frame.css` gives the section a definite
   height (grid row `minmax(34rem, 1fr)`); a section must not set `height: 100%`
   itself, or the map's `useElementSize` can measure 0. `#root` scrolls only below
@@ -251,7 +263,7 @@ in-transit ship passing over a body is meant to take the click.
 **A mutation, in order:** call the service with both credentials → on success
 invalidate every key whose data the write could have changed → on error
 `pushAlert`. Getting the invalidation set wrong is silent: the panel just shows
-stale numbers. The current sets are:
+stale numbers. Ship actions run through `useShipActions` for both the Overview panel and the Ship screen; the sets are:
 
 | Mutation | Invalidates |
 | --- | --- |
@@ -315,7 +327,7 @@ SpaceTraders shape passed through, except automation-service's:
   full **or** the ship has no fuel tank at all. Both are reported as info, not
   errors.
 - Surveys carry an `expiration` and a `signature`, are issued to one ship at one
-  waypoint, and are never persisted anywhere — reloading loses them.
+  waypoint, and live only in the query cache (`queryKeys.surveys`) — reloading loses them.
 - Clerk session tokens are short-lived. Always call `getToken()` per request;
   never cache one in a module.
 
@@ -330,12 +342,12 @@ Two levels:
   `components/fleet/fleetView`, `utils/togglePanelLayout`, `api/client`, `api/healthService`. No DOM needed;
   they simply run under jsdom too.
 - **Hooks and small components** — `context/OperatorContext`,
-  `hooks/useShipSurveys`, `hooks/useCountdown`, `components/knobs/KnobRow`,
+  `hooks/useShipActions`, `hooks/useCountdown`, `components/knobs/KnobRow`,
   `components/common/QueryState`, `components/common/BandMenu`, `components/autopilot/AutopilotButton`,
   `components/layout/SystemStatus`, `components/operator/OperatorBadge` (Clerk's hooks replaced with `vi.mock`). `renderHook` and
   `render` from testing-library.
 
-The large panels (`ShipDetailPanel`, `SystemMap`) have no tests; `Frame` is tested only for its Panels group (`layout/Frame.test.tsx`, with `Overview` and Clerk replaced); the autopilot button's reads and writes are tested with spied `automationService` methods.
+`SystemMap` has no tests. `ShipDetailPanel` is pinned by `shipDetail/ShipDetailPanel.test.tsx` (every mutation, service and arguments), the Ship section by `ship/ShipSection.test.tsx` (one test per mutation in its state); `Frame` is tested only for its Panels group (`layout/Frame.test.tsx`, with `Overview` and Clerk replaced); the autopilot button's reads and writes are tested with spied `automationService` methods.
 The manual level above the suite is `/dev-map.html`.
 
 ### Traps in this harness
