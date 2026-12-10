@@ -7,3 +7,18 @@ export function pressKeys(action: () => void) {
     action();
   };
 }
+
+/** What makes a map node a button: Tab reaches it, a click or Enter/Space presses it, `pressed` marks the picked one. */
+export function pressAttributes(press: () => void, label: string, pressed: boolean) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": label,
+    "aria-pressed": pressed,
+    onClick: (e: { stopPropagation: () => void }) => {
+      e.stopPropagation();
+      press();
+    },
+    onKeyDown: pressKeys(press),
+  };
+}

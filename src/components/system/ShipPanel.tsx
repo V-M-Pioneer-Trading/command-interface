@@ -2,12 +2,13 @@ import type { Ship } from "../../api/agentService";
 import type { ShipActions } from "../../hooks/useShipActions";
 import type { TaskRead } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
-import { shipFamily } from "../../map/sprites/ships";
+import { shipSpriteId } from "../../map/sprites/ships";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
+import { statusWhere } from "../common/statusWords";
 import { PillButton } from "../common/PillButton";
-import { kindOf, workKindLabel } from "../fleet/fleetView";
+import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
 import { TransitTimer } from "../shipDetail/TransitTimer";
 import type { HelmWaypoint } from "../ship/helmRows";
 import type { Course } from "./pick";
@@ -47,12 +48,11 @@ export function ShipPanel({
   const status = ship.nav.status;
   const transit = status === "IN_TRANSIT";
   const kind = kindOf(read);
-  const here = shortSymbol(ship.nav.waypointSymbol, system);
   const switchValue = SWITCH.find((s) => s === status);
 
-  let where: string;
-  if (transit) where = `Under way to ${shortSymbol(ship.nav.route.destination.symbol, system)}`;
-  else where = status === "DOCKED" ? `Docked at ${here}` : `In orbit of ${here}`;
+  const phase = phaseOf(read);
+  const there = transit ? ship.nav.route.destination.symbol : ship.nav.waypointSymbol;
+  const where = `${statusWhere(status)} ${shortSymbol(there, system)}`;
 
   // The first reason wins: signed out, no scope, another action running; then a docked ship, which must orbit first.
   const flyReason = blocked ?? (status === "DOCKED" ? ORBIT_FIRST : null);
@@ -61,14 +61,14 @@ export function ShipPanel({
   return (
     <Panel title={ship.symbol} accent="orange" className="lcars-system__detail">
       <div className="lcars-system__head">
-        <Sprite id={`ship-${shipFamily(ship.frame.symbol)}`} />
+        <Sprite id={shipSpriteId(ship.frame.symbol)} />
         <div className="lcars-system__head-text">
           <span className="lcars-system__big">
             {nonEmpty(ship.registration.role) ?? "—"} · {nonEmpty(ship.frame.name) ?? ship.frame.symbol}
           </span>
           <span className={`lcars-system__kind lcars-system__kind--${kind}`}>
             {workKindLabel(kind)}
-            {read ? ` · ${read.phase.toLowerCase().replaceAll("_", " ")}` : ""}
+            {phase ? ` · ${phase}` : ""}
           </span>
         </div>
       </div>

@@ -2,6 +2,7 @@ import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { waypointSpriteId } from "../../map/sprites/registry";
 import { Panel } from "../common/Panel";
+import { statusWord } from "../common/statusWords";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { WaypointTrade } from "../map/WaypointTrade";
@@ -67,7 +68,7 @@ export function WaypointPanel({
             <ul className="lcars-system__plain">
               {here.map((s) => (
                 <li key={s.symbol}>
-                  {s.symbol} <span className="lcars-system__line">{s.nav.status.replaceAll("_", " ").toLowerCase()}</span>
+                  {s.symbol} <span className="lcars-system__line">{statusWord(s.nav.status)}</span>
                 </li>
               ))}
             </ul>

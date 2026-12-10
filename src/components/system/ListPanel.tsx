@@ -3,7 +3,8 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import type { TaskRead } from "../../hooks/queries";
-import { kindOf, workKindLabel } from "../fleet/fleetView";
+import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
+import { statusWord } from "../common/statusWords";
 import type { HelmRow } from "../ship/helmRows";
 import { MAP_ONLY_TYPES, shortSymbol, typeWords } from "./typeCopy";
 
@@ -53,7 +54,7 @@ export function ListPanel({
               <ul className="lcars-system__rows">
                 {list.map((ship) => {
                   const kind = kindOf(tasks.get(ship.symbol));
-                  const read = tasks.get(ship.symbol);
+                  const phase = phaseOf(tasks.get(ship.symbol));
                   const where =
                     ship.nav.status === "IN_TRANSIT"
                       ? `→ ${shortSymbol(ship.nav.route.destination.symbol, systemSymbol)}`
@@ -64,12 +65,12 @@ export function ListPanel({
                         <span className="lcars-system__row-name">{ship.symbol}</span>
                         {" "}
                         <span className="lcars-system__row-right">
-                          {ship.nav.status.replaceAll("_", " ")} · {where}
+                          {statusWord(ship.nav.status)} · {where}
                         </span>
                         {" "}
                         <span className="lcars-system__row-sub">
                           {workKindLabel(kind)}
-                          {read ? ` · ${read.phase.toLowerCase().replaceAll("_", " ")}` : ""}
+                          {phase ? ` · ${phase}` : ""}
                         </span>
                       </button>
                     </li>

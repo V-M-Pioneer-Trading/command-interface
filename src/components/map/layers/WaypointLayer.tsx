@@ -5,7 +5,7 @@ import type { LayoutNode } from "../../../map/systemLayout";
 import type { Waypoint } from "../../../api/navigationService";
 import type { BadgeTip } from "../badgeTip";
 import { FocusRing, SelectionRing } from "./SelectionRing";
-import { pressKeys } from "./pressKeys";
+import { pressAttributes } from "./pressKeys";
 
 const BADGE_SCREEN_SIZE = 7;
 const BADGE_MIN_SCALE = 2;
@@ -76,17 +76,7 @@ export function WaypointLayer({
             key={node.symbol}
             className={`lcars-map__waypoint${onSelect ? "" : " is-static"}`}
             transform={`translate(${String(node.x)}, ${String(node.y)})`}
-            {...(press && {
-              role: "button",
-              tabIndex: 0,
-              "aria-label": `${node.symbol} · ${node.type}`,
-              "aria-pressed": isSelected,
-              onClick: (e: { stopPropagation: () => void }) => {
-                e.stopPropagation();
-                press();
-              },
-              onKeyDown: pressKeys(press),
-            })}
+            {...(press && pressAttributes(press, `${node.symbol} · ${node.type}`, isSelected))}
             onPointerEnter={() => { onHover?.(node.symbol); }}
             onPointerLeave={() => { onHover?.(null); }}
           >

@@ -1,18 +1,17 @@
 import { iconLocalSize, screenToLocal } from "../../../map/viewport";
-import { SHIP_FAMILY_SIZE, roleBadgeId, shipFamily } from "../../../map/sprites/ships";
+import { SHIP_FAMILY_SIZE, roleBadgeId, shipFamily, shipSpriteId } from "../../../map/sprites/ships";
+import { statusWord } from "../../common/statusWords";
 import type { ShipPosition } from "../../../map/systemLayout";
 import type { Ship } from "../../../api/agentService";
 import type { BadgeTip } from "../badgeTip";
 import { FocusRing, SelectionRing } from "./SelectionRing";
-import { pressKeys } from "./pressKeys";
+import { pressAttributes } from "./pressKeys";
 
 const STATUS_COLOR: Record<string, string> = {
   DOCKED: "var(--status-docked)",
   IN_ORBIT: "var(--status-in-orbit)",
   IN_TRANSIT: "var(--status-in-transit)",
 };
-
-const STATUS_WORD: Record<string, string> = { DOCKED: "docked", IN_ORBIT: "in orbit", IN_TRANSIT: "in transit" };
 
 const ROLE_BADGE_MIN_SCALE = 2;
 const ROLE_BADGE_SCREEN_SIZE = 7;
@@ -58,17 +57,7 @@ export function ShipLayer({
             className={`lcars-map__ship${onSelect ? "" : " is-static"}`}
             transform={`translate(${String(pos.x)}, ${String(pos.y)})`}
             style={{ color }}
-            {...(press && {
-              role: "button",
-              tabIndex: 0,
-              "aria-label": `${ship.symbol} · ${STATUS_WORD[ship.nav.status] ?? ship.nav.status}`,
-              "aria-pressed": isSelected,
-              onClick: (e: { stopPropagation: () => void }) => {
-                e.stopPropagation();
-                press();
-              },
-              onKeyDown: pressKeys(press),
-            })}
+            {...(press && pressAttributes(press, `${ship.symbol} · ${statusWord(ship.nav.status)}`, isSelected))}
           >
             {/* Sprite-sized, with a floor so a probe stays catchable. No margin
                 beyond that: ships park close to the body they orbit, so padding
@@ -78,7 +67,7 @@ export function ShipLayer({
             {press && <FocusRing radius={half} scale={scale} />}
             {isSelected && <SelectionRing radius={half} scale={scale} tone="ship" />}
             <g transform={`rotate(${String(pos.angle)})`}>
-              <use href={`#ship-${family}`} x={-half} y={-half} width={size} height={size} />
+              <use href={`#${shipSpriteId(ship.frame.symbol)}`} x={-half} y={-half} width={size} height={size} />
             </g>
             {badge && (
               <use
