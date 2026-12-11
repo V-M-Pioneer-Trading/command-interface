@@ -311,7 +311,8 @@ glyph can hint at a meaning but never state one.
 | Arrow keys | Pan by 48px |
 | `0` | Fit to system |
 | `+` / `−` / `⌂` buttons | Same, for trackpads and discoverability |
-| Click a waypoint or ship | Centres it *and* picks it: on the System section the right panel shows it, on Overview the click opens the System section of that system |
+| Click a waypoint or ship | Picks it, the map stays where it is: on the System section the right panel shows it, on Overview the click opens the System section of that system |
+| Pick a row in the System section's right panel | Picks it; when it lies off screen the map pans just far enough to show it, zoom unchanged |
 
 In-transit ships interpolate between departure and arrival on a **single** shared
 rAF clock that stops when nothing is moving.

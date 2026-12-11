@@ -162,21 +162,29 @@ export function panBy(view: View, dx: number, dy: number, width: number, height:
   return { ...view, tx, ty };
 }
 
-/** Pan so the given base-space point sits at the container centre. */
-export function centerOn(
+/**
+ * Bring a base-space point into view with the least pan, scale unchanged. A point already on screen returns the same
+ * view (nothing moves, nothing re-renders); one off screen lands `margin` px inside the nearest edge on each axis
+ * (the margin capped at half the container side), then the pan clamp applies.
+ */
+export function panIntoView(
   view: View,
   baseX: number,
   baseY: number,
+  margin: number,
   width: number,
   height: number,
 ): View {
-  const { tx, ty } = clampPan(
-    width / 2 - baseX * view.scale,
-    height / 2 - baseY * view.scale,
-    view.scale,
-    width,
-    height,
-  );
+  const sx = baseX * view.scale + view.tx;
+  const sy = baseY * view.scale + view.ty;
+  if (sx >= 0 && sx <= width && sy >= 0 && sy <= height) return view;
+  const shift = (at: number, side: number) => {
+    const m = Math.min(margin, side / 2);
+    if (at < m) return m - at;
+    if (at > side - m) return side - m - at;
+    return 0;
+  };
+  const { tx, ty } = clampPan(view.tx + shift(sx, width), view.ty + shift(sy, height), view.scale, width, height);
   return { ...view, tx, ty };
 }
 

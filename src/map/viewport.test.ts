@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_SCALE,
-  centerOn,
   clampPan,
   computeBounds,
   computeFit,
   iconScreenSize,
   panBy,
+  panIntoView,
   project,
   zoomAt,
 } from "./viewport";
@@ -73,17 +73,45 @@ describe("clampPan", () => {
   });
 });
 
-describe("centerOn", () => {
-  it("moves a base-space point to the container centre", () => {
-    const view = centerOn({ scale: 4, tx: 0, ty: 0 }, 60, 40, SIZE.width, SIZE.height);
-    expect(60 * view.scale + view.tx).toBeCloseTo(SIZE.width / 2, 6);
-    expect(40 * view.scale + view.ty).toBeCloseTo(SIZE.height / 2, 6);
+describe("panIntoView", () => {
+  // 4x, panned off-centre: the screen shows base x in [100, 200], y in [75, 150].
+  const VIEW = { scale: 4, tx: -400, ty: -300 };
+  const MARGIN = 20;
+  const screenOf = (v: { scale: number; tx: number; ty: number }, x: number, y: number) => ({ x: x * v.scale + v.tx, y: y * v.scale + v.ty });
+
+  it("returns the same view for a point already on screen, also one inside the margin", () => {
+    expect(panIntoView(VIEW, 150, 110, MARGIN, SIZE.width, SIZE.height)).toBe(VIEW);
+    expect(panIntoView(VIEW, 101, 76, MARGIN, SIZE.width, SIZE.height)).toBe(VIEW);
   });
 
-  it("still respects the pan clamp near an edge", () => {
-    const view = centerOn({ scale: 2, tx: 0, ty: 0 }, 0, 0, SIZE.width, SIZE.height);
+  it.each([
+    ["left", 50, 110, { x: MARGIN, y: 140 }],
+    ["right", 260, 110, { x: SIZE.width - MARGIN, y: 140 }],
+    ["top", 150, 30, { x: 200, y: MARGIN }],
+    ["bottom", 150, 200, { x: 200, y: SIZE.height - MARGIN }],
+  ])("shifts the least to bring a point off the %s side in at the margin, scale unchanged", (_side, x, y, expected) => {
+    const view = panIntoView(VIEW, x, y, MARGIN, SIZE.width, SIZE.height);
+    expect(view.scale).toBe(4);
+    const at = screenOf(view, x, y);
+    expect(at.x).toBeCloseTo(expected.x, 6);
+    expect(at.y).toBeCloseTo(expected.y, 6);
+  });
+
+  it("brings a point off a corner in on both axes", () => {
+    const view = panIntoView(VIEW, 10, 290, MARGIN, SIZE.width, SIZE.height);
+    expect(screenOf(view, 10, 290)).toEqual({ x: MARGIN, y: SIZE.height - MARGIN });
+  });
+
+  it("still respects the pan clamp near the content's edge", () => {
+    // Base x 2 would want tx = 12 > 0; the clamp keeps the content covering the container.
+    const view = panIntoView(VIEW, 2, 110, MARGIN, SIZE.width, SIZE.height);
     expect(view.tx).toBe(0);
-    expect(view.ty).toBe(0);
+    expect(view.ty).toBe(VIEW.ty);
+  });
+
+  it("caps the margin at half the container side", () => {
+    const view = panIntoView(VIEW, 50, 50, 1000, 100, 60);
+    expect(screenOf(view, 50, 50)).toEqual({ x: 50, y: 30 });
   });
 });
 

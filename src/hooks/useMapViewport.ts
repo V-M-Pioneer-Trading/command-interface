@@ -10,9 +10,9 @@ import {
 import {
   IDENTITY_VIEW,
   ZOOM_STEP,
-  centerOn,
   clampPan,
   panBy,
+  panIntoView,
   zoomAt,
   zoomCentered,
   type View,
@@ -97,9 +97,10 @@ export function useMapViewport({ width, height }: { width: number; height: numbe
 
   const reset = useCallback(() => { setView(IDENTITY_VIEW); }, []);
 
-  const centerOnPoint = useCallback((x: number, y: number) => {
+  // The least pan that brings a base-space point into view, `margin` px inside the edge; a point on screen moves nothing.
+  const revealPoint = useCallback((x: number, y: number, margin: number) => {
     const { width: w, height: h } = sizeRef.current;
-    setView((v) => centerOn(v, x, y, w, h));
+    setView((v) => panIntoView(v, x, y, margin, w, h));
   }, []);
 
   function onPointerDown(e: PointerEvent<SVGSVGElement>) {
@@ -233,7 +234,7 @@ export function useMapViewport({ width, height }: { width: number; height: numbe
     svgRef,
     zoomBy,
     reset,
-    centerOnPoint,
+    revealPoint,
     bind: {
       onPointerDown,
       onPointerMove,
