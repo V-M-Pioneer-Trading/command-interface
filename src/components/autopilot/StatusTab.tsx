@@ -1,10 +1,12 @@
 import { useAnomaliesDigestQuery, useMetricsContextQuery, useShipsQuery, useShipTaskReads } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
-import { formatEventDetail, formatEventTime } from "../../utils/eventLog";
+import { formatEventTime } from "../../utils/eventLog";
+import { Disclosure } from "../common/Disclosure";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { KindDot } from "../fleet/KindDot";
 import { workKindLabel } from "../fleet/fleetView";
+import { anomalySentence, anomalyTitle, deliveryWords } from "./anomalyWording";
 import { CreditsPerHourChart } from "./CreditsPerHourChart";
 import { ANOMALIES_NOT_CONFIGURED, groupProblems, type OpenProblem } from "./openProblems";
 import { planRows } from "./planRows";
@@ -13,22 +15,21 @@ import "./StatusTab.css";
 const METRICS_NOT_CONFIGURED = "Metrics rollups aren't configured on this deployment.";
 
 function Problem({ problem }: { problem: OpenProblem }) {
-  const detail = formatEventDetail(problem.detail);
+  const sentence = anomalySentence(problem.type, problem.detail);
   return (
     <li className="lcars-autopilot-section__card lcars-autopilot-section__card--red lcars-autopilot-status__problem">
       <div className="lcars-autopilot-status__problem-head">
-        <span className="lcars-autopilot-status__problem-type">{problem.type}</span>
+        <span className="lcars-autopilot-status__problem-type">{anomalyTitle(problem.type)}</span>
         <span className="lcars-autopilot-status__problem-meta">
           fired {problem.fired}× · last {formatEventTime(problem.detectedAt)}
         </span>
       </div>
-      {detail && <div className="lcars-autopilot-status__problem-detail">{detail}</div>}
+      {sentence && <div className="lcars-autopilot-status__problem-detail">{sentence}</div>}
+      {Object.keys(problem.detail).length > 0 && <Disclosure label="Details" detail={problem.detail} />}
       <span
         className={`lcars-autopilot-status__delivery ${problem.deliveredAt ? "is-delivered" : "is-pending"}`}
       >
-        {problem.deliveredAt
-          ? "Delivered"
-          : `Pending (${String(problem.deliveryAttempts)} attempt${problem.deliveryAttempts === 1 ? "" : "s"})`}
+        {deliveryWords(problem.deliveredAt, problem.deliveryAttempts)}
       </span>
     </li>
   );

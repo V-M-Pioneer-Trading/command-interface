@@ -1,13 +1,17 @@
 import type { Ship } from "../../api/agentService";
 import { whereOf } from "../fleet/fleetView";
 import type { OpenProblem } from "../autopilot/openProblems";
-import { formatEventDetail } from "../../utils/eventLog";
+import { anomalySentence, anomalyTitle } from "../autopilot/anomalyWording";
 
 export interface ProblemCard {
   dedupeKey: string;
   type: string;
-  /** The detail line as the Status tab words it (`key=value, …`), `null` when there is none. */
-  detail: string | null;
+  /** The type in words ("Earnings stalled"). */
+  title: string;
+  /** One sentence from the detail, `null` when the type has none or the detail lacks what it needs. */
+  sentence: string | null;
+  /** The whole detail, shown on demand; `null` when it is empty. */
+  detail: Record<string, unknown> | null;
   /** The ship and where it is, the waypoint, or "Whole fleet". */
   where: string;
   /** The oldest row's `detectedAt` (ISO), a floor: when the digest first shows this problem. */
@@ -38,7 +42,9 @@ export function problemCards(problems: readonly OpenProblem[], ships: readonly S
     return {
       dedupeKey: p.dedupeKey,
       type: p.type,
-      detail: formatEventDetail(p.detail),
+      title: anomalyTitle(p.type),
+      sentence: anomalySentence(p.type, p.detail),
+      detail: Object.keys(p.detail).length === 0 ? null : p.detail,
       where,
       since: p.firstDetectedAt,
       shipSymbol,

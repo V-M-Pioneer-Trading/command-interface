@@ -1,0 +1,47 @@
+/* The toggle is a plain button that looks like the text it holds; the arrow is drawn, not read out. */
+.lcars-disclosure__toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lcars-disclosure__toggle::before {
+  content: "▸";
+  color: var(--lcars-text-dim);
+  flex: none;
+}
+
+.lcars-disclosure__toggle[aria-expanded="true"]::before {
+  content: "▾";
+}
+
+.lcars-disclosure__toggle:hover {
+  color: var(--lcars-text);
+}
+
+.lcars-disclosure__toggle:focus-visible {
+  outline: 2px solid var(--lcars-blue);
+  outline-offset: 2px;
+}
+
+.lcars-disclosure__detail {
+  margin: 0.3rem 0 0;
+  padding: 0.4rem 0.5rem;
+  background: var(--lcars-bg);
+  color: var(--lcars-text);
+  font-size: 0.7rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 16rem;
+  overflow-y: auto;
+}

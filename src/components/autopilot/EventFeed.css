@@ -16,10 +16,6 @@
 }
 
 .lcars-event-feed__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: baseline;
   font-size: 0.7rem;
   background: #1a1a1a;
   border-radius: 0.3rem;
@@ -38,7 +34,13 @@
   flex-shrink: 0;
 }
 
-.lcars-event-feed__detail {
+.lcars-event-feed__count {
+  color: var(--lcars-orange);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.lcars-event-feed__summary {
   color: var(--lcars-text-dim);
   overflow-wrap: anywhere;
 }

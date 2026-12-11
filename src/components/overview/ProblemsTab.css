@@ -58,3 +58,8 @@
 .lcars-overview-problems__ship:hover {
   text-decoration: underline;
 }
+
+.lcars-overview-problems__card .lcars-disclosure__toggle {
+  font-size: 0.8rem;
+  color: var(--lcars-blue-light);
+}

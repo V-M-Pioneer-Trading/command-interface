@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import type { EventLogEntry } from "../../api/automationService";
+import { eventSummary, groupEvents } from "./eventLine";
+
+const event = (id: string, type: string, detail: Record<string, unknown> = {}, occurredAt = "2026-12-10T10:00:00Z"): EventLogEntry => ({
+  id,
+  type,
+  occurredAt,
+  detail,
+});
+
+describe("eventSummary", () => {
+  it("words a mining or none decision from the top of the detail, a contract or scout one from miningDetail", () => {
+    const type = "planner_assignment";
+    expect(eventSummary(event("1", type, { chosenKind: "mine", shipSymbol: "S-1", miningScore: 12.5 }))).toBe("S-1 · Mining · score 13");
+    expect(eventSummary(event("1", type, { chosenKind: "none", shipSymbol: "S-1", miningScore: null }))).toBe("S-1 · No target");
+    expect(eventSummary(event("1", type, { chosenKind: "contract", contractScore: 99.5, miningDetail: { shipSymbol: "S-2" } }))).toBe("S-2 · Contract · score 100");
+    expect(eventSummary(event("1", type, { chosenKind: "scout", scoutScore: null, miningDetail: { shipSymbol: "S-3" } }))).toBe("S-3 · Scout");
+  });
+
+  it("falls back to pairs for a decision it cannot read", () => {
+    expect(eventSummary(event("1", "planner_shadow_assignment", { chosenKind: "teleport", shipSymbol: "S-1" }))).toBe("chosenKind: teleport, shipSymbol: S-1");
+    expect(eventSummary(event("1", "planner_shadow_assignment", {}))).toBe("");
+  });
+
+  it("shows the first three pairs of any other type as plain words, never JSON", () => {
+    expect(eventSummary(event("1", "x", { a: 1, b: null, c: true, d: "never shown" }))).toBe("a: 1, b: none, c: true");
+    expect(eventSummary(event("1", "x", { tags: ["p", "q"], list: [{ k: 1 }, { k: 2 }], one: { k: 1 }, many: { a: 1, b: 2 } }))).toBe(
+      "tags: p / q, list: 2 items, one: 1 field",
+    );
+  });
+
+  it("cuts a value at 40 characters with an ellipsis and keeps one of exactly 40", () => {
+    expect(eventSummary(event("1", "x", { v: "y".repeat(40) }))).toBe(`v: ${"y".repeat(40)}`);
+    expect(eventSummary(event("1", "x", { v: "y".repeat(41) }))).toBe(`v: ${"y".repeat(40)}…`);
+  });
+});
+
+describe("groupEvents", () => {
+  it("is empty for no events", () => {
+    expect(groupEvents([])).toEqual([]);
+  });
+
+  it("joins consecutive events of one type and one summary into a run, keyed by its oldest event, with the first and last time and the newest event", () => {
+    const [run, ...rest] = groupEvents([
+      event("3", "x", { a: 1 }, "2026-12-10T10:00:10Z"),
+      event("2", "x", { a: 1 }, "2026-12-10T10:00:05Z"),
+      event("1", "x", { a: 1 }, "2026-12-10T10:00:00Z"),
+    ]);
+    expect(rest).toEqual([]);
+    expect(run).toMatchObject({ key: "1", type: "x", count: 3, firstAt: "2026-12-10T10:00:00Z", lastAt: "2026-12-10T10:00:10Z" });
+    expect(run?.newest.id).toBe("3");
+  });
+
+  it("keeps the key of a run when a newer equal event joins it", () => {
+    const old = [event("2", "x"), event("1", "x")];
+    expect(groupEvents(old)[0]?.key).toBe("1");
+    expect(groupEvents([event("3", "x"), ...old])[0]?.key).toBe("1");
+  });
+
+  it("starts a new run at another type, another summary, or an event in between", () => {
+    const runs = groupEvents([event("5", "x", { a: 1 }), event("4", "x", { a: 2 }), event("3", "y", { a: 2 }), event("2", "x", { a: 1 }), event("1", "x", { a: 1 })]);
+    expect(runs.map((r) => [r.type, r.count])).toEqual([["x", 1], ["x", 1], ["y", 1], ["x", 2]]);
+  });
+
+  it("tells equal summaries by the summary, not by the whole detail", () => {
+    const runs = groupEvents([
+      event("2", "planner_shadow_assignment", { chosenKind: "mine", shipSymbol: "S-1", miningScore: 12.1, candidates: [1] }),
+      event("1", "planner_shadow_assignment", { chosenKind: "mine", shipSymbol: "S-1", miningScore: 12.3, candidates: [1, 2] }),
+    ]);
+    expect(runs).toHaveLength(1);
+  });
+});
