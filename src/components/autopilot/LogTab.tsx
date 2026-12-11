@@ -5,20 +5,21 @@ import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { EventFeed } from "./EventFeed";
 import { openedEntry, type EventRun, type Opened } from "./eventLine";
+import { EVENT_GROUP_LABEL, eventGroupOf, groupCounts, type EventGroup } from "./eventGroups";
 import "./LogTab.css";
 
-/** The filter's "no filter" choice; an event type is never this. */
+/** The filter's "no filter" choice; an event group is never this. */
 const ALL = "all";
 
 /**
- * The Log tab: the newest events, newest first as the API sends them, filtered by event type. The read lives here
+ * The Log tab: the newest events, newest first as the API sends them, filtered by event group. The read lives here
  * only, so the other tabs do not poll 200 rows.
  */
 export function LogTab() {
   const events = useAutopilotEventsQuery();
-  // What the operator picked, never rewritten by data: a type that no longer occurs is shown as All, and applies
-  // again when it returns.
-  const [chosen, setChosen] = useState<string>(ALL);
+  // What the operator picked, never rewritten by data: a group whose pill is drawn stays chosen even with no
+  // events; only Other, drawn only with events, is shown as All while it has none, and applies again when they return.
+  const [chosen, setChosen] = useState<EventGroup | typeof ALL>(ALL);
   // The opened lines, as event id → run signature (`eventLine.openedIds`): a run changes its events on every read, so a
   // line is found again by its event while that is in the window, then by its type and summary.
   const [opened, setOpened] = useState<Opened>(new Map());
@@ -35,19 +36,19 @@ export function LogTab() {
     <Panel title="Events" accent="blue" className="lcars-autopilot-log">
       <QueryState query={events} empty="Events are unavailable.">
         {(all) => {
-          const types = [...new Set(all.map((e) => e.type))].sort();
-          const filter = types.includes(chosen) ? chosen : ALL;
-          const shown = filter === ALL ? all : all.filter((e) => e.type === filter);
+          const counts = groupCounts(all);
+          const filter = chosen === ALL || counts.some((g) => g.group === chosen) ? chosen : ALL;
+          const shown = filter === ALL ? all : all.filter((e) => eventGroupOf(e.type) === filter);
           return (
             <>
               <div className="lcars-autopilot-log__filter">
                 <JoinedButtons
-                  label="Event type"
+                  label="Event group"
                   accent="blue"
                   loose
-                  options={[ALL, ...types]}
+                  options={[ALL, ...counts.map((g) => g.group)]}
                   value={filter}
-                  labelOf={(type) => (type === ALL ? "All" : type)}
+                  labelOf={(g) => (g === ALL ? `All ${String(all.length)}` : `${EVENT_GROUP_LABEL[g]} ${String(counts.find((c) => c.group === g)?.count ?? 0)}`)}
                   onChange={setChosen}
                 />
                 {all.length >= EVENT_LOG_LIMIT && (

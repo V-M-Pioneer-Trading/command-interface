@@ -32,6 +32,7 @@ export function EventFeed({
         return (
           <li key={run.key} className="lcars-event-feed__row">
             <Disclosure
+              heading={run.type}
               detail={run.newest.detail}
               open={open}
               onToggle={() => { onToggle(run, keptBy); }}

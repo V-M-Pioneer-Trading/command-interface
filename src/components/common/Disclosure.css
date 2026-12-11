@@ -41,6 +41,13 @@
   color: var(--lcars-blue-light);
 }
 
+/* The head of the opened detail: plain text in the body colour. */
+.lcars-disclosure__heading {
+  margin: 0.3rem 0 0;
+  color: var(--lcars-text);
+  font-size: 0.8rem;
+}
+
 /* One family (Antonio, `--font-body`), as everywhere: the indent carries the structure. */
 .lcars-disclosure__detail {
   margin: 0.3rem 0 0;
