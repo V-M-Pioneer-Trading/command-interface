@@ -576,3 +576,35 @@ describe("Status tab problems in words", () => {
     expect(card.textContent).not.toContain("foo");
   });
 });
+
+describe("Log tab, an opened line over a sliding window", () => {
+  // The log's 200 rows, newest first, five seconds apart: a shadow flood is one run from top to bottom.
+  const window200 = (newest: number) =>
+    Array.from({ length: 200 }, (_, i) => decision(String(newest - i), new Date((newest - i) * 5000).toISOString()));
+
+  it("stays open and keeps its count when the next read has new equal events on top and the oldest gone", async () => {
+    const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(window200(1000));
+    const client = mount("log");
+    await screen.findByText("Planner shadow assignment");
+    fireEvent.click(within(firstLine()).getByRole("button"));
+    expect(document.querySelector("pre")).not.toBeNull();
+    getEvents.mockResolvedValue(window200(1003));
+    await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
+    // The new window is on screen once its newest time is.
+    await vi.waitFor(() => { expect(firstLine().textContent).toContain(SECONDS(new Date(1003 * 5000).toISOString())); });
+    expect(firstLine().textContent).toContain("×200");
+    expect(logLines()).toHaveLength(1);
+    expect(document.querySelector("pre")).not.toBeNull();
+  });
+
+  it("has no open line once the opened event has dropped out of the window", async () => {
+    const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(window200(1000));
+    const client = mount("log");
+    await screen.findByText("Planner shadow assignment");
+    fireEvent.click(within(firstLine()).getByRole("button"));
+    getEvents.mockResolvedValue(window200(1200));
+    await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
+    await vi.waitFor(() => { expect(firstLine().textContent).toContain(SECONDS(new Date(1200 * 5000).toISOString())); });
+    expect(document.querySelector("pre")).toBeNull();
+  });
+});
