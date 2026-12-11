@@ -5,6 +5,7 @@ import {
   BUILT_SECTIONS,
   SECTIONS,
   autopilotHref,
+  fleetHref,
   goBack,
   menuSectionOf,
   navigate,
@@ -24,6 +25,7 @@ const section = (s: (typeof SECTIONS)[number]): Route => ({ kind: "section", sec
 const ship = (symbol: string): Route => ({ kind: "ship", symbol });
 const system = (symbol: string): Route => ({ kind: "system", symbol });
 const shipyard = (symbol: string): Route => ({ kind: "shipyard", symbol });
+const fleetAt = (waypoint: string): Route => ({ kind: "fleet", waypoint });
 const autopilot = (tab: (typeof AUTOPILOT_TABS)[number]): Route => ({ kind: "autopilot", tab });
 
 describe("parseHash", () => {
@@ -115,6 +117,21 @@ describe("parseHash", () => {
     expect(parseHash(hash)).toEqual(section("overview"));
   });
 
+  it.each([
+    ["#/fleet/X1-A-H1", fleetAt("X1-A-H1")],
+    ["#/fleet/X1%2DA%2DH1/anything", fleetAt("X1-A-H1")],
+  ])("%j → fleet filtered to a waypoint", (hash, route) => {
+    expect(parseHash(hash)).toEqual(route);
+  });
+
+  it.each(["#/fleet/", "#/fleet/foo", "#/fleet/X1-A", "#/fleet/%E0%A4%A"])("%j → the Fleet section, no filter", (hash) => {
+    expect(parseHash(hash)).toEqual(section("fleet"));
+  });
+
+  it("round-trips fleetHref, symbols with reserved characters included", () => {
+    for (const symbol of ["X1-A-H1", "A/B-C-#1"]) expect(parseHash(fleetHref(symbol))).toEqual(fleetAt(symbol));
+  });
+
   it("round-trips shipyardHref, symbols with reserved characters included", () => {
     for (const symbol of ["X1-A-H1", "X1-PZ26-C41", "A/B-C-#1", "ü?x=1&y-b-c"]) {
       expect(parseHash(shipyardHref(symbol))).toEqual(shipyard(symbol));
@@ -141,6 +158,7 @@ describe("parseHash", () => {
 
   it("lights the menu block of a section and of the autopilot arm, none on a ship, a system or a shipyard", () => {
     expect(menuSectionOf(section("fleet"))).toBe("fleet");
+    expect(menuSectionOf(fleetAt("X1-A-H1"))).toBe("fleet");
     for (const tab of AUTOPILOT_TABS) expect(menuSectionOf(autopilot(tab))).toBe("autopilot");
     expect(menuSectionOf(ship("S-1"))).toBeNull();
     expect(menuSectionOf(system("X1-PZ26"))).toBeNull();

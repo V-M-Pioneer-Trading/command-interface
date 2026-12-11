@@ -29,6 +29,8 @@ export const ALL = "all";
 export interface Chosen {
   kind: WorkKind | typeof ALL;
   system: string;
+  /** A waypoint symbol: only ships docked or in orbit there (the System map's crowd list links to it). */
+  waypoint: string;
 }
 
 export interface Gauge {
@@ -65,6 +67,9 @@ export interface FleetView {
   /** The kind and system actually applied: a chosen value with no ships fleet-wide is applied as All (the caller keeps the choice). */
   kind: WorkKind | typeof ALL;
   system: string;
+  waypoint: string;
+  /** Ships docked or in orbit at `waypoint`, fleet-wide (0 for All). */
+  waypointShips: number;
 }
 
 /** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
@@ -104,11 +109,14 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
 
 /**
  * Everything the Fleet section shows, from the ships, each ship's task read and the chosen filters. Counts are
- * fleet-wide, so a block's number is what it shows when chosen alone. The two filters are joined (AND): an empty
- * AND is "no rows", not a fallback. Only a chosen value with no ship anywhere in the fleet is applied as All.
+ * fleet-wide, so a block's number is what it shows when chosen alone. The three filters are joined (AND): an empty
+ * AND is "no rows", not a fallback. Only a chosen value with no ship anywhere in the fleet is applied as All (for the
+ * waypoint: no ship docked or in orbit there).
  */
 export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, TaskRead>, chosen: Chosen): FleetView {
   const all = ships.map((ship) => toRow(ship, tasks.get(ship.symbol)));
+  const parkedAt = (ship: Ship): string | null => (ship.nav.status === "IN_TRANSIT" ? null : ship.nav.waypointSymbol);
+  const placeOf = new Map(ships.map((ship) => [ship.symbol, parkedAt(ship)]));
   const systemOf = new Map(ships.map((ship) => [ship.symbol, ship.nav.systemSymbol]));
 
   const kinds = WORK_KINDS.map(({ value }) => ({ value, count: all.filter((r) => r.kind === value).length })).filter(
@@ -123,9 +131,16 @@ export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, Tas
   const kind = kinds.some((k) => k.value === chosen.kind) ? chosen.kind : ALL;
   const system = systemCounts.has(chosen.system) ? chosen.system : ALL;
 
+  const waypoint = [...placeOf.values()].includes(chosen.waypoint) ? chosen.waypoint : ALL;
+
   const rows = all
-    .filter((r) => (kind === ALL || r.kind === kind) && (system === ALL || systemOf.get(r.symbol) === system))
+    .filter(
+      (r) =>
+        (kind === ALL || r.kind === kind) &&
+        (system === ALL || systemOf.get(r.symbol) === system) &&
+        (waypoint === ALL || placeOf.get(r.symbol) === waypoint),
+    )
     .sort((a, b) => Number(b.kind === "none") - Number(a.kind === "none") || collator.compare(a.symbol, b.symbol));
 
-  return { total: ships.length, rows, kinds, systems, kind, system };
+  return { total: ships.length, rows, kinds, systems, kind, system, waypoint, waypointShips: [...placeOf.values()].filter((p) => p === waypoint).length };
 }

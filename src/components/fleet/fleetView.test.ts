@@ -41,7 +41,7 @@ const TASKS = new Map<string, TaskRead>([
   ["S-6", undefined],
   // S-7 has no entry at all: unknown too
 ]);
-const all: Chosen = { kind: ALL, system: ALL };
+const all: Chosen = { kind: ALL, system: ALL, waypoint: ALL };
 
 describe("fleetView counts", () => {
   const view = fleetView(FLEET, TASKS, all);
@@ -88,7 +88,7 @@ describe("fleetView filters agree with the counts", () => {
   for (const kind of kinds) {
     for (const system of systems) {
       it(`kind ${kind} x system ${system}`, () => {
-        const v = fleetView(FLEET, TASKS, { kind, system });
+        const v = fleetView(FLEET, TASKS, { kind, system, waypoint: ALL });
         const expected = FLEET.filter(
           (s) => (kind === ALL || kindOf(s.symbol) === kind) && (system === ALL || s.nav.systemSymbol === system),
         ).length;
@@ -111,20 +111,20 @@ describe("fleetView filters agree with the counts", () => {
 
   it("an empty AND is no rows, not a fallback", () => {
     // no scout in X1-A, but scouts and X1-A both exist fleet-wide
-    const v = fleetView(FLEET, TASKS, { kind: "scout", system: "X1-A" });
+    const v = fleetView(FLEET, TASKS, { kind: "scout", system: "X1-A", waypoint: ALL });
     expect(v.rows).toEqual([]);
     expect(v.kind).toBe("scout");
     expect(v.system).toBe("X1-A");
   });
 
   it("falls back to All for a kind or system with no ships fleet-wide", () => {
-    const v = fleetView(FLEET, TASKS, { kind: "unknown", system: "X1-Z" });
+    const v = fleetView(FLEET, TASKS, { kind: "unknown", system: "X1-Z", waypoint: ALL });
     expect(v.system).toBe(ALL);
     expect(v.kind).toBe("unknown");
     const w = fleetView(
       [ship("S-1", "X1-A")],
       new Map([["S-1", task("mining")]]),
-      { kind: "scout", system: "X1-A" },
+      { kind: "scout", system: "X1-A", waypoint: ALL },
     );
     expect(w.kind).toBe(ALL);
     expect(w.system).toBe("X1-A");
@@ -132,8 +132,37 @@ describe("fleetView filters agree with the counts", () => {
   });
 
   it("an empty fleet has no filters, all rows empty", () => {
-    const v = fleetView([], new Map(), { kind: "mining", system: "X1-A" });
+    const v = fleetView([], new Map(), { kind: "mining", system: "X1-A", waypoint: ALL });
     expect(v).toMatchObject({ total: 0, rows: [], kinds: [], systems: [], kind: ALL, system: ALL });
+  });
+});
+
+describe("fleetView waypoint filter", () => {
+  const at = (symbol: string, waypoint: string, status = "IN_ORBIT") => ship(symbol, "X1-A", { waypoint, status });
+  const FLEET2 = [
+    at("S-1", "X1-A-H1"),
+    at("S-2", "X1-A-H1", "DOCKED"),
+    at("S-3", "X1-A-H2"),
+    // under way to H1: nav.waypointSymbol is its destination, but it is not at H1
+    ship("S-4", "X1-A", { waypoint: "X1-A-H1", status: "IN_TRANSIT", destination: "X1-A-H1" }),
+  ];
+  const tasks = new Map<string, TaskRead>([["S-3", task("contract")]]);
+
+  it("lists only the ships docked or in orbit at the waypoint, ANDed with kind and system", () => {
+    expect(fleetView(FLEET2, tasks, { ...all, waypoint: "X1-A-H1" }).rows.map((r) => r.symbol)).toEqual(["S-1", "S-2"]);
+    expect(fleetView(FLEET2, tasks, { kind: "contract", system: ALL, waypoint: "X1-A-H1" }).rows).toEqual([]);
+  });
+
+  it("leaves the fleet-wide counts alone and reports the waypoint applied", () => {
+    const v = fleetView(FLEET2, tasks, { ...all, waypoint: "X1-A-H1" });
+    expect(v.total).toBe(4);
+    expect(v.waypoint).toBe("X1-A-H1");
+  });
+
+  it("applies a waypoint with no ship at it as All, like kind and system", () => {
+    const v = fleetView(FLEET2, tasks, { ...all, waypoint: "X1-A-Z9" });
+    expect(v.waypoint).toBe(ALL);
+    expect(v.rows).toHaveLength(4);
   });
 });
 

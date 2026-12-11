@@ -75,7 +75,7 @@ export function activityView(ships: readonly Ship[], tasks: ReadonlyMap<string, 
     .forEach((ship) => { add(ship, { kind: "in-transit", since: ship.nav.route.departureTime }); });
 
   return {
-    kinds: fleetView(ships, tasks, { kind: ALL, system: ALL }).kinds,
+    kinds: fleetView(ships, tasks, { kind: ALL, system: ALL, waypoint: ALL }).kinds,
     total: ships.length,
     qualifying: rows.length,
     rows: rows.slice(0, WORTH_A_LOOK_ROWS),
