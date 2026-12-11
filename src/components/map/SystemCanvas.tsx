@@ -44,7 +44,7 @@ export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; 
  * `onPick` the map is read only: nothing is a button.
  *
  * - `kindOf`: a ship's kind of work, an opaque string (a `WorkKind` in the app). A place with more than three ships docked
- *   or in orbit shows its ships by kind: blocks with counts far, rings of number chips near (`arrangeShips`). Absent:
+ *   or in orbit shows its ships by kind: blocks with counts at any zoom, and near also rings of number chips (`arrangeShips`). Absent:
  *   every ship is one kind.
  * - `hiddenTypes`: waypoints of these types are not drawn, so they cannot be clicked or focused, and the orbit rings
  *   around them and their labels are gone. Ships stay.

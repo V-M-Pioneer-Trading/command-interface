@@ -75,7 +75,7 @@ export function ShipLayer({
             <g transform={`rotate(${String(pos.angle)})`}>
               <use href={`#${shipSpriteId(ship.frame.symbol)}`} x={-half} y={-half} width={size} height={size} />
             </g>
-            <ShipChip text={label === "full" ? ship.symbol : numberOf(ship.symbol)} half={half} scale={scale} picked={isSelected} />
+            <ShipChip text={label === "full" ? ship.symbol : numberOf(ship.symbol)} half={half} scale={scale} picked={isSelected} onRing={compact} />
             {badge && (
               <use
                 className="lcars-map__badge"
@@ -98,7 +98,20 @@ export function ShipLayer({
 }
 
 /** The ship's name pill above its sprite, in the ship group's own coordinates, at a counter-scaled size. */
-function ShipChip({ text, half, scale, picked }: { text: string; half: number; scale: number; picked: boolean }) {
+function ShipChip({
+  text,
+  half,
+  scale,
+  picked,
+  onRing,
+}: {
+  text: string;
+  half: number;
+  scale: number;
+  picked: boolean;
+  /** The ship is on a crowd's ring (drawn small). */
+  onRing: boolean;
+}) {
   const width = screenToLocal(chipWidthPx(text), scale);
   const height = screenToLocal(CHIP_HEIGHT_PX, scale);
   const bottom = -half - screenToLocal(CHIP_GAP_PX, scale);
@@ -106,8 +119,9 @@ function ShipChip({ text, half, scale, picked }: { text: string; half: number; s
     <g
       className={`lcars-map__ship-chip${picked ? " is-picked" : ""}`}
       fontSize={screenToLocal(CHIP_FONT_PX, scale)}
-      // The picked ship's long name can lie over a neighbour on a ring (no space is reserved: a pick moves nothing): the neighbour stays pickable.
-      {...(picked && { style: { pointerEvents: "none" } })}
+      // The picked ship's long name can lie over a neighbour on a ring (no space is reserved: a pick moves nothing): the
+      // neighbour stays pickable. Only there: any other picked chip is part of its ship's button as usual.
+      {...(picked && onRing && { style: { pointerEvents: "none" } })}
     >
       <rect x={-width / 2} y={bottom - height} width={width} height={height} rx={height / 2} />
       <text y={bottom - height / 2} dominantBaseline="central">

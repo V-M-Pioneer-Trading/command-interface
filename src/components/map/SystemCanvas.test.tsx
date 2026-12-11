@@ -435,6 +435,11 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
       expect(onPick).toHaveBeenLastCalledWith({ kind: "ship", symbol: "VNM-18" });
     });
 
+    it("keeps pointer events on the chip of a picked ship that is not on a ring", () => {
+      const { container } = mount({ ships: [ship("VNM-1", PLANET)], kindOf, marks: { ...NONE, ship: "VNM-1" } });
+      expect(container.querySelector(".lcars-map__ship-chip.is-picked")?.getAttribute("style")).toBeNull();
+    });
+
     it("names the picked ship in full while the rest show numbers", () => {
       const { container } = mount({ ships: crowd(40), kindOf, marks: { ...NONE, ship: "VNM-7" } });
       zoomIn(7);
