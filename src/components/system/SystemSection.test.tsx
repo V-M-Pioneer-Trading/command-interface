@@ -93,6 +93,17 @@ const plotCourse = async (to = C40, toLabel = "GAS_GIANT") => {
   fireEvent.click(mapButton(`${to} · ${toLabel}`));
 };
 
+/** Picks S-1 (docked at A1) and then C40 on the map: a course for a docked ship. */
+const plotDockedCourse = async () => {
+  await ready();
+  fireEvent.click(await screen.findByRole("button", { name: "S-1 · docked" }));
+  fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+};
+/** The Fly there button under either of its two readings. */
+const flyingButton = () => panel().getByRole<HTMLButtonElement>("button", { name: /^(Fly there|Flying…)$/ });
+const courseBlock = () => within(panel().getByRole("region", { name: "Course" }));
+const LEAVES_DOCK = "leaves the dock first";
+
 beforeEach(() => {
   installMapSize();
   fleet = [ship("S-1", "DOCKED", A1), ship("S-2", "IN_ORBIT", A1), ship("OTHER-1", "IN_ORBIT", "X1-ZZ9-A1", "X1-ZZ9")];
@@ -385,20 +396,146 @@ describe("SystemSection course", () => {
     expect(fly.title).toBe(NO_CONTROL_SCOPE_REASON);
   });
 
-  it("disables Fly there for a docked ship: 'Put the ship in orbit first'", async () => {
+  it("keeps Fly there enabled for a docked ship, and the Orbit switch keeps the course", async () => {
     mount();
-    await ready();
-    fireEvent.click(await screen.findByRole("button", { name: "S-1 · docked" }));
-    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    await plotDockedCourse();
     const fly = flyButton();
-    await waitFor(() => { expect(fly.title).toBe("Put the ship in orbit first"); });
-    expect(fly.disabled).toBe(true);
-    // Orbiting it keeps the course: the operator confirms right after.
+    await waitFor(() => { expect(fly.disabled).toBe(false); });
+    expect(fly.title).toBe("");
+    // Orbiting it by the switch keeps the course, and drops the dock line with the dock.
+    expect(courseBlock().getByText(LEAVES_DOCK)).toBeTruthy();
     fireEvent.click(panel().getByRole("button", { name: "Orbit" }));
     await waitFor(() => { expect(fleetService.orbit).toHaveBeenCalledWith("S-1", "tok"); });
     fleet = [ship("S-1", "IN_ORBIT", A1), ship("S-2", "IN_ORBIT", A1)];
     await act(async () => { await client.invalidateQueries(); });
-    await waitFor(() => { expect((flyButton()).disabled).toBe(false); });
+    await waitFor(() => { expect(courseBlock().queryByText(LEAVES_DOCK)).toBeNull(); });
+    expect(panel().getByRole("region", { name: "Course" })).toBeTruthy();
+    expect(flyButton().disabled).toBe(false);
+    expect(spent()).toEqual({ orbit: 1, dock: 0, navigate: 0 });
+  });
+
+  it("says 'leaves the dock first' under the distance for a docked ship only: not in orbit, not with 'Already here'", async () => {
+    mount();
+    await plotDockedCourse();
+    const course = panel().getByRole("region", { name: "Course" });
+    const distance = within(course).getByText(/ units$/);
+    expect(distance.nextElementSibling?.textContent).toBe(LEAVES_DOCK);
+
+    fireEvent.click(mapButton(`${A1} · PLANET`));
+    expect(panel().getByText("Already here")).toBeTruthy();
+    expect(panel().queryByText(LEAVES_DOCK)).toBeNull();
+
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    await plotCourse();
+    expect(panel().getByRole("region", { name: "Course" })).toBeTruthy();
+    expect(panel().queryByText(LEAVES_DOCK)).toBeNull();
+  });
+
+  it("flies a docked ship by orbit first, then navigate, one request each, and nothing else", async () => {
+    mount();
+    await plotDockedCourse();
+    const fly = flyButton();
+    await waitFor(() => { expect(fly.disabled).toBe(false); });
+    fireEvent.click(fly);
+    await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledTimes(1); });
+    expect(fleetService.orbit).toHaveBeenCalledExactlyOnceWith("S-1", "tok");
+    expect(fleetService.navigate).toHaveBeenCalledWith("S-1", C40, "tok");
+    expect(vi.mocked(fleetService.orbit).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(fleetService.navigate).mock.invocationCallOrder[0] ?? 0);
+    expect(spent()).toEqual({ orbit: 1, dock: 0, navigate: 1 });
+    expect(alerts).toEqual([]);
+  });
+
+  it("reads 'Flying…' and stays disabled for the whole orbit-then-navigate sequence", async () => {
+    let finishOrbit: () => void = () => undefined;
+    let finishNavigate: () => void = () => undefined;
+    vi.spyOn(fleetService, "orbit").mockImplementation(() => new Promise((resolve) => { finishOrbit = () => { resolve({}); }; }));
+    vi.spyOn(fleetService, "navigate").mockImplementation(() => new Promise((resolve) => { finishNavigate = () => { resolve({}); }; }));
+    mount();
+    await plotDockedCourse();
+    await waitFor(() => { expect(flyButton().disabled).toBe(false); });
+    fireEvent.click(flyButton());
+
+    await waitFor(() => { expect(flyingButton().textContent).toBe("Flying…"); });
+    expect(flyingButton().disabled).toBe(true);
+    expect(spent()).toEqual({ orbit: 1, dock: 0, navigate: 0 });
+
+    act(() => { finishOrbit(); });
+    await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledTimes(1); });
+    expect(flyingButton().textContent).toBe("Flying…");
+    expect(flyingButton().disabled).toBe(true);
+    fireEvent.click(flyingButton());
+    expect(spent()).toEqual({ orbit: 1, dock: 0, navigate: 1 });
+
+    act(() => { finishNavigate(); });
+    await waitFor(() => { expect(flyingButton().textContent).toBe("Fly there"); });
+  });
+
+  it("sends no navigate when orbit fails: the alert says why, the course and the pick stay", async () => {
+    vi.spyOn(fleetService, "orbit").mockRejectedValue(new ApiError(400, "Ship is busy"));
+    mount();
+    await plotDockedCourse();
+    await waitFor(() => { expect(flyButton().disabled).toBe(false); });
+    fireEvent.click(flyButton());
+    await waitFor(() => { expect(alerts).toEqual(["Ship is busy"]); });
+    expect(spent()).toEqual({ orbit: 1, dock: 0, navigate: 0 });
+    expect(panel().getByRole("region", { name: "Course" })).toBeTruthy();
+    expect(document.querySelector(".lcars-map__course")).not.toBeNull();
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    await waitFor(() => { expect(flyButton().disabled).toBe(false); });
+  });
+
+  it("says why when navigate fails after orbit landed, re-reads the ships, and a second press is a plain navigate", async () => {
+    vi.spyOn(fleetService, "orbit").mockImplementation(() => {
+      fleet = [ship("S-1", "IN_ORBIT", A1), ship("S-2", "IN_ORBIT", A1)];
+      return Promise.resolve({});
+    });
+    vi.spyOn(fleetService, "navigate").mockRejectedValueOnce(new ApiError(400, "Not enough fuel"));
+    mount();
+    await plotDockedCourse();
+    await waitFor(() => { expect(flyButton().disabled).toBe(false); });
+    const reads = vi.mocked(agentService.getShips).mock.calls.length;
+    fireEvent.click(flyButton());
+    await waitFor(() => { expect(alerts).toEqual(["Not enough fuel"]); });
+    await waitFor(() => { expect(vi.mocked(agentService.getShips).mock.calls.length).toBeGreaterThan(reads); });
+    await waitFor(() => { expect(panel().getByText("In orbit of A1")).toBeTruthy(); });
+    expect(panel().getByRole("region", { name: "Course" })).toBeTruthy();
+    expect(panel().queryByText(LEAVES_DOCK)).toBeNull();
+
+    await waitFor(() => { expect(flyButton().disabled).toBe(false); });
+    fireEvent.click(flyButton());
+    await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledTimes(2); });
+    expect(spent()).toEqual({ orbit: 1, dock: 0, navigate: 2 });
+  });
+
+  it("keeps Fly there disabled for a docked ship by the scope reason alone, with no reason of its own", async () => {
+    mount(SYSTEM, operator({ can: () => false }));
+    await plotDockedCourse();
+    const fly = flyButton();
+    expect(fly.disabled).toBe(true);
+    expect(fly.title).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+
+  it("sends a docked ship from the waypoint panel the same way: orbit, then navigate", async () => {
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    fireEvent.click(await panel().findByRole("button", { name: /^S-1/ }));
+    expect(panel().getByText("Course to C40")).toBeTruthy();
+    await waitFor(() => { expect(flyButton().disabled).toBe(false); });
+    fireEvent.click(flyButton());
+    await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledWith("S-1", C40, "tok"); });
+    expect(fleetService.orbit).toHaveBeenCalledExactlyOnceWith("S-1", "tok");
+  });
+
+  it("sends nothing when a docked ship is picked, a course drawn and then cancelled or deselected", async () => {
+    mount();
+    await plotDockedCourse();
+    fireEvent.click(within(panel().getByRole("region", { name: "Course" })).getByRole("button", { name: "Cancel" }));
+    expect(panel().queryByRole("region", { name: "Course" })).toBeNull();
+    fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0 });
+    expect(fetchCalls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
   it("disables Fly there while another action of the ship runs", async () => {
