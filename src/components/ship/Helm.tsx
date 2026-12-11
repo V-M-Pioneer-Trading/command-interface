@@ -44,6 +44,7 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
               label="Waypoint type"
               accent="blue"
               loose
+              reclickable
               options={[ALL, ...types.map((t) => t.type)]}
               value={shownFilter}
               onChange={setFilter}
