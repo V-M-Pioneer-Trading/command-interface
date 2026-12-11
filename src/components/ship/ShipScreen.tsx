@@ -13,6 +13,8 @@ import { ShipRight } from "./ShipRight";
 
 const SWITCH = ["DOCKED", "IN_ORBIT"] as const;
 const SWITCH_LABEL = { DOCKED: "Docked", IN_ORBIT: "Orbit" } as const;
+/** Up to this many ships the strip shows them as a joined group (which never wraps; the strip wraps its other items); more are a select. */
+const MAX_SWITCHER_BLOCKS = 6;
 
 function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; actions: ShipActions }) {
   const { data: cargo } = useCargoQuery(ship.symbol);
@@ -23,16 +25,25 @@ function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; a
   return (
     <header className="lcars-ship__strip">
       <button type="button" className="lcars-ship__back" onClick={goBack}>‹ Back</button>
-      <select
-        className="lcars-ship__switcher"
-        aria-label="Switch ship"
-        value={ship.symbol}
-        onChange={(e) => { replaceRoute({ kind: "ship", symbol: e.target.value }); }}
-      >
-        {ships.map((s) => (
-          <option key={s.symbol} value={s.symbol}>{s.symbol}</option>
-        ))}
-      </select>
+      {ships.length <= MAX_SWITCHER_BLOCKS ? (
+        <JoinedButtons
+          label="Switch ship"
+          options={ships.map((s) => s.symbol)}
+          value={ship.symbol}
+          onChange={(symbol) => { replaceRoute({ kind: "ship", symbol }); }}
+        />
+      ) : (
+        <select
+          className="lcars-ship__switcher"
+          aria-label="Switch ship"
+          value={ship.symbol}
+          onChange={(e) => { replaceRoute({ kind: "ship", symbol: e.target.value }); }}
+        >
+          {ships.map((s) => (
+            <option key={s.symbol} value={s.symbol}>{s.symbol}</option>
+          ))}
+        </select>
+      )}
       {status === "IN_TRANSIT" ? (
         <span className="lcars-ship__transit">
           <StatusPill status={status} />

@@ -84,13 +84,14 @@ let client: QueryClient;
 let fleet: Ship[];
 let cooldown: unknown;
 let task: ShipTask | null | "fail" | "pending";
+let alerts: string[];
 
 const mount = (symbol = "S-1", op: Operator = operator()) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   const tree = (sym: string) => (
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={op}>
-        <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
+        <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
           <ShipSection symbol={sym} />
         </AlertContext.Provider>
       </OperatorContext.Provider>
@@ -114,6 +115,7 @@ beforeEach(() => {
   fleet = [ship("S-1")];
   cooldown = null;
   task = null;
+  alerts = [];
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(fleet));
   vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
   vi.spyOn(agentService, "getContracts").mockResolvedValue(contracts);
@@ -197,7 +199,8 @@ describe("ShipSection docked at a market", () => {
     await ready("Refuel");
     expect(screen.queryByRole("button", { name: "Survey" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Extract" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Navigate" })).toBeNull();
+    // Navigate is offered from the dock too: it orbits first.
+    expect((btn("Navigate") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(btn("Refuel"));
     await waitFor(() => { expect(refuel).toHaveBeenCalledWith("S-1", "tok"); });
   });
@@ -439,7 +442,7 @@ describe("ShipSection scope and sign-in gating", () => {
     await screen.findByText("10cr");
     expect(screen.getByRole("group", { name: "Docked or in orbit" }).title).toBe(NO_CONTROL_SCOPE_REASON);
     expect((btn("Orbit") as HTMLButtonElement).disabled).toBe(true);
-    for (const name of ["Refuel", "Buy"]) {
+    for (const name of ["Refuel", "Buy", "Navigate"]) {
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
       expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
@@ -590,12 +593,55 @@ describe("ShipSection switching ships", () => {
     expect(fleetService.getCargo).toHaveBeenCalledWith("S-2", "tok");
   });
 
-  it("the switcher lists the fleet", async () => {
+  const fleetOf = (n: number) => Array.from({ length: n }, (_, i) => ship(`S-${String(i + 1)}`));
+  const switcherGroup = () => screen.findByRole("group", { name: "Switch ship" });
+
+  it("the switcher lists the fleet as a joined group, the current ship chosen", async () => {
     fleet = [ship("S-1"), ship("S-2")];
     mount();
+    const group = await switcherGroup();
+    const blocks = within(group).getAllByRole("button");
+    expect(blocks.map((b) => b.textContent)).toEqual(["S-1", "S-2"]);
+    expect(blocks.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    expect(screen.queryByRole("combobox", { name: "Switch ship" })).toBeNull();
+  });
+
+  it("up to six ships are a group, seven are the select", async () => {
+    fleet = fleetOf(1);
+    mount();
+    expect(within(await switcherGroup()).getAllByRole("button")).toHaveLength(1);
+    cleanup();
+    fleet = fleetOf(6);
+    mount();
+    expect(within(await switcherGroup()).getAllByRole("button")).toHaveLength(6);
+    expect(screen.queryByRole("combobox", { name: "Switch ship" })).toBeNull();
+    cleanup();
+    fleet = fleetOf(7);
+    mount();
     const select = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Switch ship" });
-    expect([...select.options].map((o) => o.value)).toEqual(["S-1", "S-2"]);
+    expect([...select.options].map((o) => o.value)).toEqual(fleet.map((s) => s.symbol));
     expect(select.value).toBe("S-1");
+    expect(screen.queryByRole("group", { name: "Switch ship" })).toBeNull();
+  });
+
+  it("a click on another ship replaces the route, with no history entry", async () => {
+    fleet = fleetOf(3);
+    window.location.hash = "#/ship/S-1";
+    const entries = window.history.length;
+    mount();
+    fireEvent.click(within(await switcherGroup()).getByRole("button", { name: "S-3" }));
+    expect(window.location.hash).toBe("#/ship/S-3");
+    expect(window.history.length).toBe(entries);
+  });
+
+  it("the select of seven ships replaces the route too", async () => {
+    fleet = fleetOf(7);
+    window.location.hash = "#/ship/S-1";
+    const entries = window.history.length;
+    mount();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Switch ship" }), { target: { value: "S-5" } });
+    expect(window.location.hash).toBe("#/ship/S-5");
+    expect(window.history.length).toBe(entries);
   });
 });
 
@@ -615,6 +661,127 @@ describe("ShipSection Helm", () => {
     expect(screen.getByText("B2")).toBeTruthy();
   });
 
+  it("draws the type filter loose and the flight mode group joined: the modifier is on one group only", async () => {
+    mount();
+    await screen.findByText("HERE");
+    const filter = screen.getByRole("group", { name: "Waypoint type" });
+    expect(filter.classList.contains("lcars-joined--loose")).toBe(true);
+    expect(screen.getByRole("group", { name: "Flight mode" }).classList.contains("lcars-joined--loose")).toBe(false);
+    // The same blocks, one chosen, as before.
+    expect(within(filter).getAllByRole("button").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
+  });
+
+  describe("Navigate from the dock", () => {
+    const spent = () => ({
+      orbit: vi.mocked(fleetService.orbit).mock.calls.length,
+      navigate: vi.mocked(fleetService.navigate).mock.calls.length,
+    });
+    const LEAVES = /leaves the dock first/;
+    const choose = async () => {
+      await screen.findByText("HERE");
+      fireEvent.click(closest("B2", "button"));
+    };
+    beforeEach(() => {
+      vi.spyOn(fleetService, "orbit").mockResolvedValue({});
+      vi.spyOn(fleetService, "navigate").mockResolvedValue({});
+    });
+
+    it("offers Navigate to a docked ship, with the dock line with or without a destination, and not the old orbit hint", async () => {
+      mount();
+      await screen.findByText("HERE");
+      const go = btn("Navigate") as HTMLButtonElement;
+      expect(go.disabled).toBe(true);
+      expect(go.title).toBe("Choose a destination");
+      expect(screen.getByText(LEAVES)).toBeTruthy();
+      expect(screen.queryByText("Go to orbit to set course.")).toBeNull();
+      fireEvent.click(closest("B2", "button"));
+      expect(off("Navigate")).toBe(false);
+      expect(screen.getByText(LEAVES)).toBeTruthy();
+    });
+
+    it("says nothing about the dock for a ship in orbit", async () => {
+      fleet = [ship("S-1", "IN_ORBIT")];
+      mount();
+      await choose();
+      expect(screen.queryByText(LEAVES)).toBeNull();
+      expect(off("Navigate")).toBe(false);
+    });
+
+    it("sends orbit, then navigate, one request each, and nothing else", async () => {
+      mount();
+      await choose();
+      fireEvent.click(btn("Navigate"));
+      await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledExactlyOnceWith("S-1", OTHER, "tok"); });
+      expect(fleetService.orbit).toHaveBeenCalledExactlyOnceWith("S-1", "tok");
+      expect(vi.mocked(fleetService.orbit).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(fleetService.navigate).mock.invocationCallOrder[0] ?? 0);
+      expect(alerts).toEqual([]);
+    });
+
+    it("sends no orbit for a ship that is already in orbit", async () => {
+      fleet = [ship("S-1", "IN_ORBIT")];
+      mount();
+      await choose();
+      fireEvent.click(btn("Navigate"));
+      await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledExactlyOnceWith("S-1", OTHER, "tok"); });
+      expect(spent()).toEqual({ orbit: 0, navigate: 1 });
+    });
+
+    it("reads Navigating... and stays disabled for the whole orbit-then-navigate sequence", async () => {
+      let finishOrbit: () => void = () => undefined;
+      let finishNavigate: () => void = () => undefined;
+      vi.spyOn(fleetService, "orbit").mockImplementation(() => new Promise((resolve) => { finishOrbit = () => { resolve({}); }; }));
+      vi.spyOn(fleetService, "navigate").mockImplementation(() => new Promise((resolve) => { finishNavigate = () => { resolve({}); }; }));
+      mount();
+      await choose();
+      fireEvent.click(btn("Navigate"));
+      await waitFor(() => { expect(btn("Navigating...")).toBeTruthy(); });
+      expect(off("Navigating...")).toBe(true);
+      expect(spent()).toEqual({ orbit: 1, navigate: 0 });
+
+      act(() => { finishOrbit(); });
+      await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledTimes(1); });
+      expect(btn("Navigating...")).toBeTruthy();
+      expect(off("Navigating...")).toBe(true);
+      fireEvent.click(btn("Navigating..."));
+      expect(spent()).toEqual({ orbit: 1, navigate: 1 });
+
+      act(() => { finishNavigate(); });
+      await waitFor(() => { expect(btn("Navigate")).toBeTruthy(); });
+    });
+
+    it("sends no navigate when orbit fails: the alert says why and the destination stays", async () => {
+      vi.spyOn(fleetService, "orbit").mockRejectedValue(new ApiError(400, "Ship is busy"));
+      mount();
+      await choose();
+      fireEvent.click(btn("Navigate"));
+      await waitFor(() => { expect(alerts).toEqual(["Ship is busy"]); });
+      expect(spent()).toEqual({ orbit: 1, navigate: 0 });
+      expect(screen.getByText("Destination: X1-A-B2")).toBeTruthy();
+      await ready("Navigate");
+    });
+
+    it("says why when navigate fails after orbit landed, and a second press is a plain navigate", async () => {
+      vi.spyOn(fleetService, "orbit").mockImplementation(() => {
+        fleet = [ship("S-1", "IN_ORBIT")];
+        return Promise.resolve({});
+      });
+      vi.spyOn(fleetService, "navigate").mockRejectedValueOnce(new ApiError(400, "Not enough fuel"));
+      mount();
+      await choose();
+      const reads = vi.mocked(agentService.getShips).mock.calls.length;
+      fireEvent.click(btn("Navigate"));
+      await waitFor(() => { expect(alerts).toEqual(["Not enough fuel"]); });
+      await waitFor(() => { expect(vi.mocked(agentService.getShips).mock.calls.length).toBeGreaterThan(reads); });
+      await waitFor(() => { expect(screen.queryByText(LEAVES)).toBeNull(); });
+      expect(screen.getByText("Destination: X1-A-B2")).toBeTruthy();
+
+      await ready("Navigate");
+      fireEvent.click(btn("Navigate"));
+      await waitFor(() => { expect(fleetService.navigate).toHaveBeenCalledTimes(2); });
+      expect(spent()).toEqual({ orbit: 1, navigate: 2 });
+    });
+  });
+
   it("shows a dash for the distance while the ship's waypoint is not in the list", async () => {
     fleet = [ship("S-1", "DOCKED", "X1-A-ZZ")];
     mount();
@@ -627,9 +794,21 @@ describe("ShipSection autopilot column", () => {
   it("shows the task kind, phase and target", async () => {
     task = { taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-A-AS1" } as ShipTask;
     mount();
-    await screen.findByText("EXTRACT");
-    expect(screen.getByText("mining")).toBeTruthy();
+    await screen.findByText("extract");
+    expect(screen.getByText("Mining")).toBeTruthy();
     expect(screen.getByText("X1-A-AS1")).toBeTruthy();
+    expect(screen.queryByText("EXTRACT")).toBeNull();
+    expect(screen.queryByText("mining")).toBeNull();
+  });
+
+  it("words the task and the phase as Fleet does: the kind label, the phase in lower case without underscores", async () => {
+    task = { taskKind: "scout", phase: "SCOUT_TRAVEL", asteroidWaypoint: null } as unknown as ShipTask;
+    mount();
+    const value = async (term: string) => (await screen.findByText(term)).nextElementSibling?.textContent;
+    expect(await value("Task")).toBe("Scout");
+    expect(await value("Phase")).toBe("scout travel");
+    expect(screen.queryByText("SCOUT_TRAVEL")).toBeNull();
+    expect(screen.queryByText("scout")).toBeNull();
   });
 
   it("a contract task also shows where it delivers; no target reads No target yet", async () => {
@@ -637,6 +816,9 @@ describe("ShipSection autopilot column", () => {
     mount();
     await screen.findByText("X1-A-D4");
     expect(screen.getByText("No target yet")).toBeTruthy();
+    expect(screen.getByText("Contract")).toBeTruthy();
+    expect(screen.getByText("travel to delivery")).toBeTruthy();
+    expect(screen.queryByText("TRAVEL_TO_DELIVERY")).toBeNull();
   });
 
   it("no task says so; a failed or pending read never does", async () => {

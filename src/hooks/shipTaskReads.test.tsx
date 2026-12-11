@@ -117,7 +117,7 @@ describe("one task read per poll", () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue([first]);
     bulk = () => json({ tasks: [task("S-1"), task("S-2")] });
     mount(<ShipRight ship={first} />);
-    expect(await screen.findByText("EXTRACT")).toBeTruthy();
+    expect(await screen.findByText("extract")).toBeTruthy();
     expect(bulkCalls()).toBe(1);
     expect(singleCalls()).toBe(0);
   });

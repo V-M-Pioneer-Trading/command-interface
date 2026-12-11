@@ -8,6 +8,7 @@ import "./JoinedButtons.css";
  * shown choice can differ from its stored one and whose `onChange` is safe to repeat (never one that sends a request).
  * A `value` outside `options` means nothing is chosen.
  * Disabled keeps the chosen block distinct, so the current setting stays readable; give the reason in `title`.
+ * `loose` is for a group that can be longer than one row: separate small blocks that wrap freely, with no shared outline.
  */
 export function JoinedButtons<T extends string>({
   label,
@@ -19,6 +20,7 @@ export function JoinedButtons<T extends string>({
   title,
   labelOf,
   reclickable = false,
+  loose = false,
 }: {
   label: string;
   options: readonly T[];
@@ -30,9 +32,10 @@ export function JoinedButtons<T extends string>({
   disabled?: boolean;
   title?: string | undefined;
   reclickable?: boolean;
+  loose?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} title={title} className={`lcars-joined lcars-joined--${accent}`}>
+    <div role="group" aria-label={label} title={title} className={`lcars-joined lcars-joined--${accent}${loose ? " lcars-joined--loose" : ""}`}>
       {options.map((option) => {
         const chosen = option === value;
         return (

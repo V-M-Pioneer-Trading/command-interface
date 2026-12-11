@@ -1,5 +1,6 @@
 import { useShipTaskQuery } from "../../hooks/queries";
 import type { Ship } from "../../api/agentService";
+import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { ShipMiniMap } from "./ShipMiniMap";
@@ -18,9 +19,9 @@ export function ShipRight({ ship }: { ship: Ship }) {
           {(t) => (
             <dl className="lcars-ship__facts">
               <dt>Task</dt>
-              <dd>{t.taskKind}</dd>
+              <dd>{workKindLabel(kindOf(t))}</dd>
               <dt>Phase</dt>
-              <dd>{t.phase}</dd>
+              <dd>{phaseOf(t)}</dd>
               <dt>Target</dt>
               <dd>{t.asteroidWaypoint ?? "No target yet"}</dd>
               {t.taskKind === "contract" && (
