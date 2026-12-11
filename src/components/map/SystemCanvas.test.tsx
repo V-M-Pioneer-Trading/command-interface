@@ -125,6 +125,49 @@ describe("SystemCanvas picks", () => {
     ]);
   });
 
+  it("picks a ship by a click on its name chip, text or pill, exactly as on its sprite", () => {
+    const onPick = vi.fn();
+    const { container } = mount({ onPick });
+    fireEvent.click(group(container, ".lcars-map__ship-chip text"));
+    fireEvent.click(group(container, ".lcars-map__ship-chip rect"));
+    expect(onPick.mock.calls).toEqual([
+      [{ kind: "ship", symbol: "VNM-1" }],
+      [{ kind: "ship", symbol: "VNM-1" }],
+    ]);
+  });
+
+  it("picks the ship whose chip was clicked, for every ship", () => {
+    const onPick = vi.fn();
+    const { container } = mount({ onPick });
+    for (const chip of container.querySelectorAll(".lcars-map__ship-chip text")) fireEvent.click(chip);
+    expect(onPick.mock.calls).toEqual([
+      [{ kind: "ship", symbol: "VNM-1" }],
+      [{ kind: "ship", symbol: "VNM-2" }],
+    ]);
+  });
+
+  it("makes a ship's chip part of its one button: one tab stop and one label per ship, the focus ring beside the chip", () => {
+    const { container } = mount();
+    const docked = button("VNM-1 · docked");
+    expect(docked.querySelector(".lcars-map__ship-chip text")?.textContent).toBe("VNM-1");
+    expect(docked.querySelector(".lcars-map__focus-ring")).not.toBeNull();
+    expect(container.querySelectorAll(".lcars-map__ship-chip")).toHaveLength(2);
+    // A chip is never a control of its own.
+    expect(container.querySelectorAll(".lcars-map__ship-chip[role], .lcars-map__ship-chip [role], .lcars-map__ship-chip[tabindex]")).toHaveLength(0);
+    expect(container.querySelectorAll("[role=button]")).toHaveLength(85);
+  });
+
+  it("keeps a pan drag that starts on a chip from picking the ship", () => {
+    const onPick = vi.fn();
+    const { container } = mount({ onPick });
+    const chip = group(container, ".lcars-map__ship-chip text");
+    fireEvent.pointerDown(chip, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(chip, { buttons: 1, clientX: 160, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(chip, { button: 0, clientX: 160, clientY: 100, pointerId: 1 });
+    fireEvent.click(chip);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
   it.each([["Enter"], [" "]])("picks a waypoint and a ship with the %j key exactly as a click does", (key) => {
     const onPick = vi.fn();
     mount({ onPick });
@@ -161,6 +204,14 @@ describe("SystemCanvas picks", () => {
     expect(container.querySelector(".lcars-map__waypoint[tabindex]")).toBeNull();
     expect(container.querySelector(".lcars-map__ship[tabindex]")).toBeNull();
     expect(container.querySelector(".lcars-map__focus-ring")).toBeNull();
+  });
+
+  it("draws the chips of a read-only map as plain drawing: no role, no tab stop", () => {
+    const { container } = render(<SystemCanvas waypoints={WAYPOINTS} ships={SHIPS} marks={NONE} />);
+    expect(container.querySelectorAll(".lcars-map__ship-chip")).toHaveLength(2);
+    expect(container.querySelector(".lcars-map__ship-chip[role], .lcars-map__ship-chip[tabindex]")).toBeNull();
+    expect(container.querySelector(".lcars-map__ship-chip .lcars-map__focus-ring")).toBeNull();
+    expect(container.querySelector(".lcars-map__ship.is-static .lcars-map__ship-chip")).not.toBeNull();
   });
 
   it("keeps the click that ends a pan drag from picking empty map", () => {

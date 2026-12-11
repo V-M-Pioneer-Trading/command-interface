@@ -82,7 +82,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/context/AlertContext.ts`, `AlertProvider.tsx` | Toast stack and its dismiss timers (context and `useAlerts`; provider) | react |
 | `src/hooks/queryKeys.ts` | **Every** react-query cache key | nothing |
 | `src/hooks/queries.ts` | Every query hook, poll intervals, the gated-read rule; `shipTaskQueryOptions` (one options object for a ship's task) and `useShipTaskReads` (every ship's task, one GET each every 5 s: the one `shortcut:` in `src/`); `useAutopilotEventsQuery` (`EVENT_LOG_LIMIT` 200 rows every 15 s, mounted by the Log tab only); `useShipyardQuery` (one yard, public, no poll, a 401 is not retried) | api clients, `OperatorContext`, `queryKeys` |
-| `src/hooks/useShipActions.ts` | `useShipActions(symbol)` → `{ act, blocked, pending, surveys }`: the twelve ship actions as one union, one mutation (one action in flight), the symbol pinned into the variables at the call, `blocked` = first of no ship, signed out, no `fleet:control`, another action running; invalidation, refuel alerts and error texts. Surveys live in the query cache per ship (`queryKeys.surveys`), never stale, never collected | api clients, `OperatorContext`, `AlertContext`, `queryKeys` |
+| `src/hooks/useShipActions.ts` | `useShipActions(symbol)` → `{ act, blocked, pending, surveys }`: the twelve ship actions as one union, one mutation (one action in flight; a `navigate` with `orbitFirst`, set for a docked ship, awaits `orbit` and then sends `navigate`, and a failed one re-reads the ship), the symbol pinned into the variables at the call, `blocked` = first of no ship, signed out, no `fleet:control`, another action running; invalidation, refuel alerts and error texts. Surveys live in the query cache per ship (`queryKeys.surveys`), never stale, never collected | api clients, `OperatorContext`, `AlertContext`, `queryKeys` |
 | `src/hooks/useMapViewport.ts` | React binding for viewport math: wheel, drag, keyboard, resize | `map/viewport` |
 | `src/hooks/useElementSize.ts` | Live content-box size via `ResizeObserver` | react |
 | `src/hooks/useAnimationClock.ts` | One rAF clock for the whole map, stopped when idle | react |
@@ -103,7 +103,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/components/common/QueryState.tsx` | The four things a panel says when it has no data | nothing |
 | `src/components/map/SystemCanvas.tsx` | The one map: data in as props (waypoints, ships, `marks {ship, waypoint, destination}`, `onPick`, `hiddenTypes`, `bar`, `overlay`), no queries and no selection of its own. Owns the element size, viewport, layout, ship placement, animation clock, the course line and the click-to-centre; a hit centres the map and then calls `onPick`, an effect on `marks` never pans. Without `onPick` it is read only (no `role`, no `tabIndex`); with it every waypoint and ship is a `role="button"` that Enter and Space press. A hidden type is not drawn, not clickable, not focusable | `src/map`, `hooks`, `components/map/layers/*` |
 | `src/components/map/WaypointTrade.tsx` | The market list and, for a waypoint with a shipyard, the link to the Shipyard section (`shipyardHref`), mounted by the System section's waypoint panel. It no longer buys: the purchase is the Shipyard section's | `api/navigationService`, `context`, `routing/route` |
-| `src/components/map/*` (the rest) | Thin SVG layers that draw what `src/map` produced: `SelectionRing` (ring and glow: ship orange, waypoint white, course destination blue; `FocusRing`), `CourseLayer` (dashed blue line), the ship name chip in `LabelLayer`, keyboard picking in `WaypointLayer` / `ShipLayer` (`pressKeys.ts`: `pressKeys`, and `pressAttributes`, the one set of button attributes both layers spread) | `src/map`, hooks |
+| `src/components/map/*` (the rest) | Thin SVG layers that draw what `src/map` produced: `SelectionRing` (ring and glow: ship orange, waypoint white, course destination blue; `FocusRing`), `CourseLayer` (dashed blue line), the ship name chip inside each ship's button group in `ShipLayer` (so a click on it picks the ship), the waypoint labels in `LabelLayer`, keyboard picking in `WaypointLayer` / `ShipLayer` (`pressKeys.ts`: `pressKeys`, and `pressAttributes`, the one set of button attributes both layers spread) | `src/map`, hooks |
 | `src/utils/formatNumber.ts` | `formatNumber(n)`: a number in the reader's locale, at most two decimals (the Contracts and Autopilot Model sections) | nothing |
 | `src/utils/nonEmpty.ts` | `nonEmpty(s) ?? fallback`: `||`'s "empty string is absent" rule without `||` | nothing |
 | `src/utils/eventLog.ts` | Formatting for event/anomaly `detail` blobs | nothing |
@@ -238,9 +238,10 @@ Stated so you can recognise a violation.
   map and a click on a panel row go through the same `nextPick`, so they cannot drift. It is not
   in the hash. Clicking
   empty map or "Deselect" clears it; a pan drag does not. A course is only drawn state: **no
-  request is sent until "Fly there"** (`navigate`), and "Fly there" is disabled with its reason
-  in `title` (the first of: signed out, no `fleet:control`, another action running; then a docked
-  ship: "Put the ship in orbit first"). A course ends when its ship is under way or no longer at
+  request is sent until "Fly there"** (`navigate`; for a docked ship `orbit` first, then `navigate`,
+  one action that stays "Flying…" throughout, and the course block says "leaves the dock first"),
+  and "Fly there" is disabled with its reason in `title` (the first of: signed out, no
+  `fleet:control`, another action running; a docked ship has no reason of its own). A course ends when its ship is under way or no longer at
   the waypoint it was set from (a dock or orbit change keeps it). Overview's map has no pick: a
   click on a ship or a waypoint there goes to this section.
 - **Buying a ship is the Shipyard section's alone, and `buyGate` is its one rule.** The waypoint panel only links to `#/shipyard/<waypoint>`. A purchase that would leave credits below the knob `credit.reserveFloor` (`RESERVE_FLOOR_KNOB`, one export) is not possible: Buy is disabled, labelled "Below the cash floor", and a visible line says by how much; with the knob at 0 the rule never fires. The floor and the credits are read with `status === "success"` or not at all: a pending, failed (even one holding old data), signed-out or absent read disables Buy with its reason, never a floor of 0. A type with no price says "Dock a ship here to see price & buy" before the missing scope. Confirm is gated again on every render. A purchase in flight anywhere disables Buy everywhere (`mutationKey`), and stays pending until the agent was read again, after a failed reply too: a purchase that landed upstream but whose reply failed leaves no stale balance to buy on.
@@ -291,17 +292,20 @@ order *is* stacking order:
 OrbitRingLayer → TransitPathLayer → CourseLayer → WaypointLayer → ShipLayer → LabelLayer
 ```
 
-Labels last so they land on top of every icon; ships after waypoints because an
-in-transit ship passing over a body is meant to take the click.
+Waypoint labels last so they land on top of every icon; ships after waypoints because an
+in-transit ship passing over a body is meant to take the click. A ship's name chip is part of
+its `ShipLayer` group, not of `LabelLayer`, so a click on the chip picks the ship (whatever
+is drawn on top takes the click: the chip over a waypoint picks the ship).
 
 **A mutation, in order:** call the service with both credentials → on success
 invalidate every key whose data the write could have changed → on error
-`pushAlert` (the ship purchase also re-reads on error, below: its reply can fail after the purchase landed). Getting the invalidation set wrong is silent: the panel just shows
+`pushAlert` (the ship purchase also re-reads on error, below: its reply can fail after the purchase landed; so does a docked ship's orbit-first `navigate`, whose orbit may have landed before the navigate failed). Getting the invalidation set wrong is silent: the panel just shows
 stale numbers. Ship actions run through `useShipActions` for the Ship screen and the System section; the sets are:
 
 | Mutation | Invalidates |
 | --- | --- |
 | Any ship action | `ships`, `cooldown`, `cargo` |
+| `navigate` that orbits first (docked ship), on error | the same three: the orbit may have landed |
 | Refuel, sell, purchase cargo | the above plus `agent` |
 | Ship purchase (`ShipyardSection`, not a ship action) | `ships`, `agent`, `shipyard` of that yard, awaited on success and on error: the mutation is pending until they are refetched |
 | Contract accept / fulfil (`ContractsSection`) | `contracts`, `agent` |

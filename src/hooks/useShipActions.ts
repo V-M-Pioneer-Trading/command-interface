@@ -6,11 +6,11 @@ import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../co
 import { nonEmpty } from "../utils/nonEmpty";
 import { queryKeys } from "./queryKeys";
 
-/** Everything the ship panels can do to one ship. Each kind is one service call; the two that spend credits are `sell` and `buy`. */
+/** Everything the ship panels can do to one ship. Each kind is one service call (a `navigate` with `orbitFirst` is orbit, then navigate); the two that spend credits are `sell` and `buy`. */
 export type ShipAction =
   | { kind: "orbit" }
   | { kind: "dock" }
-  | { kind: "navigate"; waypointSymbol: string }
+  | { kind: "navigate"; waypointSymbol: string; orbitFirst?: boolean }
   | { kind: "refuel" }
   | { kind: "extract" }
   | { kind: "extractWithSurvey"; survey: ShipSurvey }
@@ -79,6 +79,8 @@ export function useShipActions(symbol: string | null) {
           await fleetService.dock(shipSymbol, token);
           return {};
         case "navigate":
+          // A failed orbit throws before navigate is sent.
+          if (action.orbitFirst === true) await fleetService.orbit(shipSymbol, token);
           await fleetService.navigate(shipSymbol, action.waypointSymbol, token);
           return {};
         case "refuel": {
@@ -131,7 +133,9 @@ export function useShipActions(symbol: string | null) {
       if (action.kind === "refuel" || action.kind === "sell" || action.kind === "buy") invalidateAgent();
       if (action.kind === "deliver") void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
     },
-    onError: (err, { action }) => {
+    onError: (err, { symbol: shipSymbol, action }) => {
+      // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
+      if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip(shipSymbol);
       pushAlert(nonEmpty(err.message) ?? FAILURE_TEXT[action.kind] ?? "Action failed");
     },
   });

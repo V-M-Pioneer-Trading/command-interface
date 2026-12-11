@@ -163,12 +163,10 @@ export function SystemCanvas({
             />
             <LabelLayer
               nodes={shownNodes}
-              ships={placedShips}
               scale={view.scale}
               hovered={hovered}
               selectedWaypoint={marks.waypoint}
               destination={destinationShown}
-              selectedShip={marks.ship}
             />
           </g>
         </svg>

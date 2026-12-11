@@ -57,8 +57,8 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
               <TransitPathLayer transits={transits} scale={1} />
               <WaypointLayer nodes={layout.nodes} scale={1} selectedSymbol={null} />
               <ShipLayer ships={placed} scale={1} selectedSymbol={ship.symbol} />
-              {/* The ship's name chip, no waypoint labels: the map is too small to name every body. */}
-              <LabelLayer nodes={NO_LABELS} ships={placed} scale={1} hovered={null} selectedWaypoint={null} selectedShip={ship.symbol} />
+              {/* No waypoint labels: the map is too small to name every body. The ship's chip is part of the ship. */}
+              <LabelLayer nodes={NO_LABELS} scale={1} hovered={null} selectedWaypoint={null} />
             </svg>
             <figcaption className="lcars-ship__legend">
               {ship.nav.systemSymbol} · <span className="lcars-ship__legend-ship">Ship</span>

@@ -19,11 +19,11 @@ import { shortSymbol } from "./typeCopy";
 
 const SWITCH = ["DOCKED", "IN_ORBIT"] as const;
 const SWITCH_LABEL = { DOCKED: "Docked", IN_ORBIT: "Orbit" } as const;
-const ORBIT_FIRST = "Put the ship in orbit first";
 
 /**
  * A ship picked: where it is, what it is doing, its fuel and cargo, the Docked / Orbit switch, and, once a waypoint
- * was clicked, the course block. Nothing is sent before "Fly there"; it is today's `navigate`.
+ * was clicked, the course block. Nothing is sent before "Fly there"; it is `navigate`, preceded by `orbit` for a
+ * docked ship, as one action.
  */
 export function ShipPanel({
   ship,
@@ -54,8 +54,7 @@ export function ShipPanel({
   const there = transit ? ship.nav.route.destination.symbol : ship.nav.waypointSymbol;
   const where = `${statusWhere(status)} ${shortSymbol(there, system)}`;
 
-  // The first reason wins: signed out, no scope, another action running; then a docked ship, which must orbit first.
-  const flyReason = blocked ?? (status === "DOCKED" ? ORBIT_FIRST : null);
+  const docked = status === "DOCKED";
   const alreadyHere = course?.to === ship.nav.waypointSymbol;
 
   return (
@@ -100,17 +99,20 @@ export function ShipPanel({
           {alreadyHere ? (
             <p className="lcars-system__line">Already here</p>
           ) : (
-            <p className="lcars-system__line">
-              {distanceUnits(waypoints, ship.nav.waypointSymbol, course.to) ?? "—"} units
-            </p>
+            <>
+              <p className="lcars-system__line">
+                {distanceUnits(waypoints, ship.nav.waypointSymbol, course.to) ?? "—"} units
+              </p>
+              {docked && <p className="lcars-system__line">leaves the dock first</p>}
+            </>
           )}
           <div className="lcars-system__buttons">
             {!alreadyHere && (
               <PillButton
                 accent="blue"
-                disabled={flyReason !== null}
-                title={flyReason ?? undefined}
-                onClick={() => { act({ kind: "navigate", waypointSymbol: course.to }); }}
+                disabled={blocked !== null}
+                title={blocked ?? undefined}
+                onClick={() => { act({ kind: "navigate", waypointSymbol: course.to, orbitFirst: docked }); }}
               >
                 {pending === "navigate" ? "Flying…" : "Fly there"}
               </PillButton>
