@@ -62,8 +62,8 @@
   background: var(--lcars-text);
 }
 
-/* An unbuilt section keeps its own colour at 35% strength over black, with the dim text token on it: 3.4:1 and better
-   for Galaxy and Trading (lavender, 4.1:1) and Routes (tan, 3.4:1), where whole-button opacity gave a black label on a fill at 3.1:1. */
+/* An unbuilt section keeps its own colour at 35% strength over black, with the dim text token on it: 3.39:1 and better
+   for Galaxy and Trading (lavender, 4.11:1) and Routes (tan, 3.39:1), where whole-button opacity gave a black label on a fill at 3.1:1. */
 .lcars-menu__block:disabled {
   background: color-mix(in srgb, var(--block-color) 35%, var(--lcars-bg));
   color: var(--lcars-text-dim);

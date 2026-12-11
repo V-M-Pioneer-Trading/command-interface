@@ -118,6 +118,9 @@ describe("SectionMenu", () => {
       screen.getAllByRole<HTMLButtonElement>("button").forEach((b, i) => {
         const name = b.textContent;
         const cs = getComputedStyle(b);
+        expect(b.disabled, `${name} disabled`).toBe(i === 1 || i === 4 || i === 5);
+        expect(cs.color, `${name} text`).toBe(b.disabled ? "var(--lcars-text-dim)" : "var(--lcars-text-on-light)");
+        expect(cs.gap, `${name} gap`).toBe("0.5rem");
         const bg = cs.getPropertyValue("background");
         // A disabled block is its --block-color at 35% over black (checked below through --block-color).
         if (b.disabled) expect(bg, `${name} disabled fill`).toMatch(/^color-mix\(in srgb, var\(--block-color\) 35%/);
