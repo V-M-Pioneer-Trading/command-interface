@@ -15,3 +15,7 @@ _Avoid_: cluster, pile, stack, group
 **Kind of work**:
 What a ship is doing as the autopilot's task read says it: mining, contract, scout, no task, or task unknown.
 _Avoid_: role (the ship's registration role), job, type
+
+**Event group**:
+One of the fixed headings the autopilot Log sorts its events under: Lifecycle, Planner, Ships, Problems, and Other for every event no heading names. An event is in exactly one group; a planner decision about one ship is Planner, not Ships. Problems holds the events that report an error; an anomaly is an open problem, not an event, and never appears in the Log.
+_Avoid_: kind, category, event type (the one name an event carries)
