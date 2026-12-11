@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SectionMenu } from "./SectionMenu";
 import menuCss from "./SectionMenu.css?raw";
+import themeCss from "../../styles/theme.css?raw";
 
 describe("SectionMenu", () => {
   afterEach(() => {
@@ -92,6 +93,50 @@ describe("SectionMenu", () => {
         // jsdom keeps the shorthand and reads its longhands as 0, so the shorthand is the one to check.
         expect(cs.borderRadius, `${b.textContent} border-radius`).toMatch(/^(0(px)?\s*)*$/);
       }
+    } finally {
+      style.remove();
+    }
+  });
+
+  // jsdom does not resolve var(), so each colour is followed by hand: a value naming a token is looked up in theme.css,
+  // and a token with no hex there throws, so the check cannot pass on an unresolved var().
+  it("draws each block, label and number as the mock does (meta#243)", () => {
+    const style = document.createElement("style");
+    style.textContent = `${themeCss}\n${menuCss}`;
+    document.head.append(style);
+    const token = (value: string): string => {
+      const name = /^var\((--[\w-]+)\)$/.exec(value.trim())?.[1];
+      if (!name) return value.trim().toLowerCase();
+      const hex = new RegExp(`${name}:\\s*(#[0-9a-f]{6})\\s*;`, "i").exec(themeCss)?.[1];
+      if (!hex) throw new Error(`no hex for ${name}`);
+      return hex.toLowerCase();
+    };
+    try {
+      render(<SectionMenu current="overview" />);
+      // Overview is the current block (light), so its fill is the current-block background, not --block-color.
+      const fills = ["#f5f6fa", "#cc88ff", "#7788ff", "#ff9966", "#ffbb88", "#cc88ff", "#7788ff"];
+      screen.getAllByRole<HTMLButtonElement>("button").forEach((b, i) => {
+        const name = b.textContent;
+        const cs = getComputedStyle(b);
+        expect(b.disabled, `${name} disabled`).toBe(i === 1 || i === 4 || i === 5);
+        expect(cs.color, `${name} text`).toBe(b.disabled ? "var(--lcars-text-dim)" : "var(--lcars-text-on-light)");
+        expect(cs.gap, `${name} gap`).toBe("0.5rem");
+        const bg = cs.getPropertyValue("background");
+        // A disabled block is its --block-color at 35% over black (checked below through --block-color).
+        if (b.disabled) expect(bg, `${name} disabled fill`).toMatch(/^color-mix\(in srgb, var\(--block-color\) 35%/);
+        else expect(token(bg === "var(--block-color)" ? cs.getPropertyValue("--block-color") : bg), `${name} fill`).toBe(fills[i]);
+        if (i !== 0) expect(token(cs.getPropertyValue("--block-color")), `${name} --block-color`).toBe(fills[i]);
+        expect(cs.fontSize, `${name} label size`).toBe("13px");
+        expect(cs.fontWeight, `${name} label weight`).toBe("700");
+        expect(cs.padding, `${name} padding`).toBe("0px 10px 4px");
+        // jsdom resolves the em: 0.05em of 13px.
+        expect(cs.letterSpacing, `${name} letter-spacing`).toBe("0.65px");
+        const numberEl = b.querySelector(".lcars-menu__number");
+        if (!numberEl) throw new Error(`${name} has no number`);
+        const number = getComputedStyle(numberEl);
+        expect(number.fontSize, `${name} number size`).toBe("11px");
+        expect(number.fontWeight, `${name} number weight`).toBe("600");
+      });
     } finally {
       style.remove();
     }

@@ -11,13 +11,13 @@
   gap: 0.5rem;
   height: 44px;
   flex: none;
-  padding: 0 0.5rem 0.2rem;
+  padding: 0 10px 4px;
   border: none;
   background: var(--block-color);
   color: var(--lcars-text-on-light);
-  font-size: 0.95rem;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
@@ -37,7 +37,8 @@
 }
 
 .lcars-menu__number {
-  font-size: 0.7rem;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .lcars-menu__block--overview,
@@ -50,10 +51,10 @@
   --block-color: var(--lcars-blue);
 }
 .lcars-menu__block--autopilot {
-  --block-color: var(--lcars-orange);
+  --block-color: var(--lcars-peach);
 }
 .lcars-menu__block--routes {
-  --block-color: var(--lcars-peach);
+  --block-color: var(--lcars-tan);
 }
 
 /* The current section is the light block. */
@@ -61,8 +62,8 @@
   background: var(--lcars-text);
 }
 
-/* An unbuilt section keeps its own colour at 35% strength over black, with the dim text token on it: 3.8:1 and better
-   for Galaxy and Trading (lavender) and Routes (peach), where whole-button opacity gave a black label on a fill at 3.1:1. */
+/* An unbuilt section keeps its own colour at 35% strength over black, with the dim text token on it: 3.39:1 and better
+   for Galaxy and Trading (lavender, 4.11:1) and Routes (tan, 3.39:1), where whole-button opacity gave a black label on a fill at 3.1:1. */
 .lcars-menu__block:disabled {
   background: color-mix(in srgb, var(--block-color) 35%, var(--lcars-bg));
   color: var(--lcars-text-dim);
