@@ -1,94 +1,163 @@
 import { useMemo, useState } from "react";
 import type { Ship } from "../../api/agentService";
-import { blueprint, type BlueprintPart } from "./blueprint";
+import { bayLayout, blueprint, spanOf, type Blueprint } from "./blueprint";
 
-/** What a click on a cell shows: a part, or the fact that the cell is free. */
-type Picked = { name: string; text: string } | null;
+/** What is picked, shared by the blueprint and the lists: a module (its index in the ship's modules), a free bay cell (its index in `cells`), a mounting point, the reactor or the engine. */
+type Pick =
+  | { kind: "module"; index: number }
+  | { kind: "free"; cell: number }
+  | { kind: "mount"; index: number }
+  | { kind: "reactor" }
+  | { kind: "engine" };
 
-const FREE_SLOT: Picked = { name: "Free slot", text: "A module slot with nothing installed." };
-const FREE_POINT: Picked = { name: "Free mounting point", text: "A mounting point with nothing installed." };
-const asPicked = (p: BlueprintPart): Picked => ({ name: p.name, text: p.description });
+const keyOf = (p: Pick) => (p.kind === "free" ? `free-${String(p.cell)}` : "index" in p ? `${p.kind}-${String(p.index)}` : p.kind);
+const same = (a: Pick | null, b: Pick) => a !== null && keyOf(a) === keyOf(b);
+const slotsWord = (n: number) => `${String(n)} ${n === 1 ? "slot" : "slots"}`;
 
-/** The Systems tab: the ship's blueprint, read only (installing and removing parts waits for meta#196). */
+/** What the detail card says about a pick: heading, kind line, description. */
+function describe(pick: Pick, ship: Ship, plan: Blueprint): { name: string; kind: string; text: string } | null {
+  switch (pick.kind) {
+    case "module": {
+      const part = ship.modules?.[pick.index];
+      return part ? { name: part.name, kind: `Module · takes ${String(spanOf(part))} of ${String(plan.total)} slots`, text: part.description } : null;
+    }
+    case "free": {
+      const free = plan.cells.filter((c) => c.kind === "free").length;
+      return { name: "Free slot", kind: `Module bay · ${String(free)} of ${String(plan.total)} slots free`, text: "A module slot with nothing installed." };
+    }
+    case "mount": {
+      const where = `Mount ${String(pick.index + 1)} of ${String(plan.mounts.length)}`;
+      const part = plan.mounts[pick.index];
+      return part
+        ? { name: part.name, kind: where, text: part.description }
+        : { name: "Free mounting point", kind: `${where} · free`, text: "A mounting point with nothing installed." };
+    }
+    case "reactor":
+      return { name: plan.reactor.name, kind: "Reactor", text: plan.reactor.description };
+    case "engine":
+      return { name: plan.engine.name, kind: "Engine", text: plan.engine.description };
+  }
+}
+
+/**
+ * Where mounting point `i` sits on the ship grid (columns: left points, two bay columns, right points; row 1 is the
+ * nose, the bay starts at row 2): the first at the nose, the rest in left / right pairs down the hull. Never runs out:
+ * a frame with more points than the bay has rows draws them further down beside the tail.
+ */
+const pointAt = (i: number) =>
+  i === 0 ? { gridColumn: "2 / 4", gridRow: "1" } : { gridColumn: i % 2 === 1 ? "1" : "4", gridRow: String(1 + Math.ceil(i / 2)) };
+
+/** The Systems tab: the ship's blueprint beside the detail card and the parts lists, read only (installing and removing parts waits for meta#196). */
 export function SystemsTab({ ship }: { ship: Ship }) {
   const plan = useMemo(() => blueprint(ship), [ship]);
-  const [chosen, setChosen] = useState<{ key: string; picked: Picked } | null>(null);
-  const pick = (key: string, picked: Picked) => { setChosen({ key, picked }); };
-  const cls = (key: string, base: string, extra = "") =>
-    `lcars-blueprint__cell ${base}${extra}${chosen?.key === key ? " is-chosen" : ""}`;
+  const bay = useMemo(() => bayLayout(plan), [plan]);
+  const [picked, setPicked] = useState<Pick | null>(null);
+  const tail = bay.rows[0] + 2;
+  const card = picked && describe(picked, ship, plan);
+  const at = (pick: Pick) => ({
+    "aria-pressed": same(picked, pick),
+    onClick: () => { setPicked(pick); },
+  });
+  const cls = (pick: Pick, base: string) => `${base}${same(picked, pick) ? " is-chosen" : ""}`;
+  const cell = (pick: Pick, modifier: string) => cls(pick, `lcars-blueprint__cell lcars-blueprint__cell--${modifier}`);
+  const row = (pick: Pick, modifier: string) => cls(pick, `lcars-blueprint__row lcars-blueprint__row--${modifier}`);
+  const modules = ship.modules ?? [];
+  const installedMounts = plan.mounts.flatMap((m, i) => (m ? [{ part: m, index: i }] : []));
 
   return (
     <div className="lcars-blueprint">
-      <p className="lcars-blueprint__head">
-        Module slots <strong>{plan.used}/{plan.total}</strong> · mounting points <strong>{plan.mounts.filter(Boolean).length}/{plan.mounts.length}</strong>
-      </p>
-      <div className="lcars-blueprint__hull">
-        <ul className="lcars-blueprint__mounts" aria-label="Mounting points">
-          {plan.mounts.map((mount, i) => {
-            const key = `mount-${String(i)}`;
-            return (
-              <li key={key}>
-                <button
-                  type="button"
-                  className={cls(key, mount ? "lcars-blueprint__cell--mount" : "lcars-blueprint__cell--free")}
-                  aria-pressed={chosen?.key === key}
-                  onClick={() => { pick(key, mount ? asPicked(mount) : FREE_POINT); }}
+      <div className="lcars-blueprint__plan">
+        <div className="lcars-blueprint__ship">
+          <div className="lcars-blueprint__hull" aria-hidden="true" style={{ gridColumn: "2 / 4", gridRow: `1 / ${String(tail + 2)}` }} />
+          <ul className="lcars-blueprint__bay" aria-label="Module slots">
+            {bay.pieces.map((piece) => {
+              const c = plan.cells[piece.cell];
+              const pick: Pick = c?.kind === "module" ? { kind: "module", index: piece.cell } : { kind: "free", cell: piece.cell };
+              return (
+                <li
+                  key={`${String(piece.column)}-${String(piece.row)}`}
+                  style={{ gridColumn: String(piece.column + 2), gridRow: `${String(piece.row + 2)} / span ${String(piece.rows)}` }}
                 >
-                  {mount ? mount.name : "Free"}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <ul
-          className="lcars-blueprint__slots"
-          aria-label="Module slots"
-          style={{ gridTemplateColumns: `repeat(${String(Math.max(plan.total, 1))}, minmax(0, 1fr))` }}
-        >
-          {plan.cells.map((cell, i) => {
-            const key = `cell-${String(i)}`;
-            return (
-              <li key={key} style={{ gridColumn: `span ${String(cell.kind === "module" ? cell.span : 1)}` }}>
-                <button
-                  type="button"
-                  className={cls(key, cell.kind === "module" ? "lcars-blueprint__cell--module" : "lcars-blueprint__cell--free")}
-                  aria-pressed={chosen?.key === key}
-                  onClick={() => { pick(key, cell.kind === "module" ? asPicked(cell.part) : FREE_SLOT); }}
-                >
-                  {cell.kind === "module" ? cell.part.name : "Free"}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="lcars-blueprint__core">
-          <button
-            type="button"
-            className={cls("reactor", "lcars-blueprint__cell--reactor")}
-            aria-pressed={chosen?.key === "reactor"}
-            onClick={() => { pick("reactor", asPicked(plan.reactor)); }}
-          >
+                  <button type="button" className={cell(pick, c?.kind === "module" ? "module" : "free")} {...at(pick)}>
+                    {c?.kind === "module" ? c.part.name : "Free"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <ul className="lcars-blueprint__points" aria-label="Mounting points">
+            {plan.mounts.map((mount, i) => {
+              const pick: Pick = { kind: "mount", index: i };
+              return (
+                <li key={`mount-${String(i)}`} style={pointAt(i)}>
+                  <button
+                    type="button"
+                    className={cell(pick, mount ? "mount lcars-blueprint__cell--point" : "free lcars-blueprint__cell--point")}
+                    aria-label={`Mount ${String(i + 1)} · ${mount ? mount.name : "free"}`}
+                    {...at(pick)}
+                  >
+                    {i + 1}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className={cell({ kind: "reactor" }, "reactor")} style={{ gridColumn: "2 / 4", gridRow: String(tail) }} {...at({ kind: "reactor" })}>
             Reactor · {plan.reactor.name}
           </button>
-          <button
-            type="button"
-            className={cls("engine", "lcars-blueprint__cell--engine")}
-            aria-pressed={chosen?.key === "engine"}
-            onClick={() => { pick("engine", asPicked(plan.engine)); }}
-          >
+          <button type="button" className={cell({ kind: "engine" }, "engine")} style={{ gridColumn: "2 / 4", gridRow: String(tail + 1) }} {...at({ kind: "engine" })}>
             Engine · {plan.engine.name}
           </button>
         </div>
+        <p className="lcars-blueprint__head">
+          Module slots <strong>{plan.used}/{plan.total}</strong> · mounting points <strong>{installedMounts.length}/{plan.mounts.length}</strong>
+        </p>
       </div>
-      <div className="lcars-blueprint__detail" aria-live="polite">
-        {chosen?.picked ? (
-          <>
-            <h3 className="lcars-blueprint__name">{chosen.picked.name}</h3>
-            <p>{chosen.picked.text}</p>
-          </>
-        ) : (
-          <p className="lcars-ship__hint">Click a part to see what it is.</p>
-        )}
+      <div className="lcars-blueprint__side">
+        <div className="lcars-blueprint__detail" aria-live="polite">
+          {card ? (
+            <>
+              <h3 className="lcars-blueprint__name">{card.name}</h3>
+              <p className="lcars-blueprint__kind">{card.kind}</p>
+              <p>{card.text}</p>
+            </>
+          ) : (
+            <p className="lcars-ship__hint">Click a part to see what it is.</p>
+          )}
+        </div>
+        <div className="lcars-blueprint__lists">
+          <section className="lcars-blueprint__list">
+            <h4 className="lcars-blueprint__list-title lcars-blueprint__list-title--mount">
+              Mounts · {installedMounts.length} of {plan.mounts.length}
+            </h4>
+            <ul aria-label="Installed mounts">
+              {installedMounts.length === 0 && <li className="lcars-blueprint__empty">Nothing mounted</li>}
+              {installedMounts.map(({ part, index }) => (
+                <li key={`mount-${String(index)}`}>
+                  <button type="button" className={row({ kind: "mount", index }, "mount")} {...at({ kind: "mount", index })}>
+                    <span className="lcars-blueprint__row-name">{part.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="lcars-blueprint__list">
+            <h4 className="lcars-blueprint__list-title lcars-blueprint__list-title--module">
+              Modules · {plan.used} of {plan.total} slots
+            </h4>
+            <ul aria-label="Installed modules">
+              {modules.length === 0 && <li className="lcars-blueprint__empty">No modules installed</li>}
+              {modules.map((part, index) => (
+                <li key={`module-${String(index)}`}>
+                  <button type="button" className={row({ kind: "module", index }, "module")} {...at({ kind: "module", index })}>
+                    <span className="lcars-blueprint__row-name">{part.name}</span>
+                    <span className="lcars-blueprint__row-note">{slotsWord(spanOf(part))}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
       </div>
     </div>
   );

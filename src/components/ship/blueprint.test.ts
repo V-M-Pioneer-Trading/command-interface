@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blueprint, type BlueprintModule, type BlueprintParts, type BlueprintPart } from "./blueprint";
+import { bayLayout, blueprint, type BlueprintModule, type BlueprintParts, type BlueprintPart } from "./blueprint";
 
 const part = (symbol: string): BlueprintPart => ({ symbol, name: `${symbol} name`, description: `${symbol} text` });
 const mod = (symbol: string, slots: number): BlueprintModule => ({ ...part(symbol), requirements: { slots } });
@@ -66,5 +66,52 @@ describe("blueprint", () => {
   it("carries the reactor and the engine", () => {
     const b = blueprint(ship());
     expect([b.reactor.symbol, b.engine.symbol]).toEqual(["REACTOR", "ENGINE"]);
+  });
+});
+
+describe("bayLayout", () => {
+  /** Each piece as `<cell label>@<column>:<row>x<rows>`, where the label is the module's symbol or `free`. */
+  const pieces = (b: ReturnType<typeof blueprint>) =>
+    bayLayout(b).pieces.map((p) => {
+      const cell = b.cells[p.cell];
+      const label = cell?.kind === "module" ? cell.part.symbol : "free";
+      return `${label}@${String(p.column)}:${String(p.row)}x${String(p.rows)}`;
+    });
+  const slots = (moduleSlots: number, modules: BlueprintModule[] = []) =>
+    blueprint(ship({ frame: { moduleSlots, mountingPoints: 0 }, modules }));
+
+  it("an 8-slot bay is two columns of 4; a 2-slot module runs down one column, then the free cells", () => {
+    const b = slots(8, [mod("A", 2), mod("B", 1), mod("C", 1)]);
+    expect(bayLayout(b).rows).toEqual([4, 4]);
+    expect(pieces(b)).toEqual(["A@0:0x2", "B@0:2x1", "C@0:3x1", "free@1:0x1", "free@1:1x1", "free@1:2x1", "free@1:3x1"]);
+  });
+
+  it("a module that fits no single column is drawn in the free cells and still counts once", () => {
+    const b = slots(8, [mod("A", 3), mod("B", 3), mod("C", 2)]);
+    expect(pieces(b)).toEqual(["A@0:0x3", "C@0:3x1", "B@1:0x3", "C@1:3x1"]);
+    expect(b.used).toBe(8);
+    expect(b.cells.filter((c) => c.kind === "module" && c.part.symbol === "C")).toHaveLength(1);
+  });
+
+  it("an odd bay gives the left column the extra row", () => {
+    expect(bayLayout(slots(3)).rows).toEqual([2, 1]);
+    expect(pieces(slots(3))).toEqual(["free@0:0x1", "free@0:1x1", "free@1:0x1"]);
+    expect(bayLayout(slots(9)).rows).toEqual([5, 4]);
+    expect(pieces(slots(9, [mod("A", 5), mod("B", 4)]))).toEqual(["A@0:0x5", "B@1:0x4"]);
+  });
+
+  it("a 0-slot frame has an empty bay; a 1-slot frame has one cell", () => {
+    expect(bayLayout(slots(0))).toEqual({ rows: [0, 0], pieces: [] });
+    expect(pieces(slots(1, [mod("A", 1)]))).toEqual(["A@0:0x1"]);
+  });
+
+  it("every bay cell is covered exactly once, an over-full ship included", () => {
+    for (const b of [slots(7, [mod("A", 3), mod("B", 3), mod("C", 1)]), slots(4, [mod("A", 3), mod("B", 2)]), slots(5, [mod("A", 2), mod("B", 2)])]) {
+      const { rows, pieces: placed } = bayLayout(b);
+      const seen = placed.flatMap((p) => Array.from({ length: p.rows }, (_, k) => `${String(p.column)}:${String(p.row + k)}`));
+      expect(new Set(seen).size).toBe(seen.length);
+      expect(seen).toHaveLength(rows[0] + rows[1]);
+      expect(seen.every((s) => { const [c = 0, r = 0] = s.split(":").map(Number); return r < rows[c === 0 ? 0 : 1]; })).toBe(true);
+    }
   });
 });

@@ -675,12 +675,107 @@ describe("ShipSection Systems tab", () => {
   };
   const cells = (label: string) => [...document.querySelectorAll<HTMLElement>(`ul[aria-label="${label}"] li`)];
 
-  it("draws a 2-slot module wide, a 1-slot module and a free slot, with the header used/total", async () => {
+  /** Where each bay item sits: `<grid-column> <grid-row>` from its inline style (jsdom applies no stylesheet). */
+  const placed = (li: HTMLElement) => `${li.style.gridColumn} ${li.style.gridRow}`;
+  const pressed = (el: Element | null | undefined) => el?.getAttribute("aria-pressed");
+  const list = (label: string) => screen.getByRole("list", { name: label });
+  const nth = (els: HTMLElement[], i: number) => {
+    const el = els[i];
+    if (!el) throw new Error(`no element ${String(i)}`);
+    return el;
+  };
+
+  it("draws a 2-slot module down one column of the bay, a 1-slot module and a free slot, with the header used/total", async () => {
     await open();
     const slots = cells("Module slots");
-    expect(slots.map((li) => li.style.gridColumn)).toEqual(["span 2", "span 1", "span 1"]);
+    expect(slots.map(placed)).toEqual(["2 2 / span 2", "3 2 / span 1", "3 3 / span 1"]);
     expect(slots[2]?.querySelector(".lcars-blueprint__cell--free")).toBeTruthy();
     expect(screen.getByText("3/4")).toBeTruthy();
+  });
+
+  it("an odd bay is two columns, the left one a cell longer; reactor and engine sit at the tail", async () => {
+    await open({ frame: { symbol: "FRAME_X", name: "X", moduleSlots: 7, mountingPoints: 2 }, modules: null } as never);
+    const columns = cells("Module slots").map((li) => li.style.gridColumn);
+    expect(columns.filter((c) => c === "2")).toHaveLength(4);
+    expect(columns.filter((c) => c === "3")).toHaveLength(3);
+    const reactor = screen.getByRole("button", { name: /Reactor/ });
+    const engine = screen.getByRole("button", { name: /Engine/ });
+    expect(reactor.className).toContain("lcars-blueprint__cell--reactor");
+    expect(engine.className).toContain("lcars-blueprint__cell--engine");
+    // nose row 1, bay rows 2 to 5, then the tail: reactor above engine
+    expect([reactor.style.gridRow, engine.style.gridRow]).toEqual(["6", "7"]);
+  });
+
+  it("one mounting point per frame point around the hull, free ones dashed; each part kind has its class", async () => {
+    for (const points of [0, 2, 5, 9]) {
+      cleanup();
+      await open({ frame: { symbol: "FRAME_X", name: "X", moduleSlots: 4, mountingPoints: points } } as never);
+      expect(cells("Mounting points")).toHaveLength(points);
+      if (points === 0) expect(within(list("Installed mounts")).getByText("Nothing mounted")).toBeTruthy();
+    }
+    const mounts = cells("Mounting points").map((li) => li.querySelector("button")?.className ?? "");
+    expect(mounts[0]).toContain("lcars-blueprint__cell--mount");
+    expect(mounts.slice(1).every((c) => c.includes("lcars-blueprint__cell--free"))).toBe(true);
+    expect(new Set(cells("Mounting points").map(placed)).size).toBe(9);
+    expect(cells("Module slots")[0]?.querySelector(".lcars-blueprint__cell--module")).toBeTruthy();
+  });
+
+  it("the detail card names the picked part, its kind and slots, and its description", async () => {
+    await open();
+    expect(screen.getByText("Click a part to see what it is.")).toBeTruthy();
+    const card = () => within(document.querySelector<HTMLElement>(".lcars-blueprint__detail") ?? document.body);
+    fireEvent.click(screen.getByRole("button", { name: "CARGO name" }));
+    expect(card().getByRole("heading", { name: "CARGO name" })).toBeTruthy();
+    expect(card().getByText("Module · takes 2 of 4 slots")).toBeTruthy();
+    expect(card().getByText("CARGO description")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mount 1 · MOUNT_LASER name" }));
+    expect(card().getByText("Mount 1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Mount 2 · free" }));
+    expect(card().getByRole("heading", { name: "Free mounting point" })).toBeTruthy();
+    expect(card().getByText("Mount 2 of 2 · free")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Engine/ }));
+    expect(card().getByText("Engine")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Reactor/ }));
+    expect(card().getByText("Reactor")).toBeTruthy();
+    const free = document.querySelector<HTMLElement>('ul[aria-label="Module slots"] .lcars-blueprint__cell--free');
+    if (!free) throw new Error("no free cell");
+    fireEvent.click(free);
+    expect(card().getByText("Module bay · 1 of 4 slots free")).toBeTruthy();
+  });
+
+  it("the mounts and modules lists share the pick with the blueprint", async () => {
+    await open();
+    expect(screen.getByText("Mounts · 1 of 2")).toBeTruthy();
+    expect(screen.getByText("Modules · 3 of 4 slots")).toBeTruthy();
+    const rows = within(list("Installed modules")).getAllByRole("button");
+    expect(rows.map((r) => r.textContent)).toEqual(["CARGO name2 slots", "CREW name1 slot"]);
+    fireEvent.click(nth(rows, 0));
+    expect(pressed(screen.getByRole("button", { name: "CARGO name" }))).toBe("true");
+    expect(pressed(rows[0])).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "CREW name" }));
+    expect(pressed(rows[1])).toBe("true");
+    expect(pressed(rows[0])).toBe("false");
+    fireEvent.click(within(list("Installed mounts")).getByRole("button"));
+    expect(pressed(screen.getByRole("button", { name: "Mount 1 · MOUNT_LASER name" }))).toBe("true");
+  });
+
+  it("a module that fits no single column is drawn in the free cells, counted once, and picked as one", async () => {
+    await open({
+      frame: { symbol: "FRAME_X", name: "X", moduleSlots: 8, mountingPoints: 2 },
+      modules: [module_("A", 3), module_("B", 3), module_("C", 2)],
+    } as never);
+    expect(screen.getByText("8/8")).toBeTruthy();
+    const pieces = screen.getAllByRole("button", { name: "C name" });
+    expect(pieces).toHaveLength(2);
+    expect(within(list("Installed modules")).getAllByRole("button")).toHaveLength(3);
+    fireEvent.click(nth(pieces, 1));
+    expect(pieces.map(pressed)).toEqual(["true", "true"]);
+    const row = within(list("Installed modules")).getByRole("button", { name: /C name/ });
+    expect(pressed(row)).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "A name" }));
+    expect(pieces.map(pressed)).toEqual(["false", "false"]);
+    fireEvent.click(row);
+    expect(pieces.map(pressed)).toEqual(["true", "true"]);
   });
 
   it("a full ship has no free cell; a ship with null modules and mounts has all free", async () => {
