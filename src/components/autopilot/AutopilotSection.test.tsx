@@ -656,3 +656,14 @@ describe("Status tab problems say where", () => {
     expect(agentService.getShips).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Status tab layout", () => {
+  it("reads open problems first, then the plan by ship, then the credits-per-hour chart", async () => {
+    mount("status");
+    const titles = ["Open problems", "Plan by ship", "Credits per hour"].map((t) => screen.getByRole("heading", { name: t }));
+    for (const [a, b] of [[0, 1], [1, 2]] as const) {
+      expect(titles[a]?.compareDocumentPosition(titles[b] as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await screen.findByText("No open problems");
+  });
+});

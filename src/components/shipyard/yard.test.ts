@@ -152,3 +152,34 @@ describe("shipyardsIn", () => {
     expect(shipyardsIn([waypoint("X1-A-B2", [])])).toEqual([]);
   });
 });
+
+describe("readYard sprites at X1-PZ26-A2", () => {
+  // The yard lists its types to anyone; none of our ships has been there, so no entry carries a frame to draw by.
+  const read = readYard(
+    yardOf({
+      symbol: "X1-PZ26-A2",
+      shipTypes: [{ type: "SHIP_LIGHT_SHUTTLE" }, { type: "SHIP_LIGHT_HAULER" }, { type: "SHIP_PROBE" }],
+    }),
+  );
+  const spriteOf = (type: string) => read.ships.find((s) => s.type === type)?.spriteId;
+
+  it("draws the three unpriced types with at least two different sprites", () => {
+    expect(new Set(read.ships.map((s) => s.spriteId)).size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("draws a probe unlike a light hauler", () => {
+    expect(spriteOf("SHIP_PROBE")).toBeDefined();
+    expect(spriteOf("SHIP_PROBE")).not.toBe(spriteOf("SHIP_LIGHT_HAULER"));
+  });
+
+  it("draws a type through the frame table of ships.ts: a light hauler like the light freighter frame", () => {
+    expect(spriteOf("SHIP_LIGHT_HAULER")).toBe(shipSpriteId("FRAME_LIGHT_FREIGHTER"));
+    expect(spriteOf("SHIP_PROBE")).toBe(shipSpriteId("FRAME_PROBE"));
+  });
+
+  it("keeps the entry's own frame symbol over the type's, and the fallback for a type it does not know", () => {
+    const priced = readYard(yardOf({ shipTypes: [{ type: "SHIP_PROBE" }], ships: [{ type: "SHIP_PROBE", frame: { symbol: "FRAME_CARRIER" } }] }));
+    expect(priced.ships[0]?.spriteId).toBe(shipSpriteId("FRAME_CARRIER"));
+    expect(readYard(yardOf({ shipTypes: [{ type: "SHIP_FROM_THE_FUTURE" }] })).ships[0]?.spriteId).toBe(shipSpriteId(undefined));
+  });
+});

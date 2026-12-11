@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { MAP_FIT_PADDING, buildSystemLayout } from "../../map/systemLayout";
@@ -283,5 +283,27 @@ describe("SystemCanvas controls", () => {
     expect(row.textContent).toContain("the bar");
     const labels = [...row.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
     expect(labels).toEqual(["Zoom out", "Zoom in", "Fit system"]);
+  });
+});
+
+describe("SystemCanvas zoom group", () => {
+  const names = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+
+  it.each([
+    ["over the map (Overview)", {}, ".lcars-system-map__canvas"],
+    ["under the map (System)", { bar: <span>the bar</span> }, ".lcars-system-canvas__bar"],
+  ])("puts zoom out, the level and zoom in in one group %s", (_where, props, where) => {
+    const { container } = mount(props);
+    const zoom = screen.getByRole("group", { name: "Zoom" });
+    expect(group(container, where).contains(zoom)).toBe(true);
+    expect(names(zoom).slice(0, 2)).toEqual(["Zoom out", "Zoom in"]);
+    expect(zoom.textContent).toMatch(/\d\.\dx/);
+    const children = [...zoom.children].map((c) => c.getAttribute("aria-label") ?? "level");
+    expect(children.slice(0, 3)).toEqual(["Zoom out", "level", "Zoom in"]);
+  });
+
+  it("keeps the level a plain block, not a button", () => {
+    mount();
+    expect(within(screen.getByRole("group", { name: "Zoom" })).queryByRole("button", { name: /x$/ })).toBeNull();
   });
 });
