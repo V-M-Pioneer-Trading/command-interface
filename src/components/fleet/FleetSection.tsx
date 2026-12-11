@@ -22,17 +22,21 @@ function GaugeCell({ gauge, name }: { gauge: Gauge; name: "fuel" | "cargo" }) {
   );
 }
 
-/** `#/fleet`: every ship, by kind of work and system; read only. */
-export function FleetSection() {
+/**
+ * `#/fleet`: every ship, by kind of work and system; read only. `waypoint` (`#/fleet/<waypoint>`, from the System map's
+ * crowd list) opens it filtered to the ships docked or in orbit there; the filter row then shows that waypoint with an
+ * All block to clear it.
+ */
+export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const shipsQuery = useShipsQuery();
   const ships = shipsQuery.data;
   const tasks = useShipTaskReads(ships);
-  const [chosen, setChosen] = useState<Chosen>({ kind: ALL, system: ALL });
+  const [chosen, setChosen] = useState<Chosen>({ kind: ALL, system: ALL, waypoint });
 
   const view = fleetView(ships ?? [], tasks, chosen);
   // `chosen` is what the operator picked and is never rewritten by data: a kind or system with no ship left is shown
-  // as All (`view.kind`, `view.system`), and the pick applies again when ships of it return, unless the operator
-  // clicks the shown All: both filters are `reclickable`, so that click reaches `setChosen` and clears the pick.
+  // as All (`view.kind`, `view.system`, `view.waypoint`), and the pick applies again when ships of it return, unless the operator
+  // clicks the shown All: every filter is `reclickable`, so that click reaches `setChosen` and clears the pick.
 
   return (
     <div className="lcars-fleet">
@@ -93,9 +97,22 @@ export function FleetSection() {
                         : `${system} ${String(countOf(view.systems, system))}`
                     }
                   />
+                  {view.waypoint !== ALL && (
+                    <JoinedButtons
+                      label="Waypoint"
+                      accent="tan"
+                      options={[ALL, view.waypoint]}
+                      value={view.waypoint}
+                      reclickable
+                      onChange={(next) => { setChosen((c) => ({ ...c, waypoint: next })); }}
+                      labelOf={(wp) => (wp === ALL ? "All waypoints" : `${wp} ${String(view.waypointShips)}`)}
+                    />
+                  )}
                 </div>
                 {view.rows.length === 0 ? (
-                  <p className="lcars-fleet__empty">No ships match</p>
+                  <p className="lcars-fleet__empty">
+                    {view.waypoint !== ALL && view.waypointShips === 0 ? `No ships at ${view.waypoint}` : "No ships match"}
+                  </p>
                 ) : (
                   <table className="lcars-fleet__table">
                     <thead>

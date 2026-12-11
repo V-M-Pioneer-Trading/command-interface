@@ -8,7 +8,7 @@ vi.mock("../autopilot/AutopilotSection", () => ({
   AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
 }));
 vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
-vi.mock("../fleet/FleetSection", () => ({ FleetSection: () => <div>fleet section</div> }));
+vi.mock("../fleet/FleetSection", () => ({ FleetSection: ({ waypoint }: { waypoint?: string }) => <div>fleet section {waypoint}</div> }));
 vi.mock("../ship/ShipSection", () => ({ ShipSection: ({ symbol }: { symbol: string }) => <div>ship section {symbol}</div> }));
 vi.mock("../shipyard/ShipyardSection", () => ({
   ShipyardSection: ({ symbol }: { symbol: string }) => <div>shipyard section {symbol}</div>,
@@ -39,6 +39,11 @@ describe("SectionCell", () => {
     render(<SectionCell route={{ kind: "system", symbol: "X1-PZ26" }} />);
     expect(screen.getByText("system section X1-PZ26")).toBeTruthy();
     expect(screen.queryByText("overview section")).toBeNull();
+  });
+
+  it("shows the Fleet section at one waypoint for a fleet route", () => {
+    render(<SectionCell route={{ kind: "fleet", waypoint: "X1-PZ26-A1" }} />);
+    expect(screen.getByText("fleet section X1-PZ26-A1")).toBeTruthy();
   });
 
   it("shows the Shipyard section for a shipyard, with its waypoint symbol", () => {

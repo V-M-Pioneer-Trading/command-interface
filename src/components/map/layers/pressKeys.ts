@@ -8,17 +8,28 @@ export function pressKeys(action: () => void) {
   };
 }
 
-/** What makes a map node a button: Tab reaches it, a click or Enter/Space presses it, `pressed` marks the picked one. */
-export function pressAttributes(press: () => void, label: string, pressed: boolean) {
+type ButtonState = { "aria-pressed": boolean } | { "aria-expanded": boolean };
+
+function buttonAttributes(press: () => void, label: string, state: ButtonState) {
   return {
     role: "button",
     tabIndex: 0,
     "aria-label": label,
-    "aria-pressed": pressed,
+    ...state,
     onClick: (e: { stopPropagation: () => void }) => {
       e.stopPropagation();
       press();
     },
     onKeyDown: pressKeys(press),
   };
+}
+
+/** What makes a map node a button: Tab reaches it, a click or Enter/Space presses it, `pressed` marks the picked one. */
+export function pressAttributes(press: () => void, label: string, pressed: boolean) {
+  return buttonAttributes(press, label, { "aria-pressed": pressed });
+}
+
+/** The same for a node that opens something (the crowd list): `expanded` says whether it is open. */
+export function disclosureAttributes(press: () => void, label: string, expanded: boolean) {
+  return buttonAttributes(press, label, { "aria-expanded": expanded });
 }

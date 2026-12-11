@@ -10,7 +10,8 @@ export type AutopilotTab = (typeof AUTOPILOT_TABS)[number];
 
 /**
  * Where the app is. One arm per kind of place: a menu section, one ship, one system's map or one waypoint's shipyard
- * (neither has a menu entry), or the Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`).
+ * (neither has a menu entry), the Fleet section filtered to one waypoint (`#/fleet/<waypoint>`, the System map's crowd
+ * list links to it; it lights the Fleet block), or the Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`).
  * A route with a parameter is a new arm, so the compiler finds every `switch` that must learn it.
  */
 export type Route =
@@ -18,6 +19,7 @@ export type Route =
   | { kind: "ship"; symbol: string }
   | { kind: "system"; symbol: string }
   | { kind: "shipyard"; symbol: string }
+  | { kind: "fleet"; waypoint: string }
   | { kind: "autopilot"; tab: AutopilotTab };
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };
@@ -38,7 +40,7 @@ const decoded = (param: string | undefined): string => {
 };
 
 /**
- * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/shipyard/<waypoint>[/…]` or
+ * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/shipyard/<waypoint>[/…]`, `#/fleet/<waypoint>[/…]` or
  * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
  * symbol, a shipyard symbol that is not a waypoint symbol: at least three non-empty `-` separated parts). An
  * Autopilot hash with no tab or an unknown one shows Status and is never rewritten. Splits on `/` before decoding, so
@@ -55,6 +57,10 @@ export function parseHash(hash: string): Route {
     const symbol = decoded(param);
     return isWaypointSymbol(symbol) ? { kind: "shipyard", symbol } : OVERVIEW;
   }
+  if (name === "fleet") {
+    const waypoint = decoded(param);
+    return isWaypointSymbol(waypoint) ? { kind: "fleet", waypoint } : { kind: "section", section: "fleet" };
+  }
   if (name === "autopilot") return { kind: "autopilot", tab: AUTOPILOT_TABS.find((t) => t === param) ?? "status" };
   const section = SECTIONS.find((s) => s === name);
   return section ? { kind: "section", section } : OVERVIEW;
@@ -67,6 +73,8 @@ export function menuSectionOf(route: Route): Section | null {
       return route.section;
     case "autopilot":
       return "autopilot";
+    case "fleet":
+      return "fleet";
     case "ship":
     case "system":
     case "shipyard":
@@ -97,6 +105,11 @@ export function shipyardHref(symbol: string): string {
   return `#/shipyard/${encodeURIComponent(symbol)}`;
 }
 
+/** The link to the Fleet section filtered to one waypoint: `#/fleet/<waypoint symbol>`, encoded like `systemHref`. */
+export function fleetHref(waypoint: string): string {
+  return `#/fleet/${encodeURIComponent(waypoint)}`;
+}
+
 /** The link to one Autopilot tab: `#/autopilot/<tab>`. A tab click sets it, so it is a history entry. */
 export function autopilotHref(tab: AutopilotTab): string {
   return `#/autopilot/${tab}`;
@@ -112,6 +125,8 @@ function hrefOf(route: Route): string {
       return systemHref(route.symbol);
     case "shipyard":
       return shipyardHref(route.symbol);
+    case "fleet":
+      return fleetHref(route.waypoint);
     case "section":
       return sectionHref(route.section);
   }

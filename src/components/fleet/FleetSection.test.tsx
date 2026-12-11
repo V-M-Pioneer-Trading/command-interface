@@ -42,12 +42,12 @@ const FLEET = [
 ];
 
 let client: QueryClient;
-const mount = (signedIn = true) => {
+const mount = (signedIn = true, waypoint?: string) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   return render(
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={operator(signedIn)}>
-        <FleetSection />
+        <FleetSection {...(waypoint !== undefined && { waypoint })} />
       </OperatorContext.Provider>
     </QueryClientProvider>,
   );
@@ -99,6 +99,42 @@ describe("FleetSection no-data states", () => {
     expect(await screen.findByText("No ships")).toBeTruthy();
     expect(screen.queryByRole("group")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("FleetSection opened at one waypoint (#/fleet/<waypoint>)", () => {
+  const waypointBlock = () => within(screen.getByRole("group", { name: "Waypoint" }));
+
+  it("lists only the ships at that waypoint and shows the filter next to kind and system", async () => {
+    mount(true, "X1-A-A1");
+    await screen.findByRole("table");
+    expect(rowsOf().map((r) => r.textContent.slice(0, 3))).toEqual(["S-1", "S-2"]);
+    expect(waypointBlock().getByRole("button", { name: "X1-A-A1 2" })).toBeTruthy();
+    expect(screen.getByText("Fleet · 5 ships")).toBeTruthy();
+  });
+
+  it("clears with the All block", async () => {
+    mount(true, "X1-A-A1");
+    await screen.findByRole("table");
+    fireEvent.click(waypointBlock().getByRole("button", { name: "All waypoints" }));
+    expect(rowsOf()).toHaveLength(5);
+    expect(screen.queryByRole("group", { name: "Waypoint" })).toBeNull();
+  });
+
+  it("has no waypoint filter when opened without one", async () => {
+    mount();
+    await screen.findByRole("table");
+    expect(screen.queryByRole("group", { name: "Waypoint" })).toBeNull();
+  });
+
+  it("at a waypoint nobody is at any more draws the filter and an empty line naming it; All clears it", async () => {
+    mount(true, "X1-Z-Z9");
+    expect(await screen.findByText("No ships at X1-Z-Z9")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(waypointBlock().getByRole("button", { name: "X1-Z-Z9 0" })).toBeTruthy();
+    fireEvent.click(waypointBlock().getByRole("button", { name: "All waypoints" }));
+    expect(rowsOf()).toHaveLength(5);
+    expect(screen.queryByRole("group", { name: "Waypoint" })).toBeNull();
   });
 });
 

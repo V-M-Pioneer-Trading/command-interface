@@ -116,7 +116,7 @@ describe("activityView worth a look", () => {
 describe("activityView kinds", () => {
   it("are the Fleet section's own counts, with an unanswered read kept apart from no task", () => {
     const view = activityView(FLEET, TASKS);
-    expect(view.kinds).toEqual(fleetView(FLEET, TASKS, { kind: ALL, system: ALL }).kinds);
+    expect(view.kinds).toEqual(fleetView(FLEET, TASKS, { kind: ALL, system: ALL, waypoint: ALL }).kinds);
     expect(view.kinds).toEqual([
       { value: "mining", count: 5 },
       { value: "none", count: 1 },

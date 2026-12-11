@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import type { Ship } from "./api/agentService";
 import type { Waypoint } from "./api/navigationService";
 import { mulberry32 } from "./map/rand";
+import { numberOf } from "./map/shipCrowds";
 import { SystemCanvas, type CanvasPick } from "./components/map/SystemCanvas";
 import "./styles/fonts.css";
 import "./styles/theme.css";
@@ -114,6 +115,16 @@ const SHIPS = ([
   }),
 ] as unknown) as Ship[];
 
+// Fleet scale (meta#222): 100 ships parked at one gas giant, in three kinds of work, the picture of "50 to 100 ships".
+const KINDS = ["mining", "contract", "scout"];
+const FRAMES = [["FRAME_MINER", "EXCAVATOR"], ["FRAME_LIGHT_FREIGHTER", "HAULER"], ["FRAME_PROBE", "SATELLITE"]] as const;
+const CROWD = Array.from({ length: 100 }, (_, i) => {
+  const [frame, role] = FRAMES[i % FRAMES.length] ?? FRAMES[0];
+  return ship(`VNM-${String(i + 10)}`, frame, role, { status: i % 2 === 0 ? "IN_ORBIT" : "DOCKED", waypointSymbol: "X1-DV-P3" });
+}) as unknown as Ship[];
+const ALL_SHIPS = [...SHIPS, ...CROWD];
+const kindOf = (symbol: string) => KINDS[Number(numberOf(symbol)) % KINDS.length] ?? "mining";
+
 /** A pick rings what was clicked, as on the System section: the harness is for layout and hit-test density. */
 export function DevMap() {
   const [pick, setPick] = useState<CanvasPick | null>(null);
@@ -121,7 +132,8 @@ export function DevMap() {
     <div style={{ height: "100vh", padding: "1rem", background: "var(--lcars-bg)" }}>
       <SystemCanvas
         waypoints={WAYPOINTS}
-        ships={SHIPS}
+        ships={ALL_SHIPS}
+        kindOf={kindOf}
         marks={{
           ship: pick?.kind === "ship" ? pick.symbol : null,
           waypoint: pick?.kind === "waypoint" ? pick.symbol : null,

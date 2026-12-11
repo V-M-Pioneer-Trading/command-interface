@@ -197,6 +197,88 @@
   z-index: 2;
 }
 
+/* A crowded place, far and near: one block per kind of work with its count, one control per place. */
+.lcars-map__crowd {
+  cursor: pointer;
+}
+
+.lcars-map__crowd.is-static {
+  cursor: default;
+}
+
+.lcars-map__crowd:focus {
+  outline: none;
+}
+
+.lcars-map__crowd-block rect {
+  fill: var(--kind-color, var(--lcars-text-dim));
+  stroke: var(--lcars-bg);
+  stroke-width: 1;
+}
+
+.lcars-map__crowd-block text {
+  fill: var(--lcars-text-on-light);
+  font-family: var(--font-body);
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.lcars-map__crowd:focus-visible .lcars-map__crowd-block rect,
+.lcars-map__crowd[aria-expanded="true"] .lcars-map__crowd-block rect {
+  stroke: var(--lcars-blue-light);
+  stroke-width: 2;
+}
+
+/* The list a crowd opens: HTML over the canvas, under the body (the blocks sit above it). */
+.lcars-map__crowd-list {
+  position: absolute;
+  transform: translate(-50%, 1.5rem);
+  min-width: 14rem;
+  padding: 0.5rem 0.7rem;
+  border-left: 4px solid var(--lcars-orange);
+  background: rgba(10, 10, 10, 0.96);
+  color: var(--lcars-text);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  z-index: 3;
+}
+
+.lcars-map__crowd-title {
+  margin: 0 0 0.4rem;
+  font-size: 0.75rem;
+  color: var(--lcars-orange);
+}
+
+.lcars-map__crowd-rows {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.lcars-map__crowd-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0;
+  background: var(--lcars-row);
+}
+
+.lcars-map__crowd-numbers {
+  margin-left: 0.4rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-map__crowd-link {
+  color: var(--lcars-blue);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.lcars-map__crowd-link:focus-visible,
+.lcars-map__crowd-link:hover {
+  color: var(--lcars-blue-light);
+}
+
 /* ── Zoom controls ──────────────────────────────────────────────────────── */
 
 /* One joined group (the redesign spec's "Panels and buttons"): blocks 3px apart, the group's ends rounded, the buttons bright
