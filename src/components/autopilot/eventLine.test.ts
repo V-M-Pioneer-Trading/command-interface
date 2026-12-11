@@ -15,7 +15,8 @@ describe("eventSummary", () => {
     expect(eventSummary(event("1", type, { chosenKind: "mine", shipSymbol: "S-1", miningScore: 12.5 }))).toBe("S-1 · Mining · score 13");
     expect(eventSummary(event("1", type, { chosenKind: "none", shipSymbol: "S-1", miningScore: null }))).toBe("S-1 · No target");
     expect(eventSummary(event("1", type, { chosenKind: "contract", contractScore: 99.5, miningDetail: { shipSymbol: "S-2" } }))).toBe("S-2 · Contract · score 100");
-    expect(eventSummary(event("1", type, { chosenKind: "scout", scoutScore: null, miningDetail: { shipSymbol: "S-3" } }))).toBe("S-3 · Scout");
+    expect(eventSummary(event("1", type, { chosenKind: "scout", scoutScore: 40.6, scoutWaypoint: "X1-A-M5", miningDetail: { shipSymbol: "S-3" } }))).toBe("S-3 · Scout · X1-A-M5");
+    expect(eventSummary(event("1", type, { chosenKind: "scout", miningDetail: { shipSymbol: "S-3" } }))).toBe("S-3 · Scout");
   });
 
   it("falls back to pairs for a decision it cannot read", () => {
@@ -69,5 +70,12 @@ describe("groupEvents", () => {
       event("1", "planner_shadow_assignment", { chosenKind: "mine", shipSymbol: "S-1", miningScore: 12.3, candidates: [1, 2] }),
     ]);
     expect(runs).toHaveLength(1);
+  });
+});
+
+describe("groupEvents ids", () => {
+  it("lists every event id of a run, newest first, so an opened run is found again while any of them is in the window", () => {
+    const runs = groupEvents([event("4", "x"), event("3", "x"), event("2", "y"), event("1", "x")]);
+    expect(runs.map((r) => r.ids)).toEqual([["4", "3"], ["2"], ["1"]]);
   });
 });

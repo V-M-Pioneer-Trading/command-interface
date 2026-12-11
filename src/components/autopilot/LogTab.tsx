@@ -4,6 +4,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { EventFeed } from "./EventFeed";
+import type { EventRun } from "./eventLine";
 import "./LogTab.css";
 
 /** The filter's "no filter" choice; an event type is never this. */
@@ -18,6 +19,18 @@ export function LogTab() {
   // What the operator picked, never rewritten by data: a type that no longer occurs is shown as All, and applies
   // again when it returns.
   const [chosen, setChosen] = useState<string>(ALL);
+  // The opened lines, as event ids: a line is open while any event of its run is here. A run grows at the top and loses
+  // its oldest events at the bottom on every read, so no id of a run (and no key) is stable but its opened event, which
+  // stays in the window until 200 newer events have come.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (run: EventRun, wasOpen: boolean) => {
+    setOpened((current) => {
+      const next = new Set(current);
+      if (wasOpen) run.ids.forEach((id) => next.delete(id));
+      else next.add(run.newest.id);
+      return next;
+    });
+  };
 
   return (
     <Panel title="Events" accent="blue" className="lcars-autopilot-log">
@@ -41,7 +54,7 @@ export function LogTab() {
                   <span className="lcars-autopilot-section__note">The newest {EVENT_LOG_LIMIT} events</span>
                 )}
               </div>
-              <EventFeed events={shown} />
+              <EventFeed events={shown} opened={opened} onToggle={toggle} />
             </>
           );
         }}

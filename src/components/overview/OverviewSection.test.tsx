@@ -462,7 +462,7 @@ describe("OverviewSection Problems in words", () => {
   it("opens the full detail, pretty printed, only on a click", async () => {
     await open();
     expect(document.querySelector("pre")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details: Earnings stalled" }));
     expect(document.querySelector("pre")?.textContent).toBe(JSON.stringify(stalled, null, 2));
   });
 

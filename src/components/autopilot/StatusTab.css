@@ -90,8 +90,3 @@
 .lcars-autopilot-status__ship:hover {
   text-decoration: underline;
 }
-
-.lcars-autopilot-status__problem .lcars-disclosure__toggle {
-  font-size: 0.8rem;
-  color: var(--lcars-blue-light);
-}

@@ -486,14 +486,14 @@ describe("Log tab in words", () => {
 
   it("words the assignment of each kind: ship and score from the layout it was written in", async () => {
     vi.spyOn(automationService, "getEvents").mockResolvedValue([
-      decision("3", "2026-12-10T10:00:12Z", { chosenKind: "scout", shipSymbol: undefined, scoutScore: 40.6, miningDetail: { shipSymbol: "S-3" } }, "planner_assignment"),
+      decision("3", "2026-12-10T10:00:12Z", { chosenKind: "scout", shipSymbol: undefined, scoutScore: 40.6, scoutWaypoint: "X1-A-M5", miningDetail: { shipSymbol: "S-3" } }, "planner_assignment"),
       decision("2", "2026-12-10T10:00:08Z", { chosenKind: "contract", shipSymbol: undefined, contractScore: 99.5, miningDetail: { shipSymbol: "S-2" } }, "planner_assignment"),
       decision("1", "2026-12-10T10:00:04Z", {}, "planner_assignment"),
     ]);
     mount("log");
     await screen.findAllByText("Planner assignment");
     expect(logLines().map((l) => l.querySelector(".lcars-event-feed__summary")?.textContent)).toEqual([
-      "S-3 · Scout · score 41",
+      "S-3 · Scout · X1-A-M5",
       "S-2 · Contract · score 100",
       "S-1 · Mining · score 12",
     ]);
@@ -562,7 +562,7 @@ describe("Status tab problems in words", () => {
     expect(card.textContent).not.toMatch(/\w+=\S/);
     expect(card.textContent).not.toContain("Pending");
     expect(card.querySelector("pre")).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: "Details" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Details: Earnings stalled" }));
     expect(card.querySelector("pre")?.textContent).toBe(JSON.stringify(stalled, null, 2));
   });
 
@@ -606,5 +606,48 @@ describe("Log tab, an opened line over a sliding window", () => {
     await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
     await vi.waitFor(() => { expect(firstLine().textContent).toContain(SECONDS(new Date(1200 * 5000).toISOString())); });
     expect(document.querySelector("pre")).toBeNull();
+  });
+});
+
+describe("Log tab, scout assignments", () => {
+  it("collapses a run of scout decisions whose score grows with the clock (it is not in the summary)", async () => {
+    // The scout score is credits per hour of a staleness that grows every second the market goes unread.
+    const drifting = Array.from({ length: 50 }, (_, i) =>
+      decision(String(100 - i), new Date(Date.parse("2026-12-10T10:04:05Z") - i * 5000).toISOString(), {
+        chosenKind: "scout",
+        shipSymbol: undefined,
+        scoutScore: 40 + (49 - i) * 0.9,
+        scoutWaypoint: "X1-A-M5",
+        miningDetail: { shipSymbol: "S-3" },
+      }),
+    );
+    vi.spyOn(automationService, "getEvents").mockResolvedValue(drifting);
+    mount("log");
+    await screen.findByText("Planner shadow assignment");
+    expect(logLines()).toHaveLength(1);
+    expect(firstLine().textContent).toContain("×50");
+    expect(firstLine().textContent).toContain("S-3 · Scout · X1-A-M5");
+  });
+});
+
+describe("Status tab problems say where", () => {
+  it("names the ship with its place, the market, or the whole fleet, so two cards of one type read differently", async () => {
+    vi.spyOn(agentService, "getShips").mockResolvedValue([ship("FIX-2")]);
+    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue({
+      anomalies: [
+        anomaly("a", { type: "ship_idle", detail: { shipSymbol: "FIX-2", idleMinutes: 30, thresholdMinutes: 20 }, detectedAt: "2026-12-10T10:03:00Z" }),
+        anomaly("b", { type: "ship_idle", detail: { shipSymbol: "FIX-9", idleMinutes: 30, thresholdMinutes: 20 }, detectedAt: "2026-12-10T10:02:00Z" }),
+        anomaly("c", { type: "market_stale", detail: { market: "X1-A-M5", staleMinutes: 90 }, detectedAt: "2026-12-10T10:01:00Z" }),
+        anomaly("d", { type: "earnings_stalled", detail: {}, detectedAt: "2026-12-10T10:00:00Z" }),
+      ],
+      events: [],
+    });
+    mount("status");
+    // The place of FIX-2 needs the ships read; before it answers the card names the ship alone.
+    await vi.waitFor(() => { expect(screen.getByText("FIX-2 · X1-A-A1")).toBeTruthy(); });
+    expect(screen.getByText("FIX-9")).toBeTruthy();
+    expect(screen.getByText("X1-A-M5")).toBeTruthy();
+    expect(screen.getByText("Whole fleet")).toBeTruthy();
+    expect(agentService.getShips).toHaveBeenCalledTimes(1);
   });
 });

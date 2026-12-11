@@ -2,7 +2,7 @@ import { useAnomaliesDigestQuery, useShipsQuery } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
 import { formatEventTime } from "../../utils/eventLog";
 import { ANOMALIES_NOT_CONFIGURED, groupProblems } from "../autopilot/openProblems";
-import { Disclosure } from "../common/Disclosure";
+import { ProblemDetails } from "../common/Disclosure";
 import { QueryState } from "../common/QueryState";
 import { problemCards } from "./problemCards";
 import "./ProblemsTab.css";
@@ -27,7 +27,7 @@ export function ProblemsTab() {
               <li key={card.dedupeKey} className="lcars-overview-problems__card">
                 <span className="lcars-overview-problems__type">{card.title}</span>
                 {card.sentence && <span className="lcars-overview-problems__detail">{card.sentence}</span>}
-                {card.detail && <Disclosure label="Details" detail={card.detail} />}
+                {card.detail && <ProblemDetails title={card.title} detail={card.detail} />}
                 <dl className="lcars-overview-problems__facts">
                   <dt>Where</dt>
                   <dd>{card.where}</dd>

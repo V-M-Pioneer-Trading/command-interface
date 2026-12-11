@@ -1,6 +1,4 @@
-import { typeInWords } from "../../utils/eventLog";
-
-type Detail = Record<string, unknown>;
+import { finiteNumber, typeInWords, type Detail } from "../../utils/eventLog";
 
 interface Wording {
   title: string;
@@ -8,14 +6,16 @@ interface Wording {
   sentence: (detail: Detail) => string | null;
 }
 
-const num = (value: unknown): string | null =>
-  typeof value === "number" && Number.isFinite(value) ? String(Math.round(value)) : null;
+const wholeNumberText = (value: unknown): string | null => {
+  const n = finiteNumber(value);
+  return n === null ? null : String(Math.round(n));
+};
 
 /** Fills `{name}` slots with the whole-number fields of the detail; `null` as soon as one is not a number. */
 function fill(template: string, detail: Detail): string | null {
   const values = new Map<string, string>();
   for (const [, name = ""] of template.matchAll(/\{(\w+)\}/g)) {
-    const value = num(detail[name]);
+    const value = wholeNumberText(detail[name]);
     if (value === null) return null;
     values.set(name, value);
   }
@@ -33,7 +33,7 @@ const STALLED_CLAUSES: Record<string, string> = {
  * The six anomaly types automation-service emits (`anomaly.ts`, `fleetEvents.ts`), worded. The spec has no enum for
  * them, so this table is the list: a type without an entry reads as its name with spaces and has no sentence.
  */
-const WORDING = {
+const ANOMALY_WORDING = {
   ship_idle: { title: "Ship idle", sentence: (d) => fill("Idle for {idleMinutes} min (limit {thresholdMinutes})", d) },
   earnings_stalled: {
     title: "Earnings stalled",
@@ -51,8 +51,8 @@ const WORDING = {
   error_rate: {
     title: "Error rate",
     sentence: (d) => {
-      const rate = typeof d.rate === "number" && Number.isFinite(d.rate) ? Math.round(d.rate * 100) : null;
-      return rate === null ? null : fill(`${String(rate)}% of {totalEvents} events failed in the last {windowMinutes} min`, d);
+      const rate = finiteNumber(d.rate);
+      return rate === null ? null : fill(`${String(Math.round(rate * 100))}% of {totalEvents} events failed in the last {windowMinutes} min`, d);
     },
   },
   market_stale: {
@@ -63,16 +63,22 @@ const WORDING = {
   repeated_denied: { title: "Repeated denials", sentence: (d) => fill("{consecutiveFailures} identical denials in a row", d) },
 } satisfies Record<string, Wording>;
 
-export type AnomalyType = keyof typeof WORDING;
-export const ANOMALY_TYPES = Object.keys(WORDING) as AnomalyType[];
+export type AnomalyType = keyof typeof ANOMALY_WORDING;
+// Boundary: `Object.keys` types the keys as `string[]`; these are the keys of the table above.
+export const ANOMALY_TYPES = Object.keys(ANOMALY_WORDING) as AnomalyType[];
 
-const WORDINGS: ReadonlyMap<string, Wording> = new Map(Object.entries(WORDING));
+const WORDING_BY_TYPE: ReadonlyMap<string, Wording> = new Map(Object.entries(ANOMALY_WORDING));
 
 /** The problem's title: worded for a known type, else the type with underscores as spaces. */
-export const anomalyTitle = (type: string): string => WORDINGS.get(type)?.title ?? typeInWords(type);
+export const anomalyTitle = (type: string): string => WORDING_BY_TYPE.get(type)?.title ?? typeInWords(type);
 
 /** One sentence from the detail, or `null`. */
-export const anomalySentence = (type: string, detail: Detail): string | null => WORDINGS.get(type)?.sentence(detail) ?? null;
+export const anomalySentence = (type: string, detail: Detail): string | null => WORDING_BY_TYPE.get(type)?.sentence(detail) ?? null;
+
+/** A problem as its card words it: the title, one sentence (or `null`) and the whole detail for the "Details" button (`null` when it is empty). */
+export function problemWords(type: string, detail: Detail): { title: string; sentence: string | null; detail: Detail | null } {
+  return { title: anomalyTitle(type), sentence: anomalySentence(type, detail), detail: Object.keys(detail).length === 0 ? null : detail };
+}
 
 /** The delivery state to the supervisor in words; `attempts` counts rounds that failed to deliver. */
 export function deliveryWords(deliveredAt: string | null, attempts: number): string {
