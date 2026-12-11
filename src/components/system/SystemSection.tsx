@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { useShipsQuery, useShipTaskReads, useSystemWaypointsQuery } from "../../hooks/queries";
 import { useShipActions } from "../../hooks/useShipActions";
 import { sectionHref, type Route } from "../../routing/route";
 import { JoinedToggles } from "../common/JoinedButtons";
+import { kindOf } from "../fleet/fleetView";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { SystemCanvas, type CanvasPick } from "../map/SystemCanvas";
 import { dataOnly } from "../ship/dataOnly";
@@ -42,6 +43,7 @@ function SystemScreen({ symbol, waypoints }: { symbol: string; waypoints: readon
   const fleet = shipsQuery.data;
   const ships = useMemo(() => fleet?.filter((s) => s.nav.systemSymbol === symbol), [fleet, symbol]);
   const tasks = useShipTaskReads(ships);
+  const kindOfShip = useCallback((symbol: string) => kindOf(tasks.get(symbol)), [tasks]);
 
   const [pick, setPick] = useState<Pick>(null);
   const [tab, setTab] = useState<Tab>("ships");
@@ -146,6 +148,7 @@ function SystemScreen({ symbol, waypoints }: { symbol: string; waypoints: readon
               destination: course?.to ?? null,
             }}
             onPick={onMapPick}
+            kindOf={kindOfShip}
             hiddenTypes={hidden}
             overlay={<span className="lcars-system__hint">{hintFor(pick, pickedShip, course !== null)}</span>}
             bar={

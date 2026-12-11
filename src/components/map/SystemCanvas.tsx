@@ -1,9 +1,10 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useElementSize } from "../../hooks/useElementSize";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP } from "../../map/viewport";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips } from "../../map/systemLayout";
+import { arrangeShips } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
 import { BADGE_LABEL } from "../../map/sprites/ships";
@@ -17,6 +18,8 @@ import { TransitPathLayer, type Transit } from "./layers/TransitPathLayer";
 import { CourseLayer } from "./layers/CourseLayer";
 import { WaypointLayer } from "./layers/WaypointLayer";
 import { ShipLayer } from "./layers/ShipLayer";
+import { CrowdLayer } from "./layers/CrowdLayer";
+import { CrowdList } from "./CrowdList";
 import { LabelLayer } from "./layers/LabelLayer";
 import type { BadgeTip } from "./badgeTip";
 import "./SystemCanvas.css";
@@ -40,6 +43,9 @@ export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; 
  * out through `onPick` (`null` = a click on empty map; the click that ends a pan drag never reaches it). Without
  * `onPick` the map is read only: nothing is a button.
  *
+ * - `kindOf`: a ship's kind of work, an opaque string (a `WorkKind` in the app). A place with more than three ships docked
+ *   or in orbit shows its ships by kind: blocks with counts far, rings of number chips near (`arrangeShips`). Absent:
+ *   every ship is one kind.
  * - `hiddenTypes`: waypoints of these types are not drawn, so they cannot be clicked or focused, and the orbit rings
  *   around them and their labels are gone. Ships stay.
  * - `bar`: nodes shown in a row under the map, after the zoom buttons. Without it the zoom buttons float over the map.
@@ -53,6 +59,7 @@ export function SystemCanvas({
   ships,
   marks,
   onPick,
+  kindOf,
   hiddenTypes,
   bar,
   overlay,
@@ -61,6 +68,7 @@ export function SystemCanvas({
   ships: readonly Ship[];
   marks: CanvasMarks;
   onPick?: (pick: CanvasPick | null) => void;
+  kindOf?: (shipSymbol: string) => string;
   hiddenTypes?: ReadonlySet<string>;
   bar?: ReactNode;
   overlay?: ReactNode;
@@ -68,6 +76,9 @@ export function SystemCanvas({
   const [hovered, setHovered] = useState<string | null>(null);
   // {id, x, y} in base coords — a 5x5 glyph can't state its own meaning.
   const [badgeTip, setBadgeTip] = useState<BadgeTip | null>(null);
+  // The crowd whose list is open, by waypoint.
+  const [openCrowd, setOpenCrowd] = useState<string | null>(null);
+  const closeCrowd = useCallback(() => { setOpenCrowd(null); }, []);
 
   const { ref: canvasRef, size } = useElementSize();
   const { width, height } = size;
@@ -81,6 +92,11 @@ export function SystemCanvas({
   const hasTransit = ships.some((s) => s.nav.status === "IN_TRANSIT");
   const now = useAnimationClock(hasTransit);
   const placedShips = useMemo(() => placeShips(ships, layout.index, now, { bodyRadius }), [ships, layout, now]);
+
+  const { ships: arrangedShips, crowds } = useMemo(
+    () => arrangeShips(placedShips, layout.index, { scale: view.scale, bodyRadius, picked: marks.ship, ...(kindOf && { kindOf }) }),
+    [placedShips, layout, view.scale, marks.ship, kindOf],
+  );
 
   const transits = useMemo(
     () =>
@@ -110,9 +126,12 @@ export function SystemCanvas({
   const spriteIds = useMemo(() => mapSpriteIds(layout.nodes, ships), [layout, ships]);
 
   // A drawn course: from where the ship is drawn to the destination's place in the layout (a moon's ends on its ring).
-  const courseFrom = marks.ship === null ? undefined : placedShips.find((p) => p.ship.symbol === marks.ship)?.pos;
+  const courseFrom = marks.ship === null ? undefined : arrangedShips.find((p) => p.ship.symbol === marks.ship)?.pos;
   const courseTo = marks.destination === null ? undefined : layout.index.get(marks.destination);
   const showCourse = courseFrom !== undefined && courseTo !== undefined && !isHidden(courseTo.type);
+
+  // A crowd that is gone (ships left, or the map zoomed in so it has no blocks) closes its list.
+  const openList = crowds.find((c) => c.waypoint === openCrowd && c.blocks.length > 0);
 
   const ready = waypoints.length > 0 && width > 0 && height > 0;
   const destinationShown = courseTo !== undefined && !isHidden(courseTo.type) ? marks.destination : null;
@@ -150,7 +169,7 @@ export function SystemCanvas({
               })}
             />
             <ShipLayer
-              ships={placedShips}
+              ships={arrangedShips}
               scale={view.scale}
               selectedSymbol={marks.ship}
               {...(onPick && {
@@ -160,6 +179,12 @@ export function SystemCanvas({
                 },
                 onBadgeHover: setBadgeTip,
               })}
+            />
+            <CrowdLayer
+              crowds={crowds}
+              scale={view.scale}
+              openWaypoint={openCrowd}
+              {...(onPick && { onOpen: setOpenCrowd })}
             />
             <LabelLayer
               nodes={shownNodes}
@@ -183,6 +208,14 @@ export function SystemCanvas({
         >
           {BADGE_LABEL[badgeTip.id]}
         </div>
+      )}
+      {openList && (
+        <CrowdList
+          crowd={openList}
+          x={openList.x * view.scale + view.tx}
+          y={openList.y * view.scale + view.ty}
+          onClose={closeCrowd}
+        />
       )}
       {ready && !bar && (
         <MapControls

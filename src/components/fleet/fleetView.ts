@@ -18,7 +18,7 @@ export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
   { value: "unknown", label: "Task unknown" },
 ];
 
-export const workKindLabel = (kind: WorkKind): string => WORK_KINDS.find((k) => k.value === kind)?.label ?? kind;
+export const workKindLabel = (kind: string): string => WORK_KINDS.find((k) => k.value === kind)?.label ?? kind;
 
 /** The fleet-wide count of one kind or system, 0 when it has no ship. */
 export const countOf = <T>(counts: readonly Count<T>[], value: T): number => counts.find((c) => c.value === value)?.count ?? 0;

@@ -1,11 +1,12 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import type { Ship } from "../../api/agentService";
-import { useAgentQuery, useShipsQuery, useSystemWaypointsQuery } from "../../hooks/queries";
+import { useAgentQuery, useShipsQuery, useShipTaskReads, useSystemWaypointsQuery } from "../../hooks/queries";
 import { navigateRoute, systemHref } from "../../routing/route";
 import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { SystemCanvas, type CanvasPick } from "../map/SystemCanvas";
+import { kindOf } from "../fleet/fleetView";
 import { dataOnly } from "../ship/dataOnly";
 import "./OverviewMap.css";
 
@@ -18,6 +19,9 @@ function HomeMap({ system }: { system: string }) {
   const shipsQuery = useShipsQuery();
   const fleet = shipsQuery.data;
   const ships = useMemo(() => fleet?.filter((s) => s.nav.systemSymbol === system) ?? NO_SHIPS, [fleet, system]);
+  // The same read as the Activity tab (one cache entry): a crowded place shows its ships by kind of work.
+  const tasks = useShipTaskReads(fleet);
+  const kindOfShip = useCallback((symbol: string) => kindOf(tasks.get(symbol)), [tasks]);
 
   // The pick lives in the System section, not in the hash: arriving there picks nothing.
   const onPick = (pick: CanvasPick | null) => {
@@ -35,6 +39,7 @@ function HomeMap({ system }: { system: string }) {
             ships={ships}
             marks={NO_MARKS}
             onPick={onPick}
+            kindOf={kindOfShip}
             overlay={
               <>
                 <a className="lcars-overview-map__full" href={systemHref(system)}>

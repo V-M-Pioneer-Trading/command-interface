@@ -1,4 +1,5 @@
 import { iconLocalSize, screenToLocal } from "../../../map/viewport";
+import { CHIP_FONT_PX, CHIP_GAP_PX, CHIP_HEIGHT_PX, CROWD_SPRITE_PX, chipWidthPx, numberOf, type Arranged } from "../../../map/shipCrowds";
 import { SHIP_FAMILY_SIZE, roleBadgeId, shipFamily, shipSpriteId } from "../../../map/sprites/ships";
 import { statusWord } from "../../common/statusWords";
 import type { ShipPosition } from "../../../map/systemLayout";
@@ -16,21 +17,14 @@ const STATUS_COLOR: Record<string, string> = {
 const ROLE_BADGE_MIN_SCALE = 2;
 const ROLE_BADGE_SCREEN_SIZE = 7;
 
-const CHIP_FONT_PX = 10;
-const CHIP_GAP_PX = 4;
-// A chip is sized from its symbol's length (the font is not measurable in an SVG without a DOM round trip).
-const CHIP_CHAR_PX = 6;
-const CHIP_PAD_PX = 5;
-const CHIP_HEIGHT_PX = CHIP_FONT_PX + 6;
-
 /**
  * Hull tones inside the sprite are `currentColor`, so setting `color` here
  * tints the whole ship by nav status while the outline and engine glow stay put.
  *
- * A ship carries a chip with its full symbol, the picked one brighter, drawn inside the ship's own group: the chip is
- * part of the one control, so a click on it picks the ship and the focus ring covers it too.
- * shortcut: chips are placed one per ship with no collision handling, so 100 ships in one place pile up; upgrade by
- * hiding chips below a zoom, as waypoint labels do, if a fleet that size appears.
+ * A ship carries a chip, the picked one brighter, drawn inside the ship's own group: the chip is part of the one
+ * control, so a click on it picks the ship and the focus ring covers it too. `label` says what the chip reads: the
+ * full symbol, or only its number for a ship on a ring round a crowded body (`arrangeShips`, which also keeps the
+ * chips apart); such a ship is drawn at one small size.
  *
  * With `onSelect`, every ship is a button: Tab reaches it, Enter and Space press it like a click, and its
  * `aria-label` is "<symbol> · <status>". Without it (a read-only map) a ship, chip included, is plain drawing.
@@ -43,7 +37,7 @@ export function ShipLayer({
   onSelect,
   onBadgeHover,
 }: {
-  ships: { ship: Ship; pos: ShipPosition }[];
+  ships: Arranged<Ship>[];
   scale: number;
   selectedSymbol: string | null;
   onSelect?: (symbol: string, pos: ShipPosition) => void;
@@ -54,9 +48,9 @@ export function ShipLayer({
 
   return (
     <g className="lcars-map__ships">
-      {ships.map(({ ship, pos }) => {
+      {ships.map(({ ship, pos, label, compact }) => {
         const family = shipFamily(ship.frame.symbol);
-        const size = iconLocalSize(SHIP_FAMILY_SIZE[family], scale);
+        const size = compact ? screenToLocal(CROWD_SPRITE_PX, scale) : iconLocalSize(SHIP_FAMILY_SIZE[family], scale);
         const half = size / 2;
         const color = STATUS_COLOR[ship.nav.status] ?? "var(--lcars-text-dim)";
         const isSelected = ship.symbol === selectedSymbol;
@@ -81,7 +75,7 @@ export function ShipLayer({
             <g transform={`rotate(${String(pos.angle)})`}>
               <use href={`#${shipSpriteId(ship.frame.symbol)}`} x={-half} y={-half} width={size} height={size} />
             </g>
-            <ShipChip symbol={ship.symbol} half={half} scale={scale} picked={isSelected} />
+            <ShipChip text={label === "full" ? ship.symbol : numberOf(ship.symbol)} half={half} scale={scale} picked={isSelected} />
             {badge && (
               <use
                 className="lcars-map__badge"
@@ -104,15 +98,15 @@ export function ShipLayer({
 }
 
 /** The ship's name pill above its sprite, in the ship group's own coordinates, at a counter-scaled size. */
-function ShipChip({ symbol, half, scale, picked }: { symbol: string; half: number; scale: number; picked: boolean }) {
-  const width = screenToLocal(symbol.length * CHIP_CHAR_PX + CHIP_PAD_PX * 2, scale);
+function ShipChip({ text, half, scale, picked }: { text: string; half: number; scale: number; picked: boolean }) {
+  const width = screenToLocal(chipWidthPx(text), scale);
   const height = screenToLocal(CHIP_HEIGHT_PX, scale);
   const bottom = -half - screenToLocal(CHIP_GAP_PX, scale);
   return (
     <g className={`lcars-map__ship-chip${picked ? " is-picked" : ""}`} fontSize={screenToLocal(CHIP_FONT_PX, scale)}>
       <rect x={-width / 2} y={bottom - height} width={width} height={height} rx={height / 2} />
       <text y={bottom - height / 2} dominantBaseline="central">
-        {symbol}
+        {text}
       </text>
     </g>
   );

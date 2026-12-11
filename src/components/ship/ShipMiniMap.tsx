@@ -36,7 +36,11 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
     () => buildSystemLayout(waypoints, { width: WIDTH, height: HEIGHT, padding: FIT_PADDING }, { bodyRadius }),
     [waypoints],
   );
-  const placed = useMemo(() => placeShips([ship], layout.index, now, { bodyRadius }), [ship, layout, now]);
+  // One ship is never a crowd: it is drawn as placed, named in full.
+  const placed = useMemo(
+    () => placeShips([ship], layout.index, now, { bodyRadius }).map((p) => ({ ...p, label: "full" as const, compact: false })),
+    [ship, layout, now],
+  );
   const transits = useMemo((): Transit[] => {
     const from = layout.index.get(ship.nav.route.origin.symbol);
     const to = layout.index.get(ship.nav.route.destination.symbol);
