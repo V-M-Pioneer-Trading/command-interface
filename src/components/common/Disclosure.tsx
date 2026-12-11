@@ -5,11 +5,12 @@ import "./Disclosure.css";
 /**
  * A button that shows `detail` whole and pretty printed under it and hides it again. The caller owns `open`, so it can
  * keep it across a re-render whatever the key does. The detail is built only while open (a 200 line log does not
- * stringify 200 details every read). `small` is the quieter look of a "Details" button inside a card.
+ * stringify 200 details every read). An optional `heading` is drawn above the detail, only while open. `small` is the quieter look of a "Details" button inside a card.
  */
 export function Disclosure({
   label,
   ariaLabel,
+  heading,
   detail,
   open,
   onToggle,
@@ -17,6 +18,7 @@ export function Disclosure({
 }: {
   label: ReactNode;
   ariaLabel?: string;
+  heading?: string;
   detail: Detail;
   open: boolean;
   onToggle: () => void;
@@ -27,6 +29,7 @@ export function Disclosure({
       <button type="button" className="lcars-disclosure__toggle" aria-label={ariaLabel} aria-expanded={open} onClick={onToggle}>
         {label}
       </button>
+      {open && heading && <div className="lcars-disclosure__heading">{heading}</div>}
       {open && <pre className="lcars-disclosure__detail">{prettyDetail(detail)}</pre>}
     </div>
   );

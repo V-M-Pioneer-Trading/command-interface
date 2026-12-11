@@ -360,38 +360,58 @@ describe("Log tab", () => {
     expect(types).toEqual(["Planner assignment", "Knob changed", "Planner assignment"]);
   });
 
-  it("filters by type: All plus each distinct type, client side", async () => {
+  const pills = (filter: HTMLElement) => within(filter).getAllByRole("button").map((b) => b.textContent);
+  const feedTypes = () => [...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent);
+
+  it("filters by event group: All, the four groups, counts, client side", async () => {
     vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
     mount("log");
-    const filter = await screen.findByRole("group", { name: "Event type" });
-    expect(within(filter).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "knob_changed", "planner_assignment"]);
-    fireEvent.click(within(filter).getByRole("button", { name: "knob_changed" }));
-    expect([...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent)).toEqual(["Knob changed"]);
+    const filter = await screen.findByRole("group", { name: "Event group" });
+    expect(pills(filter)).toEqual(["All 3", "Lifecycle 0", "Planner 3", "Ships 0", "Problems 0"]);
+    fireEvent.click(within(filter).getByRole("button", { name: "Planner 3" }));
+    expect(feedTypes()).toEqual(["Planner assignment", "Knob changed", "Planner assignment"]);
     expect(automationService.getEvents).toHaveBeenCalledTimes(1);
   });
 
-  it("draws the type filter loose, so it wraps as separate pills with no shared outline", async () => {
-    vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
+  it("draws Other last, only when an event falls in it", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([event("1", "brand_new_thing"), event("2", "armed")]);
     mount("log");
-    const filter = await screen.findByRole("group", { name: "Event type" });
-    expect(filter.classList.contains("lcars-joined--loose")).toBe(true);
-    expect(within(filter).getAllByRole("button").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    const filter = await screen.findByRole("group", { name: "Event group" });
+    expect(pills(filter)).toEqual(["All 2", "Lifecycle 1", "Planner 0", "Ships 0", "Problems 0", "Other 1"]);
+    fireEvent.click(within(filter).getByRole("button", { name: "Other 1" }));
+    expect(feedTypes()).toEqual(["Brand new thing"]);
   });
 
-  it("shows All when the chosen type no longer occurs", async () => {
-    const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
+  it("draws the group filter loose, so it wraps as separate pills with no shared outline", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
+    mount("log");
+    const filter = await screen.findByRole("group", { name: "Event group" });
+    expect(filter.classList.contains("lcars-joined--loose")).toBe(true);
+    expect(within(filter).getAllByRole("button").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false"]);
+  });
+
+  it("keeps a chosen group whose pill is drawn, with no events, and says 'No events yet'", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
+    mount("log");
+    fireEvent.click(await screen.findByRole("button", { name: "Ships 0" }));
+    expect(screen.getByRole("button", { name: "Ships 0" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("No events yet")).toBeTruthy();
+  });
+
+  it("shows All when Other is chosen and has no events, and applies Other again when they return", async () => {
+    const other = [event("1", "brand_new_thing"), event("2", "armed")];
+    const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(other);
     const client = mount("log");
-    fireEvent.click(await screen.findByRole("button", { name: "knob_changed" }));
-    // The poll brings a log without that type: the filter shows All, and the feed is the whole log again.
-    getEvents.mockResolvedValue([event("9", "planner_assignment")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Other 1" }));
+    getEvents.mockResolvedValue([event("3", "armed")]);
     await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
-    await vi.waitFor(() => { expect(screen.queryByRole("button", { name: "knob_changed" })).toBeNull(); });
-    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-    expect([...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent)).toEqual(["Planner assignment"]);
-    // The choice is the operator's: it applies again when the type returns.
-    getEvents.mockResolvedValue(events);
+    await vi.waitFor(() => { expect(screen.queryByRole("button", { name: /^Other/ })).toBeNull(); });
+    expect(screen.getByRole("button", { name: "All 1" }).getAttribute("aria-pressed")).toBe("true");
+    expect(feedTypes()).toEqual(["Armed"]);
+    getEvents.mockResolvedValue(other);
     await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
-    await vi.waitFor(() => { expect(screen.getByRole("button", { name: "knob_changed" }).getAttribute("aria-pressed")).toBe("true"); });
+    await vi.waitFor(() => { expect(screen.getByRole("button", { name: "Other 1" }).getAttribute("aria-pressed")).toBe("true"); });
+    expect(feedTypes()).toEqual(["Brand new thing"]);
   });
 
   it("says 'No events yet' for an answered, empty log", async () => {
@@ -530,6 +550,15 @@ describe("Log tab in words", () => {
     expect(document.querySelector("pre")).toBeNull();
   });
 
+  it("shows the raw type as the head of the opened line, and not on the collapsed one", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue(fifty);
+    mount("log");
+    await screen.findByText("Planner shadow assignment");
+    expect(screen.queryByText("planner_shadow_assignment")).toBeNull();
+    fireEvent.click(within(firstLine()).getByRole("button"));
+    expect(firstLine().querySelector(".lcars-disclosure__heading")?.textContent).toBe("planner_shadow_assignment");
+  });
+
   it("keeps an opened line open when the next read brings one more equal event", async () => {
     const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(fifty);
     const client = mount("log");
@@ -545,11 +574,11 @@ describe("Log tab in words", () => {
   it("filters before it groups: with another type out of the way the equal events are consecutive", async () => {
     vi.spyOn(automationService, "getEvents").mockResolvedValue([
       decision("3", "2026-12-10T10:00:10Z"),
-      event("2", "knob_changed", "2026-12-10T10:00:05Z"),
+      event("2", "mining_extract", "2026-12-10T10:00:05Z"),
       decision("1", "2026-12-10T10:00:00Z"),
     ]);
     mount("log");
-    fireEvent.click(await screen.findByRole("button", { name: "planner_shadow_assignment" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Planner/ }));
     expect(logLines()).toHaveLength(1);
     expect(logLines()[0]?.textContent).toContain("×2");
   });
