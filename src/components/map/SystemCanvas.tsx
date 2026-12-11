@@ -51,8 +51,9 @@ export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; 
  * - `bar`: nodes shown in a row under the map, after the zoom buttons. Without it the zoom buttons float over the map.
  * - `overlay`: nodes drawn over the map (the Overview map's Full map link, the System section's hint).
  *
- * A pick from the map pans to the picked thing, in this component's own handlers: `marks` changing never moves the
- * view (a ship in transit changes it on every frame).
+ * A pick on the map never moves the view. A ship or waypoint newly named in `marks` that the map did not pick itself
+ * (a panel row) is brought into view if it is off screen, with the least pan and `MAP_FIT_PADDING` to spare, zoom
+ * unchanged; a ship is not followed after that. A course's destination and a marked ship's moves never pan.
  */
 export function SystemCanvas({
   waypoints,
@@ -81,7 +82,10 @@ export function SystemCanvas({
 
   const { ref: canvasRef, size } = useElementSize();
   const { width, height } = size;
-  const { view, isDragging, svgRef, zoomBy, reset, centerOnPoint, bind } = useMapViewport({ width, height });
+  const { view, isDragging, svgRef, zoomBy, reset, revealPoint, bind } = useMapViewport({ width, height });
+  // What this map's own handlers just picked: that pick is on screen where it was clicked, so it is not revealed.
+  const [mapPick, setMapPick] = useState<CanvasPick | null>(null);
+  const [seenMarks, setSeenMarks] = useState(marks);
 
   const layout = useMemo(
     () => buildSystemLayout(waypoints, { width, height, padding: MAP_FIT_PADDING }, { bodyRadius }),
@@ -109,6 +113,22 @@ export function SystemCanvas({
   );
 
   const isHidden = (type: string) => hiddenTypes?.has(type) ?? false;
+
+  // A newly marked ship or waypoint that this map did not pick (a panel row) is brought into view, once, while
+  // rendering. The memory of the map's own pick goes on every change of the marks, so it cannot swallow a later one.
+  if (marks.ship !== seenMarks.ship || marks.waypoint !== seenMarks.waypoint || marks.destination !== seenMarks.destination) {
+    setSeenMarks(marks);
+    setMapPick(null);
+    const fromMap = (kind: CanvasPick["kind"], symbol: string) => mapPick?.kind === kind && mapPick.symbol === symbol;
+    if (marks.ship !== null && marks.ship !== seenMarks.ship && !fromMap("ship", marks.ship)) {
+      const placed = arrangedShips.find((p) => p.ship.symbol === marks.ship);
+      if (placed) revealPoint(placed.pos.x, placed.pos.y, MAP_FIT_PADDING);
+    } else if (marks.waypoint !== null && marks.waypoint !== seenMarks.waypoint && !fromMap("waypoint", marks.waypoint)) {
+      const node = layout.index.get(marks.waypoint);
+      if (node && !isHidden(node.type)) revealPoint(node.x, node.y, MAP_FIT_PADDING);
+    }
+  }
+
   const shownNodes = useMemo(
     () => (hiddenTypes && hiddenTypes.size > 0 ? layout.nodes.filter((n) => !hiddenTypes.has(n.type)) : layout.nodes),
     [layout, hiddenTypes],
@@ -168,7 +188,7 @@ export function SystemCanvas({
               destinationSymbol={destinationShown}
               {...(onPick && {
                 onSelect: (node) => {
-                  centerOnPoint(node.x, node.y);
+                  setMapPick({ kind: "waypoint", symbol: node.symbol });
                   onPick({ kind: "waypoint", symbol: node.symbol });
                 },
                 onHover: setHovered,
@@ -180,8 +200,8 @@ export function SystemCanvas({
               scale={view.scale}
               selectedSymbol={marks.ship}
               {...(onPick && {
-                onSelect: (symbol, pos) => {
-                  centerOnPoint(pos.x, pos.y);
+                onSelect: (symbol) => {
+                  setMapPick({ kind: "ship", symbol });
                   onPick({ kind: "ship", symbol });
                 },
                 onBadgeHover: setBadgeTip,

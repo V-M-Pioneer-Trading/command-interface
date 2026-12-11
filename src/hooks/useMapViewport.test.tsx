@@ -18,7 +18,7 @@ describe("useMapViewport re-clamp on resize", () => {
 
     act(() => { result.current.zoomBy(4); });
     // Pan to the bottom-right corner: the most negative offsets allowed at 4x.
-    act(() => { result.current.centerOnPoint(1000, 800); });
+    act(() => { result.current.revealPoint(1000, 800, 0); });
     expect(result.current.view).toEqual({ scale: 4, tx: -3000, ty: -2400 });
 
     rerender({ width: 500, height: 400 });

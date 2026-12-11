@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
@@ -6,6 +7,7 @@ import { MAP_FIT_PADDING, buildSystemLayout } from "../../map/systemLayout";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
+import { nextPick, type Hit, type Pick } from "../system/pick";
 import { SystemCanvas, type CanvasMarks } from "./SystemCanvas";
 
 // The canvas on the recorded home system of the operator (83 waypoints, moons on their planets' coordinates).
@@ -235,13 +237,169 @@ describe("SystemCanvas picks", () => {
     expect(onPick).toHaveBeenCalledWith(null);
   });
 
-  it("does not pan when marks change: only a pick from the map's own handlers centres", () => {
-    const { container, rerender } = mount();
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    const before = group(container, "svg > g").getAttribute("transform");
-    expect(before).toMatch(/scale\(1\.3\)/);
-    rerender(<SystemCanvas waypoints={WAYPOINTS} ships={SHIPS} marks={{ ship: "VNM-2", waypoint: MOON, destination: PLANET }} onPick={() => undefined} />);
-    expect(group(container, "svg > g").getAttribute("transform")).toBe(before);
+});
+
+describe("SystemCanvas viewport on a pick", () => {
+  // Zoomed in and panned off-centre (at scale 1 the pan clamp pins the view, so "unchanged" would prove nothing).
+  // The view then shows base x ~400..600, y ~248..372: A1 and C40 are on screen, J56, I54 (its neighbour) and a ship
+  // at J56 are not.
+  const FAR = "X1-PZ26-J56"; // FUEL_STATION
+  const FAR_NEIGHBOUR = "X1-PZ26-I54"; // JUMP_GATE
+  const FAR_SHIP = "VNM-3";
+  const MORE_SHIPS = [...SHIPS, ship(FAR_SHIP, FAR)];
+  const layout = buildSystemLayout(WAYPOINTS, { width: 960, height: 600, padding: MAP_FIT_PADDING }, {
+    bodyRadius: (n: { type: string }) => waypointBaseSize(n.type) / 2,
+  });
+  const waypointOf = (s: string) => MORE_SHIPS.find((x) => x.symbol === s)?.nav.waypointSymbol;
+
+  const transformOf = (container: HTMLElement) => group(container, "svg > g").getAttribute("transform") ?? "";
+  const viewOf = (container: HTMLElement) => {
+    const m = /translate\(([^,]+),([^)]+)\) scale\(([^)]+)\)/.exec(transformOf(container));
+    if (!m) throw new Error("no view transform");
+    return { tx: Number(m[1]), ty: Number(m[2]), scale: Number(m[3]) };
+  };
+  const onScreen = (container: HTMLElement, x: number, y: number) => {
+    const v = viewOf(container);
+    const sx = x * v.scale + v.tx;
+    const sy = y * v.scale + v.ty;
+    return sx >= 0 && sx <= 960 && sy >= 0 && sy <= 600;
+  };
+  const nodeAt = (symbol: string) => {
+    const node = layout.index.get(symbol);
+    if (!node) throw new Error(`fixture lost ${symbol}`);
+    return node;
+  };
+  const waypointOnScreen = (container: HTMLElement, symbol: string) => {
+    const { x, y } = nodeAt(symbol);
+    return onScreen(container, x, y);
+  };
+  const shipOnScreen = (container: HTMLElement, name: string) => {
+    const m = /translate\(([^,]+), ([^)]+)\)/.exec(button(name).getAttribute("transform") ?? "");
+    if (!m) throw new Error(`no position on ${name}`);
+    return onScreen(container, Number(m[1]), Number(m[2]));
+  };
+
+  function zoomInOffCentre(container: HTMLElement) {
+    for (let i = 0; i < 6; i++) fireEvent.click(button("Zoom in"));
+    const svg = group(container, "svg.lcars-system-map__svg");
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    fireEvent.keyDown(svg, { key: "ArrowDown" });
+    const v = viewOf(container);
+    expect(v.scale).toBeGreaterThan(4);
+    // Off-centre: not the offsets a centred zoom leaves.
+    expect(v.tx).not.toBeCloseTo(480 * (1 - v.scale), 0);
+    expect(waypointOnScreen(container, PLANET)).toBe(true);
+    expect(waypointOnScreen(container, FAR)).toBe(false);
+    expect(waypointOnScreen(container, FAR_NEIGHBOUR)).toBe(false);
+  }
+
+  /** A parent like the System section: every pick goes through `nextPick` and comes back as marks. */
+  function Picking({ hiddenTypes }: { hiddenTypes?: ReadonlySet<string> }) {
+    const [pick, setPick] = useState<Pick>(null);
+    const choose = (hit: Hit) => { setPick((p) => nextPick(p, hit, waypointOf)); };
+    const marks: CanvasMarks = {
+      ship: pick?.kind === "ship" ? pick.symbol : null,
+      waypoint: pick?.kind === "waypoint" ? pick.symbol : null,
+      destination: pick?.kind === "ship" ? (pick.course?.to ?? null) : null,
+    };
+    return (
+      <>
+        <SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={marks} onPick={choose} {...(hiddenTypes && { hiddenTypes })} />
+        <button type="button" onClick={() => { choose({ kind: "ship", symbol: FAR_SHIP }); }}>List row {FAR_SHIP}</button>      </>
+    );
+  }
+
+  it("never moves the view on a map pick: a waypoint, its neighbour, then a ship, by click, Enter and Space", () => {
+    const { container } = render(<Picking />);
+    zoomInOffCentre(container);
+    const view = transformOf(container);
+
+    fireEvent.click(button(`${FAR} · FUEL_STATION`));
+    expect(button(`${FAR} · FUEL_STATION`).getAttribute("aria-pressed")).toBe("true");
+    expect(transformOf(container)).toBe(view);
+
+    fireEvent.keyDown(button(`${FAR_NEIGHBOUR} · JUMP_GATE`), { key: "Enter" });
+    expect(button(`${FAR_NEIGHBOUR} · JUMP_GATE`).getAttribute("aria-pressed")).toBe("true");
+    expect(transformOf(container)).toBe(view);
+
+    fireEvent.keyDown(button(`${FAR_SHIP} · in orbit`), { key: " " });
+    expect(button(`${FAR_SHIP} · in orbit`).getAttribute("aria-pressed")).toBe("true");
+    expect(transformOf(container)).toBe(view);
+    expect(shipOnScreen(container, `${FAR_SHIP} · in orbit`)).toBe(false);
+  });
+
+  it("draws a course for a picked ship and a clicked waypoint without moving the view", () => {
+    const { container } = render(<Picking />);
+    zoomInOffCentre(container);
+    const view = transformOf(container);
+    fireEvent.click(button(`${FAR_SHIP} · in orbit`));
+    fireEvent.click(button(`${FAR_NEIGHBOUR} · JUMP_GATE`));
+    expect(container.querySelector(".lcars-map__course")).not.toBeNull();
+    expect(button(`${FAR_NEIGHBOUR} · JUMP_GATE`).getAttribute("aria-pressed")).toBe("false");
+    expect(transformOf(container)).toBe(view);
+  });
+
+  it("brings an outside pick of a waypoint into view, scale unchanged; one in view, or of a hidden type, moves nothing", () => {
+    const { container, rerender } = render(<SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={NONE} onPick={() => undefined} hiddenTypes={new Set(["JUMP_GATE"])} />);
+    zoomInOffCentre(container);
+    const view = transformOf(container);
+    const remark = (waypoint: string) => {
+      rerender(<SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={{ ship: null, waypoint, destination: null }} onPick={() => undefined} hiddenTypes={new Set(["JUMP_GATE"])} />);
+    };
+
+    remark(PLANET);
+    expect(transformOf(container)).toBe(view);
+    remark(FAR_NEIGHBOUR); // a JUMP_GATE: hidden, nothing to show
+    expect(transformOf(container)).toBe(view);
+
+    const { scale } = viewOf(container);
+    remark(FAR);
+    expect(transformOf(container)).not.toBe(view);
+    expect(viewOf(container).scale).toBe(scale);
+    const { x, y } = nodeAt(FAR);
+    const v = viewOf(container);
+    // The least pan: it lands MAP_FIT_PADDING inside the edge it came in over (the bottom here).
+    expect(y * v.scale + v.ty).toBeCloseTo(600 - MAP_FIT_PADDING, 6);
+    expect(onScreen(container, x, y)).toBe(true);
+  });
+
+  it("brings an outside pick of a ship into view", () => {
+    const { container, rerender } = render(<SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={NONE} onPick={() => undefined} />);
+    zoomInOffCentre(container);
+    const view = transformOf(container);
+    rerender(<SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={{ ship: FAR_SHIP, waypoint: null, destination: null }} onPick={() => undefined} />);
+    expect(transformOf(container)).not.toBe(view);
+    expect(shipOnScreen(container, `${FAR_SHIP} · in orbit`)).toBe(true);
+  });
+
+  it("forgets its own pick once the marks change: a ship re-clicked, deselected, then picked from the list, pans", () => {
+    const { container } = render(<Picking />);
+    zoomInOffCentre(container);
+    fireEvent.click(button(`${FAR_SHIP} · in orbit`));
+    fireEvent.click(button(`${FAR_SHIP} · in orbit`)); // the picked ship again: the marks stay as they are
+    fireEvent.click(group(container, "svg.lcars-system-map__svg")); // empty map: deselect
+    expect(button(`${FAR_SHIP} · in orbit`).getAttribute("aria-pressed")).toBe("false");
+    const view = transformOf(container);
+    expect(shipOnScreen(container, `${FAR_SHIP} · in orbit`)).toBe(false);
+
+    fireEvent.click(button(`List row ${FAR_SHIP}`));
+    expect(transformOf(container)).not.toBe(view);
+    expect(shipOnScreen(container, `${FAR_SHIP} · in orbit`)).toBe(true);
+  });
+
+  it("never pans for a course's destination or a moving mark: only a newly marked ship or waypoint", () => {
+    const { container, rerender } = render(<SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={NONE} onPick={() => undefined} />);
+    zoomInOffCentre(container);
+    const view = transformOf(container);
+    rerender(<SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={{ ship: "VNM-1", waypoint: null, destination: null }} onPick={() => undefined} />);
+    expect(transformOf(container)).toBe(view); // VNM-1 docks at A1, on screen
+    rerender(<SystemCanvas waypoints={WAYPOINTS} ships={MORE_SHIPS} marks={{ ship: "VNM-1", waypoint: null, destination: FAR }} onPick={() => undefined} />);
+    expect(transformOf(container)).toBe(view);
+    // The marked ship's position changes (it is now at J56): not a new pick, nothing moves.
+    const moved = [ship("VNM-1", FAR), ...MORE_SHIPS.slice(1)];
+    rerender(<SystemCanvas waypoints={WAYPOINTS} ships={moved} marks={{ ship: "VNM-1", waypoint: null, destination: FAR }} onPick={() => undefined} />);
+    expect(transformOf(container)).toBe(view);
   });
 });
 
