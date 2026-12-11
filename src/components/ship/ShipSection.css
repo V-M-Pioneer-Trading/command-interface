@@ -265,11 +265,28 @@
   color: var(--lcars-orange);
 }
 
-/* Systems tab: the blueprint */
+/* Systems tab: the blueprint (hull, bay, mounting points, tail) beside the detail card and the parts lists. */
 .lcars-blueprint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--gap-md);
+}
+
+.lcars-blueprint__plan {
+  flex: none;
+  width: 17rem;
   display: flex;
   flex-direction: column;
   gap: var(--gap-sm);
+}
+
+.lcars-blueprint__side {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
 }
 
 .lcars-blueprint__head {
@@ -282,95 +299,200 @@
   color: var(--lcars-tan);
 }
 
-.lcars-blueprint__hull {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-sm);
-  padding: var(--gap-sm);
-  border: 2px solid var(--lcars-tan);
-  border-radius: 1.5rem;
+/* One grid for the ship: left points, two bay columns, right points; row 1 the nose. Items are placed inline. */
+.lcars-blueprint__ship {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1fr) 2.5rem;
+  grid-auto-rows: 2.5rem;
+  column-gap: 0.75rem;
+  row-gap: 4px;
+  padding: 0.5rem 0;
 }
 
-.lcars-blueprint__mounts,
-.lcars-blueprint__slots {
+/* The lists inside take part in the ship grid. */
+.lcars-blueprint__bay,
+.lcars-blueprint__points {
+  display: contents;
+}
+
+.lcars-blueprint__bay > li,
+.lcars-blueprint__points > li {
   list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 3px;
+  min-width: 0;
 }
 
-.lcars-blueprint__mounts {
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+.lcars-blueprint__bay > li {
+  display: flex;
 }
 
-.lcars-blueprint__core {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
+.lcars-blueprint__points > li {
+  justify-self: center;
+}
+
+/* The hull outline: a pointed nose, the bay inside, the tail below. Drawn under the cells. */
+.lcars-blueprint__hull {
+  margin: -0.4rem -0.45rem;
+  border: 2px solid var(--lcars-blue-dark);
+  border-radius: 50% 50% 0.75rem 0.75rem / 3rem 3rem 0.75rem 0.75rem;
+  background: var(--lcars-panel-fill);
 }
 
 .lcars-blueprint__cell {
   width: 100%;
-  min-height: 3rem;
+  height: 100%;
+  min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--lcars-tan);
+  overflow-wrap: anywhere;
+  border: 3px solid var(--lcars-tan);
   background: var(--lcars-tan-dark);
   color: var(--lcars-tan);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
+  line-height: 1.1;
   text-transform: uppercase;
-  padding: 0.3rem 0.5rem;
+  padding: 0.2rem 0.3rem;
 }
 
-.lcars-blueprint__cell--module {
-  background: var(--lcars-tan);
-  color: var(--lcars-text-on-light);
+.lcars-blueprint__cell--point {
+  width: 2.5rem;
   font-weight: 700;
 }
 
-.lcars-blueprint__cell--mount {
-  background: var(--lcars-lavender-dark);
-  border-color: var(--lcars-lavender);
-  color: var(--lcars-lavender);
+.lcars-blueprint__cell--module {
+  border-color: var(--lcars-tan);
+  background: var(--lcars-tan-dark);
+  color: var(--lcars-tan);
 }
 
-.lcars-blueprint__cell--reactor,
-.lcars-blueprint__cell--engine {
-  background: var(--lcars-blue-dark);
+.lcars-blueprint__cell--mount {
   border-color: var(--lcars-blue);
+  background: var(--lcars-blue-dark);
   color: var(--lcars-blue-light);
 }
 
-/* A free cell is dashed and empty-looking. */
+.lcars-blueprint__cell--reactor {
+  border-color: var(--lcars-lavender);
+  background: var(--lcars-lavender-dark);
+  color: var(--lcars-lavender);
+}
+
+.lcars-blueprint__cell--engine {
+  border-color: var(--lcars-orange);
+  background: var(--lcars-row-selected);
+  color: var(--lcars-orange);
+}
+
+/* A free cell or point is dashed and empty-looking. */
 .lcars-blueprint__cell--free {
   background: transparent;
-  border: 1px dashed var(--lcars-text-dim);
+  border: 3px dashed var(--lcars-grey);
   color: var(--lcars-text-dim);
 }
 
-.lcars-blueprint__cell:hover {
+.lcars-blueprint__cell:hover,
+.lcars-blueprint__row:hover {
   filter: brightness(1.3);
 }
 
 .lcars-blueprint__cell.is-chosen {
-  outline: 2px solid var(--lcars-orange);
-  outline-offset: 1px;
+  box-shadow: 0 0 0 2px var(--lcars-bg), 0 0 0 4px var(--lcars-text);
 }
 
 .lcars-blueprint__detail {
   min-height: 4rem;
-  padding: 0.4rem 0.6rem;
+  padding: 0.6rem 0.75rem;
   background: var(--lcars-row);
   font-size: 0.85rem;
 }
 
 .lcars-blueprint__name {
-  margin: 0 0 0.2rem;
-  font-size: 0.95rem;
+  margin: 0 0 0.1rem;
+  font-size: 1rem;
   color: var(--lcars-orange);
 }
 
 .lcars-blueprint__detail p {
   margin: 0;
+}
+
+.lcars-blueprint__detail .lcars-blueprint__kind {
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-blueprint__lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--gap-md);
+}
+
+.lcars-blueprint__list {
+  min-width: 0;
+}
+
+.lcars-blueprint__list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lcars-blueprint__list-title {
+  margin: 0 0 0.3rem;
+  font-size: 0.85rem;
+}
+
+.lcars-blueprint__list-title--mount {
+  color: var(--lcars-blue-light);
+}
+
+.lcars-blueprint__list-title--module {
+  color: var(--lcars-tan);
+}
+
+.lcars-blueprint__row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  text-align: left;
+  font-size: 0.8rem;
+}
+
+.lcars-blueprint__row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lcars-blueprint__row-note {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-blueprint__row--mount.is-chosen {
+  background: var(--lcars-bar-track);
+  box-shadow: inset 3px 0 0 var(--lcars-blue);
+}
+
+.lcars-blueprint__row--module.is-chosen {
+  background: var(--lcars-bar-track);
+  box-shadow: inset 3px 0 0 var(--lcars-tan);
+}
+
+.lcars-blueprint__empty {
+  padding: 0.6rem;
+  background: var(--lcars-row);
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
 }
