@@ -405,7 +405,7 @@ The manual level above the suite is `/dev-map.html`.
 - **jsdom has no `HTMLDialogElement.showModal`** and hides a `<dialog>` without `open`. A test of
   `ArmDialog` assigns `showModal` (sets `open`) and `close` (removes it, dispatches `close`) on
   the prototype and puts the originals back afterwards.
-- Nothing in the suite currently depends on the real clock. If you add tests for `useCountdown` or
+- Only `hooks/shipTaskReads.test.tsx` depends on the real clock: its row tests wait for a stubbed fetch that answers after 100 ms of real time (a pending read says "Task unknown" too, so they wait for the answer, then assert), while its request-count test fakes every timer and advances one second at a time. Nothing else does. If you add tests for `useCountdown` or
   `useAnimationClock`, use `vi.useFakeTimers()` — a 1s interval and a real clock
   is the obvious way to introduce the suite's first flake. A test that moves the shared clock
   (`useNow`, the Contracts section) fakes only what it needs: `vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })`,
