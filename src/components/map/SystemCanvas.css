@@ -197,7 +197,7 @@
   z-index: 2;
 }
 
-/* A crowded place far out: one block per kind of work with its count, one control per place. */
+/* A crowded place, far and near: one block per kind of work with its count, one control per place. */
 .lcars-map__crowd {
   cursor: pointer;
 }

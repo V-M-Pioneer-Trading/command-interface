@@ -57,7 +57,7 @@ export interface Arranged<S> {
   compact: boolean;
 }
 
-/** One kind of work at a far crowd: a small block with its count. `x`, `y`, `w`, `h` are screen px, `x`/`y` the top-left corner relative to the body's centre. */
+/** One kind of work at a crowd: a small block with its count. `x`, `y`, `w`, `h` are screen px, `x`/`y` the top-left corner relative to the body's centre. */
 export interface CrowdBlock {
   kind: string;
   count: number;
@@ -92,8 +92,8 @@ export interface ArrangeOptions {
 
 /** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
 const byNumber = new Intl.Collator("en", { numeric: true }).compare;
-/** Where a ship is parked (docked or in orbit); `undefined` under way or without a place. */
-function parkedWaypoint(ship: PlaceableShip): string | undefined {
+/** Where a ship is parked (docked or in orbit); `undefined` under way or without a place. The Fleet filter and a crowd's `total` share this rule. */
+export function parkedWaypoint(ship: PlaceableShip): string | undefined {
   const at = ship.nav?.status === "IN_TRANSIT" ? undefined : ship.nav?.waypointSymbol;
   return at === "" ? undefined : at;
 }

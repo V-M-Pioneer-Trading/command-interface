@@ -3,8 +3,8 @@ import { screenToLocal } from "../../../map/viewport";
 import { disclosureAttributes } from "./pressKeys";
 
 /**
- * The far look of a crowded place (more than three ships docked or in orbit): no sprites, one block per kind of work
- * with its count, in the kind's colour. The blocks of one place are one control: a click or Enter/Space opens the
+ * A crowded place (more than three ships docked or in orbit): one block per kind of work with its count, in the kind's
+ * colour, far (where its ships are not drawn) and near (above the rings). The blocks of one place are one control: a click or Enter/Space opens the
  * place's list (`CrowdList`). A press on them again closes it. Without `onOpen` (a read-only map) they are plain drawing.
  *
  * shortcut: Tab can land on a crowd block that is panned off-screen; upgrade by scrolling it into view on focus, as for ships.

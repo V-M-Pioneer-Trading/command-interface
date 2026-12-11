@@ -1,6 +1,7 @@
 import type { Ship } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
 import type { TaskRead } from "../../hooks/queries";
+import { parkedWaypoint } from "../../map/shipCrowds";
 
 export type { TaskRead };
 
@@ -58,7 +59,7 @@ export interface Count<T> {
 
 export interface FleetView {
   total: number;
-  /** After both filters (AND), no-task ships first. */
+  /** After the three filters (AND), no-task ships first. */
   rows: FleetRow[];
   /** Fleet-wide, only kinds with ships, in `WORK_KINDS` order. */
   kinds: Count<WorkKind>[];
@@ -115,8 +116,7 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
  */
 export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, TaskRead>, chosen: Chosen): FleetView {
   const all = ships.map((ship) => toRow(ship, tasks.get(ship.symbol)));
-  const parkedAt = (ship: Ship): string | null => (ship.nav.status === "IN_TRANSIT" || ship.nav.waypointSymbol === "" ? null : ship.nav.waypointSymbol);
-  const placeOf = new Map(ships.map((ship) => [ship.symbol, parkedAt(ship)]));
+  const placeOf = new Map(ships.map((ship) => [ship.symbol, parkedWaypoint(ship) ?? null]));
   const systemOf = new Map(ships.map((ship) => [ship.symbol, ship.nav.systemSymbol]));
 
   const kinds = WORK_KINDS.map(({ value }) => ({ value, count: all.filter((r) => r.kind === value).length })).filter(

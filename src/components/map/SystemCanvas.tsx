@@ -129,7 +129,7 @@ export function SystemCanvas({
   const courseTo = marks.destination === null ? undefined : layout.index.get(marks.destination);
   const showCourse = courseFrom !== undefined && courseTo !== undefined && !isHidden(courseTo.type);
 
-  // A crowd that is gone (ships left, or the map zoomed in so it has no blocks) closes its list.
+  // A crowd that is gone (its ships left) closes its list.
   const openList = crowds.find((c) => c.waypoint === openCrowd && c.blocks.length > 0);
 
   const closeCrowd = useCallback(() => { setOpenCrowd(null); }, []);
