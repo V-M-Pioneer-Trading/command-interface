@@ -401,7 +401,7 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
         const onPick = vi.fn();
         const { container } = mount({ ships: crowd(n), kindOf, onPick });
         zoomIn(7);
-        expect(container.querySelector(".lcars-map__crowd")).toBeNull();
+        expect(container.querySelectorAll(".lcars-map__crowd-block")).toHaveLength(3);
         expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(n);
         expect(chipsOf(container).sort()).toEqual(Array.from({ length: n }, (_, i) => String(i + 1)).sort());
         fireEvent.click(button("VNM-7 · in orbit"));
@@ -410,6 +410,30 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
         expect(onPick).toHaveBeenLastCalledWith({ kind: "ship", symbol: "VNM-8" });
       });
     }
+
+    it("opens the list at near zoom too, and keeps it open while zooming across the switch", () => {
+      mount({ ships: crowd(40), kindOf });
+      fireEvent.click(button(`${PLANET} · 40 ships`));
+      const list = () => screen.queryByRole("group", { name: `${PLANET} ships` });
+      expect(list()).not.toBeNull();
+      zoomIn(7);
+      expect(list()).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+      fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+      expect(list()).not.toBeNull();
+      expect(button(`${PLANET} · 40 ships`).getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("gives the picked ship's full chip no pointer events, so a neighbour under it stays pickable", () => {
+      const onPick = vi.fn();
+      const { container } = mount({ ships: crowd(100), kindOf, onPick, marks: { ...NONE, ship: "VNM-17" } });
+      zoomIn(7);
+      const chip = container.querySelector(".lcars-map__ship-chip.is-picked");
+      expect(chip?.getAttribute("style")).toContain("pointer-events: none");
+      expect(container.querySelectorAll(".lcars-map__ship-chip:not(.is-picked)[style]")).toHaveLength(0);
+      fireEvent.click(button("VNM-18 · in orbit"));
+      expect(onPick).toHaveBeenLastCalledWith({ kind: "ship", symbol: "VNM-18" });
+    });
 
     it("names the picked ship in full while the rest show numbers", () => {
       const { container } = mount({ ships: crowd(40), kindOf, marks: { ...NONE, ship: "VNM-7" } });

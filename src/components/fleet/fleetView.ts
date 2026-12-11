@@ -29,7 +29,7 @@ export const ALL = "all";
 export interface Chosen {
   kind: WorkKind | typeof ALL;
   system: string;
-  /** A waypoint symbol: only ships docked or in orbit there (the System map's crowd list links to it). */
+  /** A waypoint symbol: only ships docked or in orbit there (the System map's crowd list links to it), always applied. */
   waypoint: string;
 }
 
@@ -110,12 +110,12 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
 /**
  * Everything the Fleet section shows, from the ships, each ship's task read and the chosen filters. Counts are
  * fleet-wide, so a block's number is what it shows when chosen alone. The three filters are joined (AND): an empty
- * AND is "no rows", not a fallback. Only a chosen value with no ship anywhere in the fleet is applied as All (for the
- * waypoint: no ship docked or in orbit there).
+ * AND is "no rows", not a fallback. Only a chosen kind or system with no ship anywhere in the fleet is applied as All;
+ * a chosen waypoint is always applied (the System map links to it, so the place may have emptied since).
  */
 export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, TaskRead>, chosen: Chosen): FleetView {
   const all = ships.map((ship) => toRow(ship, tasks.get(ship.symbol)));
-  const parkedAt = (ship: Ship): string | null => (ship.nav.status === "IN_TRANSIT" ? null : ship.nav.waypointSymbol);
+  const parkedAt = (ship: Ship): string | null => (ship.nav.status === "IN_TRANSIT" || ship.nav.waypointSymbol === "" ? null : ship.nav.waypointSymbol);
   const placeOf = new Map(ships.map((ship) => [ship.symbol, parkedAt(ship)]));
   const systemOf = new Map(ships.map((ship) => [ship.symbol, ship.nav.systemSymbol]));
 
@@ -131,7 +131,8 @@ export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, Tas
   const kind = kinds.some((k) => k.value === chosen.kind) ? chosen.kind : ALL;
   const system = systemCounts.has(chosen.system) ? chosen.system : ALL;
 
-  const waypoint = [...placeOf.values()].includes(chosen.waypoint) ? chosen.waypoint : ALL;
+  // Unlike kind and system, a chosen waypoint is always applied: a link to a place nobody is at any more shows an empty list, not the fleet.
+  const waypoint = chosen.waypoint;
 
   const rows = all
     .filter(

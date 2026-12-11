@@ -189,7 +189,6 @@ describe("near: every ship of a crowded place has its own spot", () => {
   for (const n of [40, 100]) {
     it(`${String(n)} ships: a number chip each, no two boxes overlap, all clear of the body`, () => {
       const out = arrange(fleet(n), NEAR);
-      expect(out.crowds[0]?.blocks).toEqual([]);
       expect(out.ships).toHaveLength(n);
       expect(out.ships.every((a) => a.label === "number")).toBe(true);
       const boxes = out.ships.map((a) => boxOf(a, NEAR));
@@ -197,6 +196,36 @@ describe("near: every ship of a crowded place has its own spot", () => {
       for (const b of boxes) expect(nearestTo(b)).toBeGreaterThanOrEqual(bodyPx(NEAR));
     });
   }
+
+  for (const n of [40, 100]) {
+    it(`${String(n)} ships: the kind blocks stay, clear of every chip, the picked full chip and the body`, () => {
+      for (const picked of [null, "VNM-17", "VNM-3"]) {
+        const out = arrange(fleet(n), NEAR, { picked });
+        const blocks = (out.crowds[0]?.blocks ?? []).map(blockBox);
+        expect(blocks).toHaveLength(3);
+        expect(anyOverlap(blocks)).toBe(false);
+        for (const a of out.ships) for (const b of blocks) expect(overlap(boxOf(a, NEAR), b)).toBe(false);
+        for (const b of blocks) expect(nearestTo(b)).toBeGreaterThanOrEqual(bodyPx(NEAR));
+        const counted = (out.crowds[0]?.blocks ?? []).reduce((sum, b) => sum + b.count, 0);
+        expect(counted).toBe(picked === null ? n : n - 1);
+      }
+    });
+  }
+
+  it("lets a neighbour under the picked full chip stay a ship of its own, in its own place", () => {
+    const plain = arrange(fleet(100), NEAR);
+    const out = arrange(fleet(100), NEAR, { picked: "VNM-17" });
+    const full = out.ships.at(-1);
+    expect(full?.ship.symbol).toBe("VNM-17");
+    const fullBox = full ? boxOf(full, NEAR) : null;
+    const covered = out.ships.filter((a) => a !== full && fullBox && overlap(boxOf(a, NEAR), fullBox));
+    // the long name does reach a neighbour (accepted: no space is reserved), and that neighbour has not moved
+    expect(covered.length).toBeGreaterThan(0);
+    for (const a of covered) {
+      const was = plain.ships.find((p) => p.ship.symbol === a.ship.symbol);
+      expect([a.pos.x, a.pos.y]).toEqual([was?.pos.x, was?.pos.y]);
+    }
+  });
 
   it("leaves every ship where it was when one is picked, the picked one painted last", () => {
     const before = arrange(fleet(40), NEAR);

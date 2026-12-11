@@ -121,13 +121,18 @@ describe("FleetSection opened at one waypoint (#/fleet/<waypoint>)", () => {
     expect(screen.queryByRole("group", { name: "Waypoint" })).toBeNull();
   });
 
-  it("has no waypoint filter when opened without one, or at a waypoint nobody is at", async () => {
+  it("has no waypoint filter when opened without one", async () => {
     mount();
     await screen.findByRole("table");
     expect(screen.queryByRole("group", { name: "Waypoint" })).toBeNull();
-    cleanup();
+  });
+
+  it("at a waypoint nobody is at any more draws the filter and an empty line naming it; All clears it", async () => {
     mount(true, "X1-Z-Z9");
-    await screen.findByRole("table");
+    expect(await screen.findByText("No ships at X1-Z-Z9")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(waypointBlock().getByRole("button", { name: "X1-Z-Z9 0" })).toBeTruthy();
+    fireEvent.click(waypointBlock().getByRole("button", { name: "All waypoints" }));
     expect(rowsOf()).toHaveLength(5);
     expect(screen.queryByRole("group", { name: "Waypoint" })).toBeNull();
   });

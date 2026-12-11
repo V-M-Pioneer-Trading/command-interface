@@ -12,6 +12,7 @@ const FIRST_NUMBERS = 5;
  * filtered to the place. Plain HTML over the canvas at `x`, `y` (screen px in the canvas), like the badge tip.
  * Escape or a press outside closes it (Escape hands focus back to the blocks). The link takes focus on open, so a
  * keyboard user lands in the list.
+ * shortcut: the list can clip at the canvas edge (a crowd near it); upgrade by flipping or clamping it inside the canvas.
  */
 export function CrowdList({
   crowd,

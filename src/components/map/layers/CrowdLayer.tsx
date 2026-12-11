@@ -7,6 +7,8 @@ import { disclosureAttributes } from "./pressKeys";
  * with its count, in the kind's colour. The blocks of one place are one control: a click or Enter/Space opens the
  * place's list (`CrowdList`). A press on them again closes it. Without `onOpen` (a read-only map) they are plain drawing.
  *
+ * shortcut: Tab can land on a crowd block that is panned off-screen; upgrade by scrolling it into view on focus, as for ships.
+ *
  * A crowd is laid out in screen px round its body (`arrangeShips`), so the group is counter-scaled as a whole.
  */
 export function CrowdLayer({

@@ -76,7 +76,7 @@ export interface Crowd {
   y: number;
   /** Every ship docked or in orbit there, the picked one included (what the Fleet link lists). */
   total: number;
-  /** Far: one per kind. Near: empty (the ships are on rings). The picked ship is in no block. */
+  /** One per kind, far and near (near: above the outermost ring). The picked ship is in no block. */
   blocks: CrowdBlock[];
 }
 
@@ -111,7 +111,8 @@ function touchesDisc(box: Box, radius: number): boolean {
  * What to draw for the ships `placeShips` placed. A place with `CROWDED_OVER` ships or fewer docked or in orbit, a
  * ship under way and a ship alone pass through as placed, named in full. A crowded place (the picked ship counts)
  * shows, far: no sprites but one block per kind of work with its count (`crowds`), near (`NEAR_SCALE` and up): its
- * ships on rings round the body, one ring per kind, a number chip each. The picked ship is always drawn, named in full (near, in the spot it has unpicked).
+ * ships on rings round the body, one ring per kind, a number chip each, and the same blocks above the outermost ring (so
+ * the list opens at any zoom). The picked ship is always drawn, named in full (near, in the spot it has unpicked).
  *
  * Positions depend only on the set of ships, never on their order.
  */
@@ -144,14 +145,25 @@ export function arrangeShips<S extends PlaceableShip>(
     const crowd: Crowd = { waypoint, x: node.x, y: node.y, total: members.length, blocks: [] };
     crowds.push(crowd);
 
-    const kinds = new Map<string, typeof members>();
-    for (const m of members) {
-      if (m.ship.symbol === picked && !near) continue;
-      const kind = kindFor(m.ship.symbol);
-      kinds.set(kind, [...(kinds.get(kind) ?? []), m]);
-    }
     // Biggest kind first (ties by name), so the order does not depend on the input's.
-    const ordered = [...kinds].sort(([ka, a], [kb, b]) => b.length - a.length || byNumber(ka, kb));
+    const byKind = (list: typeof members) => {
+      const kinds = new Map<string, typeof members>();
+      for (const m of list) kinds.set(kindFor(m.ship.symbol), [...(kinds.get(kindFor(m.ship.symbol)) ?? []), m]);
+      return [...kinds].sort(([ka, a], [kb, b]) => b.length - a.length || byNumber(ka, kb));
+    };
+    // The blocks count every ship but the picked one, which is drawn in full.
+    const blockKinds = byKind(members.filter((m) => m.ship.symbol !== picked));
+    /** One block per kind in a row centred over the body, its top edge at `top` px. */
+    const placeBlocks = (top: number) => {
+      const widths = blockKinds.map(([, m]) => chipWidthPx("0") + (String(m.length).length - 1) * CHIP_CHAR_PX + CHIP_HEIGHT_PX);
+      const row = widths.reduce((sum, w) => sum + w, 0) + BLOCK_GAP_PX * Math.max(0, blockKinds.length - 1);
+      let x = -row / 2;
+      blockKinds.forEach(([kind, m], i) => {
+        const w = widths[i] ?? 0;
+        crowd.blocks.push({ kind, count: m.length, ships: m.map((e) => e.ship.symbol), x, y: top, w, h: CHIP_HEIGHT_PX });
+        x += w + BLOCK_GAP_PX;
+      });
+    };
 
     if (!near) {
       // The picked ship, kept at its own size and full name, sits under the body: the blocks are above it, so the two never meet.
@@ -160,29 +172,14 @@ export function arrangeShips<S extends PlaceableShip>(
         const y = radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX + CHIP_GAP_PX + FAR_SPRITE_HALF_PX;
         ships.push({ ship: pickedEntry.ship, pos: { x: node.x, y: node.y + y / scale, angle: 0 }, label: "full", compact: false });
       }
-      const widths = ordered.map(([, m]) => chipWidthPx("0") + (String(m.length).length - 1) * CHIP_CHAR_PX + CHIP_HEIGHT_PX);
-      const row = widths.reduce((sum, w) => sum + w, 0) + BLOCK_GAP_PX * Math.max(0, ordered.length - 1);
-      let x = -row / 2;
-      ordered.forEach(([kind, m], i) => {
-        const w = widths[i] ?? 0;
-        crowd.blocks.push({
-          kind,
-          count: m.length,
-          ships: m.map((e) => e.ship.symbol),
-          x,
-          y: -(radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX),
-          w,
-          h: CHIP_HEIGHT_PX,
-        });
-        x += w + BLOCK_GAP_PX;
-      });
+      placeBlocks(-(radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX));
       continue;
     }
 
     // Near: each kind on its own ring, first fit round the ring, a spot taken only if its box overlaps no other and
     // leaves the body clear. Every ship is laid out with its number chip, the picked one too, so a pick moves nothing;
     // its full name is wider and paints on top (last in `ships`).
-    const todo = ordered.flatMap(([, m]) => m);
+    const todo = byKind(members).flatMap(([, m]) => m);
 
     const taken: Box[] = [];
     const cursor = new Map<number, number>();
@@ -226,7 +223,12 @@ export function arrangeShips<S extends PlaceableShip>(
         r += 1;
       }
     }
+    // The blocks stay at any zoom, so the list opens at any zoom: above everything the rings and the picked ship's
+    // full name take up, on the same side as the far blocks.
+    const pickedAt = ships.find((a) => a.ship.symbol === picked && a.compact);
+    const pickedTop = pickedAt ? (pickedAt.pos.y - node.y) * scale + crowdBox(pickedAt.ship.symbol).top : 0;
+    placeBlocks(Math.min(0, pickedTop, ...taken.map((t) => t.top)) - BLOCK_GAP_PX - CHIP_HEIGHT_PX);
   }
-  // The picked ship last, so it paints over a neighbour its longer name reaches.
+  // The picked ship last, so it paints over a neighbour its longer name reaches. Its chip takes no pointer events (`ShipLayer`), so a neighbour under it stays pickable.
   return { ships: [...ships.filter((a) => a.ship.symbol !== picked), ...ships.filter((a) => a.ship.symbol === picked)], crowds };
 }

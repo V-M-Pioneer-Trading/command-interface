@@ -159,10 +159,17 @@ describe("fleetView waypoint filter", () => {
     expect(v.waypoint).toBe("X1-A-H1");
   });
 
-  it("applies a waypoint with no ship at it as All, like kind and system", () => {
+  it("always applies a waypoint, even with no ship at it: no rows, not the fleet", () => {
     const v = fleetView(FLEET2, tasks, { ...all, waypoint: "X1-A-Z9" });
-    expect(v.waypoint).toBe(ALL);
-    expect(v.rows).toHaveLength(4);
+    expect(v.waypoint).toBe("X1-A-Z9");
+    expect(v.waypointShips).toBe(0);
+    expect(v.rows).toEqual([]);
+    expect(v.total).toBe(4);
+  });
+
+  it("does not count a ship with an empty waypoint symbol as parked anywhere", () => {
+    const v = fleetView([ship("S-1", "X1-A", { waypoint: "", status: "IN_ORBIT" })], tasks, { ...all, waypoint: "" });
+    expect(v.rows).toEqual([]);
   });
 });
 

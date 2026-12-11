@@ -103,7 +103,12 @@ function ShipChip({ text, half, scale, picked }: { text: string; half: number; s
   const height = screenToLocal(CHIP_HEIGHT_PX, scale);
   const bottom = -half - screenToLocal(CHIP_GAP_PX, scale);
   return (
-    <g className={`lcars-map__ship-chip${picked ? " is-picked" : ""}`} fontSize={screenToLocal(CHIP_FONT_PX, scale)}>
+    <g
+      className={`lcars-map__ship-chip${picked ? " is-picked" : ""}`}
+      fontSize={screenToLocal(CHIP_FONT_PX, scale)}
+      // The picked ship's long name can lie over a neighbour on a ring (no space is reserved: a pick moves nothing): the neighbour stays pickable.
+      {...(picked && { style: { pointerEvents: "none" } })}
+    >
       <rect x={-width / 2} y={bottom - height} width={width} height={height} rx={height / 2} />
       <text y={bottom - height / 2} dominantBaseline="central">
         {text}

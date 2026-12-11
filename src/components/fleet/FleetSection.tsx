@@ -110,7 +110,9 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                   )}
                 </div>
                 {view.rows.length === 0 ? (
-                  <p className="lcars-fleet__empty">No ships match</p>
+                  <p className="lcars-fleet__empty">
+                    {view.waypoint !== ALL && view.waypointShips === 0 ? `No ships at ${view.waypoint}` : "No ships match"}
+                  </p>
                 ) : (
                   <table className="lcars-fleet__table">
                     <thead>
