@@ -37,6 +37,24 @@
 .lcars-joined__block:last-child {
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
+.lcars-joined__block:only-child {
+  border-radius: var(--radius-pill);
+}
+
+/* A group that may take several rows: separate small blocks, no shared outline. After the child rules above, which it must beat. */
+.lcars-joined--loose {
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+.lcars-joined--loose .lcars-joined__block,
+.lcars-joined--loose .lcars-joined__block:first-child,
+.lcars-joined--loose .lcars-joined__block:last-child,
+.lcars-joined--loose .lcars-joined__block:only-child {
+  border-radius: 2px;
+}
 
 .lcars-joined__block[aria-pressed="true"] {
   background: var(--joined-color);

@@ -115,14 +115,14 @@
 }
 
 /* Helm */
-/* Nine type blocks do not fit one line in a 20rem column: they wrap inside the outline. */
-.lcars-ship__helm .lcars-joined {
+/* Flight mode only. The type filter is `loose` (JoinedButtons.css): a rule that matched every group in the Helm would win over its modifier. */
+.lcars-ship__flight .lcars-joined {
   flex-wrap: wrap;
   max-width: 100%;
   border-radius: 1rem;
 }
 
-.lcars-ship__helm .lcars-joined__block {
+.lcars-ship__flight .lcars-joined__block {
   border-radius: 0;
 }
 

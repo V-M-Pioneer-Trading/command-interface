@@ -43,6 +43,7 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
             <JoinedButtons
               label="Waypoint type"
               accent="blue"
+              loose
               options={[ALL, ...types.map((t) => t.type)]}
               value={shownFilter}
               onChange={setFilter}
@@ -98,17 +99,17 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
         </div>
       )}
       {chosen && <p className="lcars-ship__hint">Destination: {chosen.symbol}</p>}
-      {status === "IN_ORBIT" && (
+      {status !== "IN_TRANSIT" && (
         <PillButton
           accent="blue"
           disabled={blocked !== null || chosen === null}
           title={blocked ?? (chosen === null ? "Choose a destination" : undefined)}
-          onClick={() => { if (chosen) act({ kind: "navigate", waypointSymbol: chosen.symbol }); }}
+          onClick={() => { if (chosen) act({ kind: "navigate", waypointSymbol: chosen.symbol, orbitFirst: status === "DOCKED" }); }}
         >
           {actions.pending === "navigate" ? "Navigating..." : "Navigate"}
         </PillButton>
       )}
-      {status === "DOCKED" && <p className="lcars-ship__hint">Go to orbit to set course.</p>}
+      {status === "DOCKED" && <p className="lcars-ship__hint">Navigating leaves the dock first.</p>}
       {status === "IN_TRANSIT" && <p className="lcars-ship__hint">Under way to {ship.nav.waypointSymbol}.</p>}
     </Panel>
   );
