@@ -46,7 +46,7 @@ export function sendShipTo(
 /**
  * The course that still stands: it ends once its ship is under way, or no longer at the waypoint it was set from
  * (a ship that flew and came back does not get its old course back; the caller clears it when this returns null).
- * A dock or orbit change keeps it: the course of a docked ship waits for "Put the ship in orbit first".
+ * A dock or orbit change keeps it: the course of a docked ship stays for "Fly there", which orbits it first.
  */
 export function standingCourse(
   pick: Pick,
