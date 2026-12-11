@@ -14,6 +14,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
+import { statusWhere } from "../common/statusWords";
 import { CargoList } from "../shipDetail/CargoList";
 import { CooldownTimer } from "../shipDetail/CooldownTimer";
 import { MarketList } from "../shipDetail/MarketList";
@@ -97,7 +98,7 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
           />
         </>
       )}
-      {inTransit && <p className="lcars-ship__hint">Under way to {ship.nav.waypointSymbol}. Nothing to do here until it arrives.</p>}
+      {inTransit && <p className="lcars-ship__hint">{statusWhere("IN_TRANSIT")} {ship.nav.waypointSymbol}. Nothing to do here until it arrives.</p>}
 
       <JoinedButtons
         label="Ship tabs"
