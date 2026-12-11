@@ -3,7 +3,7 @@ import { useSystemWaypointsQuery } from "../../hooks/queries";
 import { QueryState } from "../common/QueryState";
 import { dataOnly } from "./dataOnly";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
-import { buildSystemLayout, placeShips, type LayoutNode } from "../../map/systemLayout";
+import { buildSystemLayout, placeShips, remainingFlight, type LayoutNode } from "../../map/systemLayout";
 import { arrangeShips } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
@@ -37,16 +37,20 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
     () => buildSystemLayout(waypoints, { width: WIDTH, height: HEIGHT, padding: FIT_PADDING }, { bodyRadius }),
     [waypoints],
   );
+  const placedRaw = useMemo(() => placeShips([ship], layout.index, now, { bodyRadius }), [ship, layout, now]);
   // One ship is never a crowd: it is drawn as placed, named in full.
   const placed = useMemo(
-    () => arrangeShips(placeShips([ship], layout.index, now, { bodyRadius }), layout.index, { scale: 1, picked: null }).ships,
-    [ship, layout, now],
+    () => arrangeShips(placedRaw, layout.index, { scale: 1, picked: null }).ships,
+    [placedRaw, layout],
   );
-  const transits = useMemo((): Transit[] => {
-    const from = layout.index.get(ship.nav.route.origin.symbol);
-    const to = layout.index.get(ship.nav.route.destination.symbol);
-    return inTransit && from && to ? [{ key: ship.symbol, from, to }] : [];
-  }, [ship, layout, inTransit]);
+  const transits = useMemo(
+    () =>
+      placedRaw.flatMap(({ ship: s, pos }): Transit[] => {
+        const flight = remainingFlight(s, pos, layout.index);
+        return flight ? [{ key: s.symbol, ...flight }] : [];
+      }),
+    [placedRaw, layout],
+  );
   const spriteIds = useMemo(() => mapSpriteIds(layout.nodes, [ship]), [layout, ship]);
 
   return (

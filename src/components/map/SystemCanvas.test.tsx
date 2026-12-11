@@ -466,18 +466,16 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
 });
 
 describe("SystemCanvas transit line (meta#260)", () => {
-  const FROM = "X1-PZ26-A1";
-  const TO = "X1-PZ26-C40";
   const T0 = Date.parse("2030-01-01T00:00:00.000Z");
   const DURATION = 1_000_000;
-  const flying = () => {
-    const base = ship("VNM-300", FROM);
+  const flying = (from: string, to: string) => {
+    const base = ship("VNM-300", from);
     return {
       ...base,
       nav: {
         ...base.nav,
         status: "IN_TRANSIT",
-        route: { origin: { symbol: FROM }, destination: { symbol: TO }, departureTime: new Date(T0).toISOString(), arrival: new Date(T0 + DURATION).toISOString() },
+        route: { origin: { symbol: from }, destination: { symbol: to }, departureTime: new Date(T0).toISOString(), arrival: new Date(T0 + DURATION).toISOString() },
       },
     } as unknown as Ship;
   };
@@ -486,30 +484,37 @@ describe("SystemCanvas transit line (meta#260)", () => {
     const m = /translate\(([-\d.e]+), ([-\d.e]+)\)/.exec(group(container, ".lcars-map__ship").getAttribute("transform") ?? "");
     return { x: Number(m?.[1]), y: Number(m?.[2]) };
   };
-  const dest = () => {
-    const node = buildSystemLayout(WAYPOINTS, { width: 960, height: 600, padding: MAP_FIT_PADDING }, { bodyRadius: () => 0 }).index.get(TO);
+  const bodyRadius = (n: { type: string }) => waypointBaseSize(n.type) / 2;
+  const nodeAt = (symbol: string, width: number, height: number) => {
+    const node = buildSystemLayout(WAYPOINTS, { width, height, padding: MAP_FIT_PADDING }, { bodyRadius }).index.get(symbol);
     if (!node) throw new Error("no node");
     return node;
   };
 
   afterEach(() => { vi.useRealTimers(); });
 
-  it.each([0, 0.5])("starts at the ship's drawn position at %s of the flight and ends at the destination", (p) => {
+  // A gas giant's and a moon's destination (the moon's node lies on its ring, not at its parent's coordinates).
+  it.each([
+    [0, "X1-PZ26-A1", "X1-PZ26-C40"],
+    [0.5, "X1-PZ26-A1", "X1-PZ26-C40"],
+    [0.5, "X1-PZ26-A1", MOON],
+  ])("at %s of the flight the line starts at the ship's drawn position and ends at the destination node (%s to %s)", (p, from, to) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T0 + p * DURATION);
-    const { container } = mount({ ships: [flying()] });
+    const { container } = mount({ ships: [flying(from, to)] });
     const line = group(container, ".lcars-map__transit-path");
     const pos = spritePos(container);
     expect(num(line, "x1")).toBeCloseTo(pos.x, 6);
     expect(num(line, "y1")).toBeCloseTo(pos.y, 6);
-    expect(num(line, "x2")).toBeCloseTo(dest().x, 6);
-    expect(num(line, "y2")).toBeCloseTo(dest().y, 6);
+    expect(num(line, "x2")).toBeCloseTo(nodeAt(to, 960, 600).x, 6);
+    expect(num(line, "y2")).toBeCloseTo(nodeAt(to, 960, 600).y, 6);
   });
 
-  it("draws no line once the ship has reached its destination", () => {
+  it("draws no line at 100 % of the flight, also where the lerp does not land bit-exact on the node", () => {
+    installMapSize(801, 533); // B10 to C40 at this size: the position at t = 1 differs from the node by float rounding
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T0 + DURATION);
-    const { container } = mount({ ships: [flying()] });
+    const { container } = mount({ ships: [flying("X1-PZ26-B10", "X1-PZ26-C40")] });
     expect(container.querySelector(".lcars-map__transit-path")).toBeNull();
   });
 
@@ -517,7 +522,7 @@ describe("SystemCanvas transit line (meta#260)", () => {
     vi.useFakeTimers({ toFake: ["Date", "requestAnimationFrame", "cancelAnimationFrame"] });
     vi.setSystemTime(T0);
     const fetchSpy = vi.spyOn(globalThis, "fetch");
-    const { container } = mount({ ships: [flying()] });
+    const { container } = mount({ ships: [flying("X1-PZ26-A1", "X1-PZ26-C40")] });
     const before = num(group(container, ".lcars-map__transit-path"), "x1");
     act(() => { vi.advanceTimersByTime(DURATION / 2); });
     const line = group(container, ".lcars-map__transit-path");

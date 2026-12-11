@@ -8,10 +8,10 @@ export interface Transit {
 }
 
 /**
- * Dashed line from where a ship left to where it's going. Endpoints come from
- * the layout index by symbol, not from route.origin/destination x/y — those
- * carry a moon's *parent* coordinates, which would draw the path to the wrong
- * body once orbitals are fanned onto a ring.
+ * Dashed line for the part of a flight still to fly: from where the ship is drawn now to where it's going, so
+ * nothing is left behind it. The start is the ship's placed position; the end comes from the layout index by
+ * symbol, not from route.destination x/y — those carry a moon's *parent* coordinates, which would draw the path to
+ * the wrong body once orbitals are fanned onto a ring.
  */
 export function TransitPathLayer({ transits, scale }: { transits: Transit[]; scale: number }) {
   if (transits.length === 0) return null;

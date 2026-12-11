@@ -3,7 +3,7 @@ import { useElementSize } from "../../hooks/useElementSize";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP } from "../../map/viewport";
-import { MAP_FIT_PADDING, buildSystemLayout, placeShips } from "../../map/systemLayout";
+import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
 import { arrangeShips } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
@@ -97,14 +97,13 @@ export function SystemCanvas({
     [placedShips, layout, view.scale, marks.ship, kindOf],
   );
 
-  // From where the ship is drawn now (so the line shortens as it flies) to the destination's node.
+  // From the ship's placed position (arrangeShips leaves a ship under way where it is placed, so this is where its
+  // sprite is drawn) to the destination's node: shorter as it flies.
   const transits = useMemo(
     () =>
       placedShips.flatMap(({ ship, pos }): Transit[] => {
-        if (ship.nav.status !== "IN_TRANSIT") return [];
-        const to = layout.index.get(ship.nav.route.destination.symbol);
-        if (!to || (pos.x === to.x && pos.y === to.y)) return [];
-        return [{ key: ship.symbol, from: { x: pos.x, y: pos.y }, to }];
+        const flight = remainingFlight(ship, pos, layout.index);
+        return flight ? [{ key: ship.symbol, ...flight }] : [];
       }),
     [placedShips, layout],
   );
