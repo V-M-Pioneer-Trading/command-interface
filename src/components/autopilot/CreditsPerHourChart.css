@@ -85,3 +85,35 @@
 .lcars-credits-chart__tooltip strong {
   color: var(--lcars-tan);
 }
+
+.lcars-credits-chart__values {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-credits-chart__values summary {
+  cursor: pointer;
+}
+
+.lcars-credits-chart__values table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.3rem;
+}
+
+.lcars-credits-chart__values caption {
+  text-align: left;
+  padding-bottom: 0.2rem;
+}
+
+.lcars-credits-chart__values th,
+.lcars-credits-chart__values td {
+  text-align: left;
+  padding: 0.15rem 0.4rem 0.15rem 0;
+  border-bottom: 1px solid var(--lcars-bar-track);
+}
+
+.lcars-credits-chart__values th:last-child,
+.lcars-credits-chart__values td:last-child {
+  text-align: right;
+}
