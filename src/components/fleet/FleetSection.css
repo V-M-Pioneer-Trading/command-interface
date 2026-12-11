@@ -112,20 +112,39 @@
 
 .lcars-fleet__table th {
   text-align: left;
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 400;
   color: var(--lcars-text-dim);
-  padding: 0 0.75rem;
+  padding: 0 6px;
 }
 
 .lcars-fleet__table td {
+  height: 38px;
   background: var(--lcars-row);
-  padding: 0.55rem 0.75rem;
-  font-size: 0.85rem;
+  padding: 0 6px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
+/* The redesign mock's columns (fleet.html): ship 140, where 150, status, task takes the spare width, fuel 90, cargo 90,
+   with a 12px gap (6px each side) and 12px at the row's ends. The same on the head and the body, which are two table
+   boxes (above), so the columns line up. Earned and Flag have no data source and are not columns. */
+.lcars-fleet__table th,
+.lcars-fleet__table td {
+  box-sizing: border-box;
+}
+.lcars-fleet__table :is(th, td):nth-child(1) { width: 158px; padding-left: 12px; }
+.lcars-fleet__table :is(th, td):nth-child(2) { width: 162px; }
+.lcars-fleet__table :is(th, td):nth-child(3) { width: 112px; }
+.lcars-fleet__table :is(th, td):nth-child(5) { width: 102px; }
+.lcars-fleet__table :is(th, td):nth-child(6) { width: 108px; padding-right: 12px; }
+
+.lcars-fleet__table .lcars-status-pill {
+  font-size: 12px;
+}
+
 .lcars-fleet__ship {
+  font-size: 15px;
   font-weight: 700;
   color: var(--lcars-tan);
   text-decoration: none;

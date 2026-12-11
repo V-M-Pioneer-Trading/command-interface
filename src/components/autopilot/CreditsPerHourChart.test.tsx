@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { MetricsRollup } from "../../api/automationService";
-import { CreditsPerHourChart, timeLabels } from "./CreditsPerHourChart";
+import { CreditsPerHourChart } from "./CreditsPerHourChart";
+import { timeLabels } from "./timeLabels";
 
 // Newest first, as the API sends them: hourly windows ending at 12:00 on 2026-12-10 and back.
 const rollups = (n: number): MetricsRollup[] =>

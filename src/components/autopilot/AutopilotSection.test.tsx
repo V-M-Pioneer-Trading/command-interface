@@ -661,9 +661,10 @@ describe("Status tab layout", () => {
   it("reads open problems first, then the plan by ship, then the credits-per-hour chart", async () => {
     mount("status");
     const titles = ["Open problems", "Plan by ship", "Credits per hour"].map((t) => screen.getByRole("heading", { name: t }));
-    for (const [a, b] of [[0, 1], [1, 2]] as const) {
-      expect(titles[a]?.compareDocumentPosition(titles[b] as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    const follows = (earlier: HTMLElement, later: HTMLElement) => (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const [problems, plan, chart] = titles;
+    expect(problems && plan && follows(problems, plan)).toBe(true);
+    expect(plan && chart && follows(plan, chart)).toBe(true);
     await screen.findByText("No open problems");
   });
 });

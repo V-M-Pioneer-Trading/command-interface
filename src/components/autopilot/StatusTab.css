@@ -1,30 +1,35 @@
-/* Left: the chart over the open problems; right: the plan by ship. Each Panel scrolls inside its own body. */
+/* Open problems first, the chart under them, the plan by ship beside both over the full height. The DOM order is the reading
+   order (problems, plan, chart); the areas place it. Each Panel scrolls inside its own body. */
 .lcars-autopilot-status {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: 24rem minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "problems plan"
+    "chart plan";
   gap: var(--gap-md);
 }
 
-.lcars-autopilot-status__left {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-md);
-}
-
-/* A Panel is not a 100% child inside a flex column (design.md "Height contract"). */
-.lcars-autopilot-status__chart {
-  flex: none;
-  height: auto;
-}
-
+/* A Panel is not a 100% child inside a grid cell either (design.md "Height contract"). */
 .lcars-autopilot-status__problems-panel,
-.lcars-autopilot-status__plan-panel {
-  flex: 1;
+.lcars-autopilot-status__plan-panel,
+.lcars-autopilot-status__chart {
   height: auto;
+  min-height: 0;
+}
+
+.lcars-autopilot-status__problems-panel {
+  grid-area: problems;
+}
+
+.lcars-autopilot-status__plan-panel {
+  grid-area: plan;
+}
+
+.lcars-autopilot-status__chart {
+  grid-area: chart;
 }
 
 .lcars-autopilot-status__problems-panel > .lcars-panel__body {

@@ -1,5 +1,5 @@
 import type { Shipyard, Waypoint } from "../../api/navigationService";
-import { shipSpriteId } from "../../map/sprites/ships";
+import { frameOfType, shipSpriteId } from "../../map/sprites/ships";
 import { collator } from "../fleet/fleetView";
 import { typeWords } from "../system/typeCopy";
 
@@ -105,7 +105,7 @@ export function readYard(shipyard: Shipyard): YardRead {
         type,
         name: text(entry?.name) ?? typeName(type),
         description: text(entry?.description) ?? "",
-        spriteId: shipSpriteId(text(field(frame, "symbol"))),
+        spriteId: shipSpriteId(text(field(frame, "symbol")) ?? frameOfType(type)),
         supply: text(entry?.supply) ?? NONE,
         price: count(entry?.purchasePrice),
         frame: frameWords(frame),

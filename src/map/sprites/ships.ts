@@ -123,6 +123,32 @@ export const SHIP_FAMILY_SIZE: Record<ShipFamily, number> = {
   bulk: 20,
 };
 
+/**
+ * The frame each ship type the game sells is built on, for a yard that lists types before it has priced them (an entry
+ * with prices carries its own frame symbol). It feeds `FRAME_FAMILY` above, so there is one family map; a type that is
+ * not here draws as `shipFamily(undefined)` does.
+ */
+const TYPE_FRAME: Record<string, string> = {
+  SHIP_PROBE: "FRAME_PROBE",
+  SHIP_MINING_DRONE: "FRAME_DRONE",
+  SHIP_SIPHON_DRONE: "FRAME_DRONE",
+  SHIP_SURVEYOR: "FRAME_DRONE",
+  SHIP_LIGHT_SHUTTLE: "FRAME_SHUTTLE",
+  SHIP_LIGHT_HAULER: "FRAME_LIGHT_FREIGHTER",
+  SHIP_HEAVY_FREIGHTER: "FRAME_HEAVY_FREIGHTER",
+  SHIP_REFINING_FREIGHTER: "FRAME_HEAVY_FREIGHTER",
+  SHIP_BULK_FREIGHTER: "FRAME_BULK_FREIGHTER",
+  SHIP_INTERCEPTOR: "FRAME_INTERCEPTOR",
+  SHIP_COMMAND_FRIGATE: "FRAME_FRIGATE",
+  SHIP_EXPLORER: "FRAME_EXPLORER",
+  SHIP_ORE_HOUND: "FRAME_MINER",
+};
+
+/** The frame symbol of a ship type, `undefined` for a type this file does not know. */
+export function frameOfType(shipType: string): string | undefined {
+  return TYPE_FRAME[shipType];
+}
+
 export function shipFamily(frameSymbol: string | undefined): ShipFamily {
   return (frameSymbol === undefined ? undefined : FRAME_FAMILY[frameSymbol]) ?? "utility";
 }

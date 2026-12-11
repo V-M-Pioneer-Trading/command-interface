@@ -134,8 +134,8 @@ describe("readYard", () => {
     expect(readYard(yardOf({ symbol: "X1-A-H1" }))).toEqual({ ships: [], unpriced: false });
   });
 
-  it("a type with no frame symbol draws the utility family's sprite", () => {
-    const [ship] = readYard(yardOf({ shipTypes: [{ type: "SHIP_PROBE" }] })).ships;
+  it("a type of no known frame draws the utility family's sprite", () => {
+    const [ship] = readYard(yardOf({ shipTypes: [{ type: "SHIP_FROM_THE_FUTURE" }] })).ships;
     expect(ship?.spriteId).toBe(shipSpriteId(undefined));
   });
 });

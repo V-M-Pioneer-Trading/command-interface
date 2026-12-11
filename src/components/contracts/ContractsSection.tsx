@@ -141,7 +141,7 @@ function Lists({ groups, actions }: { groups: ContractGroups; actions: Actions }
   return (
     <div className="lcars-contracts__lists">
       {nothing ? (
-        <Panel title="Today" accent="lavender">
+        <Panel title="Today" accent="lavender" className="lcars-contracts__today">
           {total === 0 ? (
             <>
               <h3 className="lcars-contracts__empty-title">No contracts</h3>
