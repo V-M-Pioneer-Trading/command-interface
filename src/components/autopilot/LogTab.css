@@ -16,6 +16,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+  padding: 8px 12px;
+  background: var(--lcars-panel-fill);
 }
 
 /* The type filter is a loose group (wraps, no outline) drawn as the mock's separate pills. The selectors carry .lcars-joined--loose to beat JoinedButtons.css's loose 2px radius on first, last and only child, and the chosen-block colours. */
