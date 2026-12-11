@@ -18,9 +18,24 @@
   gap: 0.75rem;
 }
 
-.lcars-autopilot-log__filter .lcars-joined {
-  flex-wrap: wrap;
-  border-radius: 1rem;
+/* The type filter is a loose group (wraps, no outline) drawn as the mock's separate pills. The selectors carry .lcars-joined--loose to beat JoinedButtons.css's loose 2px radius on first, last and only child, and the chosen-block colours. */
+.lcars-autopilot-log__filter .lcars-joined--loose {
+  gap: 6px;
+}
+.lcars-autopilot-log__filter .lcars-joined--loose .lcars-joined__block,
+.lcars-autopilot-log__filter .lcars-joined--loose .lcars-joined__block:first-child,
+.lcars-autopilot-log__filter .lcars-joined--loose .lcars-joined__block:last-child,
+.lcars-autopilot-log__filter .lcars-joined--loose .lcars-joined__block:only-child {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--lcars-row);
+  color: var(--lcars-text-dim);
+  box-shadow: inset 0 0 0 1px var(--lcars-pill-ring);
+}
+.lcars-autopilot-log__filter .lcars-joined--loose .lcars-joined__block[aria-pressed="true"] {
+  background: var(--lcars-text);
+  color: var(--lcars-text-on-light);
 }
 
 /* The Panel body scrolls the whole log; the feed's own 12rem cap (EventFeed.css) is for no tab of its own. */
