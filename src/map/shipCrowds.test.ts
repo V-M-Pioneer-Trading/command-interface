@@ -179,9 +179,13 @@ describe("near: every ship of a crowded place has its own spot", () => {
     });
   }
 
-  it("keeps the picked ship's long name clear of the others", () => {
-    const out = arrange(fleet(40), NEAR, { picked: "VNM-17" });
-    expect(anyOverlap(out.ships.map((a) => boxOf(a, NEAR)))).toBe(false);
+  it("leaves every ship where it was when one is picked, the picked one painted last", () => {
+    const before = arrange(fleet(40), NEAR);
+    const after = arrange(fleet(40), NEAR, { picked: "VNM-17" });
+    const at = (o: typeof before) => new Map(o.ships.map((a) => [a.ship.symbol, [a.pos.x, a.pos.y]]));
+    expect(at(after)).toEqual(at(before));
+    expect(after.ships.at(-1)?.ship.symbol).toBe("VNM-17");
+    expect(after.ships.at(-1)?.label).toBe("full");
   });
 
   it("gives one kind of work one ring before the next kind starts", () => {

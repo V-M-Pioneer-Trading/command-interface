@@ -307,3 +307,98 @@ describe("SystemCanvas zoom group", () => {
     expect(within(screen.getByRole("group", { name: "Zoom" })).queryByRole("button", { name: /x$/ })).toBeNull();
   });
 });
+
+describe("SystemCanvas with a crowd of ships (meta#222)", () => {
+  const KINDS = ["mining", "contract", "scout"];
+  const kindOf = (symbol: string) => KINDS[Number(symbol.slice(symbol.lastIndexOf("-") + 1)) % KINDS.length] ?? "mining";
+  const crowd = (n: number, at = PLANET) => Array.from({ length: n }, (_, i) => ship(`VNM-${String(i + 1)}`, at));
+  const chipsOf = (container: HTMLElement) => [...container.querySelectorAll(".lcars-map__ship-chip text")].map((t) => t.textContent);
+  const zoomIn = (times: number) => {
+    for (let i = 0; i < times; i += 1) fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+  };
+
+  it("draws three ships at one place as today: a sprite and a full chip each, no blocks", () => {
+    const { container } = mount({ ships: crowd(3), kindOf });
+    expect(chipsOf(container).sort()).toEqual(["VNM-1", "VNM-2", "VNM-3"]);
+    expect(container.querySelector(".lcars-map__crowd")).toBeNull();
+  });
+
+  describe("far", () => {
+    it("draws no ship at a place of 100, one block per kind with its count, one button for the place", () => {
+      const { container } = mount({ ships: crowd(100), kindOf });
+      expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(0);
+      const blocks = [...container.querySelectorAll(".lcars-map__crowd-block")].map((b) => [b.getAttribute("class")?.split("--")[1], b.textContent]);
+      expect(blocks.sort()).toEqual([["contract", "34"], ["mining", "33"], ["scout", "33"]]);
+      expect(button(`${PLANET} · 100 ships`).getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("keeps the picked ship, ships under way and a ship alone named in full, out of the count", () => {
+      const flying = { ...ship("VNM-200", PLANET), nav: { ...ship("VNM-200", PLANET).nav, status: "IN_TRANSIT", route: { origin: { symbol: PLANET }, destination: { symbol: "X1-PZ26-C40" }, departureTime: "2020-01-01T00:00:00.000Z", arrival: "2099-01-01T00:00:00.000Z" } } } as unknown as Ship;
+      const ships = [...crowd(10), flying, ship("VNM-201", "X1-PZ26-C40")];
+      const { container } = mount({ ships, kindOf, marks: { ...NONE, ship: "VNM-4" } });
+      expect(chipsOf(container).sort()).toEqual(["VNM-200", "VNM-201", "VNM-4"]);
+      const counted = [...container.querySelectorAll(".lcars-map__crowd-block text")].reduce((n, t) => n + Number(t.textContent), 0);
+      expect(counted).toBe(9);
+    });
+
+    it("leaves the body under the crowd pressable", () => {
+      const onPick = vi.fn();
+      mount({ ships: crowd(100), kindOf, onPick });
+      fireEvent.click(button(`${PLANET} · PLANET`));
+      expect(onPick).toHaveBeenCalledWith({ kind: "waypoint", symbol: PLANET });
+    });
+
+    it("opens a list on a click, with the count per kind, the first numbers and a link to Fleet at the place", () => {
+      mount({ ships: crowd(100), kindOf });
+      fireEvent.click(button(`${PLANET} · 100 ships`));
+      const list = screen.getByRole("group", { name: `${PLANET} ships` });
+      expect(list.textContent).toContain("100 ships here");
+      expect(list.textContent).toMatch(/34\s*Contract/);
+      expect(list.textContent).toContain("2 · 5 · 8 · 11 · 14 …");
+      expect(within(list).getByRole("link").getAttribute("href")).toBe(`#/fleet/${PLANET}`);
+      expect(button(`${PLANET} · 100 ships`).getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("opens the list from the keyboard, and closes it on Escape or a press outside", () => {
+      mount({ ships: crowd(100), kindOf });
+      const open = () => { fireEvent.keyDown(button(`${PLANET} · 100 ships`), { key: "Enter" }); };
+      open();
+      expect(screen.queryByRole("group", { name: `${PLANET} ships` })).not.toBeNull();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("group", { name: `${PLANET} ships` })).toBeNull();
+      open();
+      fireEvent.pointerDown(screen.getByRole("group", { name: `${PLANET} ships` }));
+      expect(screen.queryByRole("group", { name: `${PLANET} ships` })).not.toBeNull();
+      fireEvent.pointerDown(document.body);
+      expect(screen.queryByRole("group", { name: `${PLANET} ships` })).toBeNull();
+    });
+
+    it("is plain drawing on a read-only map", () => {
+      const { container } = render(<SystemCanvas waypoints={WAYPOINTS} ships={crowd(10)} marks={NONE} kindOf={kindOf} />);
+      expect(container.querySelector(".lcars-map__crowd")?.getAttribute("role")).toBeNull();
+    });
+  });
+
+  describe("near", () => {
+    for (const n of [40, 100]) {
+      it(`${String(n)} ships: every one has its own button with a number chip, and a pick by click and by key`, () => {
+        const onPick = vi.fn();
+        const { container } = mount({ ships: crowd(n), kindOf, onPick });
+        zoomIn(7);
+        expect(container.querySelector(".lcars-map__crowd")).toBeNull();
+        expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(n);
+        expect(chipsOf(container).sort()).toEqual(Array.from({ length: n }, (_, i) => String(i + 1)).sort());
+        fireEvent.click(button("VNM-7 · in orbit"));
+        expect(onPick).toHaveBeenLastCalledWith({ kind: "ship", symbol: "VNM-7" });
+        fireEvent.keyDown(button("VNM-8 · in orbit"), { key: "Enter" });
+        expect(onPick).toHaveBeenLastCalledWith({ kind: "ship", symbol: "VNM-8" });
+      });
+    }
+
+    it("names the picked ship in full while the rest show numbers", () => {
+      const { container } = mount({ ships: crowd(40), kindOf, marks: { ...NONE, ship: "VNM-7" } });
+      zoomIn(7);
+      expect(chipsOf(container).filter((c) => c.includes("-"))).toEqual(["VNM-7"]);
+    });
+  });
+});

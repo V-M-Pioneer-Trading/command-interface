@@ -102,7 +102,7 @@ function touchesDisc(box: Box, radius: number): boolean {
  * What to draw for the ships `placeShips` placed. A place with `CROWDED_OVER` ships or fewer docked or in orbit, a
  * ship under way and a ship alone pass through as placed, named in full. A crowded place (the picked ship counts)
  * shows, far: no sprites but one block per kind of work with its count (`crowds`), near (`NEAR_SCALE` and up): its
- * ships on rings round the body, one ring per kind, a number chip each. The picked ship is always drawn, named in full.
+ * ships on rings round the body, one ring per kind, a number chip each. The picked ship is always drawn, named in full (near, in the spot it has unpicked).
  *
  * Positions depend only on the set of ships, never on their order.
  */
@@ -167,9 +167,10 @@ export function arrangeShips<S extends PlaceableShip>(
       continue;
     }
 
-    // Near: the picked ship (the widest chip) first, then each kind on its own ring, first fit round the ring,
-    // a spot taken only if its box overlaps no other and leaves the body clear.
-    const todo = [...members.filter((m) => m.ship.symbol === picked), ...ordered.flatMap(([, m]) => m.filter((e) => e.ship.symbol !== picked))];
+    // Near: each kind on its own ring, first fit round the ring, a spot taken only if its box overlaps no other and
+    // leaves the body clear. Every ship is laid out with its number chip, the picked one too, so a pick moves nothing;
+    // its full name is wider and paints on top (last in `ships`).
+    const todo = ordered.flatMap(([, m]) => m);
 
     const taken: Box[] = [];
     const cursor = new Map<number, number>();
@@ -177,14 +178,11 @@ export function arrangeShips<S extends PlaceableShip>(
     let maxRing = 0;
     let lastKind: string | null = null;
     for (const entry of todo) {
-      const isPicked = entry.ship.symbol === picked;
       const kind = kindFor(entry.ship.symbol);
-      if (!isPicked) {
-        if (lastKind !== null && kind !== lastKind) ring = maxRing + 1;
-        lastKind = kind;
-      }
-      const box = crowdBox(isPicked ? entry.ship.symbol : numberOf(entry.ship.symbol));
-      let r = isPicked ? 0 : ring;
+      if (lastKind !== null && kind !== lastKind) ring = maxRing + 1;
+      lastKind = kind;
+      const box = crowdBox(numberOf(entry.ship.symbol));
+      let r = ring;
       for (;;) {
         const radius = radiusPx + CHIP_HEIGHT_PX + CHIP_GAP_PX + r * RING_STEP_PX;
         const slots = Math.max(1, Math.floor((2 * Math.PI * radius) / ARC_PX));
@@ -206,10 +204,10 @@ export function arrangeShips<S extends PlaceableShip>(
           ships.push({
             ship: entry.ship,
             pos: { x: node.x + placedAt.x / scale, y: node.y + placedAt.y / scale, angle: 0 },
-            label: isPicked ? "full" : "number",
+            label: entry.ship.symbol === picked ? "full" : "number",
             compact: true,
           });
-          if (!isPicked) ring = r;
+          ring = r;
           maxRing = Math.max(maxRing, r);
           break;
         }
@@ -217,5 +215,6 @@ export function arrangeShips<S extends PlaceableShip>(
       }
     }
   }
-  return { ships, crowds };
+  // The picked ship last, so it paints over a neighbour its longer name reaches.
+  return { ships: [...ships.filter((a) => a.ship.symbol !== picked), ...ships.filter((a) => a.ship.symbol === picked)], crowds };
 }
