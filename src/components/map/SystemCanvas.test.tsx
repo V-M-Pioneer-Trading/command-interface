@@ -52,6 +52,13 @@ afterEach(() => {
 });
 
 describe("SystemCanvas drawing", () => {
+  it("labels a picked waypoint with its symbol without the system prefix", () => {
+    const { container } = mount({ marks: { ship: null, waypoint: PLANET, destination: null } });
+    const labels = [...container.querySelectorAll(".lcars-map__waypoint-label")].map((t) => t.textContent);
+    expect(labels).toContain("A1");
+    expect(labels.every((l) => !l.startsWith("X1-"))).toBe(true);
+  });
+
   it("draws every waypoint and a chip with the full symbol for every ship", () => {
     const { container } = mount();
     expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(83);

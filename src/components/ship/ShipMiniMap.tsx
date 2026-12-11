@@ -3,7 +3,7 @@ import { useSystemWaypointsQuery } from "../../hooks/queries";
 import { QueryState } from "../common/QueryState";
 import { dataOnly } from "./dataOnly";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
-import { buildSystemLayout, placeShips } from "../../map/systemLayout";
+import { buildSystemLayout, placeShips, type LayoutNode } from "../../map/systemLayout";
 import { arrangeShips } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
@@ -22,7 +22,7 @@ const WIDTH = 320;
 const HEIGHT = 260;
 const FIT_PADDING = 24;
 const NO_WAYPOINTS: Waypoint[] = [];
-const NO_LABELS: never[] = [];
+const NO_LABELS: LayoutNode[] = [];
 
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 

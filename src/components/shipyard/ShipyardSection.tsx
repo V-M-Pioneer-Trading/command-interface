@@ -9,14 +9,14 @@ import { useAgentQuery, useKnobsQuery, useShipsQuery, useShipyardQuery, useSyste
 import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref, shipyardHref, systemHref, type Route } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
-import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
+import { shortSymbol, systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { SpriteDefs } from "../map/SpriteDefs";
 import { dataOnly } from "../ship/dataOnly";
 import { Sprite } from "../system/Sprite";
-import { shortSymbol, typeWords } from "../system/typeCopy";
+import { typeWords } from "../system/typeCopy";
 import { buyGate } from "./buyGate";
 import { NOT_CACHED_NOTE, UNPRICED_NOTE, readYard, shipyardsIn, type YardShip } from "./yard";
 import "./ShipyardSection.css";

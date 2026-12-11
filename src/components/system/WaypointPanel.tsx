@@ -2,13 +2,14 @@ import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { waypointSpriteId } from "../../map/sprites/registry";
 import { Panel } from "../common/Panel";
-import { statusWord } from "../common/statusWords";
+import { statusWord, UNDER_WAY } from "../common/statusWords";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { WaypointTrade } from "../map/WaypointTrade";
 import { distanceUnits } from "./distance";
 import { Sprite } from "./Sprite";
-import { blurbOf, shortSymbol, typeWords } from "./typeCopy";
+import { shortSymbol } from "../../utils/spaceTraders";
+import { blurbOf, typeWords } from "./typeCopy";
 
 /**
  * A waypoint picked, no ship: what it is, who is here, what is in orbit around it, its market (read on
@@ -114,7 +115,7 @@ export function WaypointPanel({
                       <span className="lcars-system__row-name">{s.symbol}</span>
                       {" "}
                       <span className="lcars-system__row-right">
-                        {s.nav.status === "IN_TRANSIT" ? "Under way" : s.nav.waypointSymbol === waypoint.symbol ? "Here" : `${distance === null ? "—" : String(distance)} units`}
+                        {s.nav.status === "IN_TRANSIT" ? UNDER_WAY : s.nav.waypointSymbol === waypoint.symbol ? "Here" : `${distance === null ? "—" : String(distance)} units`}
                       </span>
                     </button>
                   </li>
