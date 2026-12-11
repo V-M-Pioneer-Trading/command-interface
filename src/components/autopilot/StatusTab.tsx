@@ -1,34 +1,37 @@
+import type { Ship } from "../../api/agentService";
 import { useAnomaliesDigestQuery, useMetricsContextQuery, useShipsQuery, useShipTaskReads } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
-import { formatEventDetail, formatEventTime } from "../../utils/eventLog";
+import { formatEventTime } from "../../utils/eventLog";
+import { ProblemDetails } from "../common/Disclosure";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { KindDot } from "../fleet/KindDot";
 import { workKindLabel } from "../fleet/fleetView";
+import { deliveryWords, problemWords } from "./anomalyWording";
 import { CreditsPerHourChart } from "./CreditsPerHourChart";
-import { ANOMALIES_NOT_CONFIGURED, groupProblems, type OpenProblem } from "./openProblems";
+import { ANOMALIES_NOT_CONFIGURED, groupProblems, problemPlace, type OpenProblem } from "./openProblems";
 import { planRows } from "./planRows";
 import "./StatusTab.css";
 
 const METRICS_NOT_CONFIGURED = "Metrics rollups aren't configured on this deployment.";
 
-function Problem({ problem }: { problem: OpenProblem }) {
-  const detail = formatEventDetail(problem.detail);
+function Problem({ problem, ships }: { problem: OpenProblem; ships: readonly Ship[] }) {
+  const { title, sentence, detail } = problemWords(problem.type, problem.detail);
   return (
     <li className="lcars-autopilot-section__card lcars-autopilot-section__card--red lcars-autopilot-status__problem">
       <div className="lcars-autopilot-status__problem-head">
-        <span className="lcars-autopilot-status__problem-type">{problem.type}</span>
+        <span className="lcars-autopilot-status__problem-type">{title}</span>
         <span className="lcars-autopilot-status__problem-meta">
           fired {problem.fired}× · last {formatEventTime(problem.detectedAt)}
         </span>
       </div>
-      {detail && <div className="lcars-autopilot-status__problem-detail">{detail}</div>}
+      <div className="lcars-autopilot-status__problem-detail">{problemPlace(problem.detail, ships).where}</div>
+      {sentence && <div className="lcars-autopilot-status__problem-detail">{sentence}</div>}
+      {detail && <ProblemDetails title={title} detail={detail} />}
       <span
         className={`lcars-autopilot-status__delivery ${problem.deliveredAt ? "is-delivered" : "is-pending"}`}
       >
-        {problem.deliveredAt
-          ? "Delivered"
-          : `Pending (${String(problem.deliveryAttempts)} attempt${problem.deliveryAttempts === 1 ? "" : "s"})`}
+        {deliveryWords(problem.deliveredAt, problem.deliveryAttempts)}
       </span>
     </li>
   );
@@ -40,6 +43,8 @@ function Problem({ problem }: { problem: OpenProblem }) {
  */
 function Problems() {
   const digest = useAnomaliesDigestQuery();
+  // The Plan panel of this tab reads the same ships (one query key, one request): without it a card names the ship alone.
+  const ships = useShipsQuery().data ?? [];
   return (
     <QueryState query={digest} notConfigured={ANOMALIES_NOT_CONFIGURED} empty={ANOMALIES_NOT_CONFIGURED}>
       {(data) => {
@@ -55,7 +60,7 @@ function Problems() {
             ) : (
               <ul className="lcars-autopilot-status__problems">
                 {problems.map((p) => (
-                  <Problem key={p.dedupeKey} problem={p} />
+                  <Problem key={p.dedupeKey} problem={p} ships={ships} />
                 ))}
               </ul>
             )}

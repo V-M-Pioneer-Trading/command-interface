@@ -1,4 +1,7 @@
+import type { Ship } from "../../api/agentService";
 import type { Anomaly } from "../../api/automationService";
+import { nonEmptyString, type Detail } from "../../utils/eventLog";
+import { whereOf } from "../fleet/fleetView";
 
 /** What a panel says when the digest answered 404: the anomaly scheduler is off here. */
 export const ANOMALIES_NOT_CONFIGURED = "Anomaly detection isn't configured on this deployment (no webhook set).";
@@ -51,4 +54,21 @@ export function groupProblems(anomalies: readonly Anomaly[]): OpenProblem[] {
       deliveryAttempts: newest.deliveryAttempts,
     }))
     .sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt));
+}
+
+export const WHOLE_FLEET = "Whole fleet";
+
+/**
+ * Where a problem happened, from its detail alone: a string `shipSymbol` names a ship (with its place from the ships
+ * read, or the symbol alone when the ship is not in that read), else a string `market` names a waypoint, else the problem
+ * is about the whole fleet. `shipSymbol` is set only for a ship: the one thing a card links to.
+ */
+export function problemPlace(detail: Detail, ships: readonly Ship[]): { where: string; shipSymbol: string | null } {
+  const shipSymbol = nonEmptyString(detail.shipSymbol);
+  const market = nonEmptyString(detail.market);
+  if (shipSymbol !== null) {
+    const ship = ships.find((s) => s.symbol === shipSymbol);
+    return { where: ship ? `${shipSymbol} · ${whereOf(ship)}` : shipSymbol, shipSymbol };
+  }
+  return { where: market ?? WHOLE_FLEET, shipSymbol };
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Ship } from "../../api/agentService";
 import type { Anomaly } from "../../api/automationService";
-import { groupProblems } from "../autopilot/openProblems";
-import { WHOLE_FLEET, problemCards } from "./problemCards";
+import { WHOLE_FLEET, groupProblems } from "../autopilot/openProblems";
+import { problemCards } from "./problemCards";
 
 let n = 0;
 const row = (dedupeKey: string, detectedAt: string, detail: Anomaly["detail"] = {}, type = "x"): Anomaly =>
@@ -33,13 +33,14 @@ describe("problemCards", () => {
     expect(result).toEqual([
       {
         dedupeKey: "ship-1",
-        type: "consecutive_failures",
-        detail: "shipSymbol=S-1, reason=stuck",
+        title: "Consecutive failures",
+        sentence: null,
+        detail: { shipSymbol: "S-1", reason: "stuck" },
         where: "S-1 · X1-A-C3",
         since: "2026-12-10T09:00:00Z",
         shipSymbol: "S-1",
       },
-      { dedupeKey: "fleet", type: "earnings_stalled", detail: null, where: WHOLE_FLEET, since: "2026-12-10T08:00:00Z", shipSymbol: null },
+      { dedupeKey: "fleet", title: "Earnings stalled", sentence: null, detail: null, where: WHOLE_FLEET, since: "2026-12-10T08:00:00Z", shipSymbol: null },
     ]);
   });
 

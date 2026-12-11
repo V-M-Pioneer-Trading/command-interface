@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { ANOMALY_TYPES, anomalySentence, anomalyTitle, deliveryWords, type AnomalyType } from "./anomalyWording";
+
+// What automation-service writes into `detail` for each type (`anomaly.ts`, `scheduler.ts`). A new type needs its
+// row here, which the type of this table enforces, and then a title and a sentence, which the tests below enforce.
+const FIXTURE: Record<AnomalyType, { detail: Record<string, unknown>; sentence: string }> = {
+  ship_idle: {
+    detail: { shipSymbol: "S-1", idleMinutes: 31.6, thresholdMinutes: 20, phase: "mining", waitingUntil: null },
+    sentence: "Idle for 32 min (limit 20)",
+  },
+  earnings_stalled: {
+    detail: { reasons: ["no_earnings"], status: "armed", windowMinutes: 60, lastEarnedAt: null, enteredStateAt: "2026-12-10T09:00:00Z" },
+    sentence: "Nothing sold in the last 60 min",
+  },
+  consecutive_failures: { detail: { shipSymbol: "S-1", failureCount: 5, limit: 3 }, sentence: "5 failures in a row (limit 3)" },
+  error_rate: {
+    detail: { rate: 0.456, threshold: 0.3, windowMinutes: 30, totalEvents: 90, errorEvents: 41 },
+    sentence: "46% of 90 events failed in the last 30 min",
+  },
+  market_stale: {
+    detail: { market: "X1-A-M5", staleMinutes: 130.2, lastRefreshedAt: "2026-12-10T08:00:00Z", thresholdMinutes: 60 },
+    sentence: "Prices not read in person for 130 min",
+  },
+  repeated_denied: {
+    detail: { shipSymbol: "S-1", source: "mining", request: "denied", consecutiveFailures: 10 },
+    sentence: "10 identical denials in a row",
+  },
+};
+
+describe("anomaly wording", () => {
+  it.each(ANOMALY_TYPES)("%s has a title in words and a sentence from its detail", (type) => {
+    expect(anomalyTitle(type)).not.toMatch(/_/);
+    expect(anomalyTitle(type)).not.toBe(type);
+    expect(anomalySentence(type, FIXTURE[type].detail)).toBe(FIXTURE[type].sentence);
+  });
+
+  it("knows exactly the types of the fixture", () => {
+    expect(ANOMALY_TYPES.slice().sort()).toEqual(Object.keys(FIXTURE).sort());
+  });
+
+  it("titles an unknown type as the type with spaces, and gives it no sentence", () => {
+    expect(anomalyTitle("brand_new_thing")).toBe("Brand new thing");
+    expect(anomalyTitle("constructor")).toBe("Constructor");
+    expect(anomalySentence("brand_new_thing", { a: 1 })).toBeNull();
+    expect(anomalySentence("constructor", {})).toBeNull();
+  });
+
+  it.each(ANOMALY_TYPES)("%s gives no sentence, never undefined or NaN, when its fields are missing or not numbers", (type) => {
+    expect(anomalySentence(type, {})).toBeNull();
+    const wrong = Object.fromEntries(Object.keys(FIXTURE[type].detail).map((key) => [key, "x"]));
+    expect(anomalySentence(type, wrong)).toBeNull();
+  });
+
+  it("says each reason of a stalled-earnings anomaly, in the order given, and skips one it has no numbers for", () => {
+    expect(
+      anomalySentence("earnings_stalled", {
+        reasons: ["credits_flat", "no_earnings", "profit_drop", "unknown_reason"],
+        windowHours: 6.4,
+        windowMinutes: 60,
+        latestCreditsPerHour: 120.4,
+      }),
+    ).toBe("Credits flat for 6 h; Nothing sold in the last 60 min");
+    expect(
+      anomalySentence("earnings_stalled", { reasons: ["profit_drop"], latestCreditsPerHour: 120.4, avg6hCreditsPerHour: 300 }),
+    ).toBe("Credits per hour fell to 120 from 300");
+  });
+
+  it("says prices were never read in person for a null age, and nothing for a missing one", () => {
+    expect(anomalySentence("market_stale", { market: "X1-A-M5", staleMinutes: null })).toBe("Prices never read in person");
+    expect(anomalySentence("market_stale", { market: "X1-A-M5" })).toBeNull();
+  });
+});
+
+describe("deliveryWords", () => {
+  it("says delivered, not delivered yet, and how many tries failed", () => {
+    expect(deliveryWords("2026-12-10T10:00:00Z", 3)).toBe("Delivered to the supervisor");
+    expect(deliveryWords(null, 0)).toBe("Not delivered to the supervisor yet");
+    expect(deliveryWords(null, 1)).toBe("Not delivered to the supervisor: 1 try failed");
+    expect(deliveryWords(null, 4)).toBe("Not delivered to the supervisor: 4 tries failed");
+  });
+});
