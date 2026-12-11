@@ -470,6 +470,7 @@ describe("OverviewSection Problems in words", () => {
     world.digest = [anomaly("x", "2026-12-10T08:00:00Z", { foo: 1 }, "brand_new_thing")];
     mount();
     fireEvent.click(tab(/^Problems/));
+    // Boundary: `closest("li")` is the problem card's own list item in this markup.
     const card = (await screen.findByText("Brand new thing")).closest("li") as HTMLElement;
     expect(card.textContent).not.toMatch(/\w+=\S/);
     expect(card.textContent).not.toContain("foo");

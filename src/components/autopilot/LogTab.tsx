@@ -4,7 +4,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { EventFeed } from "./EventFeed";
-import type { EventRun } from "./eventLine";
+import { openedEntry, type EventRun, type Opened } from "./eventLine";
 import "./LogTab.css";
 
 /** The filter's "no filter" choice; an event type is never this. */
@@ -19,15 +19,14 @@ export function LogTab() {
   // What the operator picked, never rewritten by data: a type that no longer occurs is shown as All, and applies
   // again when it returns.
   const [chosen, setChosen] = useState<string>(ALL);
-  // The opened lines, as event ids: a line is open while any event of its run is here. A run grows at the top and loses
-  // its oldest events at the bottom on every read, so no id of a run (and no key) is stable but its opened event, which
-  // stays in the window until 200 newer events have come.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (run: EventRun, wasOpen: boolean) => {
+  // The opened lines, as event id → run signature (`eventLine.openedIds`): a run changes its events on every read, so a
+  // line is found again by its event while that is in the window, then by its type and summary.
+  const [opened, setOpened] = useState<Opened>(new Map());
+  const toggle = (run: EventRun, keptBy: string[]) => {
     setOpened((current) => {
-      const next = new Set(current);
-      if (wasOpen) run.ids.forEach((id) => next.delete(id));
-      else next.add(run.newest.id);
+      const next = new Map(current);
+      if (keptBy.length > 0) keptBy.forEach((id) => next.delete(id));
+      else next.set(...openedEntry(run));
       return next;
     });
   };

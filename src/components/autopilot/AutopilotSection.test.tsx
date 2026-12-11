@@ -556,6 +556,7 @@ describe("Status tab problems in words", () => {
       events: [],
     });
     mount("status");
+    // Boundary: `closest("li")` is the problem card's own list item in this markup.
     const card = (await screen.findByText("Earnings stalled")).closest("li") as HTMLElement;
     expect(within(card).getByText("Nothing sold in the last 60 min")).toBeTruthy();
     expect(within(card).getByText("Not delivered to the supervisor yet")).toBeTruthy();
@@ -572,6 +573,7 @@ describe("Status tab problems in words", () => {
       events: [],
     });
     mount("status");
+    // Boundary: `closest("li")` is the problem card's own list item in this markup.
     const card = (await screen.findByText("Brand new thing")).closest("li") as HTMLElement;
     expect(card.textContent).not.toContain("foo");
   });
@@ -597,7 +599,7 @@ describe("Log tab, an opened line over a sliding window", () => {
     expect(document.querySelector("pre")).not.toBeNull();
   });
 
-  it("has no open line once the opened event has dropped out of the window", async () => {
+  it("stays open after 200 newer events pushed the opened event out of the window, and closes on a click", async () => {
     const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(window200(1000));
     const client = mount("log");
     await screen.findByText("Planner shadow assignment");
@@ -605,6 +607,9 @@ describe("Log tab, an opened line over a sliding window", () => {
     getEvents.mockResolvedValue(window200(1200));
     await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
     await vi.waitFor(() => { expect(firstLine().textContent).toContain(SECONDS(new Date(1200 * 5000).toISOString())); });
+    expect(logLines()).toHaveLength(1);
+    expect(document.querySelector("pre")).not.toBeNull();
+    fireEvent.click(within(firstLine()).getByRole("button"));
     expect(document.querySelector("pre")).toBeNull();
   });
 });

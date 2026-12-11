@@ -80,9 +80,9 @@ export function eventSummary(event: Pick<EventLogEntry, "type" | "detail">): str
 
 /** A run of consecutive events of one type and one summary, one line of the Log. */
 export interface EventRun {
-  /** The oldest event's id: a run grows at its newest end, so this key holds across reads and keeps an opened line open. */
+  /** The oldest event's id: a React key. A run also loses its oldest events to the window, so the key changes then; an opened line is kept by `openedIds`, not by this. */
   key: string;
-  /** Every event id of the run: a caller that remembers an opened run by an id finds it again while any of them is in the window. */
+  /** Every event id of the run, newest first. */
   ids: string[];
   type: string;
   summary: string;
@@ -110,4 +110,33 @@ export function groupEvents(events: readonly EventLogEntry[]): EventRun[] {
     }
   }
   return runs;
+}
+
+/** What makes two runs "the same line" once every event of one has slid out of the window: type and summary. */
+const signatureOf = (run: Pick<EventRun, "type" | "summary">): string => `${run.type}\u0000${run.summary}`;
+
+/** The opened lines as event id → signature of its run, so a line can be found again after its event has left the window. */
+export type Opened = ReadonlyMap<string, string>;
+
+/** The entry that remembers a run as opened. */
+export const openedEntry = (run: EventRun): [string, string] => [run.newest.id, signatureOf(run)];
+
+/**
+ * The ids in `opened` that keep each run open. A run is open while one of its own events is opened; an opened event that
+ * has left the window (a flood of equal events pushes it out, 200 newer ones at a time) stays with the newest run of the
+ * same type and summary, so the line the operator opened does not close on its own. Runs that are not open are absent.
+ */
+export function openedIds(runs: readonly EventRun[], opened: Opened): Map<EventRun, string[]> {
+  const listed = new Set(runs.flatMap((run) => run.ids));
+  const result = new Map<EventRun, string[]>();
+  for (const run of runs) {
+    const own = run.ids.filter((id) => opened.has(id));
+    if (own.length > 0) result.set(run, own);
+  }
+  for (const [id, signature] of opened) {
+    if (listed.has(id)) continue;
+    const run = runs.find((candidate) => signatureOf(candidate) === signature);
+    if (run) result.set(run, [...(result.get(run) ?? []), id]);
+  }
+  return result;
 }
