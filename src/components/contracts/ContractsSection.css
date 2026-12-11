@@ -51,6 +51,11 @@
   height: auto;
 }
 
+/* With nothing running or offered the one panel ends with its content, not at the bottom of the screen. */
+.lcars-contracts__lists > .lcars-contracts__today {
+  flex: none;
+}
+
 .lcars-contracts__cards {
   list-style: none;
   margin: 0;

@@ -28,6 +28,11 @@
   font-family: var(--font-body);
 }
 
+/* Drawn in a 480-wide viewBox that the 24rem panel shrinks to 0.8, so the time labels are set larger to read at about 9px. */
+.lcars-credits-chart__axis-label--time {
+  font-size: 11px;
+}
+
 .lcars-credits-chart__line {
   stroke: var(--lcars-orange);
   stroke-width: 2;
@@ -79,22 +84,4 @@
 
 .lcars-credits-chart__tooltip strong {
   color: var(--lcars-tan);
-}
-
-.lcars-credits-chart__table {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.75rem;
-  font-size: 0.65rem;
-  color: var(--lcars-text-dim);
-  max-height: 4.5rem;
-  overflow-y: auto;
-}
-
-.lcars-credits-chart__table li {
-  display: flex;
-  gap: 0.3rem;
 }

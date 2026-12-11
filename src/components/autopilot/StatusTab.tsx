@@ -112,24 +112,22 @@ function Plan() {
   );
 }
 
-/** The Status tab: the chart, open problems, and the plan by ship. */
+/** The Status tab: open problems, the plan by ship, then the chart (the reading order, which the DOM follows). */
 export function StatusTab() {
   // The chart keeps today's 20 rollups; mounted here only, so the other tabs do not poll it.
   const metrics = useMetricsContextQuery({ rollupLimit: 20 });
   return (
     <div className="lcars-autopilot-status">
-      <div className="lcars-autopilot-status__left">
-        <Panel title="Credits per hour" accent="blue" className="lcars-autopilot-status__chart">
-          <QueryState query={metrics} notConfigured={METRICS_NOT_CONFIGURED} empty={METRICS_NOT_CONFIGURED}>
-            {(data) => <CreditsPerHourChart rollups={data.rollups} />}
-          </QueryState>
-        </Panel>
-        <Panel title="Open problems" accent="lavender" className="lcars-autopilot-status__problems-panel">
-          <Problems />
-        </Panel>
-      </div>
+      <Panel title="Open problems" accent="lavender" className="lcars-autopilot-status__problems-panel">
+        <Problems />
+      </Panel>
       <Panel title="Plan by ship" accent="orange" className="lcars-autopilot-status__plan-panel">
         <Plan />
+      </Panel>
+      <Panel title="Credits per hour" accent="blue" className="lcars-autopilot-status__chart">
+        <QueryState query={metrics} notConfigured={METRICS_NOT_CONFIGURED} empty={METRICS_NOT_CONFIGURED}>
+          {(data) => <CreditsPerHourChart rollups={data.rollups} />}
+        </QueryState>
       </Panel>
     </div>
   );

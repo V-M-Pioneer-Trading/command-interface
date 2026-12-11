@@ -212,7 +212,7 @@ describe("OverviewSection status band", () => {
     // The chart reads the rollups newest first and draws them oldest first: its newest point is the last one, and the band's number is that point.
     const chart = await waitFor(() => first(container, ".lcars-credits-chart"));
     expect(chart.querySelector(".lcars-credits-chart__end-label")?.textContent).toBe("1.2K");
-    expect([...chart.querySelectorAll(".lcars-credits-chart__table li")].map((li) => li.lastElementChild?.textContent)).toEqual(["100/hr", "100/hr", "1.2K/hr"]);
+    expect(chart.querySelector("svg")?.getAttribute("aria-label")).toMatch(/latest 1\.2K$/);
   });
 
   it.each([

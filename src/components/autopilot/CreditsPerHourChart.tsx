@@ -1,5 +1,6 @@
 import { useMemo, useState, type MouseEvent } from "react";
 import type { MetricsRollup } from "../../api/automationService";
+import { formatTime, timeLabels } from "./timeLabels";
 import "./CreditsPerHourChart.css";
 
 const VIEW_WIDTH = 480;
@@ -13,16 +14,12 @@ function formatCredits(value: number): string {
   return Math.round(value).toString();
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
 /**
  * Single-series line chart (meta#17) — no legend needed (one series; the
  * panel title already names it). 2px line, end-dot with a surface-color ring,
  * hairline recessive gridlines, a crosshair+tooltip that snaps to the nearest
- * rollup. Every value it shows is also listed as plain text below the chart,
- * so nothing is hover-only.
+ * rollup. The svg is an image named by its range and latest value; the time
+ * axis prints at most six labels (`timeLabels`).
  */
 export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | undefined }) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -61,6 +58,16 @@ export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | un
 
   const linePath = plot.points.map((p, i) => `${i === 0 ? "M" : "L"}${String(p.x)},${String(p.y)}`).join(" ");
   const lastPoint = plot.points.at(-1);
+  const ticks = timeLabels(chronological).flatMap((l) => {
+    const point = plot.points[l.index];
+    return point ? [{ x: point.x, text: l.text }] : [];
+  });
+  const first = chronological[0];
+  const last = chronological.at(-1);
+  const summary =
+    first && last
+      ? `Credits per hour from ${formatTime(first.windowEnd)} to ${formatTime(last.windowEnd)}, latest ${formatCredits(last.creditsPerHour)}`
+      : "Credits per hour";
   const hovered = hoverIndex !== null ? plot.points[hoverIndex] : null;
 
   const handleMove = (e: MouseEvent<SVGSVGElement>) => {
@@ -84,6 +91,8 @@ export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | un
       <svg
         viewBox={`0 0 ${String(VIEW_WIDTH)} ${String(VIEW_HEIGHT)}`}
         className="lcars-credits-chart__svg"
+        role="img"
+        aria-label={summary}
         onMouseMove={handleMove}
         onMouseLeave={() => { setHoverIndex(null); }}
       >
@@ -103,6 +112,12 @@ export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | un
         <text x={4} y={PADDING.top + plot.drawHeight + 4} className="lcars-credits-chart__axis-label">
           {formatCredits(plot.minValue)}
         </text>
+
+        {ticks.map((t) => (
+          <text key={t.text} x={t.x} y={VIEW_HEIGHT - 4} textAnchor="middle" className="lcars-credits-chart__axis-label lcars-credits-chart__axis-label--time">
+            {t.text}
+          </text>
+        ))}
 
         <path d={linePath} className="lcars-credits-chart__line" fill="none" />
 
@@ -143,16 +158,6 @@ export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | un
           <span>{formatTime(hovered.rollup.windowEnd)}</span>
         </div>
       )}
-      <ul className="lcars-credits-chart__table">
-        {/* Every point the chart plots is listed here too — the hover
-            tooltip enhances, it never gates access to a value. */}
-        {chronological.map((r) => (
-          <li key={r.windowEnd}>
-            <span>{formatTime(r.windowEnd)}</span>
-            <span>{formatCredits(r.creditsPerHour)}/hr</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
