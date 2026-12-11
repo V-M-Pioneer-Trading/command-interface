@@ -39,10 +39,13 @@ export interface Box {
   bottom: number;
 }
 
-/** What a ship on a ring takes up round its own centre, in screen px: the chip above the small sprite. */
-export function crowdBox(chipText: string): Box {
-  const half = Math.max(chipWidthPx(chipText), CROWD_SPRITE_PX) / 2;
-  return { left: -half, right: half, top: -(CROWD_SPRITE_PX / 2 + CHIP_GAP_PX + CHIP_HEIGHT_PX), bottom: CROWD_SPRITE_PX / 2 };
+/** The biggest ship sprite's half size in px at a far zoom (a 20 unit hull at 6x), for the picked ship drawn at its own size. */
+export const FAR_SPRITE_HALF_PX = 18;
+
+/** What a ship takes up round its own centre, in screen px: the chip above the sprite (`spriteHalf` px, the small ring sprite by default). */
+export function crowdBox(chipText: string, spriteHalf = CROWD_SPRITE_PX / 2): Box {
+  const half = Math.max(chipWidthPx(chipText), spriteHalf * 2) / 2;
+  return { left: -half, right: half, top: -(spriteHalf + CHIP_GAP_PX + CHIP_HEIGHT_PX), bottom: spriteHalf };
 }
 
 export interface Arranged<S> {
@@ -89,6 +92,12 @@ export interface ArrangeOptions {
 
 /** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
 const byNumber = new Intl.Collator("en", { numeric: true }).compare;
+/** Where a ship is parked (docked or in orbit); `undefined` under way or without a place. */
+function parkedWaypoint(ship: PlaceableShip): string | undefined {
+  const at = ship.nav?.status === "IN_TRANSIT" ? undefined : ship.nav?.waypointSymbol;
+  return at === "" ? undefined : at;
+}
+
 const intersects = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 /** Whether the box comes closer to the origin than `radius`. */
@@ -113,18 +122,15 @@ export function arrangeShips<S extends PlaceableShip>(
 ): { ships: Arranged<S>[]; crowds: Crowd[] } {
   const parkedAt = new Map<string, { ship: S; pos: ShipPosition }[]>();
   for (const entry of placed) {
-    const at = entry.ship.nav?.status === "IN_TRANSIT" ? undefined : entry.ship.nav?.waypointSymbol;
-    if (at === undefined || at === "") continue;
-    parkedAt.set(at, [...(parkedAt.get(at) ?? []), entry]);
+    const at = parkedWaypoint(entry.ship);
+    if (at !== undefined) parkedAt.set(at, [...(parkedAt.get(at) ?? []), entry]);
   }
   const crowded = new Map([...parkedAt].filter(([at, list]) => list.length > CROWDED_OVER && index.has(at)));
 
   const ships: Arranged<S>[] = [];
   for (const { ship, pos } of placed) {
-    const at = ship.nav?.waypointSymbol;
-    const inCrowd = ship.nav?.status !== "IN_TRANSIT" && at !== undefined && crowded.has(at);
-    if (!inCrowd) ships.push({ ship, pos, label: "full", compact: false });
-    else if (ship.symbol === picked && scale < NEAR_SCALE) ships.push({ ship, pos, label: "full", compact: false });
+    const at = parkedWaypoint(ship);
+    if (at === undefined || !crowded.has(at)) ships.push({ ship, pos, label: "full", compact: false });
   }
 
   const crowds: Crowd[] = [];
@@ -148,6 +154,12 @@ export function arrangeShips<S extends PlaceableShip>(
     const ordered = [...kinds].sort(([ka, a], [kb, b]) => b.length - a.length || byNumber(ka, kb));
 
     if (!near) {
+      // The picked ship, kept at its own size and full name, sits under the body: the blocks are above it, so the two never meet.
+      const pickedEntry = members.find((m) => m.ship.symbol === picked);
+      if (pickedEntry) {
+        const y = radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX + CHIP_GAP_PX + FAR_SPRITE_HALF_PX;
+        ships.push({ ship: pickedEntry.ship, pos: { x: node.x, y: node.y + y / scale, angle: 0 }, label: "full", compact: false });
+      }
       const widths = ordered.map(([, m]) => chipWidthPx("0") + (String(m.length).length - 1) * CHIP_CHAR_PX + CHIP_HEIGHT_PX);
       const row = widths.reduce((sum, w) => sum + w, 0) + BLOCK_GAP_PX * Math.max(0, ordered.length - 1);
       let x = -row / 2;

@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import type { Ship } from "./api/agentService";
 import type { Waypoint } from "./api/navigationService";
 import { mulberry32 } from "./map/rand";
+import { numberOf } from "./map/shipCrowds";
 import { SystemCanvas, type CanvasPick } from "./components/map/SystemCanvas";
 import "./styles/fonts.css";
 import "./styles/theme.css";
@@ -122,7 +123,7 @@ const CROWD = Array.from({ length: 100 }, (_, i) => {
   return ship(`VNM-${String(i + 10)}`, frame, role, { status: i % 2 === 0 ? "IN_ORBIT" : "DOCKED", waypointSymbol: "X1-DV-P3" });
 }) as unknown as Ship[];
 const ALL_SHIPS = [...SHIPS, ...CROWD];
-const kindOf = (symbol: string) => KINDS[Number(symbol.slice(symbol.lastIndexOf("-") + 1)) % KINDS.length] ?? "mining";
+const kindOf = (symbol: string) => KINDS[Number(numberOf(symbol)) % KINDS.length] ?? "mining";
 
 /** A pick rings what was clicked, as on the System section: the harness is for layout and hit-test density. */
 export function DevMap() {

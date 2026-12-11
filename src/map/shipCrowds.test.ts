@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CROWDED_OVER,
+  FAR_SPRITE_HALF_PX,
   NEAR_SCALE,
   arrangeShips,
   crowdBox,
@@ -124,6 +125,24 @@ describe("far: a crowded place shows blocks, no sprites", () => {
       expect(boxes).toHaveLength(3);
       expect(anyOverlap(boxes)).toBe(false);
       for (const b of boxes) expect(nearestTo(b)).toBeGreaterThanOrEqual(bodyPx(scale));
+    }
+  });
+
+  it("keeps a picked ship's full chip and sprite clear of the blocks and the body, for every pick, at every far zoom", () => {
+    const hundred = fleet(100);
+    for (const scale of [1, FAR, 3, NEAR - 0.01]) {
+      for (const s of hundred) {
+        const { ships: drawn, crowds } = arrange(hundred, scale, { picked: s.symbol });
+        const [a] = drawn;
+        expect(drawn).toHaveLength(1);
+        expect(a?.ship.symbol).toBe(s.symbol);
+        const b = crowdBox(s.symbol, FAR_SPRITE_HALF_PX);
+        const cx = ((a?.pos.x ?? 0) - home.x) * scale;
+        const cy = ((a?.pos.y ?? 0) - home.y) * scale;
+        const box = { left: cx + b.left, right: cx + b.right, top: cy + b.top, bottom: cy + b.bottom };
+        for (const block of crowds[0]?.blocks ?? []) expect(overlap(box, blockBox(block))).toBe(false);
+        expect(nearestTo(box)).toBeGreaterThanOrEqual(bodyPx(scale));
+      }
     }
   });
 

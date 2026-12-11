@@ -1,11 +1,11 @@
 import { CHIP_FONT_PX, type Crowd } from "../../../map/shipCrowds";
 import { screenToLocal } from "../../../map/viewport";
-import { pressKeys } from "./pressKeys";
+import { disclosureAttributes } from "./pressKeys";
 
 /**
  * The far look of a crowded place (more than three ships docked or in orbit): no sprites, one block per kind of work
  * with its count, in the kind's colour. The blocks of one place are one control: a click or Enter/Space opens the
- * place's list (`CrowdList`). Without `onOpen` (a read-only map) they are plain drawing.
+ * place's list (`CrowdList`). A press on them again closes it. Without `onOpen` (a read-only map) they are plain drawing.
  *
  * A crowd is laid out in screen px round its body (`arrangeShips`), so the group is counter-scaled as a whole.
  */
@@ -30,17 +30,8 @@ export function CrowdLayer({
             key={crowd.waypoint}
             className={`lcars-map__crowd${open ? "" : " is-static"}`}
             transform={`translate(${String(crowd.x)}, ${String(crowd.y)}) scale(${String(screenToLocal(1, scale))})`}
-            {...(open && {
-              role: "button",
-              tabIndex: 0,
-              "aria-label": `${crowd.waypoint} · ${String(crowd.total)} ships`,
-              "aria-expanded": openWaypoint === crowd.waypoint,
-              onClick: (e: { stopPropagation: () => void }) => {
-                e.stopPropagation();
-                open();
-              },
-              onKeyDown: pressKeys(open),
-            })}
+            data-waypoint={crowd.waypoint}
+            {...(open && disclosureAttributes(open, `${crowd.waypoint} · ${String(crowd.total)} ships`, openWaypoint === crowd.waypoint))}
           >
             {crowd.blocks.map((b) => (
               <g key={b.kind} className={`lcars-map__crowd-block lcars-kind-dot--${b.kind}`}>

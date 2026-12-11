@@ -359,6 +359,22 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
       expect(button(`${PLANET} · 100 ships`).getAttribute("aria-expanded")).toBe("true");
     });
 
+    it("closes the list with a second press on the blocks, and hands focus back to them on Escape", () => {
+      mount({ ships: crowd(100), kindOf });
+      const blocks = () => button(`${PLANET} · 100 ships`);
+      const list = () => screen.queryByRole("group", { name: `${PLANET} ships` });
+      fireEvent.click(blocks());
+      expect(list()).not.toBeNull();
+      fireEvent.pointerDown(blocks());
+      fireEvent.click(blocks());
+      expect(list()).toBeNull();
+      expect(blocks().getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(blocks());
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(list()).toBeNull();
+      expect(document.activeElement).toBe(blocks());
+    });
+
     it("opens the list from the keyboard, and closes it on Escape or a press outside", () => {
       mount({ ships: crowd(100), kindOf });
       const open = () => { fireEvent.keyDown(button(`${PLANET} · 100 ships`), { key: "Enter" }); };

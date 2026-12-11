@@ -4,6 +4,7 @@ import { QueryState } from "../common/QueryState";
 import { dataOnly } from "./dataOnly";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { buildSystemLayout, placeShips } from "../../map/systemLayout";
+import { arrangeShips } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
 import type { Ship } from "../../api/agentService";
@@ -38,7 +39,7 @@ export function ShipMiniMap({ ship }: { ship: Ship }) {
   );
   // One ship is never a crowd: it is drawn as placed, named in full.
   const placed = useMemo(
-    () => placeShips([ship], layout.index, now, { bodyRadius }).map((p) => ({ ...p, label: "full" as const, compact: false })),
+    () => arrangeShips(placeShips([ship], layout.index, now, { bodyRadius }), layout.index, { scale: 1, picked: null }).ships,
     [ship, layout, now],
   );
   const transits = useMemo((): Transit[] => {

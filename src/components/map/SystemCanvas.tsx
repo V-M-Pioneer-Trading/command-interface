@@ -78,7 +78,6 @@ export function SystemCanvas({
   const [badgeTip, setBadgeTip] = useState<BadgeTip | null>(null);
   // The crowd whose list is open, by waypoint.
   const [openCrowd, setOpenCrowd] = useState<string | null>(null);
-  const closeCrowd = useCallback(() => { setOpenCrowd(null); }, []);
 
   const { ref: canvasRef, size } = useElementSize();
   const { width, height } = size;
@@ -133,6 +132,8 @@ export function SystemCanvas({
   // A crowd that is gone (ships left, or the map zoomed in so it has no blocks) closes its list.
   const openList = crowds.find((c) => c.waypoint === openCrowd && c.blocks.length > 0);
 
+  const closeCrowd = useCallback(() => { setOpenCrowd(null); }, []);
+
   const ready = waypoints.length > 0 && width > 0 && height > 0;
   const destinationShown = courseTo !== undefined && !isHidden(courseTo.type) ? marks.destination : null;
 
@@ -184,7 +185,7 @@ export function SystemCanvas({
               crowds={crowds}
               scale={view.scale}
               openWaypoint={openCrowd}
-              {...(onPick && { onOpen: setOpenCrowd })}
+              {...(onPick && { onOpen: (waypoint: string) => { setOpenCrowd((open) => (open === waypoint ? null : waypoint)); } })}
             />
             <LabelLayer
               nodes={shownNodes}

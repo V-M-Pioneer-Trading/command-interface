@@ -10,19 +10,36 @@ const FIRST_NUMBERS = 5;
 /**
  * The small list a crowd's blocks open: the count per kind of work, the first numbers of each, and a link to Fleet
  * filtered to the place. Plain HTML over the canvas at `x`, `y` (screen px in the canvas), like the badge tip.
- * Escape or a press outside closes it. The link takes focus on open, so a keyboard user lands in the list.
+ * Escape or a press outside closes it (Escape hands focus back to the blocks). The link takes focus on open, so a
+ * keyboard user lands in the list.
  */
-export function CrowdList({ crowd, x, y, onClose }: { crowd: Crowd; x: number; y: number; onClose: () => void }) {
+export function CrowdList({
+  crowd,
+  x,
+  y,
+  onClose,
+}: {
+  crowd: Crowd;
+  x: number;
+  y: number;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     linkRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      // The focused link is about to unmount: hand focus back to the crowd's blocks, in this canvas.
+      const blocks = [...(ref.current?.parentElement?.querySelectorAll<SVGGElement>(".lcars-map__crowd") ?? [])];
+      blocks.find((g) => g.dataset.waypoint === crowd.waypoint)?.focus();
+      onClose();
     };
     const onPress = (e: Event) => {
-      if (e.target instanceof Node && ref.current?.contains(e.target)) return;
+      if (!(e.target instanceof Element)) return;
+      // A press on a crowd's blocks is theirs: the click that follows toggles the list, so closing here would reopen it.
+      if (ref.current?.contains(e.target) || e.target.closest(".lcars-map__crowd")) return;
       onClose();
     };
     document.addEventListener("keydown", onKey);
@@ -31,7 +48,7 @@ export function CrowdList({ crowd, x, y, onClose }: { crowd: Crowd; x: number; y
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPress);
     };
-  }, [onClose]);
+  }, [onClose, crowd.waypoint]);
 
   return (
     <div
