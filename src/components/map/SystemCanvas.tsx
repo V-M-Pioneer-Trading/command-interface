@@ -3,7 +3,7 @@ import { useElementSize } from "../../hooks/useElementSize";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP } from "../../map/viewport";
-import { MAP_FIT_PADDING, buildSystemLayout, placeShips } from "../../map/systemLayout";
+import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
 import { arrangeShips } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
@@ -97,16 +97,15 @@ export function SystemCanvas({
     [placedShips, layout, view.scale, marks.ship, kindOf],
   );
 
+  // From the ship's placed position (arrangeShips leaves a ship under way where it is placed, so this is where its
+  // sprite is drawn) to the destination's node: shorter as it flies.
   const transits = useMemo(
     () =>
-      ships
-        .filter((s) => s.nav.status === "IN_TRANSIT")
-        .flatMap((s): Transit[] => {
-          const from = layout.index.get(s.nav.route.origin.symbol);
-          const to = layout.index.get(s.nav.route.destination.symbol);
-          return from && to ? [{ key: s.symbol, from, to }] : [];
-        }),
-    [ships, layout],
+      placedShips.flatMap(({ ship, pos }): Transit[] => {
+        const flight = remainingFlight(ship, pos, layout.index);
+        return flight ? [{ key: ship.symbol, ...flight }] : [];
+      }),
+    [placedShips, layout],
   );
 
   const isHidden = (type: string) => hiddenTypes?.has(type) ?? false;

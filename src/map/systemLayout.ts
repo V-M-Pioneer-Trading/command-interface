@@ -423,3 +423,19 @@ export function placeShips<S extends PlaceableShip>(
   }
   return placed;
 }
+
+/**
+ * The part of a flight still to fly: from the ship's placed position to the destination's node (by symbol, so a
+ * moon's ends on its ring). `null` when the ship is not under way, the destination is unknown, or it has arrived
+ * (a poll can still say IN_TRANSIT once progress is clamped to 1; a lerp is not always bit-equal to its end).
+ */
+export function remainingFlight(
+  ship: { nav?: NavState },
+  pos: { x: number; y: number },
+  index: ReadonlyMap<string, LayoutNode>,
+): { from: { x: number; y: number }; to: LayoutNode } | null {
+  if (ship.nav?.status !== "IN_TRANSIT") return null;
+  const to = index.get(ship.nav.route?.destination?.symbol ?? "");
+  if (!to || Math.hypot(pos.x - to.x, pos.y - to.y) < 0.5) return null;
+  return { from: { x: pos.x, y: pos.y }, to };
+}
