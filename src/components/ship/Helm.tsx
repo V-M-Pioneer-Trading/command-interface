@@ -7,6 +7,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
+import { statusWhere } from "../common/statusWords";
 import { helmRows, typeCounts, type HelmWaypoint } from "./helmRows";
 
 const ALL = "ALL";
@@ -111,7 +112,7 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
         </PillButton>
       )}
       {status === "DOCKED" && <p className="lcars-ship__hint">Navigating leaves the dock first.</p>}
-      {status === "IN_TRANSIT" && <p className="lcars-ship__hint">Under way to {ship.nav.waypointSymbol}.</p>}
+      {status === "IN_TRANSIT" && <p className="lcars-ship__hint">{statusWhere("IN_TRANSIT")} {ship.nav.waypointSymbol}.</p>}
     </Panel>
   );
 }
