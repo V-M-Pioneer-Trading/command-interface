@@ -75,13 +75,13 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/api/agentService.ts` | One function per route on the generated client; exports the generated types by name | `serviceClient`, `config`, `generated` |
 | `src/api/navigationService.ts` | One function per route on the generated client; exports the generated types by name; the token is optional and an anonymous call sends no headers | `serviceClient`, `config`, `generated` |
 | `src/api/fleetService.ts` | One function per route on the generated client; sends `Authorization` as the spec's header param (none for a null token); cooldown 204 → `null` | `serviceClient`, `config`, `generated` |
-| `src/api/automationService.ts` | automation-service routes **and its own header policy** (generated client; public reads send no headers); `arm` has no default mode, the caller names it; `replan` is a bodiless POST whose 404 is `null` (no fleet scheduler); `getEvents(limit)` sends the limit as a string and returns the `events` | `serviceClient`, `config` |
+| `src/api/automationService.ts` | automation-service routes **and its own header policy** (generated client; public reads send no headers); `arm` has no default mode, the caller names it; `replan` is a bodiless POST whose 404 is `null` (no fleet scheduler); `getEvents(limit)` sends the limit as a string and returns the `events`; `getShipTasks()` returns the `tasks` of every ship, or `null` on a 404 (no fleet scheduler) | `serviceClient`, `config` |
 | `src/api/healthService.ts` | Service list, probeability filter, `checkAll` | `config` |
 | `src/context/OperatorContext.ts` | The `Operator` shape, the context, `useOperator`, scope decode, the anonymous default, the reasons shown for a disabled control (`NO_CONTROL_SCOPE_REASON`, `NO_ADVISE_SCOPE_REASON`, `SIGNED_OUT_ADVISE_REASON`) | react |
 | `src/context/OperatorProvider.tsx` | Clerk identity, scopes re-read every 60 s and on focus/visibility | Clerk, react |
 | `src/context/AlertContext.ts`, `AlertProvider.tsx` | Toast stack and its dismiss timers (context and `useAlerts`; provider) | react |
 | `src/hooks/queryKeys.ts` | **Every** react-query cache key | nothing |
-| `src/hooks/queries.ts` | Every query hook, poll intervals, the gated-read rule; `shipTaskQueryOptions` (one options object for a ship's task) and `useShipTaskReads` (every ship's task, one GET each every 5 s: the one `shortcut:` in `src/`); `useAutopilotEventsQuery` (`EVENT_LOG_LIMIT` 200 rows every 15 s, mounted by the Log tab only); `useShipyardQuery` (one yard, public, no poll, a 401 is not retried) | api clients, `OperatorContext`, `queryKeys` |
+| `src/hooks/queries.ts` | Every query hook, poll intervals, the gated-read rule; `shipTasksQueryOptions` (the one read of every ship's task, one request every 5 s whatever the fleet size and however many screens show it), `useShipTaskReads` (the map of ship symbol to task, `undefined` until the read answers) and `useShipTaskQuery` (one ship's task `select`ed from the same entry, for the Ship screen); `useAutopilotEventsQuery` (`EVENT_LOG_LIMIT` 200 rows every 15 s, mounted by the Log tab only); `useShipyardQuery` (one yard, public, no poll, a 401 is not retried) | api clients, `OperatorContext`, `queryKeys` |
 | `src/hooks/useShipActions.ts` | `useShipActions(symbol)` → `{ act, blocked, pending, surveys }`: the twelve ship actions as one union, one mutation (one action in flight; a `navigate` with `orbitFirst`, set for a docked ship, awaits `orbit` and then sends `navigate`, and a failed one re-reads the ship), the symbol pinned into the variables at the call, `blocked` = first of no ship, signed out, no `fleet:control`, another action running; invalidation, refuel alerts and error texts. Surveys live in the query cache per ship (`queryKeys.surveys`), never stale, never collected | api clients, `OperatorContext`, `AlertContext`, `queryKeys` |
 | `src/hooks/useMapViewport.ts` | React binding for viewport math: wheel, drag, keyboard, resize | `map/viewport` |
 | `src/hooks/useElementSize.ts` | Live content-box size via `ResizeObserver` | react |
@@ -341,7 +341,8 @@ SpaceTraders shape passed through, except automation-service's:
 | `POST /ships/:s/survey` | `{ data: { surveys: [...] } }` |
 | `POST /ships/:s/refuel` | `{ data: { transaction: { units } } }` |
 | `GET /autopilot/status` | `{ status, mode }` |
-| `GET /autopilot/ships/:s` | `{ task: { taskKind, phase } }`, or 404 |
+| `GET /autopilot/ships` | `{ tasks: [{ shipSymbol, taskKind, phase }] }`, ordered by ship symbol, a ship with no task absent; or 404 without a fleet scheduler (the spec does not declare it). The one task read the app makes |
+| `GET /autopilot/ships/:s` | `{ task: { taskKind, phase } }`, or 404; still served, no longer called by the app |
 | `GET /planner/knobs` | `{ knobs: [{ name, value, min, max, default, class, description }] }` |
 | `PUT /planner/knobs/:name` | `{ knob }` |
 | `GET /metrics/context` | `{ rollups: [{ creditsPerHour, windowEnd }], events: [{ id, type, occurredAt, detail }] }`, or 404 |
@@ -362,10 +363,10 @@ SpaceTraders shape passed through, except automation-service's:
   size. An unknown type falls back to `wp-UNKNOWN-0`.
 - There are **16** ship frames, collapsed here to 5 silhouette families. An
   unknown frame renders as `utility`.
-- A 404 from `GET /autopilot/ships/:symbol` means "automation-service is not
-  managing this ship" — a normal state, not an error. Metrics and anomaly routes
-  404 for a different normal reason: the operator never enabled that scheduler.
-- `POST /planner/replan` and `GET /autopilot/ships/:s` exist only when automation-service has a fleet scheduler (mining configured); a 404 is
+- A 404 from `GET /autopilot/ships` means "automation-service has no fleet scheduler", so no ship has a task: every
+  ship reads "No task", a normal state, not an error. A ship missing from a 200 answer has no task either. Metrics and
+  anomaly routes 404 for a different normal reason: the operator never enabled that scheduler.
+- `POST /planner/replan` and `GET /autopilot/ships` exist only when automation-service has a fleet scheduler (mining configured); a 404 is
   "this deployment has none", not an error.
 - `POST /refuel` succeeds with `transaction.units === 0` when the tank is already
   full **or** the ship has no fuel tank at all. Both are reported as info, not

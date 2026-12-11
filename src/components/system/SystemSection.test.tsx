@@ -123,9 +123,12 @@ beforeEach(() => {
   vi.spyOn(fleetService, "orbit").mockResolvedValue({});
   vi.spyOn(fleetService, "dock").mockResolvedValue({});
   vi.spyOn(fleetService, "navigate").mockResolvedValue({});
-  vi.spyOn(automationService, "getShipTask").mockImplementation(() =>
-    task === "fail" ? Promise.reject(new ApiError(500, "boom")) : Promise.resolve(task),
-  );
+  // One read answers every ship; the fixture's one task belongs to every ship, and null is the empty answer.
+  vi.spyOn(automationService, "getShipTasks").mockImplementation(() => {
+    const t = task;
+    if (t === "fail") return Promise.reject(new ApiError(500, "boom"));
+    return Promise.resolve(t ? fleet.map((s) => ({ ...t, shipSymbol: s.symbol })) : []);
+  });
 });
 
 afterEach(() => {

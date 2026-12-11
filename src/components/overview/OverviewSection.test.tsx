@@ -90,9 +90,11 @@ function stub() {
   );
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(world.ships));
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
-  vi.spyOn(automationService, "getShipTask").mockImplementation((symbol: string) => {
-    const t = world.tasks[symbol];
-    return t === "fail" ? Promise.reject(new Error("task down")) : Promise.resolve(t ?? null);
+  // One read answers every ship: a ship with a null task is not in the answer, and a "fail" fails the whole read.
+  vi.spyOn(automationService, "getShipTasks").mockImplementation(() => {
+    const entries = Object.entries(world.tasks);
+    if (entries.some(([, t]) => t === "fail")) return Promise.reject(new Error("task down"));
+    return Promise.resolve(entries.flatMap(([shipSymbol, t]) => (t && t !== "fail" ? [{ ...t, shipSymbol }] : [])));
   });
   vi.spyOn(automationService, "getStatus").mockImplementation(() =>
     world.status === "fail" ? Promise.reject(new Error("down")) : Promise.resolve(world.status as never),
@@ -375,7 +377,7 @@ describe("OverviewSection Activity", () => {
   it("never calls a task read that did not answer 'No task'", async () => {
     world.tasks = { "S-1": "fail" };
     mount();
-    await waitFor(() => { expect(automationService.getShipTask).toHaveBeenCalled(); });
+    await waitFor(() => { expect(automationService.getShipTasks).toHaveBeenCalled(); });
     expect(await screen.findByText(/No ship stands out; 1 task read has not answered/)).toBeTruthy();
     expect(screen.queryByText("No task")).toBeNull();
     expect(document.querySelector(".lcars-overview-activity__legend")?.textContent).toBe("1Task unknown");

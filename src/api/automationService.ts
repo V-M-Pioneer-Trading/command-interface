@@ -67,15 +67,12 @@ export const automationService = {
     unwrap(client.POST("/api/automation/v1/autopilot/arm", { body: { mode }, ...bearer(authToken) })),
   pause: (authToken: AuthToken) => unwrap(client.POST("/api/automation/v1/autopilot/pause", bearer(authToken))),
   abort: (authToken: AuthToken) => unwrap(client.POST("/api/automation/v1/autopilot/abort", bearer(authToken))),
-  // A ship with no autopilot task yet (or one automation-service isn't
-  // configured to manage) 404s — that's a normal "not managed" state here,
-  // not an error worth surfacing.
-  getShipTask: async (shipSymbol: string) => {
-    const body = await unwrapOrNull(
-      client.GET("/api/automation/v1/autopilot/ships/{shipSymbol}", { params: { path: { shipSymbol } } }),
-      404,
-    );
-    return body ? body.task : null;
+  // The task of every ship that has one, in one request. A ship missing from the list has no task. The route exists
+  // only when the service has a fleet scheduler (mining configured); without one it 404s, the "no task for any ship"
+  // state, not an error worth surfacing. The spec does not declare that 404.
+  getShipTasks: async () => {
+    const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/ships"), 404);
+    return body ? body.tasks : null;
   },
   // Both routes below only exist if the operator configured the relevant
   // scheduler (metricsRollupIntervalMs / an anomaly webhook) — otherwise

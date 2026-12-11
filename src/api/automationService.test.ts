@@ -8,7 +8,7 @@ const json = (body: unknown, status = 200) =>
 const knob = { name: "minMargin", class: "policy", value: 3, default: 3, min: 0, max: 10, description: "" };
 const bodies: Record<string, unknown> = {
   status: { status: "armed", mode: "live" },
-  task: { task: { taskKind: "mining", phase: "extracting" } },
+  tasks: { tasks: [{ shipSymbol: "SHIP-1", taskKind: "mining", phase: "extracting" }] },
   metrics: { rollups: [], events: [] },
   anomalies: { anomalies: [], events: [] },
   model: { model: { provenance: { fuel: "prior", overhead: "prior", speed: "prior", creditsPerCycle: "prior" } } },
@@ -54,7 +54,7 @@ describe("automationService Authorization", () => {
   // Public reads must stay CORS-simple: no headers at all.
   const reads: [string, () => Promise<unknown>, unknown][] = [
     ["getStatus", () => automationService.getStatus(), bodies.status],
-    ["getShipTask", () => automationService.getShipTask("SHIP-1"), bodies.task],
+    ["getShipTasks", () => automationService.getShipTasks(), bodies.tasks],
     ["getMetricsContext", () => automationService.getMetricsContext({ rollupLimit: 5 }), bodies.metrics],
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest({ windowMinutes: 30 }), bodies.anomalies],
     ["getKnobs", () => automationService.getKnobs(), bodies.knobs],
@@ -126,15 +126,15 @@ describe("automationService answers", () => {
     expect(await automationService.getPlannerModel()).toMatchObject({ provenance: { fuel: "prior" } });
   });
 
-  it("unwraps the ship task and the knobs", async () => {
-    capture(() => json(bodies.task));
-    expect(await automationService.getShipTask("SHIP-1")).toEqual({ taskKind: "mining", phase: "extracting" });
+  it("unwraps the ship tasks and the knobs", async () => {
+    capture(() => json(bodies.tasks));
+    expect(await automationService.getShipTasks()).toEqual([{ shipSymbol: "SHIP-1", taskKind: "mining", phase: "extracting" }]);
     capture(() => json(bodies.knobs));
     expect(await automationService.getKnobs()).toEqual([knob]);
   });
 
   const absentable: [string, () => Promise<unknown>][] = [
-    ["getShipTask", () => automationService.getShipTask("SHIP-1")],
+    ["getShipTasks", () => automationService.getShipTasks()],
     ["getMetricsContext", () => automationService.getMetricsContext()],
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest()],
   ];

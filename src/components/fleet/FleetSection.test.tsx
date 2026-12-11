@@ -30,8 +30,9 @@ const ship = (symbol: string, system: string, extra: Partial<{ fuelCap: number; 
   }) as Ship;
 const task = (taskKind: ShipTask["taskKind"], phase = "EXTRACT") => ({ taskKind, phase, asteroidWaypoint: null }) as ShipTask;
 
-// Per ship: a task, null (404) or "fail" (the read rejects).
-let tasks: Record<string, ShipTask | null | "fail">;
+// One read answers every ship: a ship with a task is in the answer, one with null is not. `readFails` rejects the whole read.
+let tasks: Record<string, ShipTask | null>;
+let readFails: boolean;
 const FLEET = [
   ship("S-1", "X1-A"),
   ship("S-2", "X1-A"),
@@ -58,14 +59,16 @@ const systemBlock = (name: RegExp) => within(screen.getByRole("group", { name: "
 
 // Spying again on a spied method returns the same spy, typed.
 const getShips = () => vi.spyOn(agentService, "getShips");
-const getShipTask = () => vi.spyOn(automationService, "getShipTask");
+const getShipTasks = () => vi.spyOn(automationService, "getShipTasks");
 beforeEach(() => {
-  tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("scout", "TRAVEL"), "S-4": null, "S-5": "fail" };
+  tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("scout", "TRAVEL"), "S-4": null, "S-5": null };
+  readFails = false;
   vi.spyOn(agentService, "getShips").mockResolvedValue(FLEET);
-  vi.spyOn(automationService, "getShipTask").mockImplementation((symbol: string) => {
-    const t = tasks[symbol];
-    return t === "fail" || t === undefined ? Promise.reject(new ApiError(500, "boom")) : Promise.resolve(t);
-  });
+  vi.spyOn(automationService, "getShipTasks").mockImplementation(() =>
+    readFails
+      ? Promise.reject(new ApiError(500, "boom"))
+      : Promise.resolve(Object.entries(tasks).flatMap(([shipSymbol, t]) => (t ? [{ ...t, shipSymbol }] : []))),
+  );
 });
 afterEach(cleanup);
 
@@ -87,7 +90,7 @@ describe("FleetSection no-data states", () => {
     mount(false);
     expect(await screen.findByText("Sign in to see the fleet.")).toBeTruthy();
     expect(getShips()).not.toHaveBeenCalled();
-    expect(getShipTask()).not.toHaveBeenCalled();
+    expect(getShipTasks()).not.toHaveBeenCalled();
   });
 
   it("shows No ships, with no bar and no filters, for an empty fleet", async () => {
@@ -100,17 +103,17 @@ describe("FleetSection no-data states", () => {
 });
 
 describe("FleetSection rows", () => {
-  it("shows a task, No task for a 404 and Task unknown for a failed read, no-task ships first", async () => {
+  it("shows a task, and No task for a ship missing from the answer, no-task ships first", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(screen.queryAllByText("Task unknown").length).toBeGreaterThan(0); });
+    await waitFor(() => { expect(screen.queryAllByText("No task").length).toBeGreaterThan(0); });
     const text = rowsOf().map((r) => r.textContent);
     expect(text).toHaveLength(5);
     expect(text[0]).toContain("S-4");
     expect(text[0]).toContain("No task");
     expect(text.find((t) => t.includes("S-1"))).toMatch(/Mining.*extract/);
     expect(text.find((t) => t.includes("S-3"))).toMatch(/Scout.*travel/);
-    expect(text.find((t) => t.includes("S-5"))).toContain("Task unknown");
+    expect(text.find((t) => t.includes("S-5"))).toContain("No task");
     expect(screen.getByText("Fleet · 5 ships")).toBeTruthy();
   });
 
@@ -121,8 +124,8 @@ describe("FleetSection rows", () => {
     const row = () => rowsOf().find((r) => r.textContent.includes("S-1"));
     await waitFor(() => { expect(row()?.textContent).toMatch(/Mining/); });
 
-    tasks["S-1"] = "fail";
-    await act(() => client.refetchQueries({ queryKey: queryKeys.shipTask("S-1") }));
+    readFails = true;
+    await act(() => client.refetchQueries({ queryKey: queryKeys.shipTasks() }));
     await waitFor(() => { expect(row()?.textContent).toMatch(/Task unknown/); });
     expect(row()?.textContent).not.toMatch(/Mining/);
   });
@@ -148,7 +151,7 @@ describe("FleetSection filters", () => {
   it("lists each kind and system with its count, All first", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
     expect(block(/^All 5$/)).toBeTruthy();
     expect(block(/^Mining 2$/)).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Kind of work" })).queryByRole("button", { name: /^Contract/ })).toBeNull();
@@ -157,16 +160,16 @@ describe("FleetSection filters", () => {
   it("choosing a block makes the rows equal its count", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
     const groups = screen.getAllByRole("group");
     expect(groups.length).toBeGreaterThanOrEqual(2);
-    for (const name of [/^Mining 2$/, /^Scout 1$/, /^No task 1$/, /^Task unknown 1$/]) {
+    for (const name of [/^Mining 2$/, /^Scout 1$/, /^No task 2$/]) {
       fireEvent.click(block(name));
       const n = Number(/(\d+)$/.exec(block(name).textContent)?.[1]);
       expect(rowsOf()).toHaveLength(n);
     }
     fireEvent.click(systemBlock(/^X1-A 2$/));
-    expect(block(/Task unknown 1/).getAttribute("aria-pressed")).toBe("true");
+    expect(block(/No task 2/).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("No ships match")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
     // the filters still work from the empty answer
@@ -177,7 +180,7 @@ describe("FleetSection filters", () => {
   it("shows All when the last ship of the chosen kind goes, and the choice again when it returns", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
     fireEvent.click(block(/^Scout 1$/));
     expect(rowsOf()).toHaveLength(1);
 
@@ -194,22 +197,21 @@ describe("FleetSection filters", () => {
   it("clears a hidden kind choice when the operator clicks the shown All, and keeps All when its ships return", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
     fireEvent.click(block(/^Mining 2$/));
     expect(rowsOf()).toHaveLength(2);
 
     // every task read fails: each ship is Task unknown, so the chosen kind has no ship and All is shown
-    const symbols = FLEET.map((s) => s.symbol);
-    for (const symbol of symbols) tasks[symbol] = "fail";
-    await act(() => Promise.all(symbols.map((symbol) => client.refetchQueries({ queryKey: queryKeys.shipTask(symbol) }))));
+    readFails = true;
+    await act(() => client.refetchQueries({ queryKey: queryKeys.shipTasks() }));
     await waitFor(() => { expect(block(/^All 5$/).getAttribute("aria-pressed")).toBe("true"); });
     expect(within(screen.getByRole("group", { name: "Kind of work" })).queryByRole("button", { name: /^Mining/ })).toBeNull();
 
     fireEvent.click(block(/^All 5$/));
 
     // the reads recover: the cleared choice must not come back
-    tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("scout", "TRAVEL"), "S-4": null, "S-5": "fail" };
-    await act(() => Promise.all(symbols.map((symbol) => client.refetchQueries({ queryKey: queryKeys.shipTask(symbol) }))));
+    readFails = false;
+    await act(() => client.refetchQueries({ queryKey: queryKeys.shipTasks() }));
     await waitFor(() => { expect(block(/^Mining 2$/)).toBeTruthy(); });
     expect(block(/^All 5$/).getAttribute("aria-pressed")).toBe("true");
     expect(block(/^Mining 2$/).getAttribute("aria-pressed")).toBe("false");
@@ -221,7 +223,7 @@ describe("FleetSection filters", () => {
     tasks["S-3"] = task("contract", "DELIVER");
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
     fireEvent.click(systemBlock(/^X1-B 2$/));
     expect(rowsOf()).toHaveLength(2);
 
@@ -242,7 +244,7 @@ describe("FleetSection filters", () => {
   it("clears a hidden system choice when the operator clicks the shown All systems, and keeps it when its ships return", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/Task unknown/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
     fireEvent.click(systemBlock(/^X1-B 2$/));
     expect(rowsOf()).toHaveLength(2);
 

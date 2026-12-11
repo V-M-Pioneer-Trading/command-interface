@@ -35,7 +35,8 @@ export const queryKeys = {
   surveys: (shipSymbol: SymbolArg) => ["surveys", shipSymbol] as const,
 
   autopilotStatus: () => ["autopilotStatus"] as const,
-  shipTask: (shipSymbol: SymbolArg) => ["shipTask", shipSymbol] as const,
+  /** Every ship's task in one read; no symbol, so each reader of one ship selects from the same entry. */
+  shipTasks: () => ["shipTasks"] as const,
   metricsContext: (params?: MetricsContextParams) =>
     params ? (["metricsContext", params] as const) : (["metricsContext"] as const),
   anomaliesDigest: (params?: AnomaliesDigestParams) =>
