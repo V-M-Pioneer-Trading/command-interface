@@ -440,6 +440,16 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
       expect(container.querySelector(".lcars-map__ship-chip.is-picked")?.getAttribute("style")).toBeNull();
     });
 
+    it("a click on a picked lone ship's chip keeps that ship picked: no waypoint pick, no null", () => {
+      const onPick = vi.fn();
+      const { container } = mount({ ships: [ship("VNM-1", PLANET)], kindOf, onPick, marks: { ...NONE, ship: "VNM-1" } });
+      const chip = container.querySelector(".lcars-map__ship-chip.is-picked text");
+      if (!chip) throw new Error("no picked chip");
+      fireEvent.click(chip);
+      expect(onPick).toHaveBeenCalledTimes(1);
+      expect(onPick).toHaveBeenCalledWith({ kind: "ship", symbol: "VNM-1" });
+    });
+
     it("names the picked ship in full while the rest show numbers", () => {
       const { container } = mount({ ships: crowd(40), kindOf, marks: { ...NONE, ship: "VNM-7" } });
       zoomIn(7);
