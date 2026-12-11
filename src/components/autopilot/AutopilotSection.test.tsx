@@ -199,12 +199,12 @@ describe("Status tab", () => {
     expect(problems).toHaveLength(2);
     expect(screen.getByText("2 open")).toBeTruthy();
     const [b, a] = problems;
-    expect(b?.textContent).toContain("ship_idle");
+    expect(b?.textContent).toContain("Ship idle");
     expect(b?.textContent).toContain("fired 1×");
-    expect(b?.textContent).toContain("Delivered");
+    expect(b?.textContent).toContain("Delivered to the supervisor");
     expect(a?.textContent).toContain("fired 4×");
     // The newest row of the group says it is still pending, whatever the older ones say.
-    expect(a?.textContent).toContain("Pending (2 attempts)");
+    expect(a?.textContent).toContain("Not delivered to the supervisor: 2 tries failed");
   });
 
   it("says there are no open problems for an answered, empty digest", async () => {
@@ -355,9 +355,9 @@ describe("Log tab", () => {
   it("lists the events in the order the API sends them, newest first", async () => {
     vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
     mount("log");
-    await screen.findAllByText("planner_assignment");
+    await screen.findAllByText("Planner assignment");
     const types = [...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent);
-    expect(types).toEqual(["planner_assignment", "knob_changed", "planner_assignment"]);
+    expect(types).toEqual(["Planner assignment", "Knob changed", "Planner assignment"]);
   });
 
   it("filters by type: All plus each distinct type, client side", async () => {
@@ -366,7 +366,7 @@ describe("Log tab", () => {
     const filter = await screen.findByRole("group", { name: "Event type" });
     expect(within(filter).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", "knob_changed", "planner_assignment"]);
     fireEvent.click(within(filter).getByRole("button", { name: "knob_changed" }));
-    expect([...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent)).toEqual(["knob_changed"]);
+    expect([...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent)).toEqual(["Knob changed"]);
     expect(automationService.getEvents).toHaveBeenCalledTimes(1);
   });
 
@@ -379,7 +379,7 @@ describe("Log tab", () => {
     await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
     await vi.waitFor(() => { expect(screen.queryByRole("button", { name: "knob_changed" })).toBeNull(); });
     expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-    expect([...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent)).toEqual(["planner_assignment"]);
+    expect([...document.querySelectorAll(".lcars-event-feed__type")].map((e) => e.textContent)).toEqual(["Planner assignment"]);
     // The choice is the operator's: it applies again when the type returns.
     getEvents.mockResolvedValue(events);
     await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
@@ -396,5 +396,183 @@ describe("Log tab", () => {
     mount("log");
     expect(await screen.findByText("events down")).toBeTruthy();
     expect(screen.queryByText("No events yet")).toBeNull();
+  });
+});
+
+// The planner's flat layout (mine, none): the ship and the scores sit at the top of `detail`.
+const decision = (id: string, occurredAt: string, over: Record<string, unknown> = {}, type = "planner_shadow_assignment"): EventLogEntry => ({
+  id,
+  type,
+  occurredAt,
+  detail: {
+    chosenKind: "mine",
+    shipSymbol: "S-1",
+    systemSymbol: "X1-A",
+    miningScore: 12.4,
+    contractScore: null,
+    scoutScore: null,
+    candidates: [{ waypoint: "X1-A-B1", score: 12.4 }],
+    ...over,
+  },
+});
+const logLines = () => [...document.querySelectorAll<HTMLElement>(".lcars-event-feed__row")];
+const firstLine = (): HTMLElement => {
+  const line = logLines()[0];
+  if (!line) throw new Error("no log line");
+  return line;
+};
+const SECONDS = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+describe("Log tab in words", () => {
+  // Newest first, as the API sends them: 50 events five seconds apart.
+  const fifty = Array.from({ length: 50 }, (_, i) =>
+    decision(String(100 - i), new Date(Date.parse("2026-12-10T10:04:05Z") - i * 5000).toISOString()),
+  );
+
+  it("collapses 50 identical consecutive assignment events into one line with the count and the first and last time", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue(fifty);
+    mount("log");
+    await screen.findByText("Planner shadow assignment");
+    expect(logLines()).toHaveLength(1);
+    const line = firstLine();
+    expect(line.textContent).toContain("×50");
+    expect(line.textContent).toContain(SECONDS("2026-12-10T10:00:00Z"));
+    expect(line.textContent).toContain(SECONDS("2026-12-10T10:04:05Z"));
+    expect(line.textContent).toContain("S-1 · Mining · score 12");
+  });
+
+  it("shows no key=value blob and no JSON before a click", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([
+      ...fifty.slice(0, 2),
+      { id: "1", type: "knob_changed", occurredAt: "2026-12-10T09:00:00Z", detail: { name: "a.b", value: 3, tags: ["x", "y"], nested: { k: 1 } } },
+    ]);
+    mount("log");
+    await screen.findByText("Knob changed");
+    const text = document.querySelector(".lcars-event-feed")?.textContent ?? "";
+    expect(text).not.toMatch(/\w+=\S/);
+    expect(text).not.toMatch(/[{}[\]"]/);
+    expect(document.querySelector("pre")).toBeNull();
+  });
+
+  it("breaks a run at a different event in between: three lines", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([
+      decision("3", "2026-12-10T10:00:10Z"),
+      event("2", "knob_changed", "2026-12-10T10:00:05Z"),
+      decision("1", "2026-12-10T10:00:00Z"),
+    ]);
+    mount("log");
+    await screen.findByText("Knob changed");
+    expect(logLines()).toHaveLength(3);
+    expect(document.body.textContent).not.toContain("×");
+  });
+
+  it("collapses only on an equal summary: a score that rounds the same joins, another ship or kind does not", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([
+      decision("4", "2026-12-10T10:00:20Z", { miningScore: 12.2 }),
+      decision("3", "2026-12-10T10:00:15Z", { miningScore: 12.4 }),
+      decision("2", "2026-12-10T10:00:10Z", { shipSymbol: "S-2" }),
+      decision("1", "2026-12-10T10:00:05Z", { chosenKind: "none", miningScore: null }),
+    ]);
+    mount("log");
+    await screen.findAllByText("Planner shadow assignment");
+    expect(logLines().map((l) => l.textContent)).toEqual([
+      expect.stringContaining("S-1 · Mining · score 12"),
+      expect.stringContaining("S-2 · Mining · score 12"),
+      expect.stringContaining("S-1 · No target"),
+    ]);
+    expect(logLines()[0]?.textContent).toContain("×2");
+    expect(logLines()[1]?.textContent).not.toContain("×");
+  });
+
+  it("words the assignment of each kind: ship and score from the layout it was written in", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([
+      decision("3", "2026-12-10T10:00:12Z", { chosenKind: "scout", shipSymbol: undefined, scoutScore: 40.6, miningDetail: { shipSymbol: "S-3" } }, "planner_assignment"),
+      decision("2", "2026-12-10T10:00:08Z", { chosenKind: "contract", shipSymbol: undefined, contractScore: 99.5, miningDetail: { shipSymbol: "S-2" } }, "planner_assignment"),
+      decision("1", "2026-12-10T10:00:04Z", {}, "planner_assignment"),
+    ]);
+    mount("log");
+    await screen.findAllByText("Planner assignment");
+    expect(logLines().map((l) => l.querySelector(".lcars-event-feed__summary")?.textContent)).toEqual([
+      "S-3 · Scout · score 41",
+      "S-2 · Contract · score 100",
+      "S-1 · Mining · score 12",
+    ]);
+  });
+
+  it("shows the first three key: value pairs of any other type, each value cut at 40 characters", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([
+      { id: "1", type: "knob_changed", occurredAt: "2026-12-10T09:00:00Z", detail: { name: "a.b", value: 3, note: "x".repeat(60), fourth: 4 } },
+    ]);
+    mount("log");
+    await screen.findByText("Knob changed");
+    expect(document.querySelector(".lcars-event-feed__summary")?.textContent).toBe(`name: a.b, value: 3, note: ${"x".repeat(40)}…`);
+  });
+
+  it("opens the full detail pretty printed on a click, the newest event's detail for a collapsed line", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue(fifty);
+    mount("log");
+    await screen.findByText("Planner shadow assignment");
+    expect(document.querySelector("pre")).toBeNull();
+    const toggle = within(firstLine()).getByRole("button");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector("pre")?.textContent).toBe(JSON.stringify(fifty[0]?.detail, null, 2));
+    fireEvent.click(toggle);
+    expect(document.querySelector("pre")).toBeNull();
+  });
+
+  it("keeps an opened line open when the next read brings one more equal event", async () => {
+    const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(fifty);
+    const client = mount("log");
+    await screen.findByText("Planner shadow assignment");
+    fireEvent.click(within(firstLine()).getByRole("button"));
+    getEvents.mockResolvedValue([decision("101", "2026-12-10T10:04:10Z"), ...fifty]);
+    await client.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
+    await vi.waitFor(() => { expect(logLines()[0]?.textContent).toContain("×51"); });
+    expect(logLines()).toHaveLength(1);
+    expect(document.querySelector("pre")).not.toBeNull();
+  });
+
+  it("filters before it groups: with another type out of the way the equal events are consecutive", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([
+      decision("3", "2026-12-10T10:00:10Z"),
+      event("2", "knob_changed", "2026-12-10T10:00:05Z"),
+      decision("1", "2026-12-10T10:00:00Z"),
+    ]);
+    mount("log");
+    fireEvent.click(await screen.findByRole("button", { name: "planner_shadow_assignment" }));
+    expect(logLines()).toHaveLength(1);
+    expect(logLines()[0]?.textContent).toContain("×2");
+  });
+});
+
+describe("Status tab problems in words", () => {
+  const stalled = { reasons: ["no_earnings"], status: "armed", windowMinutes: 60, lastEarnedAt: null };
+
+  it("gives each problem a title and one sentence, and hides the detail behind a click", async () => {
+    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue({
+      anomalies: [anomaly("a", { detail: stalled, deliveryAttempts: 0 })],
+      events: [],
+    });
+    mount("status");
+    const card = (await screen.findByText("Earnings stalled")).closest("li") as HTMLElement;
+    expect(within(card).getByText("Nothing sold in the last 60 min")).toBeTruthy();
+    expect(within(card).getByText("Not delivered to the supervisor yet")).toBeTruthy();
+    expect(card.textContent).not.toMatch(/\w+=\S/);
+    expect(card.textContent).not.toContain("Pending");
+    expect(card.querySelector("pre")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Details" }));
+    expect(card.querySelector("pre")?.textContent).toBe(JSON.stringify(stalled, null, 2));
+  });
+
+  it("falls back to the type with spaces and no sentence for a type it does not know", async () => {
+    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue({
+      anomalies: [anomaly("a", { type: "brand_new_thing", detail: { foo: 1 } })],
+      events: [],
+    });
+    mount("status");
+    const card = (await screen.findByText("Brand new thing")).closest("li") as HTMLElement;
+    expect(card.textContent).not.toContain("foo");
   });
 });

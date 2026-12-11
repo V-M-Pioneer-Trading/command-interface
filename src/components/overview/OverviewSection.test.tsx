@@ -341,11 +341,11 @@ describe("OverviewSection tabs", () => {
     mount();
     await screen.findByText("Ships worth a look");
     fireEvent.click(tab(/^Problems/));
-    expect(await screen.findByText("consecutive_failures")).toBeTruthy();
+    expect(await screen.findByText("Consecutive failures")).toBeTruthy();
     expect(screen.queryByText("Ships worth a look")).toBeNull();
     fireEvent.click(tab("Activity"));
     expect(await screen.findByText("Ships worth a look")).toBeTruthy();
-    expect(screen.queryByText("consecutive_failures")).toBeNull();
+    expect(screen.queryByText("Consecutive failures")).toBeNull();
   });
 });
 
@@ -404,15 +404,14 @@ describe("OverviewSection Problems", () => {
   const open = async () => {
     mount();
     fireEvent.click(tab(/^Problems/));
-    await screen.findByText("earnings_stalled");
+    await screen.findByText("Earnings stalled");
   };
 
   it("shows one card per problem, newest first, with what, where and since when", async () => {
     await open();
     const cards = [...document.querySelectorAll(".lcars-overview-problems__card")];
-    expect(cards.map((c) => c.querySelector(".lcars-overview-problems__type")?.textContent)).toEqual(["consecutive_failures", "earnings_stalled"]);
+    expect(cards.map((c) => c.querySelector(".lcars-overview-problems__type")?.textContent)).toEqual(["Consecutive failures", "Earnings stalled"]);
     const shipCard = cards[0] as HTMLElement;
-    expect(shipCard.textContent).toContain("shipSymbol=S-1, reason=stuck");
     expect(within(shipCard).getByText("S-1 · X1-A-C3")).toBeTruthy();
     // "Since" is the older of the key's two rows, not the newest.
     expect(within(shipCard).getByText(new Date("2026-12-10T09:00:00Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }))).toBeTruthy();
@@ -439,5 +438,40 @@ describe("OverviewSection Problems", () => {
     mount();
     fireEvent.click(tab(/^Problems/));
     expect(await screen.findByText(words)).toBeTruthy();
+  });
+});
+
+describe("OverviewSection Problems in words", () => {
+  const stalled = { reasons: ["no_earnings"], status: "armed", windowMinutes: 60, lastEarnedAt: null };
+  const open = async () => {
+    world.digest = [anomaly("fleet", "2026-12-10T08:00:00Z", stalled, "earnings_stalled")];
+    mount();
+    fireEvent.click(tab(/^Problems/));
+    await screen.findByText("Earnings stalled");
+  };
+
+  it("says what the problem is in one sentence and shows no key=value blob", async () => {
+    await open();
+    const card = document.querySelector<HTMLElement>(".lcars-overview-problems__card");
+    if (!card) throw new Error("no card");
+    expect(within(card).getByText("Nothing sold in the last 60 min")).toBeTruthy();
+    expect(card.textContent).not.toMatch(/\w+=\S/);
+    expect(card.textContent).not.toContain("reasons");
+  });
+
+  it("opens the full detail, pretty printed, only on a click", async () => {
+    await open();
+    expect(document.querySelector("pre")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(document.querySelector("pre")?.textContent).toBe(JSON.stringify(stalled, null, 2));
+  });
+
+  it("falls back to the type with spaces for an unknown type, with no sentence", async () => {
+    world.digest = [anomaly("x", "2026-12-10T08:00:00Z", { foo: 1 }, "brand_new_thing")];
+    mount();
+    fireEvent.click(tab(/^Problems/));
+    const card = (await screen.findByText("Brand new thing")).closest("li") as HTMLElement;
+    expect(card.textContent).not.toMatch(/\w+=\S/);
+    expect(card.textContent).not.toContain("foo");
   });
 });
