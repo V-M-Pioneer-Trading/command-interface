@@ -4,7 +4,7 @@ import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP } from "../../map/viewport";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
-import { arrangeShips } from "../../map/shipCrowds";
+import { arrangeShips, crowdListAnchor } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
 import { BADGE_LABEL } from "../../map/sprites/ships";
@@ -239,8 +239,7 @@ export function SystemCanvas({
       {openList && (
         <CrowdList
           crowd={openList}
-          x={openList.x * view.scale + view.tx}
-          y={openList.y * view.scale + view.ty}
+          {...crowdListAnchor(openList, view, height)}
           onClose={closeCrowd}
         />
       )}

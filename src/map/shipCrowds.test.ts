@@ -5,6 +5,7 @@ import {
   NEAR_SCALE,
   arrangeShips,
   crowdBox,
+  crowdListAnchor,
   numberOf,
   type Arranged,
   type Box,
@@ -269,5 +270,65 @@ describe("without a kind of work", () => {
     const out = arrangeShips(placed, layout.index, { scale: FAR, bodyRadius, picked: null });
     expect(out.crowds[0]?.blocks).toHaveLength(1);
     expect(out.crowds[0]?.blocks[0]?.count).toBe(5);
+  });
+});
+
+describe("a crowd's drawn extent (top, bottom)", () => {
+  const cases = [
+    ["far", FAR, 100, null],
+    ["far, one picked", FAR, 100, "VNM-4"],
+    ["near, 40 ships", NEAR, 40, null],
+    ["near, 100 ships", NEAR, 100, null],
+    ["near, 40 ships, one picked", NEAR, 40, "VNM-4"],
+  ] as const;
+  for (const [name, scale, n, picked] of cases) {
+    it(`${name}: top is at or above every block, bottom at or below the body and every drawn ship`, () => {
+      const out = arrange(fleet(n), scale, { picked, kindOf });
+      const crowd = out.crowds[0];
+      if (!crowd) throw new Error("no crowd");
+      expect(crowd.top).toBeLessThanOrEqual(Math.min(...crowd.blocks.map((b) => b.y)));
+      expect(crowd.bottom).toBeGreaterThanOrEqual(bodyPx(scale));
+      for (const a of out.ships) expect(crowd.bottom + 1e-9).toBeGreaterThanOrEqual(boxOf(a, scale).bottom);
+    });
+  }
+
+  it("far without a pick is the body's radius; far with a pick is the picked ship's box bottom", () => {
+    expect(arrange(fleet(10), FAR, { kindOf }).crowds[0]?.bottom).toBeCloseTo(bodyPx(FAR));
+    const picked = arrange(fleet(10), FAR, { picked: "VNM-4", kindOf });
+    const a = picked.ships.find((s) => s.ship.symbol === "VNM-4");
+    if (!a) throw new Error("no picked ship");
+    expect(picked.crowds[0]?.bottom).toBeCloseTo((a.pos.y - home.y) * FAR + FAR_SPRITE_HALF_PX);
+  });
+});
+
+describe("crowdListAnchor", () => {
+  // Body at screen y 90 (20 * 2 + 50): the blocks' top edge at 60, the lowest drawn box at 100.
+  const crowd = { waypoint: "W", x: 10, y: 20, total: 5, blocks: [], top: -30, bottom: 10 } satisfies Crowd;
+  const view = { scale: 2, tx: 100, ty: 50 };
+
+  it("sits centred on the body and follows the view", () => {
+    expect(crowdListAnchor(crowd, view, 600).x).toBe(120);
+    expect(crowdListAnchor(crowd, { scale: 3, tx: 7, ty: 50 }, 600).x).toBe(37);
+  });
+
+  it("goes below the lowest drawn box when there is more room below, a gap off its edge", () => {
+    const a = crowdListAnchor(crowd, view, 600);
+    expect(a.above).toBe(false);
+    expect(a.y).toBeGreaterThan(100);
+  });
+
+  it("goes above the blocks when there is more room above, a gap off their edge", () => {
+    const a = crowdListAnchor(crowd, view, 130);
+    expect(a.above).toBe(true);
+    expect(a.y).toBeLessThan(60);
+  });
+
+  it("keeps the same gap on both sides", () => {
+    expect(crowdListAnchor(crowd, view, 600).y - 100).toBe(60 - crowdListAnchor(crowd, view, 130).y);
+  });
+
+  it("takes below on a tie", () => {
+    // 60 px free above the blocks, 60 below the lowest box
+    expect(crowdListAnchor(crowd, view, 160).above).toBe(false);
   });
 });

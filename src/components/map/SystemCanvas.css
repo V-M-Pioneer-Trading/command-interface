@@ -229,10 +229,10 @@
   stroke-width: 2;
 }
 
-/* The list a crowd opens: HTML over the canvas, under the body (the blocks sit above it). */
+/* The list a crowd opens: HTML over the canvas, outside the rings and blocks; `y` already holds the gap (`crowdListAnchor`). */
 .lcars-map__crowd-list {
   position: absolute;
-  transform: translate(-50%, 1.5rem);
+  transform: translate(-50%, 0);
   min-width: 14rem;
   padding: 0.5rem 0.7rem;
   border-left: 4px solid var(--lcars-orange);
@@ -241,6 +241,11 @@
   font-family: var(--font-body);
   font-size: 0.75rem;
   z-index: 3;
+}
+
+/* Above the blocks: `y` is the list's bottom edge. */
+.lcars-map__crowd-list--above {
+  transform: translate(-50%, -100%);
 }
 
 .lcars-map__crowd-title {
