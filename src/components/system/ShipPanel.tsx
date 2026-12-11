@@ -4,6 +4,7 @@ import type { TaskRead } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
 import { shipSpriteId } from "../../map/sprites/ships";
 import { nonEmpty } from "../../utils/nonEmpty";
+import { shortSymbol } from "../../utils/spaceTraders";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { statusWhere } from "../common/statusWords";
@@ -15,7 +16,6 @@ import type { Course } from "./pick";
 import { distanceUnits } from "./distance";
 import { Gauge } from "./Gauge";
 import { Sprite } from "./Sprite";
-import { shortSymbol } from "./typeCopy";
 
 const SWITCH = ["DOCKED", "IN_ORBIT"] as const;
 const SWITCH_LABEL = { DOCKED: "Docked", IN_ORBIT: "Orbit" } as const;

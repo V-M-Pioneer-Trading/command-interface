@@ -2,13 +2,10 @@ import { iconLocalSize, screenToLocal } from "../../../map/viewport";
 import { waypointBaseSize } from "../../../map/sprites/registry";
 import { isLabelVisible } from "../../../map/labelVisibility";
 import type { LayoutNode } from "../../../map/systemLayout";
+import { shortSymbol, systemSymbolFromWaypoint } from "../../../utils/spaceTraders";
 
 const LABEL_FONT_PX = 10;
 const LABEL_GAP_PX = 4;
-
-function shortName(symbol: string): string {
-  return symbol.split("-").pop() ?? symbol;
-}
 
 /**
  * The waypoint labels, drawn after every icon layer so they land on top, and at a counter-scaled font size so text
@@ -44,7 +41,7 @@ export function LabelLayer({
             x={node.x}
             y={node.y + iconLocalSize(waypointBaseSize(node.type), scale) / 2 + gap + fontSize}
           >
-            {shortName(node.symbol)}
+            {shortSymbol(node.symbol, systemSymbolFromWaypoint(node.symbol) ?? "")}
           </text>
         ))}
     </g>

@@ -7,7 +7,7 @@ import { sectionHref, type Route } from "../../routing/route";
 import { JoinedToggles } from "../common/JoinedButtons";
 import { kindOf } from "../fleet/fleetView";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
-import { SystemCanvas, type CanvasPick } from "../map/SystemCanvas";
+import { SystemCanvas } from "../map/SystemCanvas";
 import { dataOnly } from "../ship/dataOnly";
 import { helmRows, typeCounts } from "../ship/helmRows";
 import { ListPanel, type Tab } from "./ListPanel";
@@ -66,7 +66,6 @@ function SystemScreen({ symbol, waypoints }: { symbol: string; waypoints: readon
   }
 
   const choose = (hit: Hit) => { setPick((p) => nextPick(p, hit, waypointOf)); };
-  const onMapPick = (hit: CanvasPick | null) => { choose(hit); };
 
   const rows = useMemo(() => helmRows(waypoints, "", false), [waypoints]);
   const types = useMemo(() => typeCounts(rows), [rows]);
@@ -147,7 +146,7 @@ function SystemScreen({ symbol, waypoints }: { symbol: string; waypoints: readon
               waypoint: pickedWaypoint?.symbol ?? null,
               destination: course?.to ?? null,
             }}
-            onPick={onMapPick}
+            onPick={choose}
             kindOf={kindOfShip}
             hiddenTypes={hidden}
             overlay={<span className="lcars-system__hint">{hintFor(pick, pickedShip, course !== null)}</span>}

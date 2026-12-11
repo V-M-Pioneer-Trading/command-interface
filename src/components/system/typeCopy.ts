@@ -25,9 +25,3 @@ export function typeWords(type: string): string {
 export function blurbOf(type: string): string {
   return BLURB[type] ?? `${typeWords(type)}. Nothing more is known about this kind of place.`;
 }
-
-/** A waypoint's symbol without its system's prefix: `X1-PZ26-A1` → `A1`. */
-export function shortSymbol(symbol: string, systemSymbol: string): string {
-  const prefix = `${systemSymbol}-`;
-  return symbol.startsWith(prefix) ? symbol.slice(prefix.length) : symbol;
-}

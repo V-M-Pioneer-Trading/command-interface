@@ -6,7 +6,8 @@ import type { TaskRead } from "../../hooks/queries";
 import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
 import { statusWord } from "../common/statusWords";
 import type { HelmRow } from "../ship/helmRows";
-import { MAP_ONLY_TYPES, shortSymbol, typeWords } from "./typeCopy";
+import { shortSymbol } from "../../utils/spaceTraders";
+import { MAP_ONLY_TYPES, typeWords } from "./typeCopy";
 
 export type Tab = "ships" | "waypoints";
 const TABS: readonly Tab[] = ["ships", "waypoints"];
@@ -53,8 +54,9 @@ export function ListPanel({
             ) : (
               <ul className="lcars-system__rows">
                 {list.map((ship) => {
-                  const kind = kindOf(tasks.get(ship.symbol));
-                  const phase = phaseOf(tasks.get(ship.symbol));
+                  const read = tasks.get(ship.symbol);
+                  const kind = kindOf(read);
+                  const phase = phaseOf(read);
                   const where =
                     ship.nav.status === "IN_TRANSIT"
                       ? `→ ${shortSymbol(ship.nav.route.destination.symbol, systemSymbol)}`

@@ -137,6 +137,13 @@ export function SystemCanvas({
   const ready = waypoints.length > 0 && width > 0 && height > 0;
   const destinationShown = courseTo !== undefined && !isHidden(courseTo.type) ? marks.destination : null;
 
+  const zoom = {
+    scale: view.scale,
+    onZoomIn: () => { zoomBy(ZOOM_STEP); },
+    onZoomOut: () => { zoomBy(1 / ZOOM_STEP); },
+    onReset: reset,
+  };
+
   const canvas = (
     <div className="lcars-system-map__canvas" ref={canvasRef}>
       {ready && (
@@ -219,12 +226,7 @@ export function SystemCanvas({
         />
       )}
       {ready && !bar && (
-        <MapControls
-          scale={view.scale}
-          onZoomIn={() => { zoomBy(ZOOM_STEP); }}
-          onZoomOut={() => { zoomBy(1 / ZOOM_STEP); }}
-          onReset={reset}
-        />
+        <MapControls {...zoom} />
       )}
       {overlay}
     </div>
@@ -236,13 +238,7 @@ export function SystemCanvas({
       {canvas}
       <div className="lcars-system-canvas__bar">
         {ready && (
-          <MapControls
-            inline
-            scale={view.scale}
-            onZoomIn={() => { zoomBy(ZOOM_STEP); }}
-            onZoomOut={() => { zoomBy(1 / ZOOM_STEP); }}
-            onReset={reset}
-          />
+          <MapControls inline {...zoom} />
         )}
         {bar}
       </div>
