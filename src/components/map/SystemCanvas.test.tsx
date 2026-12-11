@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { MAP_FIT_PADDING, buildSystemLayout } from "../../map/systemLayout";
@@ -462,5 +462,68 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
       zoomIn(7);
       expect(chipsOf(container).filter((c) => c.includes("-"))).toEqual(["VNM-7"]);
     });
+  });
+});
+
+describe("SystemCanvas transit line (meta#260)", () => {
+  const FROM = "X1-PZ26-A1";
+  const TO = "X1-PZ26-C40";
+  const T0 = Date.parse("2030-01-01T00:00:00.000Z");
+  const DURATION = 1_000_000;
+  const flying = () => {
+    const base = ship("VNM-300", FROM);
+    return {
+      ...base,
+      nav: {
+        ...base.nav,
+        status: "IN_TRANSIT",
+        route: { origin: { symbol: FROM }, destination: { symbol: TO }, departureTime: new Date(T0).toISOString(), arrival: new Date(T0 + DURATION).toISOString() },
+      },
+    } as unknown as Ship;
+  };
+  const num = (el: Element, name: string) => Number(el.getAttribute(name));
+  const spritePos = (container: HTMLElement) => {
+    const m = /translate\(([-\d.e]+), ([-\d.e]+)\)/.exec(group(container, ".lcars-map__ship").getAttribute("transform") ?? "");
+    return { x: Number(m?.[1]), y: Number(m?.[2]) };
+  };
+  const dest = () => {
+    const node = buildSystemLayout(WAYPOINTS, { width: 960, height: 600, padding: MAP_FIT_PADDING }, { bodyRadius: () => 0 }).index.get(TO);
+    if (!node) throw new Error("no node");
+    return node;
+  };
+
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each([0, 0.5])("starts at the ship's drawn position at %s of the flight and ends at the destination", (p) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0 + p * DURATION);
+    const { container } = mount({ ships: [flying()] });
+    const line = group(container, ".lcars-map__transit-path");
+    const pos = spritePos(container);
+    expect(num(line, "x1")).toBeCloseTo(pos.x, 6);
+    expect(num(line, "y1")).toBeCloseTo(pos.y, 6);
+    expect(num(line, "x2")).toBeCloseTo(dest().x, 6);
+    expect(num(line, "y2")).toBeCloseTo(dest().y, 6);
+  });
+
+  it("draws no line once the ship has reached its destination", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0 + DURATION);
+    const { container } = mount({ ships: [flying()] });
+    expect(container.querySelector(".lcars-map__transit-path")).toBeNull();
+  });
+
+  it("shortens with the ship on the animation clock, with no request", () => {
+    vi.useFakeTimers({ toFake: ["Date", "requestAnimationFrame", "cancelAnimationFrame"] });
+    vi.setSystemTime(T0);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const { container } = mount({ ships: [flying()] });
+    const before = num(group(container, ".lcars-map__transit-path"), "x1");
+    act(() => { vi.advanceTimersByTime(DURATION / 2); });
+    const line = group(container, ".lcars-map__transit-path");
+    expect(num(line, "x1")).not.toBeCloseTo(before, 3);
+    expect(num(line, "x1")).toBeCloseTo(spritePos(container).x, 6);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
   });
 });

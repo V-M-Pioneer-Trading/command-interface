@@ -3,7 +3,7 @@ import { screenToLocal } from "../../../map/viewport";
 
 export interface Transit {
   key: string;
-  from: LayoutNode;
+  from: { x: number; y: number };
   to: LayoutNode;
 }
 

@@ -97,16 +97,16 @@ export function SystemCanvas({
     [placedShips, layout, view.scale, marks.ship, kindOf],
   );
 
+  // From where the ship is drawn now (so the line shortens as it flies) to the destination's node.
   const transits = useMemo(
     () =>
-      ships
-        .filter((s) => s.nav.status === "IN_TRANSIT")
-        .flatMap((s): Transit[] => {
-          const from = layout.index.get(s.nav.route.origin.symbol);
-          const to = layout.index.get(s.nav.route.destination.symbol);
-          return from && to ? [{ key: s.symbol, from, to }] : [];
-        }),
-    [ships, layout],
+      placedShips.flatMap(({ ship, pos }): Transit[] => {
+        if (ship.nav.status !== "IN_TRANSIT") return [];
+        const to = layout.index.get(ship.nav.route.destination.symbol);
+        if (!to || (pos.x === to.x && pos.y === to.y)) return [];
+        return [{ key: ship.symbol, from: { x: pos.x, y: pos.y }, to }];
+      }),
+    [placedShips, layout],
   );
 
   const isHidden = (type: string) => hiddenTypes?.has(type) ?? false;
