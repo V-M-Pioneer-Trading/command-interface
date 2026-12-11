@@ -83,6 +83,8 @@ const answered = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS *
 const seconds = async (n: number) => {
   for (let i = 0; i < n; i++) await act(() => vi.advanceTimersByTimeAsync(1_000));
 };
+// A pending read says Task unknown too, so a test waits for the stub to have answered, with room for a loaded machine.
+const SLOW = { timeout: 5_000 };
 const rowsOf = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 
 describe("one task read per poll", () => {
@@ -138,7 +140,9 @@ describe("what the one read says about each ship", () => {
   it("shows the task of a ship in the answer and No task for a ship missing from it", async () => {
     bulk = () => json({ tasks: [task("S-1"), task("S-3")] });
     mount(<FleetSection />);
-    await waitFor(() => { expect(rowOf("S-2")).toContain("No task"); });
+    await waitFor(() => { expect(bulkCalls()).toBe(1); }, SLOW);
+    await answered();
+    await waitFor(() => { expect(rowOf("S-2")).toContain("No task"); }, SLOW);
     expect(rowOf("S-1")).toMatch(/Mining/);
     expect(rowOf("S-3")).toMatch(/Mining/);
   });
@@ -146,18 +150,20 @@ describe("what the one read says about each ship", () => {
   it("shows No task for every ship when the route answers 404 (no fleet scheduler)", async () => {
     bulk = () => json({ error: { message: "not found" } }, 404);
     mount(<FleetSection />);
-    await waitFor(() => { expect(bulkCalls()).toBe(1); });
+    await waitFor(() => { expect(bulkCalls()).toBe(1); }, SLOW);
     await answered();
-    await waitFor(() => { expect(rowOf("S-1")).toContain("No task"); });
+    await waitFor(() => { expect(rowOf("S-1")).toContain("No task"); }, SLOW);
     for (const symbol of symbols(3)) expect(rowOf(symbol)).toContain("No task");
   });
 
   it("shows Task unknown for every ship when the read fails", async () => {
     bulk = () => json({ error: { message: "boom" } }, 500);
     mount(<FleetSection />);
-    await waitFor(() => { expect(bulkCalls()).toBeGreaterThan(0); });
+    // Failed once and retried once (the read retries at most once): settled as failed, not still pending.
+    await waitFor(() => { expect(bulkCalls()).toBe(2); }, SLOW);
     await answered();
-    await waitFor(() => { expect(rowOf("S-1")).toContain("Task unknown"); });
+    expect(bulkCalls()).toBe(2);
+    await waitFor(() => { expect(rowOf("S-1")).toContain("Task unknown"); }, SLOW);
     for (const symbol of symbols(3)) expect(rowOf(symbol)).toContain("Task unknown");
     expect(singleCalls()).toBe(0);
   });

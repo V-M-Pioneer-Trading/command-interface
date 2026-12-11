@@ -180,8 +180,8 @@ export function useAutopilotStatusQuery() {
   });
 }
 
-// Every ship's task in one request per poll, however many screens show them: Fleet, Overview, the Autopilot plan and
-// the Ship screen read this one entry. `null` is the 404 (automation-service has no fleet scheduler, so no ship has a
+// Every ship's task in one request per poll, however many screens show them: Fleet, Overview, the System section, the
+// Autopilot plan and the Ship screen read this one entry. `null` is the 404 (automation-service has no fleet scheduler, so no ship has a
 // task), not an error; a ship missing from the list has no task either. Retries are capped at 1 (rather than
 // react-query's default 3x backoff) so a struggling automation-service is not hit by stacked retries on top of the
 // fixed 5s poll.
