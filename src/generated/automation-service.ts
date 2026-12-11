@@ -200,6 +200,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/autopilot/ships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The task of every ship that has one, ordered by ship symbol: what the single read answers, for all ships at once. An empty list is a fleet with no tasks, not an error. Served only when the service has a fleet scheduler (mining configured). */
+        get: operations["Ships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/autopilot/ships/{shipSymbol}": {
         parameters: {
             query?: never;
@@ -548,6 +565,11 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ShipTasksAnswer: {
+            tasks: components["schemas"]["ShipTask"][];
+        } & {
+            [key: string]: unknown;
+        };
         ShipTaskAnswer: {
             task: components["schemas"]["ShipTask"];
         } & {
@@ -816,6 +838,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventsAnswer"];
+                };
+            };
+        };
+    };
+    Ships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipTasksAnswer"];
                 };
             };
         };

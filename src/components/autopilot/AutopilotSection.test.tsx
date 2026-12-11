@@ -235,32 +235,35 @@ describe("Status tab", () => {
 
   it("shows the plan by ship: link, task, phase and target; 'No task' only for a 404, 'Task unknown' for a read that failed", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue([ship("S-10"), ship("S-2"), ship("S-3"), ship("S-4")]);
-    const tasks: Record<string, ShipTask | null | "fail"> = {
+    const tasks: Record<string, ShipTask> = {
       "S-2": task("mining", "TRAVEL_TO_ASTEROID", "X1-A-B7"),
       "S-3": task("scout", "WAIT", null),
-      "S-4": null,
-      "S-10": "fail",
     };
-    vi.spyOn(automationService, "getShipTask").mockImplementation((symbol) => {
-      const t = tasks[symbol];
-      return t === "fail" || t === undefined ? Promise.reject(new ApiError(500, "boom")) : Promise.resolve(t);
-    });
+    vi.spyOn(automationService, "getShipTasks").mockResolvedValue(Object.entries(tasks).map(([shipSymbol, t]) => ({ ...t, shipSymbol })));
     mount("status");
     await vi.waitFor(() => { expect(screen.getAllByRole("row")).toHaveLength(5); });
-    await vi.waitFor(() => { expect(screen.queryAllByText("Task unknown")).toHaveLength(1); });
+    await vi.waitFor(() => { expect(screen.queryAllByText("No task")).toHaveLength(2); });
     const rows = screen.getAllByRole("row").slice(1).map((r) => [...r.querySelectorAll("td")].map((td) => td.textContent));
     expect(rows).toEqual([
       ["S-2", "Mining", "travel to asteroid", "X1-A-B7"],
       ["S-3", "Scout", "wait", "No target yet"],
       ["S-4", "No task", "—", "—"],
-      ["S-10", "Task unknown", "—", "—"],
+      ["S-10", "No task", "—", "—"],
     ]);
     expect(screen.getByRole("link", { name: "S-2" }).getAttribute("href")).toBe("#/ship/S-2");
   });
 
-  it("never says 'No task' while the task reads have not answered", async () => {
+  it("says 'Task unknown' for every ship when the task read failed, never 'No task'", async () => {
+    vi.spyOn(agentService, "getShips").mockResolvedValue([ship("S-1"), ship("S-2")]);
+    vi.spyOn(automationService, "getShipTasks").mockRejectedValue(new ApiError(500, "boom"));
+    mount("status");
+    await vi.waitFor(() => { expect(screen.queryAllByText("Task unknown")).toHaveLength(2); });
+    expect(screen.queryByText("No task")).toBeNull();
+  });
+
+  it("never says 'No task' while the task read has not answered", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue([ship("S-1")]);
-    vi.spyOn(automationService, "getShipTask").mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(automationService, "getShipTasks").mockReturnValue(new Promise(() => undefined));
     mount("status");
     await vi.waitFor(() => { expect(screen.getAllByRole("row")).toHaveLength(2); });
     expect(screen.getByText("Task unknown")).toBeTruthy();

@@ -121,8 +121,13 @@ beforeEach(() => {
   vi.spyOn(fleetService, "getCargo").mockResolvedValue({ data: { units: 5, capacity: 40, inventory: [{ symbol: "IRON_ORE", units: 5 }] } } as never);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
-  vi.spyOn(automationService, "getShipTask").mockImplementation(() =>
-    task === "fail" ? Promise.reject(new ApiError(500, "boom")) : task === "pending" ? new Promise(() => undefined) : Promise.resolve(task),
+  // One read answers every ship; the fixture's one task belongs to the route's ship, and null is the empty answer.
+  vi.spyOn(automationService, "getShipTasks").mockImplementation(() =>
+    task === "fail"
+      ? Promise.reject(new ApiError(500, "boom"))
+      : task === "pending"
+        ? new Promise(() => undefined)
+        : Promise.resolve(task ? [{ ...task, shipSymbol: "S-1" }] : []),
   );
 });
 afterEach(() => {
@@ -157,7 +162,7 @@ describe("ShipSection no-data states", () => {
     expect(screen.getByRole("link", { name: /fleet/i }).getAttribute("href")).toBe("#/fleet");
     expect(fleetService.getCargo).not.toHaveBeenCalled();
     expect(fleetService.getCooldown).not.toHaveBeenCalled();
-    expect(automationService.getShipTask).not.toHaveBeenCalled();
+    expect(automationService.getShipTasks).not.toHaveBeenCalled();
     expect(navigationService.getMarket).not.toHaveBeenCalled();
   });
 

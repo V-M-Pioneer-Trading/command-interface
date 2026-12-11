@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { queryOptions, useQueries, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
+import { queryOptions, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
 import { ApiError } from "../api/client";
@@ -180,51 +180,48 @@ export function useAutopilotStatusQuery() {
   });
 }
 
-// 404 ("no task for this ship yet") resolves to `null` rather than an error —
-// a ship automation-service isn't managing is a normal state for this query,
-// not a failure worth react-query's retry/error-boundary treatment. A real
-// error here fans out per ship (Overview's badges, the Fleet section), so retries
-// are capped at 1 (rather than react-query's default 3x backoff) to avoid a
-// struggling automation-service getting hit by N ships' worth of stacked
-// retries on top of the fixed 5s poll. One options object, so the Overview badge
-// and the Fleet section share key, poll and retry.
-export const shipTaskQueryOptions = (shipSymbol: string | null | undefined) =>
+// Every ship's task in one request per poll, however many screens show them: Fleet, Overview, the System section, the
+// Autopilot plan and the Ship screen read this one entry. `null` is the 404 (automation-service has no fleet scheduler, so no ship has a
+// task), not an error; a ship missing from the list has no task either. Retries are capped at 1 (rather than
+// react-query's default 3x backoff) so a struggling automation-service is not hit by stacked retries on top of the
+// fixed 5s poll.
+const shipTasksQueryOptions = () =>
   queryOptions({
-    queryKey: queryKeys.shipTask(shipSymbol),
-    queryFn: () => automationService.getShipTask(requireSymbol(shipSymbol)),
+    queryKey: queryKeys.shipTasks(),
+    queryFn: () => automationService.getShipTasks(),
     retry: 1,
     refetchInterval: SHIP_TASK_POLL_MS,
   });
 
-export function useShipTaskQuery(shipSymbol: string | null | undefined) {
-  return useQuery({ ...shipTaskQueryOptions(shipSymbol), enabled: !!shipSymbol });
+/** One ship's task from the shared read: a task, `null` (no task) or, while the read is unanswered or failed, the query's own state. */
+export function useShipTaskQuery(shipSymbol: string) {
+  return useQuery({
+    ...shipTasksQueryOptions(),
+    select: (tasks) => tasks?.find((t) => t.shipSymbol === shipSymbol) ?? null,
+  });
 }
 
 /** One ship's task read: a task, `null` (404, no task) or `undefined` (not answered, or failed). */
 export type TaskRead = ShipTask | null | undefined;
 
-// Reads only `status` and `data`, so TanStack keeps the same array while nothing a reader sees changed. A read that
-// is pending, or failed (even one that still holds old data from before the failure), is `undefined`: not answered.
-const combineTaskReads = (results: { status: string; data: TaskRead }[]) =>
-  results.map((r) => (r.status === "success" ? r.data : undefined));
-
 /**
- * Every ship's task, keyed by ship symbol: a task, `null` (404, no task) or `undefined` (not answered, or failed).
- * Nothing runs until `ships` is answered, so a signed-out visitor fires nothing.
- *
- * shortcut: one GET per ship every 5 s against automation-service, so N ships cost N requests per 5 s; upgrade
- * when automation-service offers a bulk task read (none in src/generated/automation-service.ts today).
+ * Every ship's task, keyed by ship symbol: a task, `null` (no task: the ship is missing from the answer, or the route
+ * answered 404) or `undefined` (not answered, or failed). Nothing runs until `ships` is answered, so a signed-out
+ * visitor fires nothing. A read that is pending, or failed (even one that still holds old data from before the
+ * failure), is `undefined` for every ship: not answered.
  */
 export function useShipTaskReads(ships: readonly Ship[] | undefined): ReadonlyMap<string, TaskRead> {
-  const reads = useQueries({
-    queries: (ships ?? []).map((ship) => shipTaskQueryOptions(ship.symbol)),
-    combine: combineTaskReads,
-  });
-  return useMemo(() => new Map((ships ?? []).map((ship, i) => [ship.symbol, reads[i]])), [ships, reads]);
+  const { status, data } = useQuery({ ...shipTasksQueryOptions(), enabled: ships !== undefined });
+  return useMemo(() => {
+    const byShip = status === "success" && data ? new Map(data.map((t) => [t.shipSymbol, t])) : null;
+    return new Map<string, TaskRead>(
+      (ships ?? []).map((ship) => [ship.symbol, status === "success" ? (byShip?.get(ship.symbol) ?? null) : undefined]),
+    );
+  }, [ships, status, data]);
 }
 
 // `null` means metrics rollups aren't configured on this deployment (the
-// route doesn't exist), not an error — same treatment as useShipTaskQuery's 404.
+// route doesn't exist), not an error, like the task read's 404.
 export function useMetricsContextQuery(params?: MetricsContextParams) {
   return useQuery({
     queryKey: queryKeys.metricsContext(params),
