@@ -370,6 +370,14 @@ describe("Log tab", () => {
     expect(automationService.getEvents).toHaveBeenCalledTimes(1);
   });
 
+  it("draws the type filter loose, so it wraps as separate pills with no shared outline", async () => {
+    vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
+    mount("log");
+    const filter = await screen.findByRole("group", { name: "Event type" });
+    expect(filter.classList.contains("lcars-joined--loose")).toBe(true);
+    expect(within(filter).getAllByRole("button").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+  });
+
   it("shows All when the chosen type no longer occurs", async () => {
     const getEvents = vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
     const client = mount("log");

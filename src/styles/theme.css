@@ -20,6 +20,8 @@
   --lcars-row-selected: #221a0c;
   --lcars-row: #15151c;
   --lcars-panel-fill: #0c0c10;
+  /* The 1px inset ring on the Log tab's filter pills (mock "autopilot-log"). */
+  --lcars-pill-ring: #33333e;
   /* Band menus and the arm dialog (redesign mock "frame-states"): a chosen-card tint, a legible red on black, a link blue. */
   --lcars-green-dark: #12241d;
   --lcars-red-text: #ff8a8a;

@@ -44,6 +44,7 @@ export function LogTab() {
                 <JoinedButtons
                   label="Event type"
                   accent="blue"
+                  loose
                   options={[ALL, ...types]}
                   value={filter}
                   labelOf={(type) => (type === ALL ? "All" : type)}
