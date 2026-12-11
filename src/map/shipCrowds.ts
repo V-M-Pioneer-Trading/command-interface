@@ -78,6 +78,30 @@ export interface Crowd {
   total: number;
   /** One per kind, far and near (near: above the outermost ring). The picked ship is in no block. */
   blocks: CrowdBlock[];
+  /** The top of everything the crowd draws, screen px relative to the body centre (the blocks' top edge, as `CrowdBlock.y`). */
+  top: number;
+  /** The bottom of everything the crowd draws, same frame: far, the picked ship's box (else the body); near, the body and every ring ship's box. */
+  bottom: number;
+}
+
+/** The gap between the crowd list and the edge of what the crowd draws, in screen px. */
+const LIST_GAP_PX = BODY_GAP_PX;
+
+/**
+ * Where the list a crowd opens is anchored, screen px in the canvas: centred on the body, a gap past the crowd's drawn
+ * extent (`top`, `bottom`) on the side with more free canvas height (a tie goes below). `above`: `y` is the list's
+ * bottom edge, else its top edge.
+ */
+export function crowdListAnchor(
+  crowd: Crowd,
+  view: { scale: number; tx: number; ty: number },
+  canvasHeight: number,
+): { x: number; y: number; above: boolean } {
+  const bodyY = crowd.y * view.scale + view.ty;
+  const topY = bodyY + crowd.top;
+  const bottomY = bodyY + crowd.bottom;
+  const above = topY > canvasHeight - bottomY;
+  return { x: crowd.x * view.scale + view.tx, y: above ? topY - LIST_GAP_PX : bottomY + LIST_GAP_PX, above };
 }
 
 export interface ArrangeOptions {
@@ -142,7 +166,7 @@ export function arrangeShips<S extends PlaceableShip>(
     const radiusPx = iconScreenSize((bodyRadius ? bodyRadius(node) : DEFAULT_BODY_RADIUS) * 2, scale) / 2;
     const members = [...list].sort((a, b) => byNumber(a.ship.symbol, b.ship.symbol));
     const kindFor = (symbol: string) => kindOf?.(symbol) ?? "ship";
-    const crowd: Crowd = { waypoint, x: node.x, y: node.y, total: members.length, blocks: [] };
+    const crowd: Crowd = { waypoint, x: node.x, y: node.y, total: members.length, blocks: [], top: 0, bottom: radiusPx };
     crowds.push(crowd);
 
     // Biggest kind first (ties by name), so the order does not depend on the input's.
@@ -155,6 +179,7 @@ export function arrangeShips<S extends PlaceableShip>(
     const blockKinds = byKind(members.filter((m) => m.ship.symbol !== picked));
     /** One block per kind in a row centred over the body, its top edge at `top` px. */
     const placeBlocks = (top: number) => {
+      crowd.top = top;
       const widths = blockKinds.map(([, m]) => chipWidthPx("0") + (String(m.length).length - 1) * CHIP_CHAR_PX + CHIP_HEIGHT_PX);
       const row = widths.reduce((sum, w) => sum + w, 0) + BLOCK_GAP_PX * Math.max(0, blockKinds.length - 1);
       let x = -row / 2;
@@ -170,6 +195,7 @@ export function arrangeShips<S extends PlaceableShip>(
       const pickedEntry = members.find((m) => m.ship.symbol === picked);
       if (pickedEntry) {
         const y = radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX + CHIP_GAP_PX + FAR_SPRITE_HALF_PX;
+        crowd.bottom = y + FAR_SPRITE_HALF_PX;
         ships.push({ ship: pickedEntry.ship, pos: { x: node.x, y: node.y + y / scale, angle: 0 }, label: "full", compact: false });
       }
       placeBlocks(-(radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX));
@@ -227,6 +253,7 @@ export function arrangeShips<S extends PlaceableShip>(
     // full name take up, on the same side as the far blocks.
     const pickedAt = ships.find((a) => a.ship.symbol === picked && a.compact);
     const pickedTop = pickedAt ? (pickedAt.pos.y - node.y) * scale + crowdBox(pickedAt.ship.symbol).top : 0;
+    crowd.bottom = Math.max(radiusPx, ...taken.map((t) => t.bottom));
     placeBlocks(Math.min(0, pickedTop, ...taken.map((t) => t.top)) - BLOCK_GAP_PX - CHIP_HEIGHT_PX);
   }
   // The picked ship last, so it paints over a neighbour its longer name reaches. Its chip takes no pointer events (`ShipLayer`), so a neighbour under it stays pickable.

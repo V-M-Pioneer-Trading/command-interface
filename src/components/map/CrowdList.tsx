@@ -9,7 +9,8 @@ const FIRST_NUMBERS = 5;
 
 /**
  * The small list a crowd's blocks open: the count per kind of work, the first numbers of each, and a link to Fleet
- * filtered to the place. Plain HTML over the canvas at `x`, `y` (screen px in the canvas), like the badge tip.
+ * filtered to the place. Plain HTML over the canvas at `x`, `y` (screen px in the canvas), like the badge tip, outside the rings and blocks: below
+ * them, or above them (`above`: `y` is then its bottom edge) on the side with more free height (`crowdListAnchor`).
  * Escape or a press outside closes it (Escape hands focus back to the blocks). The link takes focus on open, so a
  * keyboard user lands in the list.
  * shortcut: the list can clip at the canvas edge (a crowd near it); upgrade by flipping or clamping it inside the canvas.
@@ -18,11 +19,13 @@ export function CrowdList({
   crowd,
   x,
   y,
+  above,
   onClose,
 }: {
   crowd: Crowd;
   x: number;
   y: number;
+  above: boolean;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -54,7 +57,7 @@ export function CrowdList({
   return (
     <div
       ref={ref}
-      className="lcars-map__crowd-list"
+      className={`lcars-map__crowd-list${above ? " lcars-map__crowd-list--above" : ""}`}
       role="group"
       aria-label={`${crowd.waypoint} ships`}
       style={{ left: `${String(x)}px`, top: `${String(y)}px` }}

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
+import { CHIP_GAP_PX, CHIP_HEIGHT_PX, CROWD_SPRITE_PX } from "../../map/shipCrowds";
 import { MAP_FIT_PADDING, buildSystemLayout } from "../../map/systemLayout";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
@@ -486,6 +487,52 @@ describe("SystemCanvas with a crowd of ships (meta#222)", () => {
     const { container } = mount({ ships: crowd(3), kindOf });
     expect(chipsOf(container).sort()).toEqual(["VNM-1", "VNM-2", "VNM-3"]);
     expect(container.querySelector(".lcars-map__crowd")).toBeNull();
+  });
+
+  // jsdom has no layout, so the proof is vertical disjointness of the list's anchor edge (`top`) from every ship and block, in screen px.
+  describe("where the list opens (meta#262)", () => {
+    const viewOf = (container: HTMLElement) => {
+      const g = container.querySelector("svg > g")?.getAttribute("transform") ?? "";
+      const [tx, ty, scale] = (g.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+      return { tx: tx ?? 0, ty: ty ?? 0, scale: scale ?? 1 };
+    };
+    // Screen y of the blocks' edges, and of each ship's sprite bottom and chip top.
+    const extents = (container: HTMLElement) => {
+      const { ty, scale } = viewOf(container);
+      const y = (el: Element) => Number(/translate\(\s*[-\d.e]+[ ,]+\s*([-\d.e]+)/.exec(el.getAttribute("transform") ?? "")?.[1]) * scale + ty;
+      const blocks = [...container.querySelectorAll(".lcars-map__crowd-block rect")].map((r) => {
+        const at = y(r.closest(".lcars-map__crowd") ?? r);
+        return { top: at + Number(r.getAttribute("y")), bottom: at + Number(r.getAttribute("y")) + Number(r.getAttribute("height")) };
+      });
+      const ships = [...container.querySelectorAll(".lcars-map__ship")].map((s) => ({
+        bottom: y(s) + CROWD_SPRITE_PX / 2,
+        top: y(s) - CROWD_SPRITE_PX / 2 - CHIP_GAP_PX - CHIP_HEIGHT_PX,
+      }));
+      return { blocks, ships };
+    };
+    const list = () => screen.getByRole("group", { name: `${PLANET} ships` });
+    const listTop = () => parseFloat(list().style.top);
+    const isAbove = () => list().classList.contains("lcars-map__crowd-list--above");
+
+    it("near, 40 ships: opens clear of every ring ship and of the blocks", () => {
+      const { container } = mount({ ships: crowd(40), kindOf });
+      zoomIn(7);
+      fireEvent.click(button(`${PLANET} · 40 ships`));
+      const { blocks, ships } = extents(container);
+      expect(ships).toHaveLength(40);
+      const top = listTop();
+      if (isAbove()) expect(top).toBeLessThanOrEqual(Math.min(...ships.map((s) => s.top), ...blocks.map((b) => b.top)));
+      else expect(top).toBeGreaterThanOrEqual(Math.max(...ships.map((s) => s.bottom), ...blocks.map((b) => b.bottom)));
+    });
+
+    it("far: the list does not overlap the blocks", () => {
+      const { container } = mount({ ships: crowd(100), kindOf });
+      fireEvent.click(button(`${PLANET} · 100 ships`));
+      const { blocks } = extents(container);
+      const top = listTop();
+      if (isAbove()) expect(top).toBeLessThanOrEqual(Math.min(...blocks.map((b) => b.top)));
+      else expect(top).toBeGreaterThanOrEqual(Math.max(...blocks.map((b) => b.bottom)));
+    });
   });
 
   describe("far", () => {
