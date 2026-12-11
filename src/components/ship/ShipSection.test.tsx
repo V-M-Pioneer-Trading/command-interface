@@ -671,6 +671,24 @@ describe("ShipSection Helm", () => {
     expect(within(filter).getAllByRole("button").map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
   });
 
+  it("a click on the shown All clears a type choice that left the list, so it stays All when that type returns", async () => {
+    mount();
+    await screen.findByText("HERE");
+    const filter = () => screen.getByRole("group", { name: "Waypoint type" });
+    fireEvent.click(within(filter()).getByRole("button", { name: "MOON 1" }));
+    const refetch = async () => { await act(async () => { await client.refetchQueries({ queryKey: ["systemWaypoints"] }); }); };
+    // The moon leaves the list: the filter shows All, the choice stays MOON.
+    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue({ data: waypoints.data.filter((w) => w.type !== "MOON") } as unknown as SystemWaypointsResponse);
+    await refetch();
+    await waitFor(() => { expect(within(filter()).getByRole("button", { name: "All 2" }).getAttribute("aria-pressed")).toBe("true"); });
+    fireEvent.click(within(filter()).getByRole("button", { name: "All 2" }));
+    // The moon returns: the operator chose All, so All stays shown.
+    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
+    await refetch();
+    await waitFor(() => { expect(within(filter()).getByRole("button", { name: "All 3" }).getAttribute("aria-pressed")).toBe("true"); });
+    expect(screen.getByText("C3")).toBeTruthy();
+  });
+
   describe("Navigate from the dock", () => {
     const spent = () => ({
       orbit: vi.mocked(fleetService.orbit).mock.calls.length,
