@@ -13,7 +13,7 @@ import { ShipRight } from "./ShipRight";
 
 const SWITCH = ["DOCKED", "IN_ORBIT"] as const;
 const SWITCH_LABEL = { DOCKED: "Docked", IN_ORBIT: "Orbit" } as const;
-/** Up to this many ships the strip shows them as a joined group; more are a select (six symbols fit the strip on one row). */
+/** Up to this many ships the strip shows them as a joined group (which never wraps; the strip wraps its other items); more are a select. */
 const MAX_SWITCHER_BLOCKS = 6;
 
 function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; actions: ShipActions }) {
