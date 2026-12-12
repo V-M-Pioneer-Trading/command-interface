@@ -118,20 +118,20 @@ export function removeControl(ctx: OutfitContext, kind: PartKind, index: number)
   const fee = feeOf(ctx, kind, kind === "module" && r?.slotsStated === true ? r.slots : undefined);
   const symbol = text(part?.symbol) ?? "";
   const reason = gateReason(ctx, kind) ?? holdFullReason(ctx, kind, part) ?? creditReason(ctx, fee);
-  const people = kind === "module" && PEOPLE_MODULES.some((p) => symbol.startsWith(p)) ? PEOPLE_NOTE : null;
-  return { enabled: reason === null, reason, fee, note: crewNote(ctx, kind, symbol, part) ?? people };
+  return { enabled: reason === null, reason, fee, note: crewNote(kind, symbol, part) };
 }
 
 const CREW_MODULE = "MODULE_CREW_QUARTERS";
-const PEOPLE_MODULES = ["MODULE_ENVOY_QUARTERS", "MODULE_PASSENGER_CABIN"];
-export const PEOPLE_NOTE = "The game refuses if anyone is aboard in it";
 
-/** Removing crew quarters should leave room for the crew aboard: a note, never a disable (the game decides). shortcut: crew rule inferred, the game's check is undocumented; relax if the game allows more. */
-function crewNote(ctx: OutfitContext, kind: PartKind, symbol: string, part: Record<string, unknown> | undefined): string | null {
+/**
+ * Removing crew quarters lowers the crew capacity; the game's rule on removal is undocumented, so there is no local
+ * rule: the control stays enabled and says so (a refusal is shown). Envoy and passenger modules have no note: their
+ * capacity is not crew. The install-side crew rule (`freeCapacity`) is separate and still inferred.
+ */
+function crewNote(kind: PartKind, symbol: string, part: Record<string, unknown> | undefined): string | null {
   if (kind !== "module" || !symbol.startsWith(CREW_MODULE)) return null;
-  const left = (count(field(ctx.ship.crew, "capacity")) ?? 0) - (count(part?.capacity) ?? 0);
-  const aboard = Math.max(count(field(ctx.ship.crew, "current")) ?? 0, count(field(ctx.ship.crew, "required")) ?? 0);
-  return left >= aboard ? null : `Crew may not fit: room for ${String(left)} without it, ${String(aboard)} aboard; the game checks`;
+  const drop = count(part?.capacity);
+  return `Crew capacity drops${drop === undefined ? "" : ` by ${String(drop)}`}; the game checks crew on remove`;
 }
 
 function holdFullReason(ctx: OutfitContext, kind: PartKind, part: Record<string, unknown> | undefined): string | null {

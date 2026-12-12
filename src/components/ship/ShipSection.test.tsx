@@ -1275,6 +1275,34 @@ describe("ShipSection outfitting (meta#196)", () => {
     screen.getByRole("button", { name: "Confirm" });
   });
 
+  it("the busy block survives leaving the ship and coming back mid-call (fix 2, ruling d)", async () => {
+    storedYard(0);
+    vi.spyOn(fleetService, "removeMount").mockImplementation(() => new Promise(() => undefined));
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await screen.findByText("fee 0 credits");
+    fireEvent.click(btn("Remove to hold"));
+    await waitFor(() => { expect(fleetService.removeMount).toHaveBeenCalledTimes(1); });
+    const keep = client;
+    cleanup();
+    const view = render(
+      <QueryClientProvider client={keep}>
+        <OperatorContext.Provider value={operator()}>
+          <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
+            <ShipSection symbol="S-1" />
+          </AlertContext.Provider>
+        </OperatorContext.Provider>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: /S-1/ });
+    tab(/Systems/);
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await waitFor(() => { expect(btn("Remove to hold").title).toBe("Another action is running"); });
+    fireEvent.click(btn("Remove to hold"));
+    expect(fleetService.removeMount).toHaveBeenCalledTimes(1);
+    view.unmount();
+  });
+
   it("a second action cannot start while one runs (busy), and the success alert names the part and the fee", async () => {
     storedYard(0);
     let finish: (v: never) => void = () => undefined;
