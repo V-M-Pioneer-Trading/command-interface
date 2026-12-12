@@ -3,7 +3,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { Route } from "../../routing/route";
 import { SectionCell } from "./SectionCell";
 
-vi.mock("../overview/OverviewSection", () => ({ OverviewSection: () => <div>overview section</div> }));
+vi.mock("../overview/OverviewSection", () => ({
+  OverviewSection: ({ system }: { system: string | null }) => <div>overview section{system === null ? "" : ` on ${system}`}</div>,
+}));
 vi.mock("../autopilot/AutopilotSection", () => ({
   AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
 }));
@@ -13,7 +15,6 @@ vi.mock("../ship/ShipSection", () => ({ ShipSection: ({ symbol }: { symbol: stri
 vi.mock("../shipyard/ShipyardSection", () => ({
   ShipyardSection: ({ symbol }: { symbol: string }) => <div>shipyard section {symbol}</div>,
 }));
-vi.mock("../system/SystemSection", () => ({ SystemSection: ({ symbol }: { symbol: string }) => <div>system section {symbol}</div> }));
 
 const section = (s: Extract<Route, { kind: "section" }>["section"]): Route => ({ kind: "section", section: s });
 
@@ -32,13 +33,12 @@ describe("SectionCell", () => {
     expect(screen.queryByText("overview section")).toBeNull();
   });
 
-  it("shows the Ship screen for a ship and the System map for a system, each with its symbol", () => {
+  it("shows the Ship screen for a ship and Overview on that system for a system, each with its symbol", () => {
     render(<SectionCell route={{ kind: "ship", symbol: "S-1" }} />);
     expect(screen.getByText("ship section S-1")).toBeTruthy();
     cleanup();
     render(<SectionCell route={{ kind: "system", symbol: "X1-PZ26" }} />);
-    expect(screen.getByText("system section X1-PZ26")).toBeTruthy();
-    expect(screen.queryByText("overview section")).toBeNull();
+    expect(screen.getByText("overview section on X1-PZ26")).toBeTruthy();
   });
 
   it("shows the Fleet section at one waypoint for a fleet route", () => {
@@ -58,7 +58,7 @@ describe("SectionCell", () => {
     expect(screen.queryByText("overview section")).toBeNull();
   });
 
-  it.each(["overview", "galaxy", "routes", "trading"] as const)("shows Overview for %s", (s) => {
+  it.each(["overview", "routes", "trading"] as const)("shows Overview for %s", (s) => {
     render(<SectionCell route={section(s)} />);
     expect(screen.getByText("overview section")).toBeTruthy();
     expect(screen.queryByText("fleet section")).toBeNull();

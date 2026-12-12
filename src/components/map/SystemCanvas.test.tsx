@@ -7,7 +7,7 @@ import { CHIP_GAP_PX, CHIP_HEIGHT_PX, CROWD_SPRITE_PX } from "../../map/shipCrow
 import { MAP_FIT_PADDING, buildSystemLayout } from "../../map/systemLayout";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
-import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
+import { installMapSize, resizeMap, uninstallMapSize } from "../../testing/mapSize";
 import { nextPick, type Hit, type Pick } from "../system/pick";
 import { SystemCanvas, type CanvasMarks } from "./SystemCanvas";
 
@@ -401,6 +401,45 @@ describe("SystemCanvas viewport on a pick", () => {
     const moved = [ship("VNM-1", FAR), ...MORE_SHIPS.slice(1)];
     rerender(<SystemCanvas waypoints={WAYPOINTS} ships={moved} marks={{ ship: "VNM-1", waypoint: null, destination: FAR }} onPick={() => undefined} />);
     expect(transformOf(container)).toBe(view);
+  });
+});
+
+describe("SystemCanvas on a resize", () => {
+  const frame = (width: number) => ({ width, height: 600, padding: MAP_FIT_PADDING });
+  const viewOf = (container: HTMLElement) => {
+    const m = /translate\(([^,]+),([^)]+)\) scale\(([^)]+)\)/.exec(group(container, "svg > g").getAttribute("transform") ?? "");
+    if (!m) throw new Error("no view transform");
+    return { tx: Number(m[1]), ty: Number(m[2]), scale: Number(m[3]) };
+  };
+  // The world point under the container's centre, from the view and the layout's own fit.
+  const centreWorld = (view: { tx: number; ty: number; scale: number }, width: number) => {
+    const { fit } = buildSystemLayout(WAYPOINTS, frame(width), {});
+    return {
+      x: fit.cx + ((width / 2 - view.tx) / view.scale - width / 2) / fit.k,
+      y: fit.cy + ((300 - view.ty) / view.scale - 300) / fit.k,
+    };
+  };
+
+  it("keeps the centre and the zoom when the map narrows and widens again (the panel hides and shows)", () => {
+    const { container } = mount();
+    for (let i = 0; i < 6; i++) fireEvent.click(button("Zoom in"));
+    const svg = group(container, "svg.lcars-system-map__svg");
+    fireEvent.keyDown(svg, { key: "ArrowRight" });
+    fireEvent.keyDown(svg, { key: "ArrowDown" });
+    const before = viewOf(container);
+    const centre = centreWorld(before, 960);
+
+    act(() => { resizeMap(700, 600); });
+    const narrow = viewOf(container);
+    expect(narrow.scale).toBe(before.scale);
+    expect(centreWorld(narrow, 700).x).toBeCloseTo(centre.x, 3);
+    expect(centreWorld(narrow, 700).y).toBeCloseTo(centre.y, 3);
+
+    act(() => { resizeMap(960, 600); });
+    const back = viewOf(container);
+    expect(back.scale).toBe(before.scale);
+    expect(centreWorld(back, 960).x).toBeCloseTo(centre.x, 3);
+    expect(centreWorld(back, 960).y).toBeCloseTo(centre.y, 3);
   });
 });
 

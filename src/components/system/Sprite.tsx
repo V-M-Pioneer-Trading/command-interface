@@ -1,3 +1,5 @@
+import "./SystemPanels.css";
+
 /**
  * A sprite at panel size. It draws with `<use>` from the `<symbol>` the map's own `<defs>` already holds (every
  * waypoint's and every ship family's of this system), so the sprite exists once and the panel never repeats an id.

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 
-/** The seven menu entries, top to bottom. Hash routes: `#/<section>`; no router library (redesign spec, "Behaviour"). */
-export const SECTIONS = ["overview", "galaxy", "fleet", "autopilot", "routes", "trading", "contracts"] as const;
+/** The six menu entries, top to bottom. Hash routes: `#/<section>`; no router library (redesign spec, "Behaviour"). */
+export const SECTIONS = ["overview", "fleet", "autopilot", "routes", "trading", "contracts"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /** The Autopilot section's tabs, in the order of the strip. */
@@ -66,7 +66,7 @@ export function parseHash(hash: string): Route {
   return section ? { kind: "section", section } : OVERVIEW;
 }
 
-/** The menu block a route lights: its section, or none (a ship, a system and a shipyard have no menu entry). Exhaustive, so a new arm must answer. */
+/** The menu block a route lights: its section, Overview for a system (one map), or none (a ship and a shipyard have no menu entry). Exhaustive, so a new arm must answer. */
 export function menuSectionOf(route: Route): Section | null {
   switch (route.kind) {
     case "section":
@@ -75,8 +75,9 @@ export function menuSectionOf(route: Route): Section | null {
       return "autopilot";
     case "fleet":
       return "fleet";
-    case "ship":
     case "system":
+      return "overview";
+    case "ship":
     case "shipyard":
       return null;
   }

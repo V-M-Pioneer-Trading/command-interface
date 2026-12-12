@@ -6,12 +6,16 @@ import { AlertProvider } from "../../context/AlertProvider";
 import { queryKeys } from "../../hooks/queryKeys";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Agent, type Ship } from "../../api/agentService";
+import { fleetService } from "../../api/fleetService";
 import { automationService, type Anomaly, type ShipTask } from "../../api/automationService";
 import { navigationService, type SystemWaypointsResponse } from "../../api/navigationService";
-import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
+import { installMapSize, resizeMap, uninstallMapSize } from "../../testing/mapSize";
+import { useRoute } from "../../routing/route";
+import { SectionCell } from "../layout/SectionCell";
 import { AutopilotButton } from "../autopilot/AutopilotButton";
 import { StatusTab } from "../autopilot/StatusTab";
 import { OverviewSection } from "./OverviewSection";
+import { resetPanelHidden } from "./panelHidden";
 
 const signedIn: Operator = {
   isLoaded: true,
@@ -111,7 +115,7 @@ function stub() {
   );
 }
 
-function mount(ui: ReactNode = <OverviewSection />, operator: Operator = signedIn) {
+function mount(ui: ReactNode = <OverviewSection system={null} />, operator: Operator = signedIn) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -123,11 +127,12 @@ function mount(ui: ReactNode = <OverviewSection />, operator: Operator = signedI
 }
 
 const band = () => {
-  const el = document.querySelector<HTMLElement>(".lcars-overview-band");
-  if (!el) throw new Error("no band");
+  const el = document.querySelector<HTMLElement>(".lcars-overview-strip");
+  if (!el) throw new Error("no strip");
   return el;
 };
-const bandValues = () => [...band().querySelectorAll(".lcars-overview-band__value")].map((e) => e.textContent);
+const bandValues = () => [...band().querySelectorAll(".lcars-overview-strip__value")].map((e) => e.textContent);
+let fetchCalls: string[];
 const trigger = () => {
   const el = document.querySelector<HTMLButtonElement>(".lcars-autopilot__trigger");
   if (!el) throw new Error("no autopilot trigger");
@@ -150,34 +155,62 @@ const waypointGroup = (container: HTMLElement, type: string): Element => {
 };
 
 beforeEach(() => {
+  resetPanelHidden();
   world = baseWorld();
   window.location.hash = "#/overview";
   installMapSize();
   stub();
+  // Anything the service functions did not take is a request: only reads may be sent.
+  fetchCalls = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    fetchCalls.push(input instanceof Request ? input.method : (init?.method ?? "GET"));
+    return Promise.resolve(new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
+  });
+  vi.spyOn(fleetService, "orbit").mockResolvedValue({});
+  vi.spyOn(fleetService, "dock").mockResolvedValue({});
+  vi.spyOn(fleetService, "navigate").mockResolvedValue({});
 });
 afterEach(() => {
   cleanup();
   uninstallMapSize();
 });
 
-describe("OverviewSection status band", () => {
-  it("shows the latest rollup with the mean of that read's rollups, the open problems, and the autopilot's state in words", async () => {
+const panel = () => within(screen.getByRole("complementary"));
+const shipButton = () => screen.getByRole("button", { name: "S-1 · in orbit" });
+const viewOf = () => document.querySelector("svg.lcars-system-map__svg > g")?.getAttribute("transform") ?? "";
+const spent = () => ({
+  orbit: vi.mocked(fleetService.orbit).mock.calls.length,
+  dock: vi.mocked(fleetService.dock).mock.calls.length,
+  navigate: vi.mocked(fleetService.navigate).mock.calls.length,
+});
+const withSystem = (system: string | null, operator: Operator = signedIn) => (
+  <QueryClientProvider client={client}>
+    <AlertProvider>
+      <OperatorContext.Provider value={operator}><OverviewSection system={system} /></OperatorContext.Provider>
+    </AlertProvider>
+  </QueryClientProvider>
+);
+
+describe("OverviewSection strip", () => {
+  it("shows the system and its counts at the left, the latest rollup with the mean of that read's rollups and the open problems at the right", async () => {
     mount();
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     expect(band().textContent).toContain(`Average of 3 rollups: ${credits(478)}`);
-    expect(band().textContent).toContain("Armed · shadow");
-    expect(band().textContent).toContain("Plans on schedule, sends no orders.");
+    expect(within(band()).getByRole("heading", { name: "X1-A" })).toBeTruthy();
+    await waitFor(() => { expect(band().textContent).toContain("Waypoints 3"); });
+    expect(band().textContent).toContain("Markets 0");
+    expect(band().textContent).toContain("Shipyards 0");
+    await waitFor(() => { expect(band().textContent).toContain("Ships 1"); });
+    // The autopilot's own state is the frame button's, not this strip's.
+    expect(band().textContent).not.toContain("Armed");
+    expect(automationService.getStatus).not.toHaveBeenCalled();
   });
 
-  it("is the autopilot menu's own answer: same numbers and words under one client, and the same dashes after a failed refetch", async () => {
-    mount(<><OverviewSection /><AutopilotButton /></>);
+  it("is the autopilot menu's own answer: same numbers under one client, and the same dashes after a failed refetch", async () => {
+    mount(<><OverviewSection system={null} /><AutopilotButton /></>);
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     fireEvent.click(trigger());
     await waitFor(() => { expect(menuFacts()).toEqual([credits(1234), "2"]); });
-    expect(document.querySelector(".lcars-overview-band__state")?.textContent).toBe(document.querySelector(".lcars-autopilot__headline")?.textContent);
-    expect(document.querySelector(".lcars-overview-band__cell--blue .lcars-overview-band__sub")?.textContent).toBe(
-      document.querySelector(".lcars-autopilot__line")?.textContent,
-    );
 
     world.rollups = "fail";
     world.digest = "fail";
@@ -192,13 +225,13 @@ describe("OverviewSection status band", () => {
     const keys = client.getQueryCache().getAll().map((q) => q.queryKey);
     expect(keys.filter((k) => k[0] === "metricsContext")).toEqual([["metricsContext"]]);
     expect(keys.filter((k) => k[0] === "anomaliesDigest")).toEqual([["anomaliesDigest"]]);
-    expect(keys.filter((k) => k[0] === "autopilotStatus")).toEqual([["autopilotStatus"]]);
+    expect(keys.filter((k) => k[0] === "autopilotStatus")).toEqual([]);
     expect(automationService.getMetricsContext).toHaveBeenCalledWith(undefined);
     expect(automationService.getAnomaliesDigest).toHaveBeenCalledWith(undefined);
   });
 
-  it("shows the same open-problem count in the band, the tab label, the cards and the Status tab", async () => {
-    mount(<><OverviewSection /><StatusTab /></>);
+  it("shows the same open-problem count in the strip, the tab label, the cards and the Status tab", async () => {
+    mount(<><OverviewSection system={null} /><StatusTab /></>);
     await waitFor(() => { expect(bandValues()[1]).toBe("2"); });
     fireEvent.click(tab("Problems · 2"));
     const cards = await screen.findAllByRole("listitem");
@@ -207,9 +240,9 @@ describe("OverviewSection status band", () => {
   });
 
   it("shows the latest credits per hour the Status chart draws as its newest point, for the same rollups", async () => {
-    const { container } = mount(<><OverviewSection /><StatusTab /></>);
+    const { container } = mount(<><OverviewSection system={null} /><StatusTab /></>);
     await waitFor(() => { expect(bandValues()[0]).toBe(credits(1234)); });
-    // The chart reads the rollups newest first and draws them oldest first: its newest point is the last one, and the band's number is that point.
+    // The chart reads the rollups newest first and draws them oldest first: its newest point is the last one, and the strip's number is that point.
     const chart = await waitFor(() => first(container, ".lcars-credits-chart"));
     expect(chart.querySelector(".lcars-credits-chart__end-label")?.textContent).toBe("1.2K");
     expect(chart.querySelector("svg")?.getAttribute("aria-label")).toMatch(/latest 1\.2K$/);
@@ -222,21 +255,14 @@ describe("OverviewSection status band", () => {
   ])("shows dashes, never 0, for %s", async (_name, over) => {
     world = { ...world, ...over };
     mount();
-    await waitFor(() => { expect(automationService.getAnomaliesDigest).toHaveBeenCalled(); });
-    await waitFor(() => { expect(automationService.getMetricsContext).toHaveBeenCalled(); });
-    await waitFor(() => { expect(band().textContent).toContain("Armed · shadow"); });
+    await waitFor(() => { expect(client.getQueryState(queryKeys.anomaliesDigest())?.status).not.toBe("pending"); });
+    await waitFor(() => { expect(client.getQueryState(queryKeys.metricsContext())?.status).not.toBe("pending"); });
     expect(bandValues()).toEqual(["—", "—"]);
     expect(band().textContent).toContain("Average —");
     expect(band().textContent).not.toContain("None in the digest");
     // Red means a problem, not "no answer".
-    expect(first(band(), ".lcars-overview-band__cell--grey").textContent).toContain("Open problems");
-    expect(band().querySelector(".lcars-overview-band__cell--problems")).toBeNull();
-  });
-
-  it("says a status that has not arrived is unknown, in words", async () => {
-    world.status = "fail";
-    mount();
-    await waitFor(() => { expect(band().textContent).toContain("Autopilot status unknown"); });
+    expect(first(band(), ".lcars-overview-strip__cell--grey").textContent).toContain("Open problems");
+    expect(band().querySelector(".lcars-overview-strip__cell--problems")).toBeNull();
   });
 
   it("shows 0 only for a digest that answered with no problems", async () => {
@@ -245,45 +271,61 @@ describe("OverviewSection status band", () => {
     await waitFor(() => { expect(bandValues()[1]).toBe("0"); });
     expect(band().textContent).toContain("None in the digest");
   });
+
+  it("still shows its numbers and the Activity and Problems tabs when there is no map: signed out, a failed waypoints read", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockRejectedValue(new Error("nav down"));
+    mount(<OverviewSection system="X1-A" />, signedOut);
+    expect(await screen.findByText("nav down")).toBeTruthy();
+    expect(bandValues()).toHaveLength(2);
+    expect(tab("Activity")).toBeTruthy();
+    expect(tab(/^Problems/)).toBeTruthy();
+    expect(await screen.findByText("Sign in to see the fleet.")).toBeTruthy();
+  });
 });
 
-describe("OverviewSection map", () => {
-  it("opens the System map of the home system on a ship click, a waypoint click, Enter and Space", async () => {
-    const { container } = mount();
+describe("OverviewSection pick in place", () => {
+  const ready = async (container: HTMLElement) => {
     await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
     await waitFor(() => { expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(1); });
+  };
+
+  it("picks a ship or a waypoint where it is: the hash stays, the panel shows it, only reads are sent", async () => {
+    const { container } = mount();
+    await ready(container);
 
     fireEvent.click(first(container, ".lcars-map__ship"));
-    expect(window.location.hash).toBe("#/system/X1-A");
-    window.location.hash = "#/overview";
+    expect(window.location.hash).toBe("#/overview");
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+
     fireEvent.click(waypointGroup(container, "GAS_GIANT"));
-    expect(window.location.hash).toBe("#/system/X1-A");
-    window.location.hash = "#/overview";
-    fireEvent.keyDown(screen.getByRole("button", { name: "X1-A-C3 · GAS_GIANT" }), { key: "Enter" });
-    expect(window.location.hash).toBe("#/system/X1-A");
-    window.location.hash = "#/overview";
-    fireEvent.keyDown(screen.getByRole("button", { name: "S-1 · in orbit" }), { key: " " });
-    expect(window.location.hash).toBe("#/system/X1-A");
+    expect(window.location.hash).toBe("#/overview");
+    expect(panel().getByRole("heading", { name: "C3" })).toBeTruthy();
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0 });
+    expect(fetchCalls.filter((m) => m !== "GET")).toEqual([]);
   });
 
-  it("does nothing on a click on empty map", async () => {
+  it("picks the same way from the keyboard: Enter on a waypoint, Space on a ship", async () => {
     const { container } = mount();
-    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
-    fireEvent.click(first(container, "svg.lcars-system-map__svg"));
+    await ready(container);
+    fireEvent.keyDown(screen.getByRole("button", { name: "X1-A-C3 · GAS_GIANT" }), { key: "Enter" });
+    expect(panel().getByRole("heading", { name: "C3" })).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    fireEvent.keyDown(shipButton(), { key: " " });
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
     expect(window.location.hash).toBe("#/overview");
   });
 
-  it("encodes the home system symbol in the hash it opens and in the Full map link", async () => {
-    world.agent = { headquarters: "X1-A B/C-A1" };
+  it("clears the pick on a click on empty map and keeps the hash", async () => {
     const { container } = mount();
-    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
-    expect(navigationService.getSystemWaypoints).toHaveBeenCalledWith("X1-A B/C", "tok");
-    expect(screen.getByRole("link", { name: "Full map ›" }).getAttribute("href")).toBe("#/system/X1-A%20B%2FC");
-    fireEvent.click(waypointGroup(container, "PLANET"));
-    expect(window.location.hash).toBe("#/system/X1-A%20B%2FC");
+    await ready(container);
+    fireEvent.click(shipButton());
+    fireEvent.click(first(container, "svg.lcars-system-map__svg"));
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+    expect(window.location.hash).toBe("#/overview");
   });
 
-  it("draws only the ships of the home system, with no mark on any of them", async () => {
+  it("draws only the ships of the shown system, with no mark on any of them until one is picked", async () => {
     world.ships = [ship("S-1"), ship("S-FAR", { system: "X1-Z", waypoint: "X1-Z-A1" })];
     const { container } = mount();
     await waitFor(() => { expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(1); });
@@ -292,42 +334,191 @@ describe("OverviewSection map", () => {
 
   it("puts the map and the right panel in the section's body grid", async () => {
     const { container } = mount();
-    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
-    expect(container.querySelector(".lcars-overview__body > .lcars-overview-map .lcars-system-map__canvas")).not.toBeNull();
+    await ready(container);
+    expect(container.querySelector(".lcars-overview__body > .lcars-overview__map .lcars-system-map__canvas")).not.toBeNull();
     expect(container.querySelector(".lcars-overview__body > .lcars-overview__aside")).not.toBeNull();
   });
 
-  it.each([
-    ["signed out", () => { /* no change */ }, "Sign in to see your home system."],
-    ["loading", () => { world.agent = "pending"; }, "Loading…"],
-    ["a failed agent read", () => { world.agent = "fail"; }, "agent down"],
-    ["no headquarters", () => { world.agent = { headquarters: "" }; }, "No home system known."],
-  ])("says so, without throwing, when there is no system to draw: %s", async (name, change, words) => {
-    change();
-    const { container } = mount(<OverviewSection />, name === "signed out" ? signedOut : signedIn);
-    expect(await within(container.querySelector<HTMLElement>(".lcars-overview-map") ?? container).findByText(words)).toBeTruthy();
-    expect(container.querySelector(".lcars-system-map__canvas")).toBeNull();
-    // The rest of the screen is still there.
-    expect(band()).toBeTruthy();
-  });
-
-  it("says when the home system has no waypoints", async () => {
-    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
-    mount();
-    expect(await screen.findByText("No waypoints known for X1-A")).toBeTruthy();
+  it("says why a failed ships read leaves the map without ships, and still draws the map", async () => {
+    vi.spyOn(agentService, "getShips").mockRejectedValue(new Error("fleet down"));
+    const { container } = mount(<OverviewSection system="X1-A" />);
+    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
+    expect(await screen.findByText("Ships not shown: fleet down")).toBeTruthy();
+    expect(container.querySelectorAll(".lcars-map__ship")).toHaveLength(0);
   });
 });
 
-describe("OverviewSection tabs", () => {
-  it("shows Activity first, with the count in the Problems label, and exactly two tabs", async () => {
+describe("OverviewSection which system", () => {
+  const waypointsOf = vi.fn<(system: string) => Promise<SystemWaypointsResponse>>();
+  beforeEach(() => {
+    waypointsOf.mockReset();
+    waypointsOf.mockImplementation((system) =>
+      Promise.resolve(system === "X1-A" ? waypoints : ({ data: [{ symbol: `${system}-A1`, type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse)),
+    );
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) => waypointsOf(system));
+  });
+
+  it("opens on the system with the most ships, not the headquarters", async () => {
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" })];
+    mount();
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(waypointsOf).not.toHaveBeenCalledWith("X1-A");
+  });
+
+  it("gives a tie to the headquarters system, deciding only once the agent has answered even when the ships came first", async () => {
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" })];
+    let answer: () => void = () => undefined;
+    vi.spyOn(agentService, "getAgent").mockImplementation(() => new Promise((resolve) => { answer = () => { resolve({ headquarters: "X1-B-A1" } as Agent); }; }));
+    mount();
+    await waitFor(() => { expect(agentService.getShips).toHaveBeenCalled(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(waypointsOf).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
+    act(() => { answer(); });
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(waypointsOf).not.toHaveBeenCalledWith("X1-A");
+  });
+
+  it("holds the decision: a ship that arrives elsewhere later does not move the map or drop the pick", async () => {
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" })];
+    world.agent = { headquarters: "X1-A-A1" };
+    const { container } = mount();
+    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
+    fireEvent.click(await screen.findByRole("button", { name: "S-1 · in orbit" }));
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" })];
+    const reads = vi.mocked(agentService.getShips).mock.calls.length;
+    await act(async () => { await client.invalidateQueries(); });
+    await waitFor(() => { expect(vi.mocked(agentService.getShips).mock.calls.length).toBeGreaterThan(reads); });
+    expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3);
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+  });
+
+  it("decides again after a visit to another system: #/overview, then #/system/B, then #/overview", async () => {
+    const view = mount(<OverviewSection system={null} />);
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    view.rerender(withSystem("X1-B"));
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    world.ships = [ship("S-1", { system: "X1-B", waypoint: "X1-B-A1" })];
+    await act(async () => { await client.invalidateQueries(); });
+    view.rerender(withSystem(null));
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeNull();
+  });
+
+  it("opens on the headquarters system with no ships to count, and encodes it in the read", async () => {
+    world.ships = [];
+    world.agent = { headquarters: "X1-A B/C-A1" };
+    const { container } = mount();
+    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(1); });
+    expect(navigationService.getSystemWaypoints).toHaveBeenCalledWith("X1-A B/C", "tok");
+  });
+
+  it.each([
+    ["signed out", () => { /* no change */ }, "Sign in to see your home system.", signedOut],
+    ["loading", () => { world.agent = "pending"; }, "Loading…", signedIn],
+    ["a failed agent read with no ships", () => { world.agent = "fail"; world.ships = []; }, "agent down", signedIn],
+    ["no headquarters and no ships", () => { world.agent = { headquarters: "" }; world.ships = []; }, "No home system known.", signedIn],
+  ])("says so, without throwing, when there is no system to draw: %s", async (_name, change, words, operator) => {
+    change();
+    const { container } = mount(<OverviewSection system={null} />, operator);
+    expect(await within(container.querySelector<HTMLElement>(".lcars-overview__map") ?? container).findByText(words)).toBeTruthy();
+    expect(container.querySelector(".lcars-system-map__canvas")).toBeNull();
+    // The rest of the screen is still there.
+    expect(band()).toBeTruthy();
+    expect(tab("Activity")).toBeTruthy();
+  });
+
+  it("says when the shown system has no waypoints", async () => {
+    waypointsOf.mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
+    mount();
+    expect(await screen.findByText("No waypoints known for X1-A")).toBeTruthy();
+  });
+
+  it("keeps a tab chosen while the map still says Loading… once the map is drawn", async () => {
+    let answer: () => void = () => undefined;
+    waypointsOf.mockImplementation(() => new Promise((resolve) => { answer = () => { resolve(waypoints); }; }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /^Problems/ }));
+    await waitFor(() => { expect(waypointsOf).toHaveBeenCalled(); });
+    act(() => { answer(); });
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    expect(tab(/^Problems/).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("OverviewSection routes", () => {
+  function Routed() {
+    const route = useRoute();
+    return <SectionCell route={route} />;
+  }
+  const waypointsB = { data: [{ symbol: "X1-B-A1", type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse;
+
+  it("shows the same section for #/system/X1-A and #/overview: the pick survives the hash change both ways, Back and Forward included", async () => {
+    mount(<Routed />);
+    fireEvent.click(await screen.findByRole("button", { name: "S-1 · in orbit" }));
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+
+    act(() => { window.location.hash = "#/system/X1-A"; });
+    await waitFor(() => { expect(window.location.hash).toBe("#/system/X1-A"); });
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+
+    act(() => { window.history.back(); });
+    await waitFor(() => { expect(window.location.hash).toBe("#/overview"); });
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+
+    act(() => { window.history.forward(); });
+    await waitFor(() => { expect(window.location.hash).toBe("#/system/X1-A"); });
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+  });
+
+  it("drops the pick when the hash moves to a different system", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) => Promise.resolve(system === "X1-A" ? waypoints : waypointsB));
+    mount(<Routed />);
+    fireEvent.click(await screen.findByRole("button", { name: "S-1 · in orbit" }));
+    act(() => { window.location.hash = "#/system/X1-B"; });
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+  });
+
+  it("reads the same things on both routes, and the agent only on #/overview", async () => {
+    // Entries that never fetched (a disabled read: no agent on a system route, no symbol yet) are no request; surveys are a local store, never read.
+    const keys = () => client.getQueryCache().getAll().filter((q) => q.queryKey[0] !== "surveys" && (q.state.status !== "pending" || q.state.fetchStatus !== "idle")).map((q) => JSON.stringify(q.queryKey)).sort();
+    mount(<Routed />);
+    await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    const overviewKeys = keys();
+    expect(overviewKeys).toEqual([
+      '["agent"]', '["anomaliesDigest"]', '["metricsContext"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
+    ]);
+    cleanup();
+    vi.mocked(agentService.getAgent).mockClear();
+    window.location.hash = "#/system/X1-A";
+    mount(<Routed />);
+    await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    expect(keys()).toEqual(overviewKeys.filter((k) => k !== '["agent"]'));
+    expect(agentService.getAgent).not.toHaveBeenCalled();
+  });
+});
+
+describe("OverviewSection panel tabs", () => {
+  it("shows Activity first, with the count in the Problems label, and four tabs", async () => {
     mount();
     expect(await screen.findByText("Ships worth a look")).toBeTruthy();
     expect(tab("Activity").getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => { expect(tab(/^Problems/).textContent).toBe("Problems · 2"); });
-    expect(document.querySelectorAll(".lcars-overview__aside .lcars-joined__block")).toHaveLength(2);
+    await waitFor(() => { expect(tab(/^Ships/).textContent).toBe("Ships 1"); });
+    expect(tab(/^Waypoints/).textContent).toBe("Waypoints 3");
+    expect(document.querySelectorAll(".lcars-overview__aside .lcars-joined__block")).toHaveLength(4);
     expect(screen.queryByText(/Plan changes/i)).toBeNull();
     expect(screen.queryByText(/By route/i)).toBeNull();
     expect(screen.queryByText(/chat/i)).toBeNull();
+  });
+
+  it("starts on Activity on #/system/<symbol> too", async () => {
+    mount(<OverviewSection system="X1-A" />);
+    expect(await screen.findByText("Ships worth a look")).toBeTruthy();
+    expect(tab("Activity").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows a dash in the Problems label until the digest has answered", async () => {
@@ -347,16 +538,38 @@ describe("OverviewSection tabs", () => {
     expect(await screen.findByText("Ships worth a look")).toBeTruthy();
     expect(screen.queryByText("Consecutive failures")).toBeNull();
   });
+
+  it("lists the shown system's ships and waypoints on the other two tabs", async () => {
+    mount();
+    await screen.findByRole("button", { name: "S-1 · in orbit" });
+    fireEvent.click(tab(/^Ships/));
+    expect(await panel().findByRole("button", { name: /^S-1 / })).toBeTruthy();
+    fireEvent.click(tab(/^Waypoints/));
+    expect(panel().getAllByRole("button").filter((b) => b.classList.contains("lcars-system__row"))).toHaveLength(3);
+  });
+
+  it("goes back to Activity when the shown system changes from one symbol to another, not when the first one settles", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) =>
+      Promise.resolve(system === "X1-A" ? waypoints : ({ data: [{ symbol: "X1-B-A1", type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse)),
+    );
+    const view = mount(<OverviewSection system="X1-A" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Problems/ }));
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    expect(tab(/^Problems/).getAttribute("aria-pressed")).toBe("true");
+    view.rerender(withSystem("X1-B"));
+    await screen.findByRole("button", { name: "X1-B-A1 · PLANET" });
+    expect(tab("Activity").getAttribute("aria-pressed")).toBe("true");
+  });
 });
 
 describe("OverviewSection Activity", () => {
-  it("draws the fleet's kinds as counts, and lists the ships worth a look with their place, linked to the ship", async () => {
+  it("draws the fleet's kinds as counts, and lists the ships worth a look with their place", async () => {
     world.ships = [ship("S-1"), ship("S-2"), ship("S-3", { status: "IN_TRANSIT", waypoint: "X1-A-A1", destination: "X1-A-C3" })];
     world.tasks = { "S-1": task("mining", 2), "S-2": null, "S-3": task("scout") };
     mount();
-    await waitFor(() => { expect(screen.getAllByRole("link", { name: /^S-/ })).toHaveLength(3); });
-    const rows = screen.getAllByRole("link", { name: /^S-/ });
-    expect(rows.map((r) => r.getAttribute("href"))).toEqual(["#/ship/S-1", "#/ship/S-2", "#/ship/S-3"]);
+    await waitFor(() => { expect(document.querySelectorAll(".lcars-overview-activity__row")).toHaveLength(3); });
+    const rows = [...document.querySelectorAll<HTMLButtonElement>(".lcars-overview-activity__row")];
+    expect(rows.map((r) => r.querySelector(".lcars-overview-activity__ship")?.textContent)).toEqual(["S-1", "S-2", "S-3"]);
     expect(rows[0]?.textContent).toContain("Failed 2× in a row");
     expect(rows[0]?.textContent).toContain("X1-A-C3");
     expect(rows[1]?.textContent).toContain("No task");
@@ -367,11 +580,30 @@ describe("OverviewSection Activity", () => {
     expect(screen.getByRole("link", { name: "Open the full fleet list ›" }).getAttribute("href")).toBe("#/fleet");
   });
 
-  it("encodes a ship symbol in its link", async () => {
-    world.ships = [ship("A/B #1")];
-    world.tasks = { "A/B #1": null };
-    mount();
-    expect((await screen.findByRole("link", { name: /^A\/B #1/ })).getAttribute("href")).toBe("#/ship/A%2FB%20%231");
+  it("picks the ship of a row on the map, as a row of the Ships tab does, and changes no hash", async () => {
+    world.ships = [ship("S-1"), ship("S-2")];
+    world.tasks = { "S-1": task("mining", 2), "S-2": null };
+    const { container } = mount();
+    await screen.findByRole("button", { name: "S-2 · in orbit" });
+    fireEvent.click(await screen.findByText("S-2", { selector: ".lcars-overview-activity__ship" }));
+    expect(panel().getByRole("heading", { name: "S-2" })).toBeTruthy();
+    expect(container.querySelector(".lcars-map__ring--ship")).not.toBeNull();
+    expect(window.location.hash).toBe("#/overview");
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    fireEvent.click(await screen.findByText("S-1", { selector: ".lcars-overview-activity__ship" }));
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0 });
+  });
+
+  it("lists a ship of another system as a disabled row with the reason, and picks nothing", async () => {
+    world.ships = [ship("S-1"), ship("S-FAR", { system: "X1-Z", waypoint: "X1-Z-A1", status: "IN_TRANSIT", destination: "X1-Z-B2" })];
+    world.tasks = { "S-1": task("mining"), "S-FAR": task("mining") };
+    mount(<OverviewSection system="X1-A" />);
+    const far = (await screen.findByText("S-FAR", { selector: ".lcars-overview-activity__ship" })).closest("button");
+    expect(far?.disabled).toBe(true);
+    expect(far?.title).toBe("S-FAR is not in the system the map shows");
+    fireEvent.click(far as HTMLElement);
+    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
   });
 
   it("never calls a task read that did not answer 'No task'", async () => {
@@ -388,14 +620,14 @@ describe("OverviewSection Activity", () => {
     ["no ships", () => { world.ships = []; }, "No ships", signedIn],
   ])("says so for %s", async (_name, change, words, operator) => {
     change();
-    mount(<OverviewSection />, operator);
+    mount(<OverviewSection system="X1-A" />, operator);
     expect(await screen.findByText(words)).toBeTruthy();
   });
 
   it("shows the error, not an empty fleet, when the ships read failed", async () => {
     vi.spyOn(agentService, "getShips").mockRejectedValue(new Error("fleet down"));
-    mount();
-    expect(await screen.findByText("fleet down")).toBeTruthy();
+    mount(<OverviewSection system="X1-A" />);
+    expect((await screen.findAllByText("fleet down")).length).toBeGreaterThan(0);
     expect(screen.queryByText("No ships")).toBeNull();
   });
 });
@@ -415,17 +647,38 @@ describe("OverviewSection Problems", () => {
     expect(within(shipCard).getByText("S-1 · X1-A-C3")).toBeTruthy();
     // "Since" is the older of the key's two rows, not the newest.
     expect(within(shipCard).getByText(new Date("2026-12-10T09:00:00Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }))).toBeTruthy();
-    expect(within(shipCard).getByRole("link", { name: "Open S-1 ›" }).getAttribute("href")).toBe("#/ship/S-1");
+    expect(within(shipCard).getByRole("button", { name: "Show S-1 on the map ›" })).toBeTruthy();
     const fleetCard = cards[1] as HTMLElement;
     expect(within(fleetCard).getByText("Whole fleet")).toBeTruthy();
-    expect(within(fleetCard).queryByRole("link")).toBeNull();
+    // A problem with no ship or waypoint picks nothing: it has no pick button at all.
+    expect(within(fleetCard).queryByRole("button", { name: /on the map/ })).toBeNull();
   });
 
-  it("encodes a ship symbol in the link, and names a ship that is not in the read by its symbol", async () => {
+  it("picks the ship of a card on the map, and a market problem picks its waypoint", async () => {
+    world.digest = [
+      anomaly("ship-1", "2026-12-10T10:00:00Z", { shipSymbol: "S-1", reason: "stuck" }),
+      anomaly("mkt", "2026-12-10T09:00:00Z", { market: "X1-A-A1" }, "earnings_stalled"),
+    ];
+    const { container } = mount();
+    await screen.findByRole("button", { name: "S-1 · in orbit" });
+    fireEvent.click(tab(/^Problems/));
+    fireEvent.click(await screen.findByRole("button", { name: "Show X1-A-A1 on the map ›" }));
+    expect(panel().getByRole("heading", { name: "A1" })).toBeTruthy();
+    expect(container.querySelector(".lcars-map__ring--waypoint")).not.toBeNull();
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    fireEvent.click(tab(/^Problems/));
+    fireEvent.click(await screen.findByRole("button", { name: "Show S-1 on the map ›" }));
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/overview");
+  });
+
+  it("disables the pick of a problem whose ship is not in the shown system, with the reason", async () => {
     world.digest = [anomaly("a", "2026-12-10T10:00:00Z", { shipSymbol: "A/B #1" })];
     mount();
     fireEvent.click(tab(/^Problems/));
-    expect((await screen.findByRole("link", { name: "Open A/B #1 ›" })).getAttribute("href")).toBe("#/ship/A%2FB%20%231");
+    const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Show A/B #1 on the map ›" });
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe("A/B #1 is not in the system the map shows");
     expect(screen.getByText("A/B #1")).toBeTruthy();
   });
 
@@ -474,5 +727,105 @@ describe("OverviewSection Problems in words", () => {
     const card = (await screen.findByText("Brand new thing")).closest("li") as HTMLElement;
     expect(card.textContent).not.toMatch(/\w+=\S/);
     expect(card.textContent).not.toContain("foo");
+  });
+});
+
+describe("OverviewSection hide and show the panel", () => {
+  const toggle = () => screen.getByRole<HTMLButtonElement>("button", { name: /^(Hide|Show) panel$/ });
+  const canvas = () => document.querySelector(".lcars-system-map__canvas");
+  const mounted = async () => {
+    const view = mount();
+    await waitFor(() => { expect(view.container.querySelectorAll(".lcars-map__ship")).toHaveLength(1); });
+    return view;
+  };
+
+  it("folds the panel away and gives the map the whole width, on the same canvas element, and brings it back with the same tab", async () => {
+    await mounted();
+    fireEvent.click(tab(/^Problems/));
+    const canvasBefore = canvas();
+    expect(toggle().textContent).toBe("Hide panel");
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(toggle());
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(toggle().textContent).toBe("Show panel");
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector(".lcars-overview__body--full")).not.toBeNull();
+    expect(canvas()).toBe(canvasBefore);
+
+    fireEvent.click(toggle());
+    expect(canvas()).toBe(canvasBefore);
+    expect(tab(/^Problems/).getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".lcars-overview__body--full")).toBeNull();
+  });
+
+  it("tells a hidden panel's reader to show it before confirming a course", async () => {
+    await mounted();
+    fireEvent.click(tab(/^Ships/));
+    fireEvent.click(within(screen.getByRole("complementary")).getByRole("button", { name: /S-1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^X1-A-C3 / }));
+    expect(screen.getByText("Course drawn · confirm on the right")).toBeTruthy();
+    fireEvent.click(toggle());
+    expect(screen.getByText("Course drawn · show the panel to confirm")).toBeTruthy();
+  });
+
+  it("keeps the map's zoom while it grows and shrinks", async () => {
+    await mounted();
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const scaleOf = () => /scale\(([^)]+)\)/.exec(viewOf())?.[1];
+    const zoom = scaleOf();
+    expect(Number(zoom)).toBeGreaterThan(1);
+
+    fireEvent.click(toggle());
+    act(() => { resizeMap(1300, 600); });
+    expect(scaleOf()).toBe(zoom);
+    fireEvent.click(toggle());
+    act(() => { resizeMap(960, 600); });
+    expect(scaleOf()).toBe(zoom);
+  });
+
+  it("keeps the pick, ringed on the map, while the panel is hidden, and shows it again on Show; hiding sends nothing", async () => {
+    const { container } = await mounted();
+    fireEvent.click(shipButton());
+    fireEvent.click(toggle());
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(container.querySelector(".lcars-map__ring--ship")).not.toBeNull();
+    // A pick made on the hidden panel's map does not open it.
+    fireEvent.click(waypointGroup(container, "GAS_GIANT"));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(container.querySelector(".lcars-map__ring--ship")).not.toBeNull();
+    fireEvent.click(toggle());
+    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    expect(panel().getByText(/Course to C3/)).toBeTruthy();
+    expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0 });
+    expect(fetchCalls.filter((m) => m !== "GET")).toEqual([]);
+  });
+
+  it("holds the choice while the page is open (leaving Overview and coming back), and a reload shows the panel", async () => {
+    await mounted();
+    fireEvent.click(toggle());
+    cleanup();
+    await mounted();
+    expect(toggle().textContent).toBe("Show panel");
+    expect(screen.queryByRole("complementary")).toBeNull();
+    cleanup();
+    resetPanelHidden(); // a reload
+    await mounted();
+    expect(toggle().textContent).toBe("Hide panel");
+    expect(screen.getByRole("complementary")).toBeTruthy();
+  });
+
+  it("holds the choice across the two routes", async () => {
+    const view = await mounted();
+    fireEvent.click(toggle());
+    view.rerender(withSystem("X1-A"));
+    expect(toggle().textContent).toBe("Show panel");
+  });
+
+  it("uses no storage for the choice", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    await mounted();
+    fireEvent.click(toggle());
+    expect(setItem).not.toHaveBeenCalled();
   });
 });

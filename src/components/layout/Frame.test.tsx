@@ -109,12 +109,12 @@ describe("Frame menu count of running contracts", () => {
     mount(operator, client);
     await answered(client);
     expect(client.getQueryData(queryKeys.contracts())).toHaveLength(1);
-    expect(menuBlock().textContent).toBe("07Contracts");
+    expect(menuBlock().textContent).toBe("06Contracts");
   });
 
   it("draws nothing signed out, and asks for nothing", () => {
     mount(signedOut);
-    expect(menuBlock().textContent).toBe("07Contracts");
+    expect(menuBlock().textContent).toBe("06Contracts");
     expect(agentService.getContracts).not.toHaveBeenCalled();
   });
 
@@ -122,7 +122,7 @@ describe("Frame menu count of running contracts", () => {
     const client = newClient();
     client.setQueryData(queryKeys.contracts(), [contract("a", true, false)]);
     mount(signedOut, client);
-    expect(menuBlock().textContent).toBe("07Contracts");
+    expect(menuBlock().textContent).toBe("06Contracts");
     expect(agentService.getContracts).not.toHaveBeenCalled();
   });
 
@@ -132,7 +132,7 @@ describe("Frame menu count of running contracts", () => {
     mount(operator, client);
     await answered(client);
     expect(client.getQueryState(queryKeys.contracts())?.status).toBe("error");
-    expect(menuBlock().textContent).toBe("07Contracts");
+    expect(menuBlock().textContent).toBe("06Contracts");
   });
 
   it("draws nothing for a failed refetch, though the cache still holds a running contract", async () => {
@@ -145,7 +145,7 @@ describe("Frame menu count of running contracts", () => {
     await answered(client);
     expect(client.getQueryState(queryKeys.contracts())?.status).toBe("error");
     expect(client.getQueryData(queryKeys.contracts())).toHaveLength(1);
-    expect(menuBlock().textContent).toBe("07Contracts");
+    expect(menuBlock().textContent).toBe("06Contracts");
   });
 
   it("lights Contracts, enabled, at #/contracts", () => {
@@ -162,7 +162,7 @@ describe("Frame on an autopilot route", () => {
     window.location.hash = `#/autopilot/${tab}`;
     mount();
     const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
-    expect(lit.map((b) => b.textContent)).toEqual(["04Autopilot"]);
+    expect(lit.map((b) => b.textContent)).toEqual(["03Autopilot"]);
     expect(screen.getByText(`autopilot section ${tab}`)).toBeTruthy();
   });
 });

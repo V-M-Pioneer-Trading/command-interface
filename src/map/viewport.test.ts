@@ -8,6 +8,7 @@ import {
   panBy,
   panIntoView,
   project,
+  refitView,
   zoomAt,
 } from "./viewport";
 
@@ -112,6 +113,40 @@ describe("panIntoView", () => {
   it("caps the margin at half the container side", () => {
     const view = panIntoView(VIEW, 50, 50, 1000, 100, 60);
     expect(screenOf(view, 50, 50)).toEqual({ x: 50, y: 30 });
+  });
+});
+
+describe("refitView", () => {
+  const bounds = { minX: -100, maxX: 100, minY: -50, maxY: 50 };
+  const wide = computeFit(bounds, 800, 400, 20);
+  const narrow = computeFit(bounds, 500, 400, 20);
+  // The world point under the container's centre, from a view and the fit it was made for.
+  const centreOf = (view: { scale: number; tx: number; ty: number }, fit: typeof wide) => ({
+    x: fit.cx + ((fit.width / 2 - view.tx) / view.scale - fit.width / 2) / fit.k,
+    y: fit.cy + ((fit.height / 2 - view.ty) / view.scale - fit.height / 2) / fit.k,
+  });
+
+  it("keeps the world point under the centre and the scale when the container narrows and widens again", () => {
+    const view = { scale: 4, tx: -900, ty: -500 };
+    const before = centreOf(view, wide);
+    const narrowed = refitView(view, wide, narrow);
+    expect(narrowed.scale).toBe(4);
+    const after = centreOf(narrowed, narrow);
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.y).toBeCloseTo(before.y, 6);
+    const back = centreOf(refitView(narrowed, narrow, wide), wide);
+    expect(back.x).toBeCloseTo(before.x, 6);
+  });
+
+  it("returns the same pan for the same fit, and a clamped one when the centre cannot be kept", () => {
+    const view = { scale: 2, tx: -300, ty: -100 };
+    expect(refitView(view, wide, wide)).toEqual(view);
+    // At scale 1 there is nothing to pan to: both offsets pin to 0.
+    expect(refitView({ scale: 1, tx: 0, ty: 0 }, wide, narrow)).toEqual({ scale: 1, tx: 0, ty: 0 });
+    // Near an edge the centre cannot be kept: the pan stays inside the content.
+    const edge = refitView({ scale: 2, tx: 0, ty: 0 }, wide, narrow);
+    expect(edge.tx).toBeLessThanOrEqual(0);
+    expect(edge.tx).toBeGreaterThanOrEqual(narrow.width * (1 - 2));
   });
 });
 
