@@ -57,6 +57,35 @@ describe("useShipActions: one call per kind", () => {
     await waitFor(() => { expect(service).toHaveBeenCalledWith(...(args as unknown as [never])); });
   });
 
+  it.each([
+    ["installMount", "Installed"],
+    ["removeMount", "Removed"],
+    ["installModule", "Installed"],
+    ["removeModule", "Removed"],
+  ] as const)("%s: one call, then ships, cooldown, cargo and agent invalidated and nothing else; the alert names the part and the fee", async (kind, verb) => {
+    const service = vi.spyOn(fleetService, kind).mockResolvedValue({ data: { transaction: { totalPrice: 3000 } } } as never);
+    const { result } = setup("S-1");
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const done = vi.fn();
+    act(() => { result.current.act({ kind, symbol: "MOUNT_X", name: "Mining Laser I" }, done); });
+    await waitFor(() => { expect(done).toHaveBeenCalledTimes(1); });
+    expect(service).toHaveBeenCalledTimes(1);
+    expect(service).toHaveBeenCalledWith("S-1", "MOUNT_X", "tok");
+    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.cooldown("S-1"), queryKeys.cargo("S-1"), queryKeys.agent()]);
+    expect(pushAlert).toHaveBeenCalledWith(`${verb} Mining Laser I · fee ${(3000).toLocaleString()} credits`, expect.anything());
+  });
+
+  it("an outfitting failure shows the game's message, runs no onDone and invalidates nothing", async () => {
+    vi.spyOn(fleetService, "installMount").mockRejectedValue(new Error("Ship is not docked"));
+    const { result } = setup("S-1");
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const done = vi.fn();
+    act(() => { result.current.act({ kind: "installMount", symbol: "MOUNT_X" }, done); });
+    await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("Ship is not docked"); });
+    expect(done).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it("extract with a survey sends that survey", async () => {
     const s = survey("sig");
     const extractWithSurvey = vi.spyOn(fleetService, "extractWithSurvey").mockResolvedValue({});

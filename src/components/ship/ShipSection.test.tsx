@@ -123,6 +123,11 @@ beforeEach(() => {
   vi.spyOn(fleetService, "getCargo").mockResolvedValue({ data: { units: 5, capacity: 40, inventory: [{ symbol: "IRON_ORE", units: 5 }] } } as never);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+  // The stored yard read (outfitting fee): a miss is a 401 unless a test says otherwise.
+  vi.spyOn(navigationService, "getShipyard").mockRejectedValue(new ApiError(401, "not stored"));
+  for (const name of ["installMount", "removeMount", "installModule", "removeModule"] as const) {
+    vi.spyOn(fleetService, name).mockResolvedValue({ data: { transaction: { totalPrice: 500 } } } as never);
+  }
   // One read answers every ship; the fixture's one task belongs to the route's ship, and null is the empty answer.
   vi.spyOn(automationService, "getShipTasks").mockImplementation(() =>
     task === "fail"
@@ -999,6 +1004,251 @@ describe("ShipSection Systems tab", () => {
     fireEvent.click(screen.getByRole("button", { name: /Reactor/ }));
     expect(screen.getByText("REACTOR description")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /install|remove/i })).toBeNull();
+  });
+});
+
+describe("ShipSection outfitting (meta#196)", () => {
+  const YARD = "X1-A-C3";
+  const reqs = (power: number, crew: number, slots: number) => ({ power, crew, slots });
+  const held = (symbol: string, name: string) => ({ symbol, name, description: "", units: 1 });
+  const inHold = [held("MOUNT_SENSOR", "Sensor"), held("MODULE_CREW", "Crew quarters"), held("MODULE_BIG", "Big bay"), held("MODULE_MYSTERY", "Mystery box")];
+  /** A ship of ours that carries the parts the hold parts' requirements are read from. */
+  const reference = () =>
+    ship("S-2", "DOCKED", WP, {
+      mounts: [{ ...part("MOUNT_SENSOR"), requirements: reqs(2, 0, 0) }],
+      modules: [{ ...module_("MODULE_CREW", 1), requirements: reqs(1, 0, 1) }, { ...module_("MODULE_BIG", 3), requirements: reqs(1, 0, 3) }],
+    } as never);
+  const rig = (extra: Partial<Ship> = {}, status: Status = "DOCKED", waypoint = YARD) =>
+    ship("S-1", status, waypoint, {
+      reactor: { ...part("REACTOR"), powerOutput: 10 },
+      crew: { current: 3, required: 1, capacity: 5 },
+      cargo: { units: 4, capacity: 40, inventory: inHold },
+      ...extra,
+    } as never);
+  const storedYard = (fee: number | undefined) =>
+    vi.spyOn(navigationService, "getShipyard").mockResolvedValue((fee === undefined ? { symbol: YARD } : { symbol: YARD, modificationsFee: fee }));
+  const open = async (s: Ship = rig(), op: Operator = operator()) => {
+    fleet = [s, reference()];
+    mount("S-1", op);
+    await ready("Orbit");
+    tab(/Systems/);
+  };
+  const free = (label: string) => {
+    const el = document.querySelector<HTMLElement>(`ul[aria-label="${label}"] .lcars-blueprint__cell--free`);
+    if (!el) throw new Error("no free cell");
+    return el;
+  };
+  const row = (name: string) => closest(name, "li");
+  const keysInvalidated = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map(([f]) => (f as { queryKey?: unknown[] }).queryKey?.[0]);
+
+  it("a picked installed mount offers Remove to hold: the fee from the stored yard before the click, a Confirm, then one call", async () => {
+    const yard = storedYard(500);
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await screen.findByText("fee 500 credits");
+    expect(yard).toHaveBeenCalledTimes(1);
+    expect(yard).toHaveBeenCalledWith(YARD); // no token: a miss is a 401, never an upstream call
+    await ready("Remove to hold");
+    fireEvent.click(btn("Remove to hold"));
+    expect(fleetService.removeMount).not.toHaveBeenCalled();
+    screen.getByText(/Remove MOUNT_LASER name · fee 500 credits/);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    fireEvent.click(btn("Confirm"));
+    await waitFor(() => { expect(fleetService.removeMount).toHaveBeenCalledTimes(1); });
+    expect(fleetService.removeMount).toHaveBeenCalledWith("S-1", "MOUNT_LASER", "tok");
+    await waitFor(() => { expect(keysInvalidated(invalidate)).toEqual(expect.arrayContaining(["ships", "cargo", "agent"])); });
+    expect(yard).toHaveBeenCalledTimes(1); // no yard read after the action
+    expect(fleetService.installMount).not.toHaveBeenCalled();
+    expect(fleetService.removeModule).not.toHaveBeenCalled();
+  });
+
+  it("the pick resets after a success: no Remove button is left that could act on a shifted index", async () => {
+    storedYard(0);
+    await open();
+    fireEvent.click(btn("CARGO name"));
+    await ready("Remove to hold");
+    fireEvent.click(btn("Remove to hold"));
+    await waitFor(() => { expect(fleetService.removeModule).toHaveBeenCalledTimes(1); });
+    expect(fleetService.removeModule).toHaveBeenCalledWith("S-1", "CARGO", "tok");
+    await screen.findByText("Click a part to see what it is.");
+    expect(screen.queryByRole("button", { name: /Remove to hold|Confirm/ })).toBeNull();
+    expect(fleetService.removeModule).toHaveBeenCalledTimes(1);
+  });
+
+  it("a fee of 0 needs no Confirm: one click, one call", async () => {
+    storedYard(0);
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await screen.findByText("fee 0 credits");
+    fireEvent.click(btn("Remove to hold"));
+    await waitFor(() => { expect(fleetService.removeMount).toHaveBeenCalledTimes(1); });
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+  });
+
+  it("Cancel closes the Confirm and sends nothing", async () => {
+    storedYard(500);
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await screen.findByText("fee 500 credits");
+    fireEvent.click(btn("Remove to hold"));
+    fireEvent.click(btn("Cancel"));
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    expect(fleetService.removeMount).not.toHaveBeenCalled();
+  });
+
+  it("a stored yard that answers 401 says 'fee shown after', and the Confirm says it too", async () => {
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await waitFor(() => { expect(navigationService.getShipyard).toHaveBeenCalledTimes(1); });
+    expect(screen.getByText("fee shown after")).toBeTruthy();
+    fireEvent.click(btn("Remove to hold"));
+    screen.getByText(/Remove MOUNT_LASER name · fee shown after/);
+    expect(fleetService.removeMount).not.toHaveBeenCalled();
+    expect(navigationService.getShipyard).toHaveBeenCalledTimes(1); // no retry
+  });
+
+  it("the yard is not read for a waypoint without a shipyard, nor for a ship in transit", async () => {
+    await open(rig({}, "DOCKED", WP));
+    expect(navigationService.getShipyard).not.toHaveBeenCalled();
+    cleanup();
+    fleet = [rig({}, "IN_TRANSIT", YARD)];
+    mount();
+    await screen.findByText(/Bound for/);
+    expect(navigationService.getShipyard).not.toHaveBeenCalled();
+  });
+
+  it("a picked installed module offers Remove to hold; a module fee is the yard fee times its slots", async () => {
+    storedYard(100);
+    await open();
+    fireEvent.click(btn("CARGO name"));
+    await screen.findByText("fee 200 credits");
+    fireEvent.click(btn("Remove to hold"));
+    fireEvent.click(btn("Confirm"));
+    await waitFor(() => { expect(fleetService.removeModule).toHaveBeenCalledWith("S-1", "CARGO", "tok"); });
+    expect(fleetService.removeModule).toHaveBeenCalledTimes(1);
+  });
+
+  it("a free mounting point lists the hold's mounts with Install, and installs one", async () => {
+    storedYard(500);
+    await open();
+    fireEvent.click(btn("Mount 2 · free"));
+    const sensor = row("Sensor");
+    expect(within(sensor).getByRole("button", { name: "Install" })).toBeTruthy();
+    expect(screen.queryByText("Crew quarters")).toBeNull();
+    await within(sensor).findByText("fee 500 credits");
+    fireEvent.click(within(sensor).getByRole("button", { name: "Install" }));
+    fireEvent.click(btn("Confirm"));
+    await waitFor(() => { expect(fleetService.installMount).toHaveBeenCalledTimes(1); });
+    expect(fleetService.installMount).toHaveBeenCalledWith("S-1", "MOUNT_SENSOR", "tok");
+    expect(fleetService.installModule).not.toHaveBeenCalled();
+    await screen.findByText("Click a part to see what it is.");
+  });
+
+  it("a free bay cell lists the hold's modules and installs one (module: no dock rule)", async () => {
+    storedYard(100);
+    await open(rig({}, "IN_ORBIT"));
+    fireEvent.click(free("Module slots"));
+    expect(screen.queryByText("Sensor")).toBeNull();
+    const crew = row("Crew quarters");
+    fireEvent.click(within(crew).getByRole("button", { name: "Install" }));
+    fireEvent.click(btn("Confirm"));
+    await waitFor(() => { expect(fleetService.installModule).toHaveBeenCalledWith("S-1", "MODULE_CREW", "tok"); });
+    expect(fleetService.installModule).toHaveBeenCalledTimes(1);
+  });
+
+  it("a part that needs more than is free is shown with its reason and no working Install; unknown requirements are offered with the note", async () => {
+    storedYard(100);
+    await open();
+    fireEvent.click(free("Module slots"));
+    const big = row("Big bay");
+    expect(within(big).getByText(/Needs 3 slots, 1 free/)).toBeTruthy();
+    expect(within(big).getByRole<HTMLButtonElement>("button", { name: "Install" }).disabled).toBe(true);
+    const mystery = row("Mystery box");
+    expect(within(mystery).getByText("Requirements not known here; the game checks on install")).toBeTruthy();
+    expect(within(mystery).getByRole<HTMLButtonElement>("button", { name: "Install" }).disabled).toBe(false);
+    expect(within(mystery).getByText("fee shown after")).toBeTruthy();
+  });
+
+  it("an empty hold for the slot says so", async () => {
+    await open(rig({ cargo: { units: 0, capacity: 40, inventory: [] } }));
+    fireEvent.click(free("Module slots"));
+    expect(screen.getByText("Nothing in the hold for this slot")).toBeTruthy();
+  });
+
+  it("reactor and engine have no controls", async () => {
+    await open();
+    for (const name of [/Reactor/, /Engine/]) {
+      fireEvent.click(btn(name));
+      expect(screen.queryByRole("button", { name: /Install|Remove to hold/ })).toBeNull();
+    }
+  });
+
+  describe("disabled controls carry their reason as text and title", () => {
+    const reasonOf = async (label: string, expected: string) => {
+      const b = btn(label) as HTMLButtonElement;
+      await waitFor(() => { expect(b.title).toBe(expected); });
+      expect(b.disabled).toBe(true);
+      expect(screen.getAllByText(expected).length).toBeGreaterThan(0);
+      fireEvent.click(b);
+      expect(fleetService.removeMount).not.toHaveBeenCalled();
+    };
+    it("on autopilot", async () => {
+      vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "armed", mode: "live" });
+      task = { taskKind: "mining", phase: "EXTRACT", manual: false, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
+      fleet = [rig(), reference()];
+      mount();
+      await waitFor(() => { expect(off("Refuel")).toBe(true); });
+      tab(/Systems/);
+      fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+      await reasonOf("Remove to hold", "On autopilot. Take manual control first");
+    });
+    it("without fleet:control", async () => {
+      fleet = [rig(), reference()];
+      mount("S-1", operator({ can: () => false }));
+      await screen.findByRole("heading", { name: /S-1/ });
+      tab(/Systems/);
+      fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+      await reasonOf("Remove to hold", NO_CONTROL_SCOPE_REASON);
+    });
+    it("a mount while not docked", async () => {
+      await open(rig({}, "IN_ORBIT"));
+      fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+      await reasonOf("Remove to hold", "Dock at a shipyard first");
+    });
+    it("a mount where the waypoint has no shipyard", async () => {
+      await open(rig({}, "DOCKED", WP));
+      fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+      await reasonOf("Remove to hold", "No shipyard here");
+    });
+    it("a full hold", async () => {
+      await open(rig({ cargo: { units: 40, capacity: 40, inventory: inHold } }));
+      fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+      await reasonOf("Remove to hold", "Hold full");
+    });
+    it("in transit", async () => {
+      fleet = [rig({}, "IN_TRANSIT"), reference()];
+      mount();
+      await screen.findByText(/Bound for/);
+      tab(/Systems/);
+      fireEvent.click(btn("CARGO name"));
+      await reasonOf("Remove to hold", "In transit");
+    });
+  });
+
+  it("a second action cannot start while one runs (busy), and the success alert names the part and the fee", async () => {
+    storedYard(0);
+    let finish: (v: never) => void = () => undefined;
+    vi.spyOn(fleetService, "removeMount").mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await screen.findByText("fee 0 credits");
+    fireEvent.click(btn("Remove to hold"));
+    await waitFor(() => { expect((btn("Remove to hold") as HTMLButtonElement).disabled).toBe(true); });
+    expect(btn("Remove to hold").title).toBe("Another action is running");
+    fireEvent.click(btn("Remove to hold"));
+    expect(fleetService.removeMount).toHaveBeenCalledTimes(1);
+    await act(async () => { finish({ data: { transaction: { totalPrice: 3000 } } } as never); await Promise.resolve(); });
+    await waitFor(() => { expect(alerts).toContain(`Removed MOUNT_LASER name · fee ${(3000).toLocaleString()} credits`); });
   });
 });
 

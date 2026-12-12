@@ -5,6 +5,7 @@ import {
   useContractsQuery,
   useCooldownQuery,
   useMarketQuery,
+  useStoredShipyardQuery,
   useSystemWaypointsQuery,
 } from "../../hooks/queries";
 import { useCountdown } from "../../hooks/useCountdown";
@@ -53,6 +54,10 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
       : !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
   const atMarket = docked && hasMarketplace === true;
   const { data: market } = useMarketQuery(ship.nav.waypointSymbol, { enabled: atMarket });
+
+  // The yard's fee for the Systems tab: stored data only, read for a ship that is not under way at a waypoint known to have a shipyard.
+  const shipyard = waypointData === undefined ? "unknown" : here?.traits.some((t) => t.symbol === "SHIPYARD") === true ? "yes" : "no";
+  const { data: storedYard } = useStoredShipyardQuery(ship.nav.waypointSymbol, { enabled: !inTransit && shipyard === "yes" });
 
   // A ship under way carries its destination in `nav.waypointSymbol`: only ships that are not under way are "here".
   const sharing = inTransit
@@ -147,7 +152,7 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
           onTransfer={(targetShipSymbol, tradeSymbol, units) => { act({ kind: "transfer", targetShipSymbol, tradeSymbol, units }); }}
         />
       )}
-      {tab === "systems" && <SystemsTab ship={ship} />}
+      {tab === "systems" && <SystemsTab ship={ship} ships={ships} actions={actions} credits={agent?.credits} shipyard={shipyard} yard={storedYard} />}
     </Panel>
   );
 }

@@ -173,6 +173,22 @@ export function useShipyardQuery(waypointSymbol: string) {
   });
 }
 
+/**
+ * One yard's `modificationsFee`, from navigation-service's store only: the read carries no token, so a cache miss answers
+ * 401 instead of fetching from SpaceTraders (core rule: the game is called only when required). Any failure means the
+ * fee is unknown. No retry, no poll; `enabled` is the caller's (ship not in transit, waypoint known to have a SHIPYARD).
+ */
+export function useStoredShipyardQuery(waypointSymbol: string, { enabled }: { enabled: boolean }) {
+  return useQuery({
+    queryKey: queryKeys.storedShipyard(waypointSymbol),
+    queryFn: () => navigationService.getShipyard(waypointSymbol),
+    enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+  });
+}
+
 export function useAutopilotStatusQuery() {
   return useQuery({
     queryKey: queryKeys.autopilotStatus(),

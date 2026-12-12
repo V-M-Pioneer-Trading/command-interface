@@ -496,3 +496,39 @@
   color: var(--lcars-text-dim);
   font-size: 0.8rem;
 }
+
+/* Outfitting controls inside the Systems tab's detail card (meta#196). */
+.lcars-outfit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lcars-outfit__part,
+.lcars-outfit__step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.lcars-outfit__fee,
+.lcars-outfit__note {
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-outfit__why {
+  font-size: 0.8rem;
+  color: var(--lcars-orange);
+}
+
+.lcars-outfit__confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
