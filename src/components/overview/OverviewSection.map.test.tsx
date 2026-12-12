@@ -672,3 +672,81 @@ describe("OverviewSection (system) filters", () => {
     expect(filter(/^PLANET /).getAttribute("aria-pressed")).toBe("true");
   });
 });
+
+describe("OverviewSection ship panel manual control (meta#191)", () => {
+  const LOCK = "On autopilot. Take manual control first";
+  const mining = (manual: boolean) => ({ taskKind: "mining", phase: "EXTRACT", manual, asteroidWaypoint: "X1-A-F1", contractId: null }) as ShipTask;
+  const live = (status: "armed" | "paused" | "disarmed" | "aborted", mode: "live" | "shadow" = "live") =>
+    vi.spyOn(automationService, "getStatus").mockResolvedValue({ status, mode });
+  const pickDocked = async () => {
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-1 · docked" }));
+  };
+
+  it("a ship on autopilot reads Take manual control, and its Docked / Orbit switch is disabled with the lock reason", async () => {
+    live("armed");
+    task = mining(false);
+    mount();
+    await pickDocked();
+    const take = await panel().findByRole<HTMLButtonElement>("button", { name: "Take manual control" });
+    expect(take.disabled).toBe(false);
+    await waitFor(() => { expect(panel().getByRole("group", { name: "Docked or in orbit" }).title).toBe(LOCK); });
+    for (const b of within(panel().getByRole("group", { name: "Docked or in orbit" })).getAllByRole("button")) {
+      expect((b as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
+  it("a locked ship's Fly there is disabled with the lock reason", async () => {
+    live("armed");
+    task = mining(false);
+    mount();
+    await plotCourse();
+    await waitFor(() => { expect(flyButton().title).toBe(LOCK); });
+    expect(flyButton().disabled).toBe(true);
+  });
+
+  it("a manual ship reads Back to autopilot and its controls are enabled", async () => {
+    live("armed");
+    task = mining(true);
+    mount();
+    await pickDocked();
+    expect((await panel().findByRole<HTMLButtonElement>("button", { name: "Back to autopilot" })).disabled).toBe(false);
+    await waitFor(() => { expect(panel().getByRole("group", { name: "Docked or in orbit" }).title).toBe(""); });
+    expect(panel().queryByRole("button", { name: "Take manual control" })).toBeNull();
+  });
+
+  it("a ship under shadow mode is not locked", async () => {
+    live("armed", "shadow");
+    task = mining(false);
+    mount();
+    await pickDocked();
+    await panel().findByRole("button", { name: "Take manual control" });
+    await waitFor(() => { expect(automationService.getStatus).toHaveBeenCalled(); });
+    expect(panel().getByRole("group", { name: "Docked or in orbit" }).title).toBe("");
+  });
+
+  it("Take is disabled with the scope reason without fleet:control", async () => {
+    live("armed");
+    task = mining(false);
+    mount(SYSTEM, operator({ can: () => false }));
+    await pickDocked();
+    const take = await panel().findByRole<HTMLButtonElement>("button", { name: "Take manual control" });
+    expect(take.disabled).toBe(true);
+    expect(take.title).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+
+  it("Take sends the call and the panel switches to Back to autopilot", async () => {
+    live("armed");
+    task = mining(false);
+    const take = vi.spyOn(automationService, "takeManualControl").mockImplementation(() => {
+      task = mining(true);
+      return Promise.resolve({} as never);
+    });
+    mount();
+    await pickDocked();
+    fireEvent.click(await panel().findByRole("button", { name: "Take manual control" }));
+    await panel().findByRole("button", { name: "Back to autopilot" });
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(take.mock.calls[0]?.[0]).toBe("S-1");
+  });
+});

@@ -21,6 +21,7 @@
 .lcars-overview-activity__seg--mining { --kind-color: var(--kind-mining); }
 .lcars-overview-activity__seg--contract { --kind-color: var(--kind-contract); }
 .lcars-overview-activity__seg--scout { --kind-color: var(--kind-scout); }
+.lcars-overview-activity__seg--manual { --kind-color: var(--kind-manual); }
 .lcars-overview-activity__seg--none { --kind-color: var(--kind-none); }
 .lcars-overview-activity__seg--unknown { --kind-color: var(--kind-unknown); }
 

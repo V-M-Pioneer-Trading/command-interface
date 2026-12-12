@@ -55,7 +55,7 @@ const fleet = (n: number, at = HOME) => Array.from({ length: n }, (_, i) => park
 function arrange(
   ships: TestShip[],
   scale: number,
-  opts: { picked?: string | null; kindOf?: (s: string) => string } = {},
+  opts: { picked?: string | null; kindOf?: (s: string) => string; manual?: (s: string) => boolean } = {},
 ) {
   const placed = placeShips(ships, layout.index, Date.parse("2026-01-01T00:30:00.000Z"), { bodyRadius });
   return arrangeShips(placed, layout.index, { scale, bodyRadius, kindOf, picked: null, ...opts });
@@ -183,6 +183,38 @@ describe("always named in full", () => {
   it("does not count ships under way toward a crowd", () => {
     const ships = [...fleet(3), flying("VNM-90"), flying("VNM-91")];
     expect(arrange(ships, FAR).crowds).toEqual([]);
+  });
+});
+
+describe("a manual ship (meta#191)", () => {
+  const manual = (s: string) => Number(numberOf(s)) % 5 === 0;
+
+  it("is never folded into a crowd: named in full, drawn as a ship, at any zoom, and in no block or ring", () => {
+    const ships = fleet(100);
+    const handFlown = ships.filter((s) => manual(s.symbol)).map((s) => s.symbol);
+    expect(handFlown.length).toBe(20);
+    for (const scale of [FAR, NEAR]) {
+      const out = arrange(ships, scale, { manual });
+      const full = out.ships.filter((a) => handFlown.includes(a.ship.symbol));
+      expect(full.map((a) => a.ship.symbol).sort()).toEqual([...handFlown].sort());
+      expect(full.every((a) => a.label === "full" && !a.compact)).toBe(true);
+      const inBlocks = out.crowds.flatMap((c) => c.blocks.flatMap((b) => b.ships));
+      expect(inBlocks.some((s) => handFlown.includes(s))).toBe(false);
+      expect(out.crowds[0]?.blocks.reduce((n, b) => n + b.count, 0)).toBe(80);
+    }
+  });
+
+  it("does not count toward the crowd threshold, so a place of three hand-less ships and one manual ship is no crowd", () => {
+    const ships = fleet(4);
+    const out = arrange(ships, FAR, { manual: (s) => s === "VNM-4" });
+    expect(out.crowds).toEqual([]);
+    expect(out.ships.every((a) => a.label === "full")).toBe(true);
+    expect(arrange(ships, FAR).crowds).toHaveLength(1);
+  });
+
+  it("is still one of the crowd's total, which the Fleet link lists", () => {
+    const out = arrange(fleet(10), FAR, { manual: (s) => s === "VNM-1" });
+    expect(out.crowds[0]?.total).toBe(10);
   });
 });
 

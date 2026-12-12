@@ -1001,3 +1001,129 @@ describe("ShipSection Systems tab", () => {
     expect(screen.queryByRole("button", { name: /install|remove/i })).toBeNull();
   });
 });
+
+describe("ShipSection manual control (meta#191)", () => {
+  const LOCK = "On autopilot. Take manual control first";
+  const live = (status: "armed" | "paused" | "disarmed" | "aborted", mode: "live" | "shadow" | null = "live") =>
+    vi.spyOn(automationService, "getStatus").mockResolvedValue({ status, mode });
+  const mining = (manual: boolean) => ({ taskKind: "mining", phase: "EXTRACT", manual, asteroidWaypoint: "X1-A-F1", contractId: null }) as ShipTask;
+  const hand = () => [btn("Orbit"), btn("Refuel"), btn("Buy"), btn("Navigate")] as HTMLButtonElement[];
+
+  it("a ship on autopilot (live, armed) renders its hand controls disabled with the exact reason, never hidden, and offers Take manual control", async () => {
+    live("armed");
+    task = mining(false);
+    mount();
+    await screen.findByText("10cr");
+    await waitFor(() => { expect(off("Refuel")).toBe(true); });
+    for (const b of hand()) {
+      expect(b.disabled, b.textContent).toBe(true);
+      if (b.textContent !== "Orbit") expect(b.title, b.textContent).toBe(LOCK);
+    }
+    expect(screen.getByRole("group", { name: "Docked or in orbit" }).title).toBe(LOCK);
+    expect(off("Take manual control")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Back to autopilot" })).toBeNull();
+  });
+
+  it("paused is locked too, and a ship with no task row counts as not manual", async () => {
+    live("paused");
+    task = null;
+    mount();
+    await waitFor(() => { expect(off("Refuel")).toBe(true); });
+    expect(btn("Refuel").title).toBe(LOCK);
+  });
+
+  it("a manual ship reads Back to autopilot and its hand controls are enabled", async () => {
+    live("armed");
+    task = mining(true);
+    mount();
+    await screen.findByRole("button", { name: "Back to autopilot" });
+    await ready("Refuel");
+    expect(off("Back to autopilot")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Take manual control" })).toBeNull();
+  });
+
+  it.each([
+    ["disarmed", "live"],
+    ["aborted", "live"],
+    ["armed", "shadow"],
+    ["paused", "shadow"],
+  ] as const)("%s / %s does not lock a ship on autopilot", async (status, mode) => {
+    live(status, mode);
+    task = mining(false);
+    mount();
+    await screen.findByRole("button", { name: "Take manual control" });
+    await waitFor(() => { expect(automationService.getStatus).toHaveBeenCalled(); });
+    await ready("Refuel");
+    expect(btn("Refuel").title).toBe("");
+  });
+
+  it("an unanswered autopilot read or task read does not lock: the server decides", async () => {
+    vi.spyOn(automationService, "getStatus").mockRejectedValue(new ApiError(500, "down"));
+    task = mining(false);
+    mount();
+    await ready("Refuel");
+    cleanup();
+    live("armed");
+    task = "fail";
+    mount();
+    await ready("Refuel");
+  });
+
+  it("the button is disabled with the scope reason without fleet:control, and the reason is not the lock's", async () => {
+    live("armed");
+    task = mining(false);
+    mount("S-1", operator({ can: () => false }));
+    const b = await screen.findByRole("button", { name: "Take manual control" });
+    expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect(b.title).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+
+  it("Take sends the call with the session token, re-reads the task and unlocks the controls at once", async () => {
+    live("armed");
+    task = mining(false);
+    const take = vi.spyOn(automationService, "takeManualControl").mockImplementation(() => {
+      task = mining(true);
+      return Promise.resolve({ task } as never);
+    });
+    mount();
+    await waitFor(() => { expect(off("Refuel")).toBe(true); });
+    fireEvent.click(btn("Take manual control"));
+    await screen.findByRole("button", { name: "Back to autopilot" });
+    expect(take).toHaveBeenCalledWith("S-1", "tok");
+    await ready("Refuel");
+  });
+
+  it("Back sends the return call and locks the controls again", async () => {
+    live("armed");
+    task = mining(true);
+    const back = vi.spyOn(automationService, "returnToAutopilot").mockImplementation(() => {
+      task = mining(false);
+      return Promise.resolve({ task } as never);
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Back to autopilot" }));
+    await screen.findByRole("button", { name: "Take manual control" });
+    expect(back).toHaveBeenCalledWith("S-1", "tok");
+    await waitFor(() => { expect(off("Refuel")).toBe(true); });
+  });
+
+  it("a failed take is an alert", async () => {
+    live("armed");
+    task = mining(false);
+    vi.spyOn(automationService, "takeManualControl").mockRejectedValue(new ApiError(403, "Forbidden"));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Take manual control" }));
+    await waitFor(() => { expect(alerts).toEqual(["Forbidden"]); });
+  });
+
+  it("a 409 from fleet-service shows its message through the alert path", async () => {
+    // The autopilot read has not answered, so the UI does not lock: the server refuses.
+    vi.spyOn(automationService, "getStatus").mockReturnValue(new Promise(() => undefined));
+    const message = "On autopilot (armed, live). Take manual control of S-1 first.";
+    vi.spyOn(fleetService, "refuel").mockRejectedValue(new ApiError(409, message));
+    mount();
+    await ready("Refuel");
+    fireEvent.click(btn("Refuel"));
+    await waitFor(() => { expect(alerts).toEqual([message]); });
+  });
+});

@@ -203,7 +203,6 @@ describe("OverviewSection strip", () => {
     await waitFor(() => { expect(band().textContent).toContain("Ships 1"); });
     // The autopilot's own state is the frame button's, not this strip's.
     expect(band().textContent).not.toContain("Armed");
-    expect(automationService.getStatus).not.toHaveBeenCalled();
   });
 
   it("is the autopilot menu's own answer: same numbers under one client, and the same dashes after a failed refetch", async () => {
@@ -488,7 +487,7 @@ describe("OverviewSection routes", () => {
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
     const overviewKeys = keys();
     expect(overviewKeys).toEqual([
-      '["agent"]', '["anomaliesDigest"]', '["metricsContext"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
+      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["metricsContext"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
     ]);
     cleanup();
     vi.mocked(agentService.getAgent).mockClear();
@@ -559,6 +558,18 @@ describe("OverviewSection panel tabs", () => {
     view.rerender(withSystem("X1-B"));
     await screen.findByRole("button", { name: "X1-B-A1 · PLANET" });
     expect(tab("Activity").getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+describe("OverviewSection Activity Manual kind (meta#191)", () => {
+  it("draws Manual in the bar with its tan segment and dot", async () => {
+    world.ships = [ship("S-1"), ship("S-2")];
+    world.tasks = { "S-1": task("mining"), "S-2": { ...task("mining"), manual: true, asteroidWaypoint: "X1-A-F1", contractId: null } };
+    mount();
+    await waitFor(() => { expect(document.querySelector(".lcars-overview-activity__seg--manual")).not.toBeNull(); });
+    const legend = [...document.querySelectorAll(".lcars-overview-activity__legend-item")].map((e) => e.textContent);
+    expect(legend).toEqual(["1Mining", "1Manual"]);
+    expect(document.querySelector(".lcars-overview-activity__legend-item .lcars-kind-dot--manual")).not.toBeNull();
   });
 });
 

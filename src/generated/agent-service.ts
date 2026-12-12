@@ -492,6 +492,14 @@ export interface components {
             cargo: components["schemas"]["ShipCargo"];
             transaction: components["schemas"]["MarketTransaction"];
         };
+        /** @description The refusal of a hand trade (409, 503): JSON, unlike the other error bodies of this service. */
+        HandControlErrorBody: {
+            error: {
+                message: string;
+                /** @enum {string} */
+                code: "ship_on_autopilot" | "autopilot_state_unavailable";
+            };
+        };
         CargoTransactionRequest: {
             /** @description The trade good's symbol. */
             symbol: string;
@@ -721,6 +729,15 @@ export interface operations {
                     "application/json": string;
                 };
             };
+            /** @description the ship is on autopilot: take manual control first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
             /** @description st-gateway answered with something unreadable */
             502: {
                 headers: {
@@ -730,13 +747,13 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description auth-service could not be asked */
+            /** @description the autopilot state could not be confirmed, or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string;
+                    "application/json": components["schemas"]["HandControlErrorBody"];
                 };
             };
             /** @description st-gateway did not answer */
@@ -802,6 +819,15 @@ export interface operations {
                     "application/json": string;
                 };
             };
+            /** @description the ship is on autopilot: take manual control first */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
             /** @description st-gateway answered with something unreadable */
             502: {
                 headers: {
@@ -811,13 +837,13 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description auth-service could not be asked */
+            /** @description the autopilot state could not be confirmed, or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": string;
+                    "application/json": components["schemas"]["HandControlErrorBody"];
                 };
             };
             /** @description st-gateway did not answer */

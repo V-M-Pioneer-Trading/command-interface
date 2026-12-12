@@ -46,6 +46,7 @@
 .lcars-system__row--mining { --row-color: var(--kind-mining); }
 .lcars-system__row--contract { --row-color: var(--kind-contract); }
 .lcars-system__row--scout { --row-color: var(--kind-scout); }
+.lcars-system__row--manual { --row-color: var(--kind-manual); }
 .lcars-system__row--none { --row-color: var(--kind-none); }
 .lcars-system__row--unknown { --row-color: var(--kind-unknown); }
 .lcars-system__row--plain { --row-color: var(--lcars-tan); }
@@ -120,6 +121,7 @@
 .lcars-system__kind--mining { --kind-color: var(--kind-mining); }
 .lcars-system__kind--contract { --kind-color: var(--kind-contract); }
 .lcars-system__kind--scout { --kind-color: var(--kind-scout); }
+.lcars-system__kind--manual { --kind-color: var(--kind-manual); }
 .lcars-system__kind--none { --kind-color: var(--kind-none); }
 .lcars-system__kind--unknown { --kind-color: var(--kind-unknown); }
 

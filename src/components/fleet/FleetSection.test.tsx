@@ -138,6 +138,23 @@ describe("FleetSection opened at one waypoint (#/fleet/<waypoint>)", () => {
   });
 });
 
+describe("FleetSection Manual kind (meta#191)", () => {
+  it("counts a manual ship in the bar and the filter, labelled Manual with its tan dot, and filters to it", async () => {
+    tasks["S-2"] = { ...task("mining"), manual: true, asteroidWaypoint: "X1-A-F1", contractId: null };
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(block(/^Manual 1$/)).toBeTruthy(); });
+    expect(block(/^Mining 1$/)).toBeTruthy();
+    expect(block(/^Manual 1$/).querySelector(".lcars-kind-dot--manual")).not.toBeNull();
+    expect(document.querySelector(".lcars-fleet__seg--manual")).not.toBeNull();
+    fireEvent.click(block(/^Manual 1$/));
+    expect(rowsOf()).toHaveLength(1);
+    expect(rowsOf()[0]?.textContent).toContain("S-2");
+    expect(rowsOf()[0]?.textContent).toContain("Manual");
+    expect(rowsOf()[0]?.textContent).not.toMatch(/extract/);
+  });
+});
+
 describe("FleetSection rows", () => {
   it("shows a task, and No task for a ship missing from the answer, no-task ships first", async () => {
     mount();

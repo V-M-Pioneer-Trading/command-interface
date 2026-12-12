@@ -8,13 +8,14 @@ export type { TaskRead };
 export type TaskKind = ShipTask["taskKind"];
 
 /** What a ship is doing, as the Fleet section groups it: a task kind, no task, or "automation-service did not answer". */
-export type WorkKind = TaskKind | "none" | "unknown";
+export type WorkKind = TaskKind | "manual" | "none" | "unknown";
 
 /** The fixed order of the kinds in the bar and the filter; a kind with no ships is left out of both. */
 export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
   { value: "mining", label: "Mining" },
   { value: "contract", label: "Contract" },
   { value: "scout", label: "Scout" },
+  { value: "manual", label: "Manual" },
   { value: "none", label: "No task" },
   { value: "unknown", label: "Task unknown" },
 ];
@@ -76,15 +77,21 @@ export interface FleetView {
 /** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
 export const collator = new Intl.Collator("en", { numeric: true });
 
-/** The phase words of a task read ("going to market"), or `null` when the read has none. */
+/** The phase words of a task read ("going to market"), or `null` when it has none: no read, a manual ship (the kind says it) or an idle row. */
 export function phaseOf(read: TaskRead): string | null {
-  return read ? read.phase.toLowerCase().replaceAll("_", " ") : null;
+  return read && kindOf(read) !== "manual" && kindOf(read) !== "none" ? read.phase.toLowerCase().replaceAll("_", " ") : null;
 }
 
-/** What a ship's task read says it is doing. A read that did not answer is "unknown", never "none" (no task). */
+/**
+ * What a ship's task read says it is doing. A read that did not answer is "unknown", never "none" (no task). A manual
+ * ship is "manual" whatever its row holds (the row is the one a take upserted, or the one it had). An idle row (no
+ * asteroid, no contract: automation-service keeps rows and never deletes them) is "none", the GLOSSARY's "no task".
+ */
 export function kindOf(read: TaskRead): WorkKind {
   if (read === undefined) return "unknown";
-  return read === null ? "none" : read.taskKind;
+  if (read === null) return "none";
+  if (read.manual) return "manual";
+  return read.asteroidWaypoint === null && read.contractId === null ? "none" : read.taskKind;
 }
 
 function gauge(current: number, capacity: number): Gauge {

@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import themeCss from "../../styles/theme.css?raw";
+import kindDotCss from "./KindDot.css?raw";
+import fleetCss from "./FleetSection.css?raw";
+import activityCss from "../overview/ActivityTab.css?raw";
+import panelsCss from "../system/SystemPanels.css?raw";
 import type { Ship } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
 import { ALL, WORK_KINDS, fleetView, whereOf, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
@@ -70,8 +75,8 @@ describe("fleetView counts", () => {
   });
 
   it("keeps the kinds in the fixed order", () => {
-    expect(WORK_KINDS.map((k) => k.value)).toEqual(["mining", "contract", "scout", "none", "unknown"]);
-    expect(WORK_KINDS.map((k) => k.label)).toEqual(["Mining", "Contract", "Scout", "No task", "Task unknown"]);
+    expect(WORK_KINDS.map((k) => k.value)).toEqual(["mining", "contract", "scout", "manual", "none", "unknown"]);
+    expect(WORK_KINDS.map((k) => k.label)).toEqual(["Mining", "Contract", "Scout", "Manual", "No task", "Task unknown"]);
   });
 });
 
@@ -185,6 +190,40 @@ describe("fleetView kind of a ship", () => {
 
   it("a task keeps its kind even with asteroidWaypoint null", () => {
     expect(one(task("mining", "TRAVEL_TO_ASTEROID", null))).toMatchObject({ kind: "mining", phase: "travel to asteroid" });
+  });
+});
+
+describe("fleetView manual and idle rows (meta#191)", () => {
+  const row = (extra: Partial<ShipTask>) =>
+    ({ taskKind: "mining", phase: "TRAVEL_TO_ASTEROID", asteroidWaypoint: "X1-A-F1", contractId: null, manual: false, ...extra }) as ShipTask;
+  const one = (read: TaskRead) => fleetView([ship("S-1", "X1-A")], new Map([["S-1", read]]), all).rows[0];
+
+  it("a manual ship is Manual first, whatever its row holds, and shows no task phase", () => {
+    expect(one(row({ manual: true }))).toMatchObject({ kind: "manual", phase: null });
+    expect(one(row({ manual: true, asteroidWaypoint: null }))).toMatchObject({ kind: "manual", phase: null });
+  });
+
+  it("an idle row (no asteroid, no contract) is no task, not the kind its last task left", () => {
+    expect(one(row({ asteroidWaypoint: null, contractId: null }))).toMatchObject({ kind: "none", phase: null });
+    expect(one(row({ asteroidWaypoint: null, contractId: "C-1", taskKind: "contract" }))).toMatchObject({ kind: "contract" });
+  });
+
+  it("counts Manual among the kinds, after Scout", () => {
+    const view = fleetView(FLEET, new Map([...TASKS, ["S-2", row({ manual: true })]]), all);
+    expect(view.kinds.map((k) => [k.value, k.count])).toEqual([["mining", 1], ["contract", 1], ["scout", 1], ["manual", 1], ["none", 1], ["unknown", 2]]);
+    expect(fleetView(FLEET, new Map([...TASKS, ["S-2", row({ manual: true })]]), { ...all, kind: "manual" }).rows.map((r) => r.symbol)).toEqual(["S-2"]);
+  });
+
+  it("is tan: the one --kind-manual token is --lcars-tan, and every kind class reads it", () => {
+    expect(themeCss).toMatch(/--kind-manual:\s*var\(--lcars-tan\)/);
+    for (const [css, cls] of [
+      [kindDotCss, ".lcars-kind-dot--manual"],
+      [fleetCss, ".lcars-fleet__seg--manual"],
+      [activityCss, ".lcars-overview-activity__seg--manual"],
+      [panelsCss, ".lcars-system__kind--manual"],
+    ] as const) {
+      expect(css, cls).toMatch(new RegExp(`${cls.replaceAll(".", "\\.")}\\s*\\{[^}]*var\\(--kind-manual\\)`));
+    }
   });
 });
 

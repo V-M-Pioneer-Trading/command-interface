@@ -4,6 +4,8 @@ import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetServ
 import { useAlerts } from "../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../context/OperatorContext";
 import { nonEmpty } from "../utils/nonEmpty";
+import { handLocked, ON_AUTOPILOT_REASON } from "./handLock";
+import { useAutopilotStatusQuery, useShipTaskQuery } from "./queries";
 import { queryKeys } from "./queryKeys";
 
 /** Everything the ship panels can do to one ship. Each kind is one service call (a `navigate` with `orbitFirst` is orbit, then navigate); the two that spend credits are `sell` and `buy`. */
@@ -41,8 +43,8 @@ const BUSY_REASON = "Another action is running";
  *
  * `act(action)` pins `symbol` into the mutation variables at the moment of the call: the API call, the invalidation
  * and the survey tag all use that symbol, never a later selection or hash. It does nothing while `blocked`.
- * One action runs at a time. `blocked` is the first reason, or null: no ship, signed out, no `fleet:control`, an
- * action in flight. `pending` names the running action's kind.
+ * One action runs at a time. `blocked` is the first reason, or null: no ship, signed out, no `fleet:control`, the
+ * ship is on autopilot (`handLocked`), an action in flight. `pending` names the running action's kind.
  *
  * Surveys live in the query cache per ship (never stale, never collected): a survey taken on one screen is
  * still there on the other, and a component remount does not lose it.
@@ -51,6 +53,11 @@ export function useShipActions(symbol: string | null) {
   const { isSignedIn, can, getToken } = useOperator();
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
+
+  // The lock reads the two public autopilot reads every screen already polls (the same cache entries).
+  const { data: snapshot } = useAutopilotStatusQuery();
+  const taskQuery = useShipTaskQuery(symbol ?? "");
+  const locked = handLocked(snapshot, taskQuery.status === "success" ? taskQuery.data : undefined);
 
   const { data: surveys } = useQuery<ShipSurvey[]>({
     queryKey: queryKeys.surveys(symbol),
@@ -148,9 +155,11 @@ export function useShipActions(symbol: string | null) {
         ? SIGNED_OUT_REASON
         : !can(SCOPE_FLEET_CONTROL)
           ? NO_CONTROL_SCOPE_REASON
-          : pending !== null
-            ? BUSY_REASON
-            : null;
+          : locked
+            ? ON_AUTOPILOT_REASON
+            : pending !== null
+              ? BUSY_REASON
+              : null;
 
   const act = (action: ShipAction) => {
     if (symbol === null || blocked !== null) return;

@@ -111,6 +111,8 @@ export interface ArrangeOptions {
   bodyRadius?: (node: LayoutNode) => number;
   /** A ship's kind of work, an opaque string. Without it every ship is one kind. */
   kindOf?: (symbol: string) => string;
+  /** Whether the operator flies this ship by hand: such a ship is never folded into a crowd (no block, no ring) and is named in full at any zoom. */
+  manual?: (symbol: string) => boolean;
   picked: string | null;
 }
 
@@ -143,19 +145,24 @@ function touchesDisc(box: Box, radius: number): boolean {
 export function arrangeShips<S extends PlaceableShip>(
   placed: readonly { ship: S; pos: ShipPosition }[],
   index: ReadonlyMap<string, LayoutNode>,
-  { scale, bodyRadius, kindOf, picked }: ArrangeOptions,
+  { scale, bodyRadius, kindOf, manual, picked }: ArrangeOptions,
 ): { ships: Arranged<S>[]; crowds: Crowd[] } {
+  // A manual ship is no member of any crowd: it does not count toward `CROWDED_OVER` and is drawn in no block and on no ring.
+  const isManual = (symbol: string) => manual?.(symbol) ?? false;
   const parkedAt = new Map<string, { ship: S; pos: ShipPosition }[]>();
+  const parkedManual = new Map<string, number>();
   for (const entry of placed) {
     const at = parkedWaypoint(entry.ship);
-    if (at !== undefined) parkedAt.set(at, [...(parkedAt.get(at) ?? []), entry]);
+    if (at === undefined) continue;
+    if (isManual(entry.ship.symbol)) parkedManual.set(at, (parkedManual.get(at) ?? 0) + 1);
+    else parkedAt.set(at, [...(parkedAt.get(at) ?? []), entry]);
   }
   const crowded = new Map([...parkedAt].filter(([at, list]) => list.length > CROWDED_OVER && index.has(at)));
 
   const ships: Arranged<S>[] = [];
   for (const { ship, pos } of placed) {
     const at = parkedWaypoint(ship);
-    if (at === undefined || !crowded.has(at)) ships.push({ ship, pos, label: "full", compact: false });
+    if (at === undefined || !crowded.has(at) || isManual(ship.symbol)) ships.push({ ship, pos, label: "full", compact: false });
   }
 
   const crowds: Crowd[] = [];
@@ -166,7 +173,7 @@ export function arrangeShips<S extends PlaceableShip>(
     const radiusPx = iconScreenSize((bodyRadius ? bodyRadius(node) : DEFAULT_BODY_RADIUS) * 2, scale) / 2;
     const members = [...list].sort((a, b) => byNumber(a.ship.symbol, b.ship.symbol));
     const kindFor = (symbol: string) => kindOf?.(symbol) ?? "ship";
-    const crowd: Crowd = { waypoint, x: node.x, y: node.y, total: members.length, blocks: [], top: 0, bottom: radiusPx };
+    const crowd: Crowd = { waypoint, x: node.x, y: node.y, total: members.length + (parkedManual.get(waypoint) ?? 0), blocks: [], top: 0, bottom: radiusPx };
     crowds.push(crowd);
 
     // Biggest kind first (ties by name), so the order does not depend on the input's.

@@ -255,6 +255,14 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description The refusal the autopilot gate answers on a gated route (409 or 503); `code` tells which. */
+        HandControlErrorBody: {
+            error: {
+                message: string;
+                /** @enum {string} */
+                code: "ship_on_autopilot" | "autopilot_state_unavailable";
+            };
+        };
         DockShipResponse: {
             data?: {
                 nav?: components["schemas"]["ShipNav"];
@@ -562,6 +570,24 @@ export interface operations {
                     "application/json": components["schemas"]["OrbitShipResponse"];
                 };
             };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
         };
     };
     Dock: {
@@ -584,6 +610,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DockShipResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
                 };
             };
         };
@@ -614,6 +658,24 @@ export interface operations {
                     "application/json": components["schemas"]["NavigateShipResponse"];
                 };
             };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
         };
     };
     Extract: {
@@ -640,6 +702,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtractResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
                 };
             };
         };
@@ -670,6 +750,24 @@ export interface operations {
                     "application/json": components["schemas"]["ExtractWithSurveyResponse"];
                 };
             };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
         };
     };
     Survey: {
@@ -692,6 +790,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SurveyResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
                 };
             };
         };
@@ -720,6 +836,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefuelShipResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
                 };
             };
         };
@@ -805,6 +939,24 @@ export interface operations {
                     "application/json": components["schemas"]["PatchNavResponse"];
                 };
             };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
         };
     };
     TransferCargo: {
@@ -833,6 +985,24 @@ export interface operations {
                     "application/json": components["schemas"]["TransferCargoResponse"];
                 };
             };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
         };
     };
     Deliver: {
@@ -859,6 +1029,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeliverContractResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
                 };
             };
         };
