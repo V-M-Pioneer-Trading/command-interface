@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
 import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetService";
 import { useAlerts } from "../context/AlertContext";
@@ -82,9 +82,16 @@ export function useShipActions(symbol: string | null) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.cooldown(shipSymbol) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.cargo(shipSymbol) });
   };
+  /** An outfitting call moves the parts, the hold and the credits, nothing else: no cooldown. */
+  const invalidateOutfit = (shipSymbol: string) => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ships() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cargo(shipSymbol) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
+  };
   const invalidateAgent = () => void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
 
   const mutation = useMutation({
+    mutationKey: queryKeys.shipAction(symbol),
     mutationFn: async ({ symbol: shipSymbol, action }: { symbol: string; action: ShipAction }): Promise<ActionResult> => {
       const token = await getToken();
       switch (action.kind) {
@@ -158,23 +165,30 @@ export function useShipActions(symbol: string | null) {
         const verb = action.kind.startsWith("install") ? "Installed" : "Removed";
         pushAlert(`${verb} ${action.name ?? action.symbol}${fee}`, { severity: "info", timeoutMs: 5000 });
       }
-      invalidateShip(shipSymbol);
-      if (SPENDING.has(action.kind)) invalidateAgent();
+      if (OUTFITTING.has(action.kind)) {
+        invalidateOutfit(shipSymbol);
+      } else {
+        invalidateShip(shipSymbol);
+        if (SPENDING.has(action.kind)) invalidateAgent();
+      }
       if (action.kind === "deliver") void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
     },
     onError: (err, { symbol: shipSymbol, action }) => {
       // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
       if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip(shipSymbol);
       // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
-      if (OUTFITTING.has(action.kind)) {
-        invalidateShip(shipSymbol);
-        invalidateAgent();
-      }
+      if (OUTFITTING.has(action.kind)) invalidateOutfit(shipSymbol);
       pushAlert(nonEmpty(err.message) ?? FAILURE_TEXT[action.kind] ?? "Action failed");
     },
   });
 
-  const pending = mutation.isPending ? mutation.variables.action.kind : null;
+  // Read from the mutation cache by key, not from this hook's own mutation: a screen that remounted while an action runs is still busy.
+  const running = useMutationState({
+    filters: { mutationKey: queryKeys.shipAction(symbol), status: "pending" },
+    // Boundary: the cache holds the variables `mutate` was given, typed unknown.
+    select: (m) => (m.state.variables as { action: ShipAction }).action.kind,
+  });
+  const pending = running[0] ?? null;
   const blocked =
     symbol === null
       ? NO_SHIP_REASON

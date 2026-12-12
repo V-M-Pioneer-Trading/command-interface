@@ -221,26 +221,26 @@ describe("fee fails closed (fix 1, finding 3)", () => {
   });
 });
 
-describe("crew and passenger modules (fix 1, finding 4)", () => {
+describe("crew-quarters removal is a note, never a disable (fix 2, ruling c)", () => {
   const crewShip = (current: number, over: Record<string, unknown> = {}) =>
     makeShip({ crew: { current, required: 2, capacity: 6 }, modules: [mod("MODULE_CREW_QUARTERS_I", reqs(1, 0, 1), 3)], ...over });
-  it("removing crew quarters never disables; it shows a note when the crew aboard would not fit without them", () => {
-    const ok = removeControl(ctx({ ship: crewShip(3) }), "module", 0);
-    expect(ok).toMatchObject({ enabled: true, note: null });
-    const bad = removeControl(ctx({ ship: crewShip(4) }), "module", 0);
-    expect(bad.enabled).toBe(true);
-    expect(bad.reason).toBeNull();
-    expect(bad.note).toMatch(/crew/i);
-  });
-  it("envoy and passenger modules carry a note that the game checks", () => {
-    for (const symbol of ["MODULE_ENVOY_QUARTERS_I", "MODULE_PASSENGER_CABIN_I"]) {
-      const ship = makeShip({ modules: [mod(symbol, reqs(1, 0, 1), 1)] });
-      const c = removeControl(ctx({ ship }), "module", 0);
-      expect(c.enabled).toBe(true);
-      expect(c.note).toMatch(/game/i);
+  it("stays enabled, with the note naming the capacity that drops, whether or not the crew would fit", () => {
+    for (const current of [1, 3, 4, 9]) {
+      const c = removeControl(ctx({ ship: crewShip(current) }), "module", 0);
+      expect(c.enabled, String(current)).toBe(true);
+      expect(c.reason).toBeNull();
+      expect(c.note).toBe("Crew capacity drops by 3; the game checks crew on remove");
     }
   });
-  it("an ordinary module has no note", () => {
-    expect(removeControl(ctx(), "module", 0).note).toBeNull();
+  it("a module that states no capacity gets the note without the number", () => {
+    const quarters = { ...mod("MODULE_CREW_QUARTERS_I", reqs(1, 0, 1)), capacity: undefined };
+    const c = removeControl(ctx({ ship: makeShip({ modules: [quarters] }) }), "module", 0);
+    expect(c).toMatchObject({ enabled: true, note: "Crew capacity drops; the game checks crew on remove" });
+  });
+  it("envoy and passenger modules and ordinary modules have no note", () => {
+    for (const symbol of ["MODULE_ENVOY_QUARTERS_I", "MODULE_PASSENGER_CABIN_I", "MODULE_CARGO_X"]) {
+      const c = removeControl(ctx({ ship: makeShip({ modules: [mod(symbol, reqs(1, 0, 1), 1)] }) }), "module", 0);
+      expect(c, symbol).toMatchObject({ enabled: true, note: null });
+    }
   });
 });
