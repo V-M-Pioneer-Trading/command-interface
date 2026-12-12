@@ -4,6 +4,9 @@
  */
 export const MAP_ONLY_TYPES: ReadonlySet<string> = new Set(["ASTEROID", "ENGINEERED_ASTEROID"]);
 
+/** The rows the Waypoints tab lists: every row but the ones picked on the map only. */
+export const listedWaypoints = <T extends { type: string }>(rows: readonly T[]): T[] => rows.filter((row) => !MAP_ONLY_TYPES.has(row.type));
+
 const BLURB: Record<string, string> = {
   PLANET: "A settled world. Planets carry the big markets and most of the trade.",
   GAS_GIANT: "A gas giant. Ships with a siphon and a gas processor draw gas here; nothing is sold.",

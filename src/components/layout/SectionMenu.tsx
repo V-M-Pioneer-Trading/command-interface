@@ -3,7 +3,6 @@ import "./SectionMenu.css";
 
 const NAMES: Record<Section, string> = {
   overview: "Overview",
-  galaxy: "Galaxy",
   fleet: "Fleet",
   autopilot: "Autopilot",
   routes: "Routes",

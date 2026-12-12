@@ -137,7 +137,7 @@ time as workflow env, which is why a new one has to be added there as well as to
 
 ## What is on screen
 
-A band runs across the top (services button, autopilot button, operator block) with the agent's stats under it and a menu of sections down the left. The start screen, Overview (`#/overview`), is read only: a status band (credits per hour with the average of the latest rollups, open problems, the autopilot's state), the home system's map, and a right panel with two tabs, Activity (the ships worth a look) and Problems (one card per open problem). A click on the map opens the System section for that system. The Fleet, Ship and System sections hold the ship list, one ship, and the map with its right panel and the manual controls.
+A band runs across the top (services button, autopilot button, operator block) with the agent's stats under it and a menu of sections down the left. The start screen, Overview (`#/overview`), is the one map: a strip (the system and its counts, credits per hour with the average of the latest rollups, open problems, and the button that hides the right panel), the map of the system with the most of your ships (`#/system/<symbol>` opens the same screen on that system), and a right panel with four tabs, Activity (the ships worth a look), Problems (one card per open problem), Ships and Waypoints. A click on the map or on a row picks a ship or a waypoint in place (the right panel shows it, a ship gets a course and "Fly there"); nothing on the map leads to another page. The Fleet and Ship sections hold the ship list and one ship.
 The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to, and the Contracts section (`#/contracts`) what the Contracts overlay panel did. The band itself holds the services button, the autopilot button and the operator block.
 
 | Section | Reads | Writes | Gated on |
@@ -311,8 +311,8 @@ glyph can hint at a meaning but never state one.
 | Arrow keys | Pan by 48px |
 | `0` | Fit to system |
 | `+` / `−` / `⌂` buttons | Same, for trackpads and discoverability |
-| Click a waypoint or ship | Picks it, the map stays where it is: on the System section the right panel shows it, on Overview the click opens the System section of that system |
-| Pick a row in the System section's right panel | Picks it; when it lies off screen the map pans just far enough to show it, zoom unchanged |
+| Click a waypoint or ship | Picks it, the map stays where it is: the right panel shows it (on `#/overview` and on `#/system/<symbol>` alike; the hash does not change) |
+| Pick a row in the right panel (Activity, Problems, Ships or Waypoints) | Picks it; when it lies off screen the map pans just far enough to show it, zoom unchanged |
 
 In-transit ships interpolate between departure and arrival on a **single** shared
 rAF clock that stops when nothing is moving.

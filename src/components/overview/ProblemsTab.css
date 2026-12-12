@@ -50,11 +50,17 @@
 
 .lcars-overview-problems__ship {
   align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--lcars-blue-light);
   font-size: 0.8rem;
-  text-decoration: none;
 }
 
-.lcars-overview-problems__ship:hover {
+.lcars-overview-problems__ship:hover:not(:disabled) {
   text-decoration: underline;
+}
+
+.lcars-overview-problems__ship:disabled {
+  color: var(--lcars-text-dim);
 }

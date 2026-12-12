@@ -78,9 +78,10 @@ export function useSystemHealthQuery() {
   });
 }
 
-export function useAgentQuery() {
+export function useAgentQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useGatedQuery({
     key: queryKeys.agent,
+    enabled,
     queryFn: (authToken) => agentService.getAgent(authToken),
     refetchInterval: AGENT_POLL_MS,
   });

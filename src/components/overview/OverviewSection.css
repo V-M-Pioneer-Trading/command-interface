@@ -7,6 +7,7 @@
   gap: var(--gap-md);
 }
 
+/* Map left, right panel right; with the panel folded away the map takes the whole width. */
 .lcars-overview__body {
   flex: 1;
   min-height: 0;
@@ -14,6 +15,47 @@
   gap: var(--gap-md);
   grid-template-columns: minmax(0, 1fr) 26rem;
   grid-template-rows: minmax(0, 1fr);
+}
+
+.lcars-overview__body--full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lcars-overview__map {
+  min-height: 0;
+  position: relative;
+}
+
+/* The bar under the map: nine type blocks wrap inside the outline, as in the Helm. */
+.lcars-overview__map .lcars-joined {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: 1rem;
+}
+
+.lcars-overview__map .lcars-joined__block {
+  border-radius: 0;
+}
+
+.lcars-overview__hint {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.75rem;
+  padding: 0 0.4rem;
+  background: var(--lcars-bg);
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.lcars-overview__ships-note {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.6rem;
+  padding: 0 0.4rem;
+  background: var(--lcars-bg);
+  color: var(--lcars-red-alert);
+  font-size: 0.8rem;
 }
 
 .lcars-overview__aside {

@@ -1,10 +1,11 @@
 import { useShipsQuery, useShipTaskReads } from "../../hooks/queries";
-import { sectionHref, shipHref } from "../../routing/route";
+import { sectionHref } from "../../routing/route";
 import { formatEventTime } from "../../utils/eventLog";
 import { QueryState } from "../common/QueryState";
 import { KindDot } from "../fleet/KindDot";
 import { countOf, workKindLabel } from "../fleet/fleetView";
 import { WORTH_A_LOOK_ROWS, activityView, type LookReason } from "./activityView";
+import { whyNotPickable, type Pickable, type RowTarget } from "./pickTargets";
 import "./ActivityTab.css";
 
 function reasonText(reason: LookReason): string {
@@ -20,9 +21,10 @@ function reasonText(reason: LookReason): string {
 
 /**
  * The Activity tab: the fleet's work as bars and counts (the Fleet section's own numbers and colours), and the ships
- * worth a look. Reads the ships and every ship's task, with the keys the Fleet section uses.
+ * worth a look. Reads the ships and every ship's task, with the keys the Fleet section uses. A row picks its ship on the
+ * map (`onPick`, the same rule as a row of the Ships tab); a ship that is not in the system the map shows is a disabled row.
  */
-export function ActivityTab() {
+export function ActivityTab({ pickable, onPick }: { pickable: Pickable; onPick: (target: RowTarget) => void }) {
   const shipsQuery = useShipsQuery();
   const tasks = useShipTaskReads(shipsQuery.data);
 
@@ -71,18 +73,25 @@ export function ActivityTab() {
                 </p>
               ) : (
                 <ul className="lcars-overview-activity__rows">
-                  {view.rows.map((row) => (
-                    <li key={row.symbol}>
-                      <a
-                        className={`lcars-overview-activity__row lcars-overview-activity__row--${row.reason.kind}`}
-                        href={shipHref(row.symbol)}
-                      >
-                        <span className="lcars-overview-activity__ship">{row.symbol}</span>
-                        <span className="lcars-overview-activity__reason">{reasonText(row.reason)}</span>
-                        <span className="lcars-overview-activity__where">{row.where}</span>
-                      </a>
-                    </li>
-                  ))}
+                  {view.rows.map((row) => {
+                    const target: RowTarget = { kind: "ship", symbol: row.symbol };
+                    const why = whyNotPickable(target, pickable);
+                    return (
+                      <li key={row.symbol}>
+                        <button
+                          type="button"
+                          className={`lcars-overview-activity__row lcars-overview-activity__row--${row.reason.kind}`}
+                          disabled={why !== null}
+                          title={why ?? undefined}
+                          onClick={() => { onPick(target); }}
+                        >
+                          <span className="lcars-overview-activity__ship">{row.symbol}</span>
+                          <span className="lcars-overview-activity__reason">{reasonText(row.reason)}</span>
+                          <span className="lcars-overview-activity__where">{row.where}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               <a className="lcars-overview-activity__all" href={sectionHref("fleet")}>

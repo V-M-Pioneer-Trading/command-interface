@@ -16,6 +16,7 @@ import type { Course } from "./pick";
 import { distanceUnits } from "./distance";
 import { Gauge } from "./Gauge";
 import { Sprite } from "./Sprite";
+import "./SystemPanels.css";
 
 const SWITCH = ["DOCKED", "IN_ORBIT"] as const;
 const SWITCH_LABEL = { DOCKED: "Docked", IN_ORBIT: "Orbit" } as const;

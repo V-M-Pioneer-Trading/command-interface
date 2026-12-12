@@ -163,6 +163,20 @@ export function panBy(view: View, dx: number, dy: number, width: number, height:
 }
 
 /**
+ * The view after the container (and with it the fit) changed from `from` to `to`: the world point that was under the
+ * container's centre stays under it, `scale` is unchanged, then the pan clamp applies. Same size and fit: the same view.
+ */
+export function refitView(view: View, from: Fit, to: Fit): View {
+  const baseX = (from.width / 2 - view.tx) / view.scale;
+  const baseY = (from.height / 2 - view.ty) / view.scale;
+  const worldX = from.cx + (baseX - from.width / 2) / from.k;
+  const worldY = from.cy + (baseY - from.height / 2) / from.k;
+  const at = project(to, worldX, worldY);
+  const { tx, ty } = clampPan(to.width / 2 - at.x * view.scale, to.height / 2 - at.y * view.scale, view.scale, to.width, to.height);
+  return { ...view, tx, ty };
+}
+
+/**
  * Bring a base-space point into view with the least pan, scale unchanged. A point already on screen returns the same
  * view (nothing moves, nothing re-renders); one off screen lands `margin` px inside the nearest edge on each axis
  * (the margin capped at half the container side), then the pan clamp applies.

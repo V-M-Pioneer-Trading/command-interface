@@ -31,7 +31,6 @@ const autopilot = (tab: (typeof AUTOPILOT_TABS)[number]): Route => ({ kind: "aut
 describe("parseHash", () => {
   it.each([
     ["#/overview", section("overview")],
-    ["#/galaxy", section("galaxy")],
     ["#/fleet", section("fleet")],
     ["#/fleet/x", section("fleet")],
     ["#/routes", section("routes")],
@@ -41,6 +40,7 @@ describe("parseHash", () => {
     ["#", section("overview")],
     ["#/", section("overview")],
     ["#/nowhere", section("overview")],
+    ["#/galaxy", section("overview")],
     ["#/fleetx", section("overview")],
     ["#overview", section("overview")],
     ["#/FLEET", section("overview")],
@@ -156,17 +156,17 @@ describe("parseHash", () => {
     for (const tab of AUTOPILOT_TABS) expect(parseHash(autopilotHref(tab))).toEqual(autopilot(tab));
   });
 
-  it("lights the menu block of a section and of the autopilot arm, none on a ship, a system or a shipyard", () => {
+  it("lights the menu block of a section and of the autopilot arm, Overview on a system, none on a ship or a shipyard", () => {
     expect(menuSectionOf(section("fleet"))).toBe("fleet");
     expect(menuSectionOf(fleetAt("X1-A-H1"))).toBe("fleet");
     for (const tab of AUTOPILOT_TABS) expect(menuSectionOf(autopilot(tab))).toBe("autopilot");
     expect(menuSectionOf(ship("S-1"))).toBeNull();
-    expect(menuSectionOf(system("X1-PZ26"))).toBeNull();
+    expect(menuSectionOf(system("X1-PZ26"))).toBe("overview");
     expect(menuSectionOf(shipyard("X1-PZ26-C41"))).toBeNull();
   });
 
-  it("knows the seven menu sections", () => {
-    expect(SECTIONS).toHaveLength(7);
+  it("knows the six menu sections", () => {
+    expect(SECTIONS).toHaveLength(6);
   });
 });
 

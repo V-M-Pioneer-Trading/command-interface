@@ -61,14 +61,18 @@ export const WHOLE_FLEET = "Whole fleet";
 /**
  * Where a problem happened, from its detail alone: a string `shipSymbol` names a ship (with its place from the ships
  * read, or the symbol alone when the ship is not in that read), else a string `market` names a waypoint, else the problem
- * is about the whole fleet. `shipSymbol` is set only for a ship: the one thing a card links to.
+ * is about the whole fleet. `shipSymbol` is set only for a ship, `waypointSymbol` only for a market with no ship named:
+ * the one thing a row picks on the map (the ship wins when the detail names both).
  */
-export function problemPlace(detail: Detail, ships: readonly Ship[]): { where: string; shipSymbol: string | null } {
+export function problemPlace(
+  detail: Detail,
+  ships: readonly Ship[],
+): { where: string; shipSymbol: string | null; waypointSymbol: string | null } {
   const shipSymbol = nonEmptyString(detail.shipSymbol);
   const market = nonEmptyString(detail.market);
   if (shipSymbol !== null) {
     const ship = ships.find((s) => s.symbol === shipSymbol);
-    return { where: ship ? `${shipSymbol} · ${whereOf(ship)}` : shipSymbol, shipSymbol };
+    return { where: ship ? `${shipSymbol} · ${whereOf(ship)}` : shipSymbol, shipSymbol, waypointSymbol: null };
   }
-  return { where: market ?? WHOLE_FLEET, shipSymbol };
+  return { where: market ?? WHOLE_FLEET, shipSymbol, waypointSymbol: market };
 }

@@ -13,8 +13,10 @@ import {
   clampPan,
   panBy,
   panIntoView,
+  refitView,
   zoomAt,
   zoomCentered,
+  type Fit,
   type View,
 } from "../map/viewport";
 
@@ -28,10 +30,10 @@ const KEY_PAN_STEP = 48;
 
 /**
  * React binding for the pure viewport math: wheel zoom, drag pan, keyboard, and
- * a re-clamp whenever the container resizes. Holds no knowledge of what's being
+ * a re-clamp whenever the container resizes (with the `fit` of the layout, a resize keeps the point at the centre). Holds no knowledge of what's being
  * drawn — the map passes container px in and gets a {scale, tx, ty} back.
  */
-export function useMapViewport({ width, height }: { width: number; height: number }) {
+export function useMapViewport({ width, height, fit }: { width: number; height: number; fit?: Fit }) {
   const [view, setView] = useState<View>(IDENTITY_VIEW);
   const [isDragging, setIsDragging] = useState(false);
   const [node, setNode] = useState<SVGSVGElement | null>(null);
@@ -56,13 +58,21 @@ export function useMapViewport({ width, height }: { width: number; height: numbe
     moved: 0,
   });
 
-  // Resizing changes how far the content can be panned. Re-clamped while
-  // rendering, when the size differs from the one last clamped for: React
-  // re-renders at once with the clamped view, before anything is painted.
-  const [clampedFor, setClampedFor] = useState({ width, height });
-  if (clampedFor.width !== width || clampedFor.height !== height) {
-    setClampedFor({ width, height });
-    setView((v) => ({ ...v, ...clampPan(v.tx, v.ty, v.scale, width, height) }));
+  // Resizing changes how far the content can be panned, and where the layout puts everything. Settled while
+  // rendering, when the size differs from the one last settled for: React re-renders at once with the new view,
+  // before anything is painted. The point under the container's centre stays under it (`refitView`, scale kept);
+  // from a size of 0 (the first measure) or without a fit there is nothing to keep, and the view is only clamped.
+  const [settledFor, setSettledFor] = useState({ width, height, fit });
+  if (settledFor.width !== width || settledFor.height !== height || settledFor.fit !== fit) {
+    const from = settledFor;
+    setSettledFor({ width, height, fit });
+    if (from.width !== width || from.height !== height) {
+      const fromFit = from.width > 0 && from.height > 0 ? from.fit : undefined;
+      setView((v) => {
+        const moved = fromFit && fit ? refitView(v, fromFit, fit) : v;
+        return { ...moved, ...clampPan(moved.tx, moved.ty, moved.scale, width, height) };
+      });
+    }
   }
 
   const toLocal = useCallback(

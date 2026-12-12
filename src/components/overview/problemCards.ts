@@ -15,11 +15,13 @@ export interface ProblemCard {
   where: string;
   /** The oldest row's `detectedAt` (ISO), a floor: when the digest first shows this problem. */
   since: string;
-  /** Set only when the detail names a ship (`detail.shipSymbol` is a string): the card links to it. */
+  /** Set only when the detail names a ship (`detail.shipSymbol` is a string): the card picks it on the map. */
   shipSymbol: string | null;
+  /** Set only when the detail names a market and no ship: the card picks that waypoint on the map. */
+  waypointSymbol: string | null;
 }
 
-/** One card per open problem, in the order given (`groupProblems`: the newest first). No link is invented: see `problemPlace`. */
+/** One card per open problem, in the order given (`groupProblems`: the newest first). No ship or waypoint is invented: see `problemPlace`. */
 export function problemCards(problems: readonly OpenProblem[], ships: readonly Ship[]): ProblemCard[] {
   return problems.map((p) => ({
     dedupeKey: p.dedupeKey,

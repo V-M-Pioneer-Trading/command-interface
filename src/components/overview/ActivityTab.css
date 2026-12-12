@@ -94,14 +94,20 @@
   box-shadow: inset 3px 0 0 var(--row-color);
   color: var(--lcars-text);
   font-size: 0.85rem;
-  text-decoration: none;
+  width: 100%;
+  border: none;
+  text-align: left;
+}
+
+.lcars-overview-activity__row:disabled {
+  color: var(--lcars-text-dim);
 }
 
 .lcars-overview-activity__row--failures { --row-color: var(--lcars-red-alert); }
 .lcars-overview-activity__row--no-task { --row-color: var(--lcars-grey); }
 .lcars-overview-activity__row--in-transit { --row-color: var(--lcars-tan); }
 
-.lcars-overview-activity__row:hover {
+.lcars-overview-activity__row:hover:not(:disabled) {
   filter: brightness(1.3);
 }
 

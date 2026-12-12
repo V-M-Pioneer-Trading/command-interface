@@ -10,10 +10,10 @@ describe("SectionMenu", () => {
     window.history.replaceState(null, "", "#");
   });
 
-  it("lists the seven sections in order with two-digit numbers", () => {
+  it("lists the six sections in order with two-digit numbers, and no Galaxy", () => {
     render(<SectionMenu current="overview" />);
     const names = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(names).toEqual(["01Overview", "02Galaxy", "03Fleet", "04Autopilot", "05Routes", "06Trading", "07Contracts"]);
+    expect(names).toEqual(["01Overview", "02Fleet", "03Autopilot", "04Routes", "05Trading", "06Contracts"]);
   });
 
   it("marks only the current section", () => {
@@ -25,17 +25,17 @@ describe("SectionMenu", () => {
   it("marks Fleet, and only Fleet, when it is current", () => {
     render(<SectionMenu current="fleet" />);
     const current = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
-    expect(current.map((b) => b.textContent)).toEqual(["03Fleet"]);
+    expect(current.map((b) => b.textContent)).toEqual(["02Fleet"]);
   });
 
-  it("disables the three unbuilt entries, each with a reason; Overview, Fleet, Autopilot and Contracts are enabled without one", () => {
+  it("disables the two unbuilt entries, each with a reason; Overview, Fleet, Autopilot and Contracts are enabled without one", () => {
     render(<SectionMenu current="overview" />);
     const buttons = screen.getAllByRole<HTMLButtonElement>("button");
     const disabled = buttons.filter((b) => b.disabled);
-    expect(disabled).toHaveLength(3);
+    expect(disabled).toHaveLength(2);
     for (const b of disabled) expect(b.title).toMatch(/not built yet/);
     const enabled = buttons.filter((b) => !b.disabled);
-    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "03Fleet", "04Autopilot", "07Contracts"]);
+    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "02Fleet", "03Autopilot", "06Contracts"]);
     for (const b of enabled) expect(b.title).toBe("");
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
@@ -43,20 +43,20 @@ describe("SectionMenu", () => {
   it("marks Contracts, and only Contracts, when it is current", () => {
     render(<SectionMenu current="contracts" />);
     const current = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
-    expect(current.map((b) => b.textContent)).toEqual(["07Contracts"]);
+    expect(current.map((b) => b.textContent)).toEqual(["06Contracts"]);
   });
 
   it("draws the running count beside Contracts only above 0, and names it in words", () => {
     render(<SectionMenu current="overview" runningContracts={3} />);
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "01Overview", "02Galaxy", "03Fleet", "04Autopilot", "05Routes", "06Trading", "07Contracts3",
+      "01Overview", "02Fleet", "03Autopilot", "04Routes", "05Trading", "06Contracts3",
     ]);
     expect(screen.getByRole("button", { name: "Contracts, 3 running" })).toBeTruthy();
   });
 
   it.each([0, null])("draws no count for %s: an unknown is not a 0", (count) => {
     render(<SectionMenu current="overview" runningContracts={count} />);
-    expect(screen.getByRole("button", { name: /Contracts/ }).textContent).toBe("07Contracts");
+    expect(screen.getByRole("button", { name: /Contracts/ }).textContent).toBe("06Contracts");
     expect(screen.queryByRole("button", { name: /running/ })).toBeNull();
   });
 
@@ -86,7 +86,7 @@ describe("SectionMenu", () => {
     try {
       render(<SectionMenu current="overview" />);
       const blocks = screen.getAllByRole("button");
-      expect(blocks).toHaveLength(7);
+      expect(blocks).toHaveLength(6);
       for (const b of blocks) {
         const cs = getComputedStyle(b);
         expect(cs.height, b.textContent).toBe("44px");
@@ -114,11 +114,11 @@ describe("SectionMenu", () => {
     try {
       render(<SectionMenu current="overview" />);
       // Overview is the current block (light), so its fill is the current-block background, not --block-color.
-      const fills = ["#f5f6fa", "#cc88ff", "#7788ff", "#ff9966", "#ffbb88", "#cc88ff", "#7788ff"];
+      const fills = ["#f5f6fa", "#7788ff", "#ff9966", "#ffbb88", "#cc88ff", "#7788ff"];
       screen.getAllByRole<HTMLButtonElement>("button").forEach((b, i) => {
         const name = b.textContent;
         const cs = getComputedStyle(b);
-        expect(b.disabled, `${name} disabled`).toBe(i === 1 || i === 4 || i === 5);
+        expect(b.disabled, `${name} disabled`).toBe(i === 3 || i === 4);
         expect(cs.color, `${name} text`).toBe(b.disabled ? "var(--lcars-text-dim)" : "var(--lcars-text-on-light)");
         expect(cs.gap, `${name} gap`).toBe("0.5rem");
         const bg = cs.getPropertyValue("background");

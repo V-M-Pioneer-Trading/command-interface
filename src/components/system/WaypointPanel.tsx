@@ -10,6 +10,7 @@ import { distanceUnits } from "./distance";
 import { Sprite } from "./Sprite";
 import { shortSymbol } from "../../utils/spaceTraders";
 import { blurbOf, typeWords } from "./typeCopy";
+import "./SystemPanels.css";
 
 /**
  * A waypoint picked, no ship: what it is, who is here, what is in orbit around it, its market (read on

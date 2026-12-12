@@ -82,15 +82,15 @@ export function SystemCanvas({
 
   const { ref: canvasRef, size } = useElementSize();
   const { width, height } = size;
-  const { view, isDragging, svgRef, zoomBy, reset, revealPoint, bind } = useMapViewport({ width, height });
-  // What this map's own handlers just picked: that pick is on screen where it was clicked, so it is not revealed.
-  const [mapPick, setMapPick] = useState<CanvasPick | null>(null);
-  const [seenMarks, setSeenMarks] = useState(marks);
-
+  // The layout depends on the size alone, so the viewport can take its fit: a resize keeps the point at the centre.
   const layout = useMemo(
     () => buildSystemLayout(waypoints, { width, height, padding: MAP_FIT_PADDING }, { bodyRadius }),
     [waypoints, width, height],
   );
+  const { view, isDragging, svgRef, zoomBy, reset, revealPoint, bind } = useMapViewport({ width, height, fit: layout.fit });
+  // What this map's own handlers just picked: that pick is on screen where it was clicked, so it is not revealed.
+  const [mapPick, setMapPick] = useState<CanvasPick | null>(null);
+  const [seenMarks, setSeenMarks] = useState(marks);
 
   const hasTransit = ships.some((s) => s.nav.status === "IN_TRANSIT");
   const now = useAnimationClock(hasTransit);

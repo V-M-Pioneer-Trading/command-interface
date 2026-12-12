@@ -5,6 +5,7 @@ import { OperatorContext, type Operator } from "../context/OperatorContext";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
 import { ActivityTab } from "../components/overview/ActivityTab";
+import { NOTHING_PICKABLE } from "../components/overview/pickTargets";
 import { FleetSection } from "../components/fleet/FleetSection";
 import { ShipRight } from "../components/ship/ShipRight";
 
@@ -96,7 +97,7 @@ describe("one task read per poll", () => {
     mount(
       <>
         <FleetSection />
-        <ActivityTab />
+        <ActivityTab pickable={NOTHING_PICKABLE} onPick={() => undefined} />
       </>,
     );
 

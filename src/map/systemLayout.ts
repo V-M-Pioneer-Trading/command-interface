@@ -1,6 +1,6 @@
 import { compressRadial } from "./compress";
 import { hash32 } from "./rand";
-import { computeBounds, computeFit, project } from "./viewport";
+import { computeBounds, computeFit, project, type Fit } from "./viewport";
 
 /** The slice of a waypoint the layout reads; the caller's full record rides along on `node.waypoint`. */
 export interface LayoutWaypoint {
@@ -34,6 +34,8 @@ export interface OrbitRing {
 }
 
 export interface SystemLayout<W extends LayoutWaypoint = LayoutWaypoint> {
+  /** The projection the nodes were placed with, so a resize can keep the view's centre (`refitView`). */
+  fit: Fit;
   nodes: LayoutNode<W>[];
   index: Map<string, LayoutNode<W>>;
   rings: OrbitRing[];
@@ -109,7 +111,7 @@ export interface MapFrame {
  * @param bodyRadius reports a waypoint's drawn radius at zoom 1, used to budget
  *                   click targets. Injected rather than imported so this module
  *                   stays free of sprite metrics.
- * @returns { nodes, index, rings } — nodes carry base-space x/y
+ * @returns { fit, nodes, index, rings } — nodes carry base-space x/y
  */
 export function buildSystemLayout<W extends LayoutWaypoint>(
   waypoints: readonly W[] | null | undefined,
@@ -264,7 +266,7 @@ export function buildSystemLayout<W extends LayoutWaypoint>(
     a.clearance = Math.max(0, clearance);
   }
 
-  return { nodes, index, rings };
+  return { fit, nodes, index, rings };
 }
 
 /**

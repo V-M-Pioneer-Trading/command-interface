@@ -11,9 +11,10 @@ import { navigationService, type Market, type SystemWaypointsResponse } from "..
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
 import { shipyardHref } from "../../routing/route";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
-import { SystemSection } from "./SystemSection";
+import { resetPanelHidden } from "./panelHidden";
+import { OverviewSection } from "./OverviewSection";
 
-// The System map section on the recorded home system: every pick path, the course, the filters and the keyboard.
+// The one map on the recorded home system (what the System section's tests covered, moved with its code): every pick path, the course, the filters and the keyboard.
 
 const SYSTEM = "X1-PZ26";
 const A1 = "X1-PZ26-A1"; // a planet with a market and moons
@@ -67,7 +68,7 @@ function mount(symbol = SYSTEM, op: Operator = operator()) {
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={op}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
-          <SystemSection symbol={sym} />
+          <OverviewSection system={sym} />
         </AlertContext.Provider>
       </OperatorContext.Provider>
     </QueryClientProvider>
@@ -78,9 +79,13 @@ function mount(symbol = SYSTEM, op: Operator = operator()) {
 
 const panel = () => within(screen.getByRole("complementary"));
 const mapButton = (name: string | RegExp) => screen.getByRole("button", { name });
-const ready = async () => { await screen.findByRole("button", { name: `${A1} · PLANET` }); };
+/** The map is drawn, and the panel shows its Ships tab (the section opens on Activity). */
+const ready = async () => {
+  await screen.findByRole("button", { name: `${A1} · PLANET` });
+  tab(/^Ships/);
+};
 const flyButton = () => panel().getByRole<HTMLButtonElement>("button", { name: "Fly there" });
-const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("group", { name: "Ships or waypoints" })).getByRole("button", { name })); };
+const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("group", { name: "Overview" })).getByRole("button", { name })); };
 const spent = () => ({
   orbit: vi.mocked(fleetService.orbit).mock.calls.length,
   dock: vi.mocked(fleetService.dock).mock.calls.length,
@@ -105,6 +110,7 @@ const courseBlock = () => within(panel().getByRole("region", { name: "Course" })
 const LEAVES_DOCK = "leaves the dock first";
 
 beforeEach(() => {
+  resetPanelHidden();
   installMapSize();
   fleet = [ship("S-1", "DOCKED", A1), ship("S-2", "IN_ORBIT", A1), ship("OTHER-1", "IN_ORBIT", "X1-ZZ9-A1", "X1-ZZ9")];
   task = null;
@@ -120,6 +126,9 @@ beforeEach(() => {
   vi.spyOn(agentService, "getAgent").mockImplementation(() => Promise.resolve({ credits } as never));
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+  // The strip's two reads: not the point of these tests, answered 404 ("not configured").
+  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
   vi.spyOn(fleetService, "orbit").mockResolvedValue({});
   vi.spyOn(fleetService, "dock").mockResolvedValue({});
   vi.spyOn(fleetService, "navigate").mockResolvedValue({});
@@ -137,11 +146,11 @@ afterEach(() => {
   uninstallMapSize();
 });
 
-describe("SystemSection no-data states", () => {
+describe("OverviewSection (system) no-data states", () => {
   it("says Loading… while the waypoints load, and draws no map", () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation(() => new Promise(() => undefined));
     mount();
-    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
     expect(document.querySelector("svg.lcars-system-map__svg")).toBeNull();
   });
 
@@ -152,11 +161,13 @@ describe("SystemSection no-data states", () => {
     expect(document.querySelector("svg.lcars-system-map__svg")).toBeNull();
   });
 
-  it("says 'No waypoints known for <symbol>' for an empty list, with the way back", async () => {
+  it("says 'No waypoints known for <symbol>' for an empty list, with the strip and the panel still there", async () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
     mount();
     expect(await screen.findByText(`No waypoints known for ${SYSTEM}`)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "‹ Overview" }).getAttribute("href")).toBe("#/overview");
+    expect(screen.getByRole("heading", { name: SYSTEM })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "‹ Overview" })).toBeNull();
+    expect(panel().getByRole("button", { name: "Activity" })).toBeTruthy();
   });
 
   it("works signed out: the map and the Waypoints tab answer, the Ships tab asks to sign in and never says 'No ships'", async () => {
@@ -173,7 +184,7 @@ describe("SystemSection no-data states", () => {
   });
 });
 
-describe("SystemSection panel states", () => {
+describe("OverviewSection (system) panel states", () => {
   it("shows the Ships and Waypoints tabs with counts when nothing is picked, listing only this system's ships", async () => {
     mount();
     await ready();
@@ -297,7 +308,7 @@ describe("SystemSection panel states", () => {
   });
 });
 
-describe("SystemSection course", () => {
+describe("OverviewSection (system) course", () => {
   it("draws a course with its distance and sends nothing: Cancel, Deselect and empty map end it", async () => {
     mount();
     await plotCourse();
@@ -566,7 +577,7 @@ describe("SystemSection course", () => {
   });
 });
 
-describe("SystemSection market and shipyard", () => {
+describe("OverviewSection (system) market and shipyard", () => {
   it("reads the market on click only, and offers the Shipyard link only for a waypoint with the trait", async () => {
     mount();
     await ready();
@@ -597,7 +608,7 @@ describe("SystemSection market and shipyard", () => {
   });
 });
 
-describe("SystemSection filters", () => {
+describe("OverviewSection (system) filters", () => {
   const filter = (name: RegExp) => within(screen.getByRole("group", { name: "Show on map" })).getByRole("button", { name });
 
   it("has one block per type that occurs, labelled with its count, all on at the start, under the map", async () => {
