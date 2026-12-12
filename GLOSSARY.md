@@ -4,6 +4,14 @@ The operator dashboard: what an operator sees of the fleet, the systems and the 
 
 ## Language
 
+**Overview map**:
+The one map of the dashboard: one system at a time, opened on the system with the most ships or on the system a link names. Nothing on it leads to another page; a click picks.
+_Avoid_: System map, System section, galaxy (a level that does not exist yet)
+
+**Pick**:
+The one ship or waypoint chosen on the Overview map, shown in the right panel. A waypoint chosen while a ship is picked plots that ship's course instead of replacing the pick; nothing is sent until "Fly there".
+_Avoid_: selection, focus, target
+
 **Place**:
 A waypoint as the map shows it, with the ships docked or in orbit there. A ship under way has no place.
 _Avoid_: location, spot, station (a waypoint type)
