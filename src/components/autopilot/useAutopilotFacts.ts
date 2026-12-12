@@ -22,7 +22,7 @@ export interface AutopilotFacts {
 }
 
 /**
- * The numbers the band's autopilot menu and the Overview's status band both show, read with no params (the keys
+ * The numbers the band's autopilot menu and the Overview map's strip both show, read with no params (the keys
  * `["metricsContext"]` and `["anomaliesDigest"]`), so one component can never show another number. A value exists
  * only while its read's `status` is success with an answer: pending, failed (a failed refetch too, which keeps old
  * data), "not configured" (`null`) and no rollups are all "—", never 0.
@@ -45,7 +45,7 @@ export function useAutopilotFacts(): AutopilotFacts {
 
 /**
  * The autopilot's state in words, from the status read's data as it stands: a failed refetch keeps the last known
- * state (and its Pause and Abort), only a status that never arrived is "unknown". The button and the Overview band
+ * state (and its Pause and Abort), only a status that never arrived is "unknown". The button and the Overview strip
  * both call this, so the words cannot drift.
  */
 export function useAutopilotView(): AutopilotView {

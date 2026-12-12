@@ -62,6 +62,7 @@
 .lcars-fleet__seg--mining { --kind-color: var(--kind-mining); }
 .lcars-fleet__seg--contract { --kind-color: var(--kind-contract); }
 .lcars-fleet__seg--scout { --kind-color: var(--kind-scout); }
+.lcars-fleet__seg--manual { --kind-color: var(--kind-manual); }
 .lcars-fleet__seg--none { --kind-color: var(--kind-none); }
 .lcars-fleet__seg--unknown { --kind-color: var(--kind-unknown); }
 

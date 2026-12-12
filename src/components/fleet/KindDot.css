@@ -10,5 +10,6 @@
 .lcars-kind-dot--mining { --kind-color: var(--kind-mining); }
 .lcars-kind-dot--contract { --kind-color: var(--kind-contract); }
 .lcars-kind-dot--scout { --kind-color: var(--kind-scout); }
+.lcars-kind-dot--manual { --kind-color: var(--kind-manual); }
 .lcars-kind-dot--none { --kind-color: var(--kind-none); }
 .lcars-kind-dot--unknown { --kind-color: var(--kind-unknown); }

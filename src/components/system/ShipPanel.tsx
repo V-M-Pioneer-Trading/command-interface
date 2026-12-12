@@ -11,6 +11,7 @@ import { statusWhere } from "../common/statusWords";
 import { PillButton } from "../common/PillButton";
 import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
 import { TransitTimer } from "../shipDetail/TransitTimer";
+import { ManualControlButton } from "../ship/ManualControlButton";
 import type { HelmWaypoint } from "../ship/helmRows";
 import type { Course } from "./pick";
 import { distanceUnits } from "./distance";
@@ -80,6 +81,10 @@ export function ShipPanel({
       {nonEmpty(ship.nav.flightMode) && <p className="lcars-system__line">Flight mode {ship.nav.flightMode}</p>}
       <Gauge label="Fuel" current={ship.fuel.current} capacity={ship.fuel.capacity} />
       <Gauge label="Cargo" current={ship.cargo.units} capacity={ship.cargo.capacity} />
+
+      <div className="lcars-system__buttons">
+        <ManualControlButton symbol={ship.symbol} />
+      </div>
 
       {!transit && (
         <JoinedButtons

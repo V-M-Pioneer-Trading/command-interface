@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../context/OperatorContext";
 import { agentService } from "../api/agentService";
+import { automationService } from "../api/automationService";
 import { fleetService, type ShipSurvey } from "../api/fleetService";
 import { queryKeys } from "./queryKeys";
 import { useShipActions } from "./useShipActions";
@@ -176,5 +177,52 @@ describe("useShipActions: surveys", () => {
     expect(first.result.current.surveys).toEqual([]);
     first.rerender({ symbol: "S-A" });
     expect(first.result.current.surveys).toHaveLength(2);
+  });
+});
+
+describe("useShipActions: the autopilot lock (meta#191)", () => {
+  const LOCK = "On autopilot. Take manual control first";
+  const answer = (manual: boolean) => {
+    vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "armed", mode: "live" });
+    vi.spyOn(automationService, "getShipTasks").mockResolvedValue([{ shipSymbol: "S-1", manual }] as never);
+  };
+
+  it("blocks with the exact lock reason once both reads answered, and not for a manual ship", async () => {
+    answer(false);
+    const { result, unmount } = setup("S-1");
+    await waitFor(() => { expect(result.current.blocked).toBe(LOCK); });
+    unmount();
+    answer(true);
+    const manual = setup("S-1");
+    await waitFor(() => { expect(vi.mocked(automationService.getShipTasks)).toHaveBeenCalled(); });
+    await waitFor(() => { expect(manual.result.current.blocked).toBeNull(); });
+  });
+
+  it("act does nothing while locked", async () => {
+    answer(false);
+    const orbit = vi.spyOn(fleetService, "orbit").mockResolvedValue({});
+    const { result } = setup("S-1");
+    await waitFor(() => { expect(result.current.blocked).toBe(LOCK); });
+    act(() => { result.current.act({ kind: "orbit" }); });
+    expect(orbit).not.toHaveBeenCalled();
+  });
+
+  it("puts signed out and the missing scope before the lock", async () => {
+    answer(false);
+    const signedOut = setup("S-1", operator({ isSignedIn: false }));
+    await waitFor(() => { expect(vi.mocked(automationService.getShipTasks)).toHaveBeenCalled(); });
+    expect(signedOut.result.current.blocked).toBe("Sign in to control ships");
+    const noScope = setup("S-1", operator({ can: () => false }));
+    await waitFor(() => { expect(noScope.result.current.blocked).toBe(NO_CONTROL_SCOPE_REASON); });
+  });
+
+  it("puts the lock before busy", async () => {
+    answer(false);
+    vi.spyOn(fleetService, "orbit").mockReturnValue(new Promise(() => undefined));
+    const { result } = setup("S-1");
+    // Not locked yet: the reads have not answered, so the action starts.
+    act(() => { result.current.act({ kind: "orbit" }); });
+    await waitFor(() => { expect(result.current.pending).toBe("orbit"); });
+    await waitFor(() => { expect(result.current.blocked).toBe(LOCK); });
   });
 });

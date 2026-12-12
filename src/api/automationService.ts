@@ -74,6 +74,22 @@ export const automationService = {
     const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/ships"), 404);
     return body ? body.tasks : null;
   },
+  // Per-ship manual control (meta#191). Operator only: `fleet:control` and a Clerk operator token. Take stops the
+  // autopilot dispatching the ship; back hands it over again (idle until the next assignment). Both answer the ship's task.
+  takeManualControl: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/manual", {
+        params: { path: { shipSymbol } },
+        ...bearer(authToken),
+      }),
+    ),
+  returnToAutopilot: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/autopilot", {
+        params: { path: { shipSymbol } },
+        ...bearer(authToken),
+      }),
+    ),
   // Both routes below only exist if the operator configured the relevant
   // scheduler (metricsRollupIntervalMs / an anomaly webhook) — otherwise
   // automation-service never registers them and a call 404s. That's a normal

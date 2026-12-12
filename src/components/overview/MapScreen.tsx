@@ -58,6 +58,7 @@ export function MapScreen({
   panelHidden: boolean;
 }) {
   const kindOfShip = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)), [tasks]);
+  const isManual = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)) === "manual", [tasks]);
 
   const [pick, setPick] = useState<Pick>(null);
   // Types hidden on the map. Filters draw the map only: the lists keep their rows, and a pick survives its type being hidden.
@@ -145,6 +146,7 @@ export function MapScreen({
           }}
           onPick={choose}
           kindOf={kindOfShip}
+          manual={isManual}
           hiddenTypes={hidden}
           overlay={
             <>

@@ -52,6 +52,7 @@
   --kind-mining: var(--lcars-orange);
   --kind-contract: var(--lcars-lavender);
   --kind-scout: var(--lcars-blue);
+  --kind-manual: var(--lcars-tan);
   --kind-none: var(--lcars-grey);
   --kind-unknown: var(--lcars-text-dim);
 }

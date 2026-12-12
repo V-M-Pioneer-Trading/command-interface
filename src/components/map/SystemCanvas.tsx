@@ -61,6 +61,7 @@ export function SystemCanvas({
   marks,
   onPick,
   kindOf,
+  manual,
   hiddenTypes,
   bar,
   overlay,
@@ -70,6 +71,8 @@ export function SystemCanvas({
   marks: CanvasMarks;
   onPick?: (pick: CanvasPick | null) => void;
   kindOf?: (shipSymbol: string) => string;
+  /** Whether a ship is flown by hand: such a ship is never folded into a crowd, it is named in full at any zoom (`arrangeShips`). */
+  manual?: (shipSymbol: string) => boolean;
   hiddenTypes?: ReadonlySet<string>;
   bar?: ReactNode;
   overlay?: ReactNode;
@@ -97,8 +100,8 @@ export function SystemCanvas({
   const placedShips = useMemo(() => placeShips(ships, layout.index, now, { bodyRadius }), [ships, layout, now]);
 
   const { ships: arrangedShips, crowds } = useMemo(
-    () => arrangeShips(placedShips, layout.index, { scale: view.scale, bodyRadius, picked: marks.ship, ...(kindOf && { kindOf }) }),
-    [placedShips, layout, view.scale, marks.ship, kindOf],
+    () => arrangeShips(placedShips, layout.index, { scale: view.scale, bodyRadius, picked: marks.ship, ...(kindOf && { kindOf }), ...(manual && { manual }) }),
+    [placedShips, layout, view.scale, marks.ship, kindOf, manual],
   );
 
   // From the ship's placed position (arrangeShips leaves a ship under way where it is placed, so this is where its

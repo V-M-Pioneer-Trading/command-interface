@@ -8,6 +8,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { StatusPill } from "../common/StatusPill";
 import { TransitTimer } from "../shipDetail/TransitTimer";
 import { Helm } from "./Helm";
+import { ManualControlButton } from "./ManualControlButton";
 import { ShipBay } from "./ShipBay";
 import { ShipRight } from "./ShipRight";
 
@@ -61,6 +62,7 @@ function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; a
           onChange={(next) => { act({ kind: next === "IN_ORBIT" ? "orbit" : "dock" }); }}
         />
       )}
+      <ManualControlButton symbol={ship.symbol} />
       <span className="lcars-ship__where">
         {ship.nav.waypointSymbol}
         {status === "IN_TRANSIT" ? " (destination)" : ""}

@@ -100,7 +100,7 @@ function Plan() {
                   </td>
                   <td>{row.phase ?? "—"}</td>
                   <td>
-                    {row.kind === "none" || row.kind === "unknown" ? "—" : (row.target ?? "No target yet")}
+                    {row.kind === "none" || row.kind === "unknown" || row.kind === "manual" ? "—" : (row.target ?? "No target yet")}
                   </td>
                 </tr>
               ))}

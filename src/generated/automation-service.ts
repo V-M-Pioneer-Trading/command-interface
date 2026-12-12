@@ -234,6 +234,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/autopilot/ships/{shipSymbol}/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Takes manual control of a ship (meta#191): the autopilot leaves it alone from its next tick. Operator only: the
+         *     service's own machine token also holds `fleet:control`. Any ship may be taken, row or not, because live mode locks
+         *     every ship to hand actions. Taking a ship already manual changes nothing and logs nothing.
+         */
+        post: operations["TakeManualControl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/autopilot/ships/{shipSymbol}/autopilot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Hands a manual ship back to the autopilot; it is idle until the next assignment. Operator only, like take. A ship that is not manual is a no-op. */
+        post: operations["ReturnToAutopilot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/autopilot/ships/{shipSymbol}/hand-control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description May an operator act on this ship by hand right now? fleet-service and agent-service ask before every gated hand
+         *     action, so the rule lives only here (`handControlVerdict`). Waits for the restore like `status`; never creates a
+         *     row (no row reads as not manual) and calls no upstream service.
+         */
+        get: operations["HandControl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/autopilot/arm": {
         parameters: {
             query?: never;
@@ -562,6 +621,12 @@ export interface components {
              * @description Last time this task's row changed — drives the ship-idle anomaly check.
              */
             updatedAt: string;
+            /**
+             * @description The operator has taken manual control of this ship (meta#191). Written
+             *     only by `takeManualControl`/`returnToAutopilot`: `save()` and
+             *     `recordFailure()` never list the column, so no tick can clear it.
+             */
+            manual: boolean;
         } & {
             [key: string]: unknown;
         };
@@ -572,6 +637,18 @@ export interface components {
         };
         ShipTaskAnswer: {
             task: components["schemas"]["ShipTask"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Whether an operator may act on a ship by hand now (meta#191), and the state that decided it. */
+        HandControlAnswer: {
+            shipSymbol: string;
+            allowed: boolean;
+            /** @description Null when allowed; else why not, in words fit to show the operator. */
+            reason: string | null;
+            manual: boolean;
+            status: components["schemas"]["AutopilotStatus"];
+            mode: components["schemas"]["AutopilotMode"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -889,6 +966,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    TakeManualControl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                };
+            };
+            /** @description shipSymbol is not a ship symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description only an operator may take or return a ship */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ReturnToAutopilot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                };
+            };
+            /** @description shipSymbol is not a ship symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description only an operator may take or return a ship */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description no task for this ship yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    HandControl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlAnswer"];
                 };
             };
         };
