@@ -75,15 +75,13 @@ describe("useShipActions: one call per kind", () => {
     expect(pushAlert).toHaveBeenCalledWith(`${verb} Mining Laser I · fee ${(3000).toLocaleString()} credits`, expect.anything());
   });
 
-  it("an outfitting failure shows the game's message, runs no onDone and invalidates nothing", async () => {
+  it("an outfitting failure shows the game's message and runs no onDone (it re-reads: see the 504 test)", async () => {
     vi.spyOn(fleetService, "installMount").mockRejectedValue(new Error("Ship is not docked"));
     const { result } = setup("S-1");
-    const spy = vi.spyOn(client, "invalidateQueries");
     const done = vi.fn();
     act(() => { result.current.act({ kind: "installMount", symbol: "MOUNT_X" }, done); });
     await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("Ship is not docked"); });
     expect(done).not.toHaveBeenCalled();
-    expect(spy).not.toHaveBeenCalled();
   });
 
   it.each(["installMount", "removeMount", "installModule", "removeModule"] as const)(

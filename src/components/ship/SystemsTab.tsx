@@ -157,7 +157,7 @@ export function SystemsTab({ ship, ships, actions, credits, shipyard, yard }: {
               <p>{card.text}</p>
               {target && (
                 <OutfitPanel
-                  key={keyOf(picked)}
+                  key={`${keyOf(picked)}:${target.op === "remove" ? target.symbol : ""}`}
                   ctx={{ ship, fleet: ships, yard, shipyard, credits, blocked: actions.blocked }}
                   target={target}
                   actions={actions}

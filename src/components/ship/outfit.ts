@@ -29,6 +29,8 @@ export interface OutfitContext {
 }
 
 export interface Control {
+  /** A line the control carries besides its reason: requirements unknown, or a rule the game checks. */
+  note: string | null;
   enabled: boolean;
   /** Why it is disabled; null when enabled. */
   reason: string | null;
@@ -41,18 +43,17 @@ export interface HoldPart extends Control {
   name: string;
   /** False when the part needs more slots, power or crew than is free: it is listed with its reason, not installable. */
   offered: boolean;
-  /** Set when the part's requirements are known nowhere. */
-  note: string | null;
 }
 
-interface Reqs { power: number; crew: number; slots: number }
+/** `slots` counts as 0 for capacity; `slotsStated` says whether the requirements gave it, which a module's fee needs. */
+interface Reqs { power: number; crew: number; slots: number; slotsStated: boolean }
 
 const reqsOf = (part: unknown): Reqs | undefined => {
   const r = field(part, "requirements");
   if (!isRecord(r)) return undefined;
-  return { power: count(r.power) ?? 0, crew: count(r.crew) ?? 0, slots: count(r.slots) ?? 0 };
+  return { power: count(r.power) ?? 0, crew: count(r.crew) ?? 0, slots: count(r.slots) ?? 0, slotsStated: count(r.slots) !== undefined };
 };
-const sum = (parts: readonly unknown[], pick: (r: Reqs) => number) => parts.reduce<number>((n, p) => n + pick(reqsOf(p) ?? { power: 0, crew: 0, slots: 0 }), 0);
+const sum = (parts: readonly unknown[], pick: (r: Reqs) => number) => parts.reduce<number>((n, p) => n + pick(reqsOf(p) ?? { power: 0, crew: 0, slots: 0, slotsStated: false }), 0);
 
 /** What the ship has free. A missing requirement field counts as 0. */
 function freeCapacity(ship: Ship) {
@@ -113,9 +114,23 @@ const creditReason = (ctx: OutfitContext, fee: number | undefined): string | nul
 /** Remove the installed module or mount at `index` of the ship's own list. */
 export function removeControl(ctx: OutfitContext, kind: PartKind, index: number): Control {
   const part = (records(kind === "module" ? ctx.ship.modules : ctx.ship.mounts) ?? [])[index];
-  const fee = feeOf(ctx, kind, kind === "module" ? reqsOf(part)?.slots : undefined);
-  const reason = gateReason(ctx, kind) ?? holdFullReason(ctx, kind, part) ?? creditReason(ctx, fee);
-  return { enabled: reason === null, reason, fee };
+  const r = reqsOf(part);
+  const fee = feeOf(ctx, kind, kind === "module" && r?.slotsStated === true ? r.slots : undefined);
+  const symbol = text(part?.symbol) ?? "";
+  const reason = gateReason(ctx, kind) ?? holdFullReason(ctx, kind, part) ?? crewReason(ctx, kind, symbol, part) ?? creditReason(ctx, fee);
+  return { enabled: reason === null, reason, fee, note: kind === "module" && PEOPLE_MODULES.some((p) => symbol.startsWith(p)) ? PEOPLE_NOTE : null };
+}
+
+const CREW_MODULE = "MODULE_CREW_QUARTERS";
+const PEOPLE_MODULES = ["MODULE_ENVOY_QUARTERS", "MODULE_PASSENGER_CABIN"];
+export const PEOPLE_NOTE = "The game refuses if anyone is aboard in it";
+
+/** Removing crew quarters must leave room for the crew aboard. shortcut: crew rule inferred, the game's check is undocumented; relax if the game allows more. */
+function crewReason(ctx: OutfitContext, kind: PartKind, symbol: string, part: Record<string, unknown> | undefined): string | null {
+  if (kind !== "module" || !symbol.startsWith(CREW_MODULE)) return null;
+  const left = (count(field(ctx.ship.crew, "capacity")) ?? 0) - (count(part?.capacity) ?? 0);
+  const aboard = Math.max(count(field(ctx.ship.crew, "current")) ?? 0, count(field(ctx.ship.crew, "required")) ?? 0);
+  return left >= aboard ? null : `Crew would not fit: room for ${String(left)} without it, ${String(aboard)} aboard`;
 }
 
 function holdFullReason(ctx: OutfitContext, kind: PartKind, part: Record<string, unknown> | undefined): string | null {
@@ -142,7 +157,7 @@ export function holdParts(ctx: OutfitContext, kind: PartKind): HoldPart[] {
     if (symbol === undefined || !symbol.startsWith(prefix) || (count(item.units) ?? 0) < 1) return [];
     const r = findReqs(ctx, kind, symbol);
     const fit = r === undefined ? null : fitReason(ctx, kind, r);
-    const fee = feeOf(ctx, kind, r?.slots);
+    const fee = feeOf(ctx, kind, r?.slotsStated === true ? r.slots : undefined);
     const reason = gateReason(ctx, kind) ?? fit ?? creditReason(ctx, fee);
     return [{ symbol, name: text(item.name) ?? symbol, offered: fit === null, enabled: reason === null, reason, fee, note: r === undefined ? NO_REQUIREMENTS_NOTE : null }];
   });

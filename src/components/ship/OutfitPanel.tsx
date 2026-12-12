@@ -43,6 +43,7 @@ function Step({ id, label, summary, control, open, setOpen, run }: {
         {label}
       </PillButton>
       <span className="lcars-outfit__fee">{feeWords(control.fee)}</span>
+      {control.note !== null && <span className="lcars-outfit__note">{control.note}</span>}
       {control.reason !== null && <span className="lcars-outfit__why">{control.reason}</span>}
       {asking && (
         <span className="lcars-outfit__confirm">
@@ -57,14 +58,15 @@ function Step({ id, label, summary, control, open, setOpen, run }: {
 
 export function OutfitPanel({ ctx, target, actions, onDone }: { ctx: OutfitContext; target: OutfitTarget; actions: ShipActions; onDone: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const run = (action: ShipAction) => () => { actions.act(action, onDone); };
+  // The Confirm closes the moment it is pressed, so a failed call (which may still have gone through) never leaves it open to press again.
+  const run = (action: ShipAction) => () => { setOpen(null); actions.act(action, onDone); };
 
   if (target.op === "remove") {
     const control = removeControl(ctx, target.kind, target.index);
     return (
       <div className="lcars-outfit">
         <Step
-          id="remove"
+          id={`remove:${target.symbol}`}
           label="Remove to hold"
           summary={`Remove ${target.name}`}
           control={control}
@@ -83,7 +85,6 @@ export function OutfitPanel({ ctx, target, actions, onDone }: { ctx: OutfitConte
       {parts.map((p) => (
         <li key={p.symbol} className="lcars-outfit__part">
           <span className="lcars-outfit__name">{p.name}</span>
-          {p.note !== null && <span className="lcars-outfit__note">{p.note}</span>}
           <Step
             id={p.symbol}
             label="Install"

@@ -31,7 +31,8 @@ interface ActionResult {
   fee?: number | undefined;
 }
 
-const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", "installMount", "removeMount", "installModule", "removeModule"]);
+const OUTFITTING: ReadonlySet<ShipAction["kind"]> = new Set(["installMount", "removeMount", "installModule", "removeModule"]);
+const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", ...OUTFITTING]);
 
 /** The fee of an outfitting answer. */
 const feeOf = (res: { data?: { transaction?: { totalPrice?: number } } }): ActionResult => ({ fee: res.data?.transaction?.totalPrice });
@@ -164,6 +165,11 @@ export function useShipActions(symbol: string | null) {
     onError: (err, { symbol: shipSymbol, action }) => {
       // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
       if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip(shipSymbol);
+      // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
+      if (OUTFITTING.has(action.kind)) {
+        invalidateShip(shipSymbol);
+        invalidateAgent();
+      }
       pushAlert(nonEmpty(err.message) ?? FAILURE_TEXT[action.kind] ?? "Action failed");
     },
   });
