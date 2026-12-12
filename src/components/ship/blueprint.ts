@@ -34,7 +34,7 @@ export interface Blueprint {
 }
 
 /** How many cells a module covers: its `requirements.slots`, at least one so a 0-slot module stays visible. */
-export const spanOf =(m: BlueprintModule) => Math.max(1, m.requirements.slots);
+export const spanOf = (m: BlueprintModule) => (Number.isFinite(m.requirements.slots) ? Math.max(1, m.requirements.slots) : 1);
 
 /**
  * The ship's parts laid out for the Systems tab.

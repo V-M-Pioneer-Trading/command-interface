@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
 import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetService";
 import { useAlerts } from "../context/AlertContext";
@@ -8,7 +8,7 @@ import { handLocked, ON_AUTOPILOT_REASON } from "./handLock";
 import { useAutopilotStatusQuery, useShipTaskQuery } from "./queries";
 import { queryKeys } from "./queryKeys";
 
-/** Everything the ship panels can do to one ship. Each kind is one service call (a `navigate` with `orbitFirst` is orbit, then navigate); the two that spend credits are `sell` and `buy`. */
+/** Everything the ship panels can do to one ship. Each kind is one service call (a `navigate` with `orbitFirst` is orbit, then navigate); the ones that spend credits are `sell`, `buy` and the four outfitting kinds (the game's modification fee; `name` is only for the alert). */
 export type ShipAction =
   | { kind: "orbit" }
   | { kind: "dock" }
@@ -21,12 +21,21 @@ export type ShipAction =
   | { kind: "sell"; tradeSymbol: string; units: number }
   | { kind: "buy"; tradeSymbol: string; units: number }
   | { kind: "deliver"; contractId: string; tradeSymbol: string; units: number }
-  | { kind: "transfer"; targetShipSymbol: string; tradeSymbol: string; units: number };
+  | { kind: "transfer"; targetShipSymbol: string; tradeSymbol: string; units: number }
+  | { kind: "installMount" | "removeMount" | "installModule" | "removeModule"; symbol: string; name?: string };
 
 interface ActionResult {
   refuelUnits?: number | undefined;
   surveys?: ShipSurvey[] | undefined;
+  /** The fee the game charged for an outfitting action (`transaction.totalPrice`). */
+  fee?: number | undefined;
 }
+
+const OUTFITTING: ReadonlySet<ShipAction["kind"]> = new Set(["installMount", "removeMount", "installModule", "removeModule"]);
+const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", ...OUTFITTING]);
+
+/** The fee of an outfitting answer. */
+const feeOf = (res: { data?: { transaction?: { totalPrice?: number } } }): ActionResult => ({ fee: res.data?.transaction?.totalPrice });
 
 const FAILURE_TEXT: Partial<Record<ShipAction["kind"], string>> = {
   deliver: "Delivery failed",
@@ -73,9 +82,16 @@ export function useShipActions(symbol: string | null) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.cooldown(shipSymbol) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.cargo(shipSymbol) });
   };
+  /** An outfitting call moves the parts, the hold and the credits, nothing else: no cooldown. */
+  const invalidateOutfit = (shipSymbol: string) => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ships() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.cargo(shipSymbol) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
+  };
   const invalidateAgent = () => void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
 
   const mutation = useMutation({
+    mutationKey: queryKeys.shipAction(symbol),
     mutationFn: async ({ symbol: shipSymbol, action }: { symbol: string; action: ShipAction }): Promise<ActionResult> => {
       const token = await getToken();
       switch (action.kind) {
@@ -119,6 +135,14 @@ export function useShipActions(symbol: string | null) {
         case "transfer":
           await fleetService.transferCargo(shipSymbol, action.tradeSymbol, action.units, action.targetShipSymbol, token);
           return {};
+        case "installMount":
+          return feeOf(await fleetService.installMount(shipSymbol, action.symbol, token));
+        case "removeMount":
+          return feeOf(await fleetService.removeMount(shipSymbol, action.symbol, token));
+        case "installModule":
+          return feeOf(await fleetService.installModule(shipSymbol, action.symbol, token));
+        case "removeModule":
+          return feeOf(await fleetService.removeModule(shipSymbol, action.symbol, token));
       }
     },
     onSuccess: (result, { symbol: shipSymbol, action }) => {
@@ -136,18 +160,35 @@ export function useShipActions(symbol: string | null) {
           ...(result.surveys ?? []),
         ]);
       }
-      invalidateShip(shipSymbol);
-      if (action.kind === "refuel" || action.kind === "sell" || action.kind === "buy") invalidateAgent();
+      if (action.kind === "installMount" || action.kind === "removeMount" || action.kind === "installModule" || action.kind === "removeModule") {
+        const fee = result.fee === undefined ? "" : ` · fee ${result.fee.toLocaleString()} credits`;
+        const verb = action.kind.startsWith("install") ? "Installed" : "Removed";
+        pushAlert(`${verb} ${action.name ?? action.symbol}${fee}`, { severity: "info", timeoutMs: 5000 });
+      }
+      if (OUTFITTING.has(action.kind)) {
+        invalidateOutfit(shipSymbol);
+      } else {
+        invalidateShip(shipSymbol);
+        if (SPENDING.has(action.kind)) invalidateAgent();
+      }
       if (action.kind === "deliver") void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
     },
     onError: (err, { symbol: shipSymbol, action }) => {
       // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
       if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip(shipSymbol);
+      // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
+      if (OUTFITTING.has(action.kind)) invalidateOutfit(shipSymbol);
       pushAlert(nonEmpty(err.message) ?? FAILURE_TEXT[action.kind] ?? "Action failed");
     },
   });
 
-  const pending = mutation.isPending ? mutation.variables.action.kind : null;
+  // Read from the mutation cache by key, not from this hook's own mutation: a screen that remounted while an action runs is still busy.
+  const running = useMutationState({
+    filters: { mutationKey: queryKeys.shipAction(symbol), status: "pending" },
+    // Boundary: the cache holds the variables `mutate` was given, typed unknown.
+    select: (m) => (m.state.variables as { action: ShipAction }).action.kind,
+  });
+  const pending = running[0] ?? null;
   const blocked =
     symbol === null
       ? NO_SHIP_REASON
@@ -161,9 +202,10 @@ export function useShipActions(symbol: string | null) {
               ? BUSY_REASON
               : null;
 
-  const act = (action: ShipAction) => {
+  /** `onDone` runs only after the action succeeded (the Systems tab resets its pick there). */
+  const act = (action: ShipAction, onDone?: () => void) => {
     if (symbol === null || blocked !== null) return;
-    mutation.mutate({ symbol, action });
+    mutation.mutate({ symbol, action }, onDone ? { onSuccess: onDone } : undefined);
   };
 
   return { act, blocked, pending, surveys };

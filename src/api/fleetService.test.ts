@@ -47,6 +47,10 @@ const calls: [string, (t: string | null) => Promise<unknown>, string, string, un
   ],
   ["survey", (t) => fleetService.survey("SHIP-1", t), "POST", "/ships/SHIP-1/survey", undefined],
   ["refuel", (t) => fleetService.refuel("SHIP-1", t), "POST", "/ships/SHIP-1/refuel", undefined],
+  ["installMount", (t) => fleetService.installMount("SHIP-1", "MOUNT_X", t), "POST", "/ships/SHIP-1/mounts/install", { symbol: "MOUNT_X" }],
+  ["removeMount", (t) => fleetService.removeMount("SHIP-1", "MOUNT_X", t), "POST", "/ships/SHIP-1/mounts/remove", { symbol: "MOUNT_X" }],
+  ["installModule", (t) => fleetService.installModule("SHIP-1", "MODULE_X", t), "POST", "/ships/SHIP-1/modules/install", { symbol: "MODULE_X" }],
+  ["removeModule", (t) => fleetService.removeModule("SHIP-1", "MODULE_X", t), "POST", "/ships/SHIP-1/modules/remove", { symbol: "MODULE_X" }],
   ["getCooldown", (t) => fleetService.getCooldown("SHIP-1", t), "GET", "/ships/SHIP-1/cooldown", undefined],
   ["getCargo", (t) => fleetService.getCargo("SHIP-1", t), "GET", "/ships/SHIP-1/cargo", undefined],
   [

@@ -40,11 +40,11 @@ export interface YardRead {
 
 // A yard ship is an open-ended object (`additionalProperties`): the fit fields are whatever SpaceTraders sent. This
 // file is the one place that narrows it, by tolerant guards, so a missing or odd field is "—" and never a throw.
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const text = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
-const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-const records = (v: unknown): Record<string, unknown>[] | undefined => (Array.isArray(v) ? v.filter(isRecord) : undefined);
-const field = (v: unknown, key: string): unknown => (isRecord(v) ? v[key] : undefined);
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const text = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
+export const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+export const records = (v: unknown): Record<string, unknown>[] | undefined => (Array.isArray(v) ? v.filter(isRecord) : undefined);
+export const field = (v: unknown, key: string): unknown => (isRecord(v) ? v[key] : undefined);
 
 /** "Light Freighter · 3 module slots · 1 mounts": the parts the yard gave, "—" when it gave none. */
 function frameWords(frame: unknown): string {

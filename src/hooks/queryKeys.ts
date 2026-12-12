@@ -31,6 +31,10 @@ export const queryKeys = {
   cargo: (shipSymbol: SymbolArg) => ["cargo", shipSymbol] as const,
   market: (waypointSymbol: SymbolArg) => ["market", waypointSymbol] as const,
   shipyard: (waypointSymbol: SymbolArg) => ["shipyard", waypointSymbol] as const,
+  /** The yard as navigation-service has it stored, read with no token (a miss answers 401, never an upstream call): the Systems tab's fee. Not `shipyard`: that read sends the session. */
+  storedShipyard: (waypointSymbol: SymbolArg) => ["storedShipyard", waypointSymbol] as const,
+  /** The one ship action in flight for a ship (a mutation key, so a remounted screen still sees it). */
+  shipAction: (shipSymbol: SymbolArg) => ["shipAction", shipSymbol] as const,
   /** Surveys one ship took in this browser: written by `useShipActions`, never fetched (the API has no read for them). */
   surveys: (shipSymbol: SymbolArg) => ["surveys", shipSymbol] as const,
 

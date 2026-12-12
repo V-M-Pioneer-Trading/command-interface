@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import type { Ship } from "../../api/agentService";
+import type { Shipyard } from "../../api/navigationService";
+import type { ShipActions } from "../../hooks/useShipActions";
 import { bayLayout, blueprint, spanOf, type Blueprint } from "./blueprint";
+import { OutfitPanel, type OutfitTarget } from "./OutfitPanel";
 
 /** What is picked, shared by the blueprint and the lists: a module (its index in the ship's modules), a free bay cell (its index in `cells`), a mounting point, the reactor or the engine. */
 type Pick =
@@ -47,13 +50,45 @@ function describe(pick: Pick, ship: Ship, plan: Blueprint): { name: string; kind
 const pointAt = (i: number) =>
   i === 0 ? { gridColumn: "2 / 4", gridRow: "1" } : { gridColumn: i % 2 === 1 ? "1" : "4", gridRow: String(1 + Math.ceil(i / 2)) };
 
-/** The Systems tab: the ship's blueprint beside the detail card and the parts lists, read only (installing and removing parts waits for meta#196). */
-export function SystemsTab({ ship }: { ship: Ship }) {
+/** What the picked part can do: remove the installed module or mount, or install a hold part into a free cell or point. Reactor and engine: nothing. */
+function targetOf(pick: Pick, ship: Ship, plan: Blueprint): OutfitTarget | null {
+  switch (pick.kind) {
+    case "module": {
+      const part = ship.modules?.[pick.index];
+      return part ? { op: "remove", kind: "module", index: pick.index, symbol: part.symbol, name: part.name } : null;
+    }
+    case "mount": {
+      const part = plan.mounts[pick.index];
+      return part ? { op: "remove", kind: "mount", index: pick.index, symbol: part.symbol, name: part.name } : { op: "install", kind: "mount" };
+    }
+    case "free":
+      return { op: "install", kind: "module" };
+    case "reactor":
+    case "engine":
+      return null;
+  }
+}
+
+/**
+ * The Systems tab: the ship's blueprint beside the detail card and the parts lists. The picked part's card carries its
+ * outfitting controls (`OutfitPanel`, rules in `outfit.ts`); the pick resets after every success, so an index pick never
+ * points at a part that moved. `yard` is the stored yard read of the ship's waypoint (fee only), `shipyard` whether that
+ * waypoint has the trait.
+ */
+export function SystemsTab({ ship, ships, actions, credits, shipyard, yard }: {
+  ship: Ship;
+  ships: readonly Ship[];
+  actions: ShipActions;
+  credits: number | undefined;
+  shipyard: "unknown" | "yes" | "no";
+  yard: Shipyard | undefined;
+}) {
   const plan = useMemo(() => blueprint(ship), [ship]);
   const bay = useMemo(() => bayLayout(plan), [plan]);
   const [picked, setPicked] = useState<Pick | null>(null);
   const tail = bay.rows[0] + 2;
   const card = picked && describe(picked, ship, plan);
+  const target = picked && targetOf(picked, ship, plan);
   const at = (pick: Pick) => ({
     "aria-pressed": same(picked, pick),
     onClick: () => { setPicked(pick); },
@@ -120,6 +155,15 @@ export function SystemsTab({ ship }: { ship: Ship }) {
               <h3 className="lcars-blueprint__name">{card.name}</h3>
               <p className="lcars-blueprint__kind">{card.kind}</p>
               <p>{card.text}</p>
+              {target && (
+                <OutfitPanel
+                  key={`${keyOf(picked)}:${target.op === "remove" ? target.symbol : ""}`}
+                  ctx={{ ship, fleet: ships, yard, shipyard, credits, blocked: actions.blocked }}
+                  target={target}
+                  actions={actions}
+                  onDone={() => { setPicked(null); }}
+                />
+              )}
             </>
           ) : (
             <p className="lcars-ship__hint">Click a part to see what it is.</p>

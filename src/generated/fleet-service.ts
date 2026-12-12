@@ -123,6 +123,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fleet/v1/ships/{shipSymbol}/mounts/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Install a mount from the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait and the mount in the hold, and charges a flat fee per mount. */
+        post: operations["InstallMount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/mounts/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Remove an installed mount to the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait, and charges a flat fee per mount. */
+        post: operations["RemoveMount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/modules/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Install a module from the cargo hold ("The module must be in your cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). */
+        post: operations["InstallModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/modules/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Remove an installed module ("The module will be placed in cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). */
+        post: operations["RemoveModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fleet/v1/ships/{shipSymbol}/cooldown": {
         parameters: {
             query?: never;
@@ -465,6 +533,102 @@ export interface components {
             /** Format: double */
             units?: number;
             fromCargo?: boolean;
+        };
+        /** @description What a part needs from the ship; every field is optional in the game's spec. */
+        ShipRequirements: {
+            /** Format: double */
+            power?: number;
+            /** Format: double */
+            crew?: number;
+            /** Format: double */
+            slots?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ShipMount: {
+            symbol: string;
+            name: string;
+            description?: string;
+            /** Format: double */
+            strength?: number;
+            deposits?: string[];
+            requirements: components["schemas"]["ShipRequirements"];
+        } & {
+            [key: string]: unknown;
+        };
+        ShipModificationTransaction: {
+            waypointSymbol: string;
+            shipSymbol: string;
+            tradeSymbol: string;
+            /** Format: double */
+            totalPrice: number;
+            timestamp: string;
+        } & {
+            [key: string]: unknown;
+        };
+        InstallMountResponse: {
+            data?: {
+                transaction?: components["schemas"]["ShipModificationTransaction"];
+                cargo?: components["schemas"]["ShipCargo"];
+                mounts?: components["schemas"]["ShipMount"][];
+                agent?: components["schemas"]["Agent"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Body of the four mount and module calls: the part's symbol, forwarded verbatim. */
+        ShipPartRequestBody: {
+            symbol: string;
+        };
+        RemoveMountResponse: {
+            data?: {
+                transaction?: components["schemas"]["ShipModificationTransaction"];
+                cargo?: components["schemas"]["ShipCargo"];
+                mounts?: components["schemas"]["ShipMount"][];
+                agent?: components["schemas"]["Agent"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ShipModule: {
+            symbol: string;
+            name: string;
+            description?: string;
+            /** Format: double */
+            capacity?: number;
+            /** Format: double */
+            range?: number;
+            requirements: components["schemas"]["ShipRequirements"];
+        } & {
+            [key: string]: unknown;
+        };
+        InstallModuleResponse: {
+            data?: {
+                transaction?: components["schemas"]["ShipModificationTransaction"];
+                cargo?: components["schemas"]["ShipCargo"];
+                modules?: components["schemas"]["ShipModule"][];
+                agent?: components["schemas"]["Agent"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        RemoveModuleResponse: {
+            data?: {
+                transaction?: components["schemas"]["ShipModificationTransaction"];
+                cargo?: components["schemas"]["ShipCargo"];
+                modules?: components["schemas"]["ShipModule"][];
+                agent?: components["schemas"]["Agent"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
         };
         CooldownResponse: {
             data: components["schemas"]["Cooldown"];
@@ -836,6 +1000,190 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefuelShipResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    InstallMount: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipPartRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallMountResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    RemoveMount: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipPartRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveMountResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    InstallModule: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipPartRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallModuleResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    RemoveModule: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipPartRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveModuleResponse"];
                 };
             };
             /** @description The ship is on autopilot: take manual control first. */

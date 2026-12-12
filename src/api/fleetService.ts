@@ -63,6 +63,15 @@ export const fleetService = {
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/survey", shipParams(shipSymbol, authToken))),
   refuel: (shipSymbol: string, authToken: AuthToken) =>
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/refuel", shipParams(shipSymbol, authToken))),
+  // Outfitting: each is one game call and spends credits (the game's modification fee).
+  installMount: (shipSymbol: string, symbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/mounts/install", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
+  removeMount: (shipSymbol: string, symbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/mounts/remove", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
+  installModule: (shipSymbol: string, symbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/modules/install", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
+  removeModule: (shipSymbol: string, symbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/modules/remove", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
   // A ship with no cooldown answers 204: that is `null`, not a failure.
   getCooldown: (shipSymbol: string, authToken: AuthToken) =>
     unwrapOrNull(client.GET("/api/fleet/v1/ships/{shipSymbol}/cooldown", shipParams(shipSymbol, authToken)), 204),

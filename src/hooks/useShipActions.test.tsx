@@ -57,6 +57,46 @@ describe("useShipActions: one call per kind", () => {
     await waitFor(() => { expect(service).toHaveBeenCalledWith(...(args as unknown as [never])); });
   });
 
+  it.each([
+    ["installMount", "Installed"],
+    ["removeMount", "Removed"],
+    ["installModule", "Installed"],
+    ["removeModule", "Removed"],
+  ] as const)("%s: one call, then exactly ships, cargo and agent invalidated (no cooldown); the alert names the part and the fee", async (kind, verb) => {
+    const service = vi.spyOn(fleetService, kind).mockResolvedValue({ data: { transaction: { totalPrice: 3000 } } } as never);
+    const { result } = setup("S-1");
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const done = vi.fn();
+    act(() => { result.current.act({ kind, symbol: "MOUNT_X", name: "Mining Laser I" }, done); });
+    await waitFor(() => { expect(done).toHaveBeenCalledTimes(1); });
+    expect(service).toHaveBeenCalledTimes(1);
+    expect(service).toHaveBeenCalledWith("S-1", "MOUNT_X", "tok");
+    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.cargo("S-1"), queryKeys.agent()]);
+    expect(pushAlert).toHaveBeenCalledWith(`${verb} Mining Laser I · fee ${(3000).toLocaleString()} credits`, expect.anything());
+  });
+
+  it("an outfitting failure shows the game's message and runs no onDone (it re-reads: see the 504 test)", async () => {
+    vi.spyOn(fleetService, "installMount").mockRejectedValue(new Error("Ship is not docked"));
+    const { result } = setup("S-1");
+    const done = vi.fn();
+    act(() => { result.current.act({ kind: "installMount", symbol: "MOUNT_X" }, done); });
+    await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("Ship is not docked"); });
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  it.each(["installMount", "removeMount", "installModule", "removeModule"] as const)(
+    "%s failing (the call may have gone through) re-reads ships, cargo and agent, and never retries",
+    async (kind) => {
+      const service = vi.spyOn(fleetService, kind).mockRejectedValue(new Error("504"));
+      const { result } = setup("S-1");
+      const spy = vi.spyOn(client, "invalidateQueries");
+      act(() => { result.current.act({ kind, symbol: "X" }); });
+      await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("504"); });
+      expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.cargo("S-1"), queryKeys.agent()]);
+      expect(service).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("extract with a survey sends that survey", async () => {
     const s = survey("sig");
     const extractWithSurvey = vi.spyOn(fleetService, "extractWithSurvey").mockResolvedValue({});
@@ -111,6 +151,31 @@ describe("useShipActions: invalidation and alerts", () => {
     await waitFor(() => { expect(result.current.pending).toBeNull(); });
     act(() => { result.current.act({ kind: "survey" }); });
     await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("Survey failed"); });
+  });
+});
+
+describe("useShipActions: busy survives a remount (fix 1b)", () => {
+  it("an action still running when the hook unmounts keeps the same ship blocked, with its kind pending, in a new instance", async () => {
+    vi.spyOn(fleetService, "installMount").mockImplementation(() => new Promise(() => undefined));
+    const first = setup("S-1");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>
+        <OperatorContext.Provider value={operator()}>
+          <AlertContext.Provider value={{ alerts: [], pushAlert, dismiss: () => undefined }}>{children}</AlertContext.Provider>
+        </OperatorContext.Provider>
+      </QueryClientProvider>
+    );
+    act(() => { first.result.current.act({ kind: "installMount", symbol: "MOUNT_X" }); });
+    await waitFor(() => { expect(first.result.current.pending).toBe("installMount"); });
+    first.unmount();
+    const second = renderHook(() => useShipActions("S-1"), { wrapper });
+    await waitFor(() => { expect(second.result.current.blocked).toBe("Another action is running"); });
+    expect(second.result.current.pending).toBe("installMount");
+    act(() => { second.result.current.act({ kind: "removeMount", symbol: "MOUNT_X" }); });
+    expect(fleetService.installMount).toHaveBeenCalledTimes(1);
+    expect(vi.spyOn(fleetService, "removeMount")).not.toHaveBeenCalled();
+    const other = renderHook(() => useShipActions("S-2"), { wrapper });
+    expect(other.result.current.blocked).toBeNull();
   });
 });
 
