@@ -86,9 +86,9 @@ describe("unwrap", () => {
     expect(err).toMatchObject({ status: 401, message: "no session" });
   });
 
-  it("falls back to statusText for a plain-text body", async () => {
+  it("uses a plain-text body as the message", async () => {
     stubFetch(() => new Response("upstream down", { status: 502, statusText: "Bad Gateway" }));
-    await expect(unwrap(call())).rejects.toMatchObject({ status: 502, message: "Bad Gateway" });
+    await expect(unwrap(call())).rejects.toMatchObject({ status: 502, message: "upstream down" });
   });
 
   it("falls back to statusText for an empty error body", async () => {
