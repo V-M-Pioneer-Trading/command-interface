@@ -80,9 +80,9 @@ describe("navigationService reads", () => {
 describe("navigationService errors", () => {
   const bodies: [string, () => Response, string][] = [
     ["body-less", () => new Response(null, { status: 404, statusText: "Not Found" }), "Not Found"],
-    ["ProblemDetail", () => json({ type: "x", title: "Nope", status: 404, detail: "gone" }, 404), ""],
+    ["ProblemDetail", () => json({ type: "x", title: "Nope", status: 404, detail: "gone" }, 404), "gone"],
     ["nested", () => json({ error: { message: "nested boom" } }, 404), "nested boom"],
-    ["plain text", () => new Response("upstream down", { status: 404, statusText: "Not Found" }), "Not Found"],
+    ["plain text", () => new Response("upstream down", { status: 404, statusText: "Not Found" }), "upstream down"],
   ];
 
   it.each(bodies)("%s 4xx raises ApiError with the status", async (_n, respond, message) => {
