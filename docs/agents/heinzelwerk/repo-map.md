@@ -75,7 +75,7 @@ Verified against 562e1303 2026-10-29.
 - `@clerk/clerk-react` imported only by `main.tsx`, `src/context/OperatorProvider.tsx`, `OperatorBadge.tsx` (+1 test) (`CLAUDE.md` "Dependency rules").
 - `undefined` / `null` / rejection stay distinct through `QueryState` (`src/components/common/QueryState.tsx:16-61`, `CLAUDE.md` "Invariants").
 - New `VITE_*` = 4 edits: `config.ts`, `vite-env.d.ts`, `.env.example`, `.github/workflows/deploy.yml` (`CLAUDE.md` "Extending each moving part").
-- Shared lint config from release tarball eslint-config v1.1.0 (`package.json:25`, `eslint.config.mjs:1-7`).
+- Shared lint config from release tarball eslint-config v1.2.0 (`package.json:31`, `eslint.config.mjs:1-7`).
 
 ## Traps
 - Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md` "Invariants").
