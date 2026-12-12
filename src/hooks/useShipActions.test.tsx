@@ -86,6 +86,19 @@ describe("useShipActions: one call per kind", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it.each(["installMount", "removeMount", "installModule", "removeModule"] as const)(
+    "%s failing (the call may have gone through) re-reads ships, cargo and agent, and never retries",
+    async (kind) => {
+      const service = vi.spyOn(fleetService, kind).mockRejectedValue(new Error("504"));
+      const { result } = setup("S-1");
+      const spy = vi.spyOn(client, "invalidateQueries");
+      act(() => { result.current.act({ kind, symbol: "X" }); });
+      await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("504"); });
+      expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual(expect.arrayContaining([queryKeys.ships(), queryKeys.cargo("S-1"), queryKeys.agent()]));
+      expect(service).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("extract with a survey sends that survey", async () => {
     const s = survey("sig");
     const extractWithSurvey = vi.spyOn(fleetService, "extractWithSurvey").mockResolvedValue({});

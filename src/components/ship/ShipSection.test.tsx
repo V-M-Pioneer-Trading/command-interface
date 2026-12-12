@@ -1235,6 +1235,46 @@ describe("ShipSection outfitting (meta#196)", () => {
     });
   });
 
+  it("a failed call closes the Confirm for good and re-reads ships, cargo and agent (fix 1, finding 1)", async () => {
+    storedYard(500);
+    vi.spyOn(fleetService, "removeMount").mockRejectedValue(new Error("504 gateway timeout"));
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await screen.findByText("fee 500 credits");
+    fireEvent.click(btn("Remove to hold"));
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    fireEvent.click(btn("Confirm"));
+    await waitFor(() => { expect(alerts).toContain("504 gateway timeout"); });
+    await waitFor(() => { expect(keysInvalidated(invalidate)).toEqual(expect.arrayContaining(["ships", "cargo", "agent"])); });
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    expect(fleetService.removeMount).toHaveBeenCalledTimes(1);
+  });
+
+  it("an open Confirm is for that part: when the part under the pick changes, the row closes and nothing is sent (fix 1, finding 2)", async () => {
+    storedYard(500);
+    await open();
+    fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
+    await screen.findByText("fee 500 credits");
+    fireEvent.click(btn("Remove to hold"));
+    screen.getByText(/Remove MOUNT_LASER name/);
+    fleet = [rig({ mounts: [part("MOUNT_SURVEYOR")] } as never), reference()];
+    await act(async () => { await client.refetchQueries({ queryKey: ["ships"] }); });
+    await waitFor(() => { expect(screen.queryByText(/Remove MOUNT_SURVEYOR name · fee/)).toBeNull(); });
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    expect(fleetService.removeMount).not.toHaveBeenCalled();
+  });
+
+  it("a module with no stated slots shows 'fee shown after' and needs a Confirm even when the yard fee is 0 (fix 1, finding 3)", async () => {
+    storedYard(0);
+    const noSlots = { ...module_("CARGO", 1), requirements: { power: 0, crew: 0 } };
+    await open(rig({ modules: [noSlots] } as never));
+    fireEvent.click(btn("CARGO name"));
+    await screen.findByText("fee shown after");
+    fireEvent.click(btn("Remove to hold"));
+    expect(fleetService.removeModule).not.toHaveBeenCalled();
+    screen.getByRole("button", { name: "Confirm" });
+  });
+
   it("a second action cannot start while one runs (busy), and the success alert names the part and the fee", async () => {
     storedYard(0);
     let finish: (v: never) => void = () => undefined;

@@ -206,3 +206,40 @@ describe("fee", () => {
     expect(part(ctx({ ship }), "module", "MODULE_B").fee).toBeUndefined();
   });
 });
+
+describe("fee fails closed (fix 1, finding 3)", () => {
+  it("a module whose requirements state no slots has an unknown fee, never a known 0", () => {
+    const noSlots = { symbol: "MODULE_NS", name: "NS", description: "", capacity: 0, range: 0, requirements: { power: 1, crew: 0 } };
+    const ship = makeShip({ modules: [noSlots], cargo: hold(["MODULE_NS"]) });
+    expect(removeControl(ctx({ ship }), "module", 0).fee).toBeUndefined();
+    expect(part(ctx({ ship }), "module", "MODULE_NS").fee).toBeUndefined();
+  });
+  it("a stated 0 slots with a stated fee is a known fee of 0", () => {
+    const zero = mod("MODULE_Z", reqs(1, 0, 0));
+    const ship = makeShip({ modules: [zero] });
+    expect(removeControl(ctx({ ship }), "module", 0).fee).toBe(0);
+  });
+});
+
+describe("crew and passenger modules (fix 1, finding 4)", () => {
+  const crewShip = (current: number, over: Record<string, unknown> = {}) =>
+    makeShip({ crew: { current, required: 2, capacity: 6 }, modules: [mod("MODULE_CREW_QUARTERS_I", reqs(1, 0, 1), 3)], ...over });
+  it("removing crew quarters is checked against the crew capacity without them", () => {
+    const ok = removeControl(ctx({ ship: crewShip(3) }), "module", 0);
+    expect(ok.enabled).toBe(true);
+    const bad = removeControl(ctx({ ship: crewShip(4) }), "module", 0);
+    expect(bad.enabled).toBe(false);
+    expect(bad.reason).toMatch(/crew/i);
+  });
+  it("envoy and passenger modules carry a note that the game checks", () => {
+    for (const symbol of ["MODULE_ENVOY_QUARTERS_I", "MODULE_PASSENGER_CABIN_I"]) {
+      const ship = makeShip({ modules: [mod(symbol, reqs(1, 0, 1), 1)] });
+      const c = removeControl(ctx({ ship }), "module", 0);
+      expect(c.enabled).toBe(true);
+      expect(c.note).toMatch(/game/i);
+    }
+  });
+  it("an ordinary module has no note", () => {
+    expect(removeControl(ctx(), "module", 0).note).toBeNull();
+  });
+});
