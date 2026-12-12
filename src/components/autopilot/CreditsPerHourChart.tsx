@@ -19,7 +19,9 @@ function formatCredits(value: number): string {
  * panel title already names it). 2px line, end-dot with a surface-color ring,
  * hairline recessive gridlines, a crosshair+tooltip that snaps to the nearest
  * rollup. The svg is an image named by its range and latest value; the time
- * axis prints at most six labels (`timeLabels`).
+ * axis prints at most six labels (`timeLabels`). Beside the svg (not inside
+ * it) a closed `<details>` "Values per sample" holds a table of every sample,
+ * oldest first, so the values are not hover-only.
  */
 export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | undefined }) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -152,6 +154,26 @@ export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | un
         )}
         {hovered && <circle cx={hovered.x} cy={hovered.y} r={5} className="lcars-credits-chart__hover-dot" />}
       </svg>
+      <details className="lcars-credits-chart__values">
+        <summary>Values per sample</summary>
+        <table>
+          <caption>Credits per hour</caption>
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Credits per hour</th>
+            </tr>
+          </thead>
+          <tbody>
+            {chronological.map((r) => (
+              <tr key={r.windowEnd}>
+                <td>{formatTime(r.windowEnd)}</td>
+                <td>{formatCredits(r.creditsPerHour)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
       {hovered && (
         <div className="lcars-credits-chart__tooltip" style={{ left: `${String((hovered.x / VIEW_WIDTH) * 100)}%` }}>
           <strong>{formatCredits(hovered.rollup.creditsPerHour)}/hr</strong>
