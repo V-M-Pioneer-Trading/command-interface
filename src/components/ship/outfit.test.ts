@@ -224,12 +224,13 @@ describe("fee fails closed (fix 1, finding 3)", () => {
 describe("crew and passenger modules (fix 1, finding 4)", () => {
   const crewShip = (current: number, over: Record<string, unknown> = {}) =>
     makeShip({ crew: { current, required: 2, capacity: 6 }, modules: [mod("MODULE_CREW_QUARTERS_I", reqs(1, 0, 1), 3)], ...over });
-  it("removing crew quarters is checked against the crew capacity without them", () => {
+  it("removing crew quarters never disables; it shows a note when the crew aboard would not fit without them", () => {
     const ok = removeControl(ctx({ ship: crewShip(3) }), "module", 0);
-    expect(ok.enabled).toBe(true);
+    expect(ok).toMatchObject({ enabled: true, note: null });
     const bad = removeControl(ctx({ ship: crewShip(4) }), "module", 0);
-    expect(bad.enabled).toBe(false);
-    expect(bad.reason).toMatch(/crew/i);
+    expect(bad.enabled).toBe(true);
+    expect(bad.reason).toBeNull();
+    expect(bad.note).toMatch(/crew/i);
   });
   it("envoy and passenger modules carry a note that the game checks", () => {
     for (const symbol of ["MODULE_ENVOY_QUARTERS_I", "MODULE_PASSENGER_CABIN_I"]) {
