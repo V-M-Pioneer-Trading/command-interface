@@ -4,6 +4,7 @@ import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetServ
 import { useAlerts } from "../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../context/OperatorContext";
 import { nonEmpty } from "../utils/nonEmpty";
+import { navigateShip } from "./navigateShip";
 import { handLocked, ON_AUTOPILOT_REASON } from "./handLock";
 import { useAutopilotStatusQuery, useShipTaskQuery } from "./queries";
 import { queryKeys } from "./queryKeys";
@@ -102,9 +103,7 @@ export function useShipActions(symbol: string | null) {
           await fleetService.dock(shipSymbol, token);
           return {};
         case "navigate":
-          // A failed orbit throws before navigate is sent.
-          if (action.orbitFirst === true) await fleetService.orbit(shipSymbol, token);
-          await fleetService.navigate(shipSymbol, action.waypointSymbol, token);
+          await navigateShip(shipSymbol, action.waypointSymbol, action.orbitFirst === true, token);
           return {};
         case "refuel": {
           const res = await fleetService.refuel(shipSymbol, token);

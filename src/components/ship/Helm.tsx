@@ -8,6 +8,7 @@ import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
 import { statusWhere } from "../common/statusWords";
+import { DestinationList } from "./DestinationList";
 import { helmRows, typeCounts, type HelmWaypoint } from "./helmRows";
 
 const ALL = "ALL";
@@ -55,30 +56,7 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
               Distances from {from}
               {status === "IN_TRANSIT" ? " (where this ship is bound)" : ""}
             </p>
-            <ul className="lcars-ship__helm-list">
-              {shown.map((row) => (
-                <li key={row.symbol}>
-                  <button
-                    type="button"
-                    className={`lcars-ship__dest${row.symbol === chosen?.symbol ? " is-chosen" : ""}`}
-                    aria-pressed={row.symbol === chosen?.symbol}
-                    disabled={row.here}
-                    title={row.here ? "The ship is here" : undefined}
-                    onClick={() => { setDestination(row.symbol); }}
-                  >
-                    <span className="lcars-ship__dest-name">
-                      {row.symbol.startsWith(prefix) ? row.symbol.slice(prefix.length) : row.symbol}
-                    </span>
-                    <span className="lcars-ship__dest-type">{row.type.replaceAll("_", " ")}</span>
-                    {row.market && <span className="lcars-ship__mark">Market</span>}
-                    {row.shipyard && <span className="lcars-ship__mark">Shipyard</span>}
-                    <span className="lcars-ship__dest-dist">
-                      {row.here ? "HERE" : row.distance === null ? "—" : `${String(row.distance)} units`}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <DestinationList rows={shown} prefix={prefix} chosen={chosen?.symbol ?? null} onChoose={setDestination} />
           </>
         )}
       </QueryState>
