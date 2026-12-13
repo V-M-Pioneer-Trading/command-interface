@@ -20,6 +20,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/navigation/v1/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the known systems
+         * @description Every system this service knows, sorted by symbol: those with a cached full walk (`charted: true`), those whose own record was read, and those only listed by another system's gate. Answered from the local store alone: it never calls SpaceTraders, for any caller. `x`, `y` and `type` are null when the system's own record is "not read yet" (charted before this list existed, known only through a gate, or unreadable on its first walk). `connections` is only what the system's own gate listed; `[]` means no gate or a gate not read yet, and the list cannot tell which (a gate is read only on a first walk and on an explicit refresh).
+         */
+        get: operations["listSystems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/navigation/v1/systems/{systemSymbol}/waypoints": {
         parameters: {
             query?: never;
@@ -200,6 +220,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        KnownSystem: {
+            /** @description True when this service holds the system's full waypoint walk; nothing else makes a system charted. */
+            charted: boolean;
+            /** @description System symbols this system's own jump gate listed, sorted, never the system itself. Empty can mean the system has no jump gate, or that its gate was not read (yet): the gate is uncharted or under construction, unreadable, or its read failed on the system's first walk. The list cannot tell these apart. A gate is read only on a system's first walk and on an explicit refresh, never by a read, a poll or a timer. A non-empty list is only what this system's own gate said, never mirrored from the other end. */
+            connections: string[];
+            /** @example X1-FQ86 */
+            symbol: string;
+            /**
+             * @description Star type. Null in the same cases as `x`: not read yet.
+             * @example ORANGE_STAR
+             */
+            type?: string | null;
+            /**
+             * Format: int32
+             * @description Galaxy x coordinate. Null means "not read yet": the system was charted before known-systems storage existed, or it is only known through another system's gate and not yet read, or its own record could not be read on its first walk. Filled by the next explicit refresh of that system (`POST /systems/{systemSymbol}/waypoints/refresh`), or by a first walk or refresh of another system whose gate lists it.
+             */
+            x?: number | null;
+            /**
+             * Format: int32
+             * @description Galaxy y coordinate. Null in the same cases as `x`: not read yet.
+             */
+            y?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        KnownSystemsResponse: {
+            data: components["schemas"]["KnownSystem"][];
+            /** Format: int32 */
+            total: number;
+        } & {
+            [key: string]: unknown;
+        };
         Market: {
             exchange?: components["schemas"]["TradeGood"][];
             exports?: components["schemas"]["TradeGood"][];
@@ -310,6 +362,26 @@ export interface operations {
                     "*/*": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    listSystems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The known systems */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownSystemsResponse"];
                 };
             };
         };
