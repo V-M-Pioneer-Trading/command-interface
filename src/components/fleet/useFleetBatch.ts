@@ -35,7 +35,7 @@ const messageOf = (err: unknown, fallback: string) => nonEmpty(err instanceof Er
 /**
  * The Fleet group runner (meta#295): one mutation, ships ONE AFTER THE OTHER (the gateway shares one rate budget, so
  * parallel is no faster, and orbit-then-navigate needs its order per ship). Fixed choices, no knobs: no concurrency,
- * no batch size, no cancel. One write per ship, only on the press; no read per ship, no retry, no polling.
+ * no batch size, no cancel. One call per ship (take / back: one; course: one navigate, a docked ship's orbit first), only on the press; no read per ship, no retry, no polling.
  *
  * `mutationFn` never throws: a failed ship is recorded and the loop goes on. Everything it needs comes from the job
  * or from refs/the cache, never from render state (the options are frozen when `mutate` starts). A course job
@@ -56,6 +56,7 @@ export function useFleetBatch() {
 
   const mutation = useMutation({
     mutationKey: queryKeys.fleetBatch(),
+    // The mutationFn never throws (a failed ship is recorded), so this only guards a future change.
     retry: false,
     // An offline pause must not fire the writes later.
     networkMode: "always",

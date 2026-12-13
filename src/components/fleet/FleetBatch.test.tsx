@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
@@ -40,12 +40,20 @@ const pushAlert = vi.fn(() => 1);
 const row = (manual: boolean) => ({ taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-A-B1", contractId: null, manual }) as Partial<ShipTask>;
 
 let client: QueryClient;
+/** Observers of the per-ship cooldown and cargo reads: a batch that invalidated them would show as a refetch. */
+let probes = false;
+function Probes() {
+  useQuery({ queryKey: queryKeys.cooldown("S-1"), queryFn: () => fleetService.getCooldown("S-1", "t"), staleTime: Infinity });
+  useQuery({ queryKey: queryKeys.cargo("S-1"), queryFn: () => fleetService.getCargo("S-1", "t"), staleTime: Infinity });
+  return null;
+}
 const tree = (op: Operator, extra?: React.ReactNode) => (
   <QueryClientProvider client={client}>
     <AlertContext.Provider value={{ alerts: [], pushAlert, dismiss: vi.fn() }}>
       <OperatorContext.Provider value={op}>
         <FleetSection />
         {extra}
+        {probes && <Probes />}
       </OperatorContext.Provider>
     </AlertContext.Provider>
   </QueryClientProvider>
@@ -68,6 +76,9 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   pushAlert.mockClear();
+  probes = false;
+  vi.spyOn(fleetService, "getCooldown").mockResolvedValue(null);
+  vi.spyOn(fleetService, "getCargo").mockResolvedValue({});
   fleet = [ship("S-1"), ship("S-2"), ship("S-3")];
   tasks = { "S-1": row(false), "S-2": row(false), "S-3": row(true) };
   snapshot = { mode: "shadow", status: "armed" };
@@ -213,6 +224,35 @@ describe("take manual control and back to autopilot", () => {
     expect(message).toContain("boom");
     expect(message).not.toContain("S-2");
     expect(options.sticky).toBe(true);
+    // A failed call may have landed: still one refresh of the tasks, none of the ships.
+    await waitFor(() => { expect(getShipTasks()).toHaveBeenCalledTimes(2); });
+    expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the tasks once even when every call failed (a failed call may have landed)", async () => {
+    take().mockRejectedValue(new Error("boom"));
+    mount();
+    await ready();
+    tick("S-1");
+    tick("S-2");
+    fireEvent.click(btn("Take manual control (2)"));
+    expect(await screen.findByText("0 done, 2 failed")).toBeTruthy();
+    await waitFor(() => { expect(getShipTasks()).toHaveBeenCalledTimes(2); });
+    expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(1);
+    expect(take()).toHaveBeenCalledTimes(2);
+  });
+
+  it("an offline pause does not hold the writes back (networkMode always)", async () => {
+    mount();
+    await ready();
+    tick("S-1");
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(btn("Take manual control (1)"));
+      await waitFor(() => { expect(take()).toHaveBeenCalledTimes(1); }, { timeout: 1500 });
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("a double click in one tick sends each ship once", async () => {
@@ -393,15 +433,76 @@ describe("set course", () => {
     expect((pushAlert.mock.calls[0] as unknown as [string])[0]).toContain("S-1");
   });
 
-  it("refreshes the ships once, never the tasks and never a cooldown", async () => {
-    const cooldown = vi.spyOn(fleetService, "getCooldown");
+  it("refreshes the ships once, never the tasks, a cooldown or a cargo", async () => {
+    probes = true;
     await openDialog("S-1", "S-2");
+    // The observers' own first reads.
+    await waitFor(() => { expect(fleetService.getCooldown).toHaveBeenCalledTimes(1); });
+    await waitFor(() => { expect(fleetService.getCargo).toHaveBeenCalledTimes(1); });
     await choose(/^A2/);
     fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
     await screen.findByText("2 done, 0 failed");
     await waitFor(() => { expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(2); });
     expect(getShipTasks()).toHaveBeenCalledTimes(1);
-    expect(cooldown).not.toHaveBeenCalled();
+    expect(fleetService.getCooldown).toHaveBeenCalledTimes(1);
+    expect(fleetService.getCargo).toHaveBeenCalledTimes(1);
+  });
+
+  it("every orbit failing: no navigate, still exactly one refresh of the ships, none of the tasks", async () => {
+    probes = true;
+    orbit().mockRejectedValue(new Error("no orbit"));
+    fleet = [ship("S-1", "X1-A", "DOCKED"), ship("S-2", "X1-A", "DOCKED")];
+    await openDialog("S-1", "S-2");
+    await waitFor(() => { expect(fleetService.getCooldown).toHaveBeenCalledTimes(1); });
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    expect(await screen.findByText("0 done, 2 failed")).toBeTruthy();
+    await waitFor(() => { expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(2); });
+    expect(navigate()).not.toHaveBeenCalled();
+    expect(getShipTasks()).toHaveBeenCalledTimes(1);
+    expect(fleetService.getCooldown).toHaveBeenCalledTimes(1);
+  });
+
+  it("an offline pause does not hold the course writes back either", async () => {
+    await openDialog("S-2");
+    await choose(/^A2/);
+    onlineManager.setOnline(false);
+    try {
+      fireEvent.click(dialog().getByRole("button", { name: "Set course (1)" }));
+      await waitFor(() => { expect(navigate()).toHaveBeenCalledTimes(1); }, { timeout: 1500 });
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it("takes orbitFirst from the ship's state at its turn: docked at the press but in orbit by then, no orbit", async () => {
+    let release: () => void = () => undefined;
+    navigate().mockImplementationOnce(() => new Promise((resolve) => { release = () => { resolve({}); }; }));
+    fleet = [ship("S-1", "X1-A", "DOCKED"), ship("S-2", "X1-A", "DOCKED")];
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    await waitFor(() => { expect(navigate()).toHaveBeenCalledTimes(1); });
+    act(() => { client.setQueryData<Ship[]>(queryKeys.ships(), (prev) => (prev ?? []).map((s) => (s.symbol === "S-2" ? ship("S-2", "X1-A", "IN_ORBIT") : s))); });
+    await act(async () => { release(); await Promise.resolve(); });
+    await screen.findByText("2 done, 0 failed");
+    expect(orbit().mock.calls.map((c) => c[0])).toEqual(["S-1"]);
+    expect(navigate().mock.calls.map((c) => c[0])).toEqual(["S-1", "S-2"]);
+  });
+
+  it("takes orbitFirst from the ship's state at its turn: in orbit at the press but docked by then, orbit then navigate", async () => {
+    let release: () => void = () => undefined;
+    navigate().mockImplementationOnce(() => new Promise((resolve) => { release = () => { resolve({}); }; }));
+    fleet = [ship("S-1", "X1-A", "IN_ORBIT"), ship("S-2", "X1-A", "IN_ORBIT")];
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    await waitFor(() => { expect(navigate()).toHaveBeenCalledTimes(1); });
+    act(() => { client.setQueryData<Ship[]>(queryKeys.ships(), (prev) => (prev ?? []).map((s) => (s.symbol === "S-2" ? ship("S-2", "X1-A", "DOCKED") : s))); });
+    await act(async () => { release(); await Promise.resolve(); });
+    await screen.findByText("2 done, 0 failed");
+    expect(orbit().mock.calls.map((c) => c[0])).toEqual(["S-2"]);
+    expect(navigate().mock.calls.map((c) => c[0])).toEqual(["S-1", "S-2"]);
   });
 
   it("keeps the system it opened on while the poll moves ships, and drops a ship that left it", async () => {
