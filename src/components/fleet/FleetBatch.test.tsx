@@ -105,6 +105,8 @@ afterEach(() => {
 const tick = (symbol: string) => { fireEvent.click(screen.getByRole("checkbox", { name: `Select ${symbol}` })); };
 const bar = () => screen.queryByRole("region", { name: "Fleet actions" });
 const btn = (name: RegExp | string) => screen.getByRole<HTMLButtonElement>("button", { name });
+/** Lets a write that a tick or a click wrongly started get to its spy: a synchronous "not called" cannot fail. */
+const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
 const ready = async () => { await screen.findByRole("table"); await waitFor(() => { expect(getShipTasks()).toHaveBeenCalled(); }); await screen.findByText("Mining 2"); };
 
 describe("the bar", () => {
@@ -146,6 +148,7 @@ describe("the bar", () => {
     await ready();
     tick("S-1");
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all shown ships" }));
+    await flush();
     expect(take()).not.toHaveBeenCalled();
     expect(back()).not.toHaveBeenCalled();
     expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(1);
@@ -343,6 +346,7 @@ describe("gating", () => {
     expect(btn("Take manual control (1)").disabled).toBe(true);
     expect(btn("Take manual control (1)").title).toBe(NO_CONTROL_SCOPE_REASON);
     fireEvent.click(btn("Take manual control (1)"));
+    await flush();
     expect(take()).not.toHaveBeenCalled();
   });
 });
@@ -377,6 +381,7 @@ describe("set course", () => {
   it("sends nothing on opening the dialog or choosing a destination, and reads the waypoints once per system", async () => {
     await openDialog("S-1", "S-2");
     await choose(/^A2/);
+    await flush();
     expect(orbit()).not.toHaveBeenCalled();
     expect(navigate()).not.toHaveBeenCalled();
     expect(waypointsOf()).toHaveBeenCalledTimes(1);
@@ -389,6 +394,7 @@ describe("set course", () => {
     tick("S-1");
     tick("S-1");
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all shown ships" }));
+    await flush();
     expect(waypointsOf()).not.toHaveBeenCalled();
   });
 
@@ -563,6 +569,7 @@ describe("set course", () => {
   it("Cancel closes the dialog and sends nothing", async () => {
     await openDialog("S-1");
     fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    await flush();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(navigate()).not.toHaveBeenCalled();
   });
