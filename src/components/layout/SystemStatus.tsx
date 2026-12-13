@@ -1,6 +1,7 @@
 import { MONITORED_SERVICES } from "../../api/healthService";
 import { useSystemHealthQuery } from "../../hooks/queries";
 import { BandMenu } from "../common/BandMenu";
+import { CopyReconcile } from "./CopyReconcile";
 import { summarizeServices } from "./serviceSummary";
 import "./SystemStatus.css";
 
@@ -21,6 +22,7 @@ export function SystemStatus() {
       }
     >
       {() => (
+        <>
         <ul className="lcars-system-status__list">
           {MONITORED_SERVICES.map(({ key, label: name }) => {
             const status = services?.find((s) => s.key === key)?.status;
@@ -33,6 +35,8 @@ export function SystemStatus() {
             );
           })}
         </ul>
+        <CopyReconcile />
+        </>
       )}
     </BandMenu>
   );

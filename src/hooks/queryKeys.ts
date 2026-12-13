@@ -25,6 +25,10 @@ export const queryKeys = {
   systemHealth: () => ["systemHealth"] as const,
   agent: () => ["agent"] as const,
   ships: () => ["ships"] as const,
+  /** When the stored copy was last reconciled (the services menu). */
+  copyStatus: () => ["copyStatus"] as const,
+  /** The one reconcile in flight (a mutation key: a remounted menu still sees it). */
+  reconcile: () => ["reconcile"] as const,
   contracts: () => ["contracts"] as const,
   systemWaypoints: (systemSymbol: SymbolArg) => ["systemWaypoints", systemSymbol] as const,
   cooldown: (shipSymbol: SymbolArg) => ["cooldown", shipSymbol] as const,

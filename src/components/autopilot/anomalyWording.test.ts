@@ -25,6 +25,10 @@ const FIXTURE: Record<AnomalyType, { detail: Record<string, unknown>; sentence: 
     detail: { shipSymbol: "S-1", source: "mining", request: "denied", consecutiveFailures: 10 },
     sentence: "10 identical denials in a row",
   },
+  copy_difference: {
+    detail: { kind: "ship", subject: "S-1", fields: ["cargo", "fuel"], differenceId: 7 },
+    sentence: "Ship S-1: cargo, fuel differed from the game; the stored copy now holds the game's values.",
+  },
 };
 
 describe("anomaly wording", () => {
@@ -32,6 +36,27 @@ describe("anomaly wording", () => {
     expect(anomalyTitle(type)).not.toMatch(/_/);
     expect(anomalyTitle(type)).not.toBe(type);
     expect(anomalySentence(type, FIXTURE[type].detail)).toBe(FIXTURE[type].sentence);
+  });
+
+  it("words copy_difference as Stored copy corrected, for a ship, a contract and the agent", () => {
+    expect(anomalyTitle("copy_difference")).toBe("Stored copy corrected");
+    expect(anomalySentence("copy_difference", { kind: "contract", subject: "c-9", fields: ["accepted"] })).toBe(
+      "Contract c-9: accepted differed from the game; the stored copy now holds the game's values.",
+    );
+    expect(anomalySentence("copy_difference", { kind: "agent", subject: "ME", fields: ["credits"] })).toBe(
+      "Agent ME: credits differed from the game; the stored copy now holds the game's values.",
+    );
+  });
+
+  it.each([
+    ["no kind", { subject: "S-1", fields: ["cargo"] }],
+    ["an unknown kind", { kind: "waypoint", subject: "S-1", fields: ["cargo"] }],
+    ["no subject", { kind: "ship", fields: ["cargo"] }],
+    ["no fields", { kind: "ship", subject: "S-1" }],
+    ["empty fields", { kind: "ship", subject: "S-1", fields: [] }],
+    ["a field that is not text", { kind: "ship", subject: "S-1", fields: ["cargo", 3] }],
+  ])("gives no sentence for copy_difference with %s", (_, detail) => {
+    expect(anomalySentence("copy_difference", detail)).toBeNull();
   });
 
   it("knows exactly the types of the fixture", () => {

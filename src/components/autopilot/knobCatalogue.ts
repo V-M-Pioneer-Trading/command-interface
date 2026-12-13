@@ -75,6 +75,9 @@ const POLICY_GROUPS: readonly { key: string; title: string; blurb: string; sideB
   },
 ];
 
+/** The one Alerts knob that is not a threshold: how often the stored copy is checked against the game (meta#297). */
+const ALERT_TIMING = { key: "alert-timing", title: "Timing", blurb: "How often the stored copy is checked against the game", names: ["reconcile.intervalMinutes"] } as const;
+
 /** Where a policy knob the map does not know is drawn: last, and only when there is one. */
 const OTHER_GROUP = { key: "other", title: "Other", blurb: null, sideBySide: false } as const;
 
@@ -88,6 +91,14 @@ function policyGroups(policy: readonly Knob[]): KnobGroup[] {
   return groups.filter((g) => g.knobs.length > 0);
 }
 
+/** Alerts: the thresholds as one untitled flat group, then Timing; an empty group is not here. */
+function alertGroups(alerts: readonly Knob[]): KnobGroup[] {
+  const timing = alerts.filter((k) => (ALERT_TIMING.names as readonly string[]).includes(k.name));
+  const flat: KnobGroup = { key: "alert", title: null, blurb: null, sideBySide: false, knobs: alerts.filter((k) => !timing.includes(k)) };
+  const timed: KnobGroup = { key: ALERT_TIMING.key, title: ALERT_TIMING.title, blurb: ALERT_TIMING.blurb, sideBySide: false, knobs: timing };
+  return [flat, timed].filter((g) => g.knobs.length > 0);
+}
+
 /** The three classes with their groups and the changed knobs, from one read of the knobs. */
 export function catalogueKnobs(knobs: readonly Knob[]): KnobCatalogue {
   const sections = CLASSES.map(({ key, title, text }): KnobSection => {
@@ -95,9 +106,11 @@ export function catalogueKnobs(knobs: readonly Knob[]): KnobCatalogue {
     const groups: KnobGroup[] =
       key === "policy"
         ? policyGroups(inClass)
-        : inClass.length > 0
-          ? [{ key, title: null, blurb: null, sideBySide: false, knobs: inClass }]
-          : [];
+        : key === "alert"
+          ? alertGroups(inClass)
+          : inClass.length > 0
+            ? [{ key, title: null, blurb: null, sideBySide: false, knobs: inClass }]
+            : [];
     return { key, title, text, count: inClass.length, groups };
   });
   const changed = sections.flatMap((section) =>

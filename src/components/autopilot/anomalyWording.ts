@@ -29,8 +29,10 @@ const STALLED_CLAUSES: Record<string, string> = {
   profit_drop: "Credits per hour fell to {latestCreditsPerHour} from {avg6hCreditsPerHour}",
 };
 
+const COPY_KINDS: Record<string, string> = { ship: "Ship", contract: "Contract", agent: "Agent" };
+
 /**
- * The six anomaly types automation-service emits (`anomaly.ts`, `fleetEvents.ts`), worded. The spec has no enum for
+ * The seven anomaly types automation-service emits (`anomaly.ts`, `fleetEvents.ts`), worded. The spec has no enum for
  * them, so this table is the list: a type without an entry reads as its name with spaces and has no sentence.
  */
 const ANOMALY_WORDING = {
@@ -59,6 +61,17 @@ const ANOMALY_WORDING = {
     title: "Market prices stale",
     // `staleMinutes: null` is the detector's "never read in person"; a missing field says nothing.
     sentence: (d) => (d.staleMinutes === null ? "Prices never read in person" : fill("Prices not read in person for {staleMinutes} min", d)),
+  },
+  // reconcile found the stored copy different from the game and took the game's values (meta#297). `kind` is ship,
+  // contract or agent, `subject` its symbol or id, `fields` the names that differed.
+  copy_difference: {
+    title: "Stored copy corrected",
+    sentence: (d) => {
+      const kind = typeof d.kind === "string" ? COPY_KINDS[d.kind] : undefined;
+      const fields = Array.isArray(d.fields) && d.fields.length > 0 && d.fields.every((f) => typeof f === "string") ? d.fields.join(", ") : null;
+      if (kind === undefined || typeof d.subject !== "string" || d.subject === "" || fields === null) return null;
+      return `${kind} ${d.subject}: ${fields} differed from the game; the stored copy now holds the game's values.`;
+    },
   },
   repeated_denied: { title: "Repeated denials", sentence: (d) => fill("{consecutiveFailures} identical denials in a row", d) },
 } satisfies Record<string, Wording>;

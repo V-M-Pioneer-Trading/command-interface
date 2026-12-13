@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MONITORED_SERVICES, healthService } from "../../api/healthService";
 import type { HealthResult } from "../../api/healthService";
+import { agentService } from "../../api/agentService";
+import { AlertProvider } from "../../context/AlertProvider";
 import { SystemStatus } from "./SystemStatus";
 
 const total = MONITORED_SERVICES.length;
@@ -11,9 +13,12 @@ const answer = (down: string[] = []): HealthResult[] =>
 
 const mount = (checkAll: () => Promise<HealthResult[]>) => {
   vi.spyOn(healthService, "checkAll").mockImplementation(checkAll);
+  vi.spyOn(agentService, "getCopyStatus").mockResolvedValue({ lastReconciledAt: null, reconciling: false, startedAt: "2026-12-13T09:00:00Z", latestDifferenceId: 0 });
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <SystemStatus />
+      <AlertProvider>
+        <SystemStatus />
+      </AlertProvider>
     </QueryClientProvider>,
   );
 };

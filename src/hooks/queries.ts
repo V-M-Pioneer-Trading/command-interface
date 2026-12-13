@@ -87,13 +87,11 @@ export function useAgentQuery({ enabled = true }: { enabled?: boolean } = {}) {
   });
 }
 
-// A null answer means "no list" (agent-service, nil slice): an empty fleet, not
-// an unconfigured feature. Normalised here so QueryState reaches the panel's own
-// empty state instead of the blank `notConfigured` paragraph.
+// The copy answers `[]` for an empty fleet, so QueryState reaches the panel's own empty state.
 export function useShipsQuery() {
   return useGatedQuery({
     key: queryKeys.ships,
-    queryFn: async (authToken) => (await agentService.getShips(authToken)) ?? [],
+    queryFn: (authToken) => agentService.getShips(authToken),
     refetchInterval: SHIPS_POLL_MS,
   });
 }
@@ -101,8 +99,22 @@ export function useShipsQuery() {
 export function useContractsQuery() {
   return useGatedQuery({
     key: queryKeys.contracts,
-    queryFn: async (authToken) => (await agentService.getContracts(authToken)) ?? [],
+    queryFn: (authToken) => agentService.getContracts(authToken),
     refetchInterval: CONTRACTS_POLL_MS,
+  });
+}
+
+/**
+ * When the stored copy was last reconciled with the game. Read from our own store when the services menu opens (the
+ * only caller mounts while the menu is open) and again after a press of "Reconcile with the game": no poll, no retry,
+ * no refetch on window focus. It never reaches the game.
+ */
+export function useCopyStatusQuery() {
+  return useGatedQuery({
+    key: queryKeys.copyStatus,
+    queryFn: (authToken) => agentService.getCopyStatus(authToken),
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 }
 

@@ -13,27 +13,21 @@ export type Contract = Schemas["Contract"];
 
 const client = serviceClient<paths>(config.agentServiceUrl);
 
-// `getShips` and `getContracts` can answer a literal JSON `null`: agent-service
-// sends one when the gateway's reply carries no `data` (its contract README,
-// item 19: a missing list decodes to null, an empty one stays `[]`). The query
-// hooks turn that into `[]`; the raw calls stay honest about it.
-//
 // Reads require a signed-in Clerk session and no particular scope: they are
 // reads about the one account the fleet plays, so not anonymous (auth-design.md
 // decision 3), but they move nothing. Writes require fleet:control, same as
 // fleet-service. No game credential travels — st-gateway injects it upstream
 // (decision 5).
 export const agentService = {
-  getCurrentAgent: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/current-agent`, bearer(authToken))),
-  getAgent: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/agent`, bearer(authToken))),
-  getShips: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/ships`, bearer(authToken))),
-  getShip: (shipSymbol: string, authToken: AuthToken) =>
-    unwrap(client.GET(`/api/agent/v1/ships/{shipSymbol}`, { params: { path: { shipSymbol } }, ...bearer(authToken) })),
-  getContracts: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/contracts`, bearer(authToken))),
-  getContract: (contractId: string, authToken: AuthToken) =>
-    unwrap(
-      client.GET(`/api/agent/v1/contracts/{contractId}`, { params: { path: { contractId } }, ...bearer(authToken) }),
-    ),
+  // The reads come from agent-service's stored copy, never the game (meta#297): the old live routes
+  // (`/agent`, `/ships`, `/contracts`, `/current-agent`) are not called from here.
+  getAgent: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy/agent`, bearer(authToken))),
+  getShips: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy/ships`, bearer(authToken))),
+  getContracts: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy/contracts`, bearer(authToken))),
+  /** When the copy was last reconciled with the game; answered from our own store. */
+  getCopyStatus: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy`, bearer(authToken))),
+  /** The one call that reaches the game for a full compare. Sent only by a press of the button; answers when done. Needs fleet:control. */
+  reconcile: (authToken: AuthToken) => unwrap(client.POST(`/api/agent/v1/copy/reconcile`, bearer(authToken))),
   acceptContract: (contractId: string, authToken: AuthToken) =>
     unwrap(
       client.POST(`/api/agent/v1/contracts/{contractId}/accept`, {

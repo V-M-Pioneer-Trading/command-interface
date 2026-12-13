@@ -30,12 +30,11 @@ describe("agentService requests", () => {
     path: string;
     body?: unknown;
   }[] = [
-    { name: "getCurrentAgent", run: () => agentService.getCurrentAgent("t"), method: "GET", path: "/current-agent" },
-    { name: "getAgent", run: () => agentService.getAgent("t"), method: "GET", path: "/agent" },
-    { name: "getShips", run: () => agentService.getShips("t"), method: "GET", path: "/ships" },
-    { name: "getShip", run: () => agentService.getShip("A B/1", "t"), method: "GET", path: "/ships/A%20B%2F1" },
-    { name: "getContracts", run: () => agentService.getContracts("t"), method: "GET", path: "/contracts" },
-    { name: "getContract", run: () => agentService.getContract("c 1", "t"), method: "GET", path: "/contracts/c%201" },
+    { name: "getAgent", run: () => agentService.getAgent("t"), method: "GET", path: "/copy/agent" },
+    { name: "getShips", run: () => agentService.getShips("t"), method: "GET", path: "/copy/ships" },
+    { name: "getContracts", run: () => agentService.getContracts("t"), method: "GET", path: "/copy/contracts" },
+    { name: "getCopyStatus", run: () => agentService.getCopyStatus("t"), method: "GET", path: "/copy" },
+    { name: "reconcile", run: () => agentService.reconcile("t"), method: "POST", path: "/copy/reconcile" },
     {
       name: "acceptContract",
       run: () => agentService.acceptContract("c1", "t"),
@@ -105,12 +104,6 @@ describe("agentService requests", () => {
 });
 
 describe("agentService answers", () => {
-  it("returns null for a literal JSON null from /ships and /contracts", async () => {
-    stubFetch(() => jsonResponse(null));
-    await expect(agentService.getShips("t")).resolves.toBeNull();
-    await expect(agentService.getContracts("t")).resolves.toBeNull();
-  });
-
   it("throws ApiError from a flat, message or nested error body, else statusText", async () => {
     const attempt = async (res: Response) => {
       stubFetch(() => res);
@@ -124,5 +117,18 @@ describe("agentService answers", () => {
     const err = await attempt(new Response(null, { status: 504, statusText: "Gateway Timeout" }));
     expect(err).toEqual(new ApiError(504, "Gateway Timeout"));
     expect(err).toMatchObject({ status: 504 });
+  });
+});
+
+// meta#297: nothing in the UI reads the game through agent-service's old live routes any more. The reads are
+// `/copy/...`; only the write routes (`ships/purchase`, `ships/{s}/purchase|sell`, `contracts/{id}/accept|fulfill`) remain.
+describe("agentService old live read routes", () => {
+  it("are called by no source file", () => {
+    const sources = import.meta.glob(["../**/*.{ts,tsx}", "!../generated/**", "!../**/*.test.*"], { query: "?raw", import: "default", eager: true });
+    const live = /\/api\/agent\/v1\/(agent|ships|contracts|current-agent)[`"/]/;
+    const hits = Object.entries(sources).flatMap(([file, text]) =>
+      String(text).split("\n").filter((l) => live.test(l) && !/^\s*(\*|\/\/|\/\*)/.test(l) && !/ships\/purchase|\{shipSymbol\}\/(purchase|sell)|\{contractId\}\/(accept|fulfill)/.test(l)).map((l) => `${file}: ${l.trim()}`),
+    );
+    expect(hits).toEqual([]);
   });
 });

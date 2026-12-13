@@ -47,6 +47,21 @@ describe("catalogueKnobs", () => {
     expect(sections[2]?.groups[0]?.knobs.map((k) => k.name)).toEqual(["x"]);
   });
 
+  it("puts reconcile.intervalMinutes in a Timing group after the flat alert thresholds", () => {
+    const { sections } = catalogueKnobs([knob("reconcile.intervalMinutes", "alert", 5, 5), knob("anomaly.shipIdleMinutes", "alert")]);
+    expect(sections[1]?.count).toBe(2);
+    expect(sections[1]?.groups.map((g) => [g.title, g.knobs.map((k) => k.name)])).toEqual([
+      [null, ["anomaly.shipIdleMinutes"]],
+      ["Timing", ["reconcile.intervalMinutes"]],
+    ]);
+    expect(sections[1]?.groups[1]?.blurb).toBe("How often the stored copy is checked against the game");
+  });
+
+  it("draws no empty Timing group, and the knob alone is not an untitled list", () => {
+    expect(catalogueKnobs([knob("anomaly.shipIdleMinutes", "alert")]).sections[1]?.groups.map((g) => g.title)).toEqual([null]);
+    expect(catalogueKnobs([knob("reconcile.intervalMinutes", "alert")]).sections[1]?.groups.map((g) => g.title)).toEqual(["Timing"]);
+  });
+
   it("lists the knobs off their default from every class, with the class name", () => {
     const { changed } = catalogueKnobs([
       knob("a", "model", 2, 1),
