@@ -4,6 +4,7 @@ import { useAlerts } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
 import { useShipTaskQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
+import { useShipInBatch } from "../../hooks/useShipInBatch";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { PillButton } from "../common/PillButton";
 
@@ -32,7 +33,9 @@ export function ManualControlButton({ symbol }: { symbol: string }) {
     onError: (err, take) => { pushAlert(nonEmpty(err.message) ?? (take ? "Taking manual control failed" : "Handing back to autopilot failed")); },
   });
 
-  const reason = !can(SCOPE_FLEET_CONTROL) ? NO_CONTROL_SCOPE_REASON : mutation.isPending ? "Another action is running" : undefined;
+  // A ship in a running Fleet batch (meta#295) is busy: the batch is about to write to it.
+  const inBatch = useShipInBatch(symbol);
+  const reason = !can(SCOPE_FLEET_CONTROL) ? NO_CONTROL_SCOPE_REASON : mutation.isPending || inBatch ? "Another action is running" : undefined;
   return (
     <PillButton
       accent="tan"

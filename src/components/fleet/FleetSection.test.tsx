@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AlertProvider } from "../../context/AlertProvider";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
@@ -46,9 +47,11 @@ const mount = (signedIn = true, waypoint?: string) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <OperatorContext.Provider value={operator(signedIn)}>
-        <FleetSection {...(waypoint !== undefined && { waypoint })} />
-      </OperatorContext.Provider>
+      <AlertProvider>
+        <OperatorContext.Provider value={operator(signedIn)}>
+          <FleetSection {...(waypoint !== undefined && { waypoint })} />
+        </OperatorContext.Provider>
+      </AlertProvider>
     </QueryClientProvider>,
   );
 };
@@ -64,6 +67,8 @@ beforeEach(() => {
   tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("scout", "TRAVEL"), "S-4": null, "S-5": null };
   readFails = false;
   vi.spyOn(agentService, "getShips").mockResolvedValue(FLEET);
+  // The bar's course count reads the autopilot snapshot (the same cache entry the band polls).
+  vi.spyOn(automationService, "getStatus").mockResolvedValue({ mode: "shadow", status: "armed" });
   vi.spyOn(automationService, "getShipTasks").mockImplementation(() =>
     readFails
       ? Promise.reject(new ApiError(500, "boom"))
@@ -193,10 +198,11 @@ describe("FleetSection rows", () => {
     expect(cells.getByTitle("10/40")).toBeTruthy();
   });
 
-  it("shows no tick boxes", async () => {
+  it("shows a tick box per row and one in the header, and no bar until a ship is ticked", async () => {
     mount();
     await screen.findByRole("table");
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(FLEET.length + 1);
+    expect(screen.queryByRole("region", { name: "Fleet actions" })).toBeNull();
   });
 });
 

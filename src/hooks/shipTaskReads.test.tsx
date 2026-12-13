@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AlertProvider } from "../context/AlertProvider";
 import { OperatorContext, type Operator } from "../context/OperatorContext";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
@@ -74,7 +75,9 @@ const mount = (ui: React.ReactNode, signedIn = true) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <OperatorContext.Provider value={operator(signedIn)}>{ui}</OperatorContext.Provider>
+      <AlertProvider>
+        <OperatorContext.Provider value={operator(signedIn)}>{ui}</OperatorContext.Provider>
+      </AlertProvider>
     </QueryClientProvider>,
   );
 };
