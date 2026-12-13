@@ -59,7 +59,7 @@ const signedOut: Operator = { ...operator, isSignedIn: false, getToken: () => Pr
 
 const menuBlock = () => within(screen.getByRole("navigation", { name: "Sections" })).getByRole<HTMLButtonElement>("button", { name: /Contracts/ });
 
-const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
 
 const mount = (op: Operator = operator, client: QueryClient = newClient()) =>
   render(

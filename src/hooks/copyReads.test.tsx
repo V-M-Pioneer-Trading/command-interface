@@ -4,7 +4,6 @@ import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
 import { ApiError } from "../api/client";
-import { retryOnce } from "../api/retry";
 import { OperatorContext, type Operator } from "../context/OperatorContext";
 import { useAgentQuery, useContractsQuery, useShipsQuery } from "./queries";
 
@@ -15,9 +14,9 @@ const operator: Operator = {
   getToken: () => Promise.resolve("t"),
   can: () => false,
 };
-// The app's own default (src/main.tsx).
+// The app default (src/main.tsx) is one retry; a per-query `retry` overrides it, so the copy reads must hold their rule themselves.
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: retryOnce, retryDelay: 1 } } })}>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 1 } } })}>
     <OperatorContext.Provider value={operator}>{children}</OperatorContext.Provider>
   </QueryClientProvider>
 );

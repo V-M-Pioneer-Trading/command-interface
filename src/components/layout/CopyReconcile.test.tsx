@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
 import { ApiError } from "../../api/client";
@@ -106,13 +106,45 @@ describe("CopyReconcile", () => {
     ]);
   });
 
-  it("shows busy while the service says it reconciles, and a click sends nothing", async () => {
+  it("a status with reconciling: true shows a line and leaves the button enabled; a press joins (one call)", async () => {
     vi.spyOn(agentService, "getCopyStatus").mockResolvedValue(status({ reconciling: true }));
-    const post = vi.spyOn(agentService, "reconcile");
+    const post = vi.spyOn(agentService, "reconcile").mockResolvedValue({ lastReconciledAt: "2026-12-13T11:00:00Z" });
     mount();
-    await waitFor(() => { expect(button().disabled).toBe(true); });
+    expect(await screen.findByText("A reconcile is running")).toBeTruthy();
+    expect(button().disabled).toBe(false);
     fireEvent.click(button());
-    expect(post).not.toHaveBeenCalled();
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+  });
+
+  it("two clicks in the same task send one call", async () => {
+    vi.spyOn(agentService, "getCopyStatus").mockResolvedValue(status());
+    const post = vi.spyOn(agentService, "reconcile").mockReturnValue(new Promise(() => undefined));
+    mount();
+    await screen.findByText(/^Last reconciled /);
+    const b = button();
+    act(() => { b.click(); b.click(); });
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the status once and never polls it: a minute with the menu open is still one read", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const read = vi.spyOn(agentService, "getCopyStatus").mockResolvedValue(status());
+      mount();
+      await screen.findByText(/^Last reconciled /);
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says so when the status read fails", async () => {
+    vi.spyOn(agentService, "getCopyStatus").mockRejectedValue(new ApiError(503, "down"));
+    mount();
+    expect(await screen.findByText("Could not read when the copy was last reconciled")).toBeTruthy();
   });
 
   it("shows the failure message and does not retry", async () => {

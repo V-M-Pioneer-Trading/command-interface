@@ -53,7 +53,7 @@ function mount(
   if (!vi.isMockFunction(automationService.getKnobs)) {
     vi.spyOn(automationService, "getKnobs").mockResolvedValue([knob("contract.minProfitThreshold", 5000), knob("contract.taskWeight", 1)]);
   }
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   prime?.(client);
   const invalidate = vi.spyOn(client, "invalidateQueries");
   render(

@@ -3,6 +3,7 @@ import { queryOptions, useQuery, type QueryKey, type UseQueryOptions } from "@ta
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
 import { ApiError } from "../api/client";
+import { retryOnce } from "../api/retry";
 import { fleetService } from "../api/fleetService";
 import { automationService } from "../api/automationService";
 import { healthService } from "../api/healthService";
@@ -84,6 +85,7 @@ export function useAgentQuery({ enabled = true }: { enabled?: boolean } = {}) {
     enabled,
     queryFn: (authToken) => agentService.getAgent(authToken),
     refetchInterval: AGENT_POLL_MS,
+    retry: retryOnce,
   });
 }
 
@@ -93,6 +95,7 @@ export function useShipsQuery() {
     key: queryKeys.ships,
     queryFn: (authToken) => agentService.getShips(authToken),
     refetchInterval: SHIPS_POLL_MS,
+    retry: retryOnce,
   });
 }
 
@@ -101,6 +104,7 @@ export function useContractsQuery() {
     key: queryKeys.contracts,
     queryFn: (authToken) => agentService.getContracts(authToken),
     refetchInterval: CONTRACTS_POLL_MS,
+    retry: retryOnce,
   });
 }
 

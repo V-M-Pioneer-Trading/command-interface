@@ -49,8 +49,7 @@ interface FetchResult<T> {
 
 /**
  * Result → the success body, or a thrown `ApiError(status, message)` with the
- * message read by `errorMessage`. Only routes the spec marks
- * nullable (`/ships`, `/contracts`) can return `null`.
+ * message read by `errorMessage`.
  */
 export async function unwrap<T>(result: Promise<FetchResult<T>>): Promise<T> {
   const { data, error, response } = await result;

@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./styles/fonts.css";
 import "./styles/theme.css";
 import "./styles/global.css";
-import { retryOnce } from "./api/retry";
 import App from "./App";
 import { OperatorProvider } from "./context/OperatorProvider";
 import { AlertProvider } from "./context/AlertProvider";
@@ -14,7 +13,7 @@ import { normalizeHash } from "./routing/route";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: retryOnce,
+      retry: 1,
       refetchOnWindowFocus: false,
     },
   },
