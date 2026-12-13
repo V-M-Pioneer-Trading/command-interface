@@ -1,11 +1,16 @@
-import { useState } from "react";
-import { useShipsQuery, useShipTaskReads } from "../../hooks/queries";
+import { useEffect, useRef, useState } from "react";
+import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { handLocked } from "../../hooks/handLock";
+import { useAutopilotStatusQuery, useShipsQuery, useShipTaskReads } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
+import { PillButton } from "../common/PillButton";
+import { BACK_LABEL, TAKE_LABEL } from "../ship/ManualControlButton";
 import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { StatusPill } from "../common/StatusPill";
 import { KindDot } from "./KindDot";
+import { BUSY_REASON, useFleetBatch } from "./useFleetBatch";
 import { ALL, countOf, fleetView, workKindLabel, type Chosen, type Gauge } from "./fleetView";
 import "./FleetSection.css";
 
@@ -32,8 +37,37 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const ships = shipsQuery.data;
   const tasks = useShipTaskReads(ships);
   const [chosen, setChosen] = useState<Chosen>({ kind: ALL, system: ALL, waypoint });
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const { can } = useOperator();
+  const { data: snapshot } = useAutopilotStatusQuery();
+  const batch = useFleetBatch();
+  const headerTick = useRef<HTMLInputElement>(null);
 
   const view = fleetView(ships ?? [], tasks, chosen);
+
+  // Ticks live here and only ever name a shown ship: a tick that dropped out of the list (a filter, a refresh, a take
+  // that moved the ship out of the kind filter) is dropped for good and does not return when the filter clears.
+  // Adjusting state while rendering is React's pattern for state derived from other state.
+  const shown = new Set(view.rows.map((r) => r.symbol));
+  if ([...ticked].some((symbol) => !shown.has(symbol))) {
+    setTicked(new Set([...ticked].filter((symbol) => shown.has(symbol))));
+  }
+  const tickedRows = view.rows.filter((r) => ticked.has(r.symbol));
+  const takeShips = tickedRows.filter((r) => tasks.get(r.symbol) !== undefined && tasks.get(r.symbol)?.manual !== true);
+  const backShips = tickedRows.filter((r) => tasks.get(r.symbol)?.manual === true);
+  const courseShips = tickedRows.filter((r) => !handLocked(snapshot, tasks.get(r.symbol)));
+  const allTicked = view.rows.length > 0 && tickedRows.length === view.rows.length;
+  useEffect(() => {
+    if (headerTick.current) headerTick.current.indeterminate = tickedRows.length > 0 && !allTicked;
+  });
+  const toggle = (symbol: string) => {
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(symbol)) next.add(symbol);
+      return next;
+    });
+  };
+  const blockedReason = !can(SCOPE_FLEET_CONTROL) ? NO_CONTROL_SCOPE_REASON : batch.running ? BUSY_REASON : undefined;
   // `chosen` is what the operator picked and is never rewritten by data: a kind or system with no ship left is shown
   // as All (`view.kind`, `view.system`, `view.waypoint`), and the pick applies again when ships of it return, unless the operator
   // clicks the shown All: every filter is `reclickable`, so that click reaches `setChosen` and clears the pick.
@@ -109,6 +143,41 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                     />
                   )}
                 </div>
+                {tickedRows.length > 0 && (
+                  <section className="lcars-fleet__actions" aria-label="Fleet actions">
+                    <span className="lcars-fleet__actions-count">{tickedRows.length} ticked</span>
+                    {takeShips.length > 0 && (
+                      <PillButton
+                        accent="tan"
+                        disabled={blockedReason !== undefined}
+                        title={blockedReason}
+                        onClick={() => { batch.run({ kind: "take", ships: takeShips.map((r) => ({ symbol: r.symbol })) }); }}
+                      >
+                        {TAKE_LABEL} ({takeShips.length})
+                      </PillButton>
+                    )}
+                    {backShips.length > 0 && (
+                      <PillButton
+                        accent="tan"
+                        disabled={blockedReason !== undefined}
+                        title={blockedReason}
+                        onClick={() => { batch.run({ kind: "back", ships: backShips.map((r) => ({ symbol: r.symbol })) }); }}
+                      >
+                        {BACK_LABEL} ({backShips.length})
+                      </PillButton>
+                    )}
+                    {courseShips.length > 0 && (
+                      <PillButton accent="blue" disabled={blockedReason !== undefined} title={blockedReason}>
+                        Set course… ({courseShips.length})
+                      </PillButton>
+                    )}
+                    {batch.result && (
+                      <span className="lcars-fleet__actions-result" role="status">
+                        {batch.result.done} done, {batch.result.failed.length} failed
+                      </span>
+                    )}
+                  </section>
+                )}
                 {view.rows.length === 0 ? (
                   <p className="lcars-fleet__empty">
                     {view.waypoint !== ALL && view.waypointShips === 0 ? `No ships at ${view.waypoint}` : "No ships match"}
@@ -117,6 +186,15 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                   <table className="lcars-fleet__table">
                     <thead>
                       <tr>
+                        <th scope="col" className="lcars-fleet__tick">
+                          <input
+                            ref={headerTick}
+                            type="checkbox"
+                            aria-label="Select all shown ships"
+                            checked={allTicked}
+                            onChange={() => { setTicked(allTicked ? new Set() : new Set(view.rows.map((r) => r.symbol))); }}
+                          />
+                        </th>
                         <th scope="col">Ship</th>
                         <th scope="col">Where</th>
                         <th scope="col">Status</th>
@@ -128,6 +206,14 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                     <tbody>
                       {view.rows.map((row) => (
                         <tr key={row.symbol}>
+                          <td className="lcars-fleet__tick">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${row.symbol}`}
+                              checked={ticked.has(row.symbol)}
+                              onChange={() => { toggle(row.symbol); }}
+                            />
+                          </td>
                           <td>
                             <a className="lcars-fleet__ship" href={shipHref(row.symbol)}>{row.symbol}</a>
                           </td>
