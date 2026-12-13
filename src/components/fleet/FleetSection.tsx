@@ -9,10 +9,24 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { StatusPill } from "../common/StatusPill";
+import { CourseDialog } from "./CourseDialog";
 import { KindDot } from "./KindDot";
 import { BUSY_REASON, useFleetBatch } from "./useFleetBatch";
-import { ALL, countOf, fleetView, workKindLabel, type Chosen, type Gauge } from "./fleetView";
+import type { Ship } from "../../api/agentService";
+import { ALL, collator, countOf, fleetView, workKindLabel, type Chosen, type Gauge } from "./fleetView";
 import "./FleetSection.css";
+
+/**
+ * The system the set-course dialog opens on: the one with most ticked ships that can fly (not in transit), a tie to the
+ * first symbol; with no ship that can fly, the one with most of the others. Decided once, at the press.
+ */
+function courseSystemOf(candidates: readonly Ship[]): string | null {
+  const flying = candidates.filter((s) => s.nav.status !== "IN_TRANSIT");
+  const counts = new Map<string, number>();
+  for (const s of flying.length > 0 ? flying : candidates) counts.set(s.nav.systemSymbol, (counts.get(s.nav.systemSymbol) ?? 0) + 1);
+  const best = [...counts].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]))[0];
+  return best?.[0] ?? null;
+}
 
 function GaugeCell({ gauge, name }: { gauge: Gauge; name: "fuel" | "cargo" }) {
   if (gauge.fraction === null) return <span className="lcars-fleet__none" data-gauge={name}>—</span>;
@@ -42,6 +56,8 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const { data: snapshot } = useAutopilotStatusQuery();
   const batch = useFleetBatch();
   const headerTick = useRef<HTMLInputElement>(null);
+  /** The system of the open set-course dialog, frozen when "Set course…" was pressed; null while it is closed. */
+  const [courseSystem, setCourseSystem] = useState<string | null>(null);
 
   const view = fleetView(ships ?? [], tasks, chosen);
 
@@ -67,6 +83,8 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
       return next;
     });
   };
+  const courseSet = new Set(courseShips.map((r) => r.symbol));
+  const courseCandidates = (ships ?? []).filter((s) => courseSet.has(s.symbol));
   const blockedReason = !can(SCOPE_FLEET_CONTROL) ? NO_CONTROL_SCOPE_REASON : batch.running ? BUSY_REASON : undefined;
   // `chosen` is what the operator picked and is never rewritten by data: a kind or system with no ship left is shown
   // as All (`view.kind`, `view.system`, `view.waypoint`), and the pick applies again when ships of it return, unless the operator
@@ -167,7 +185,12 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                       </PillButton>
                     )}
                     {courseShips.length > 0 && (
-                      <PillButton accent="blue" disabled={blockedReason !== undefined} title={blockedReason}>
+                      <PillButton
+                        accent="blue"
+                        disabled={blockedReason !== undefined}
+                        title={blockedReason}
+                        onClick={() => { setCourseSystem(courseSystemOf(courseCandidates)); }}
+                      >
                         Set course… ({courseShips.length})
                       </PillButton>
                     )}
@@ -177,6 +200,15 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                       </span>
                     )}
                   </section>
+                )}
+                {courseSystem !== null && (
+                  <CourseDialog
+                    system={courseSystem}
+                    ships={courseCandidates}
+                    blockedReason={blockedReason}
+                    onConfirm={(waypoint, symbols) => { batch.run({ kind: "course", ships: symbols.map((symbol) => ({ symbol })), waypoint }); }}
+                    onClose={() => { setCourseSystem(null); }}
+                  />
                 )}
                 {view.rows.length === 0 ? (
                   <p className="lcars-fleet__empty">

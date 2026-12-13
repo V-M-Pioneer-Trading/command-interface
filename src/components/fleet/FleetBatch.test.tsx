@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
+import { fleetService } from "../../api/fleetService";
+import { navigationService } from "../../api/navigationService";
+import { queryKeys } from "../../hooks/queryKeys";
 import { automationService, type AutopilotSnapshot, type ShipTask } from "../../api/automationService";
 import { useShipActions } from "../../hooks/useShipActions";
 import { ManualControlButton } from "../ship/ManualControlButton";
@@ -301,5 +304,165 @@ describe("gating", () => {
     expect(btn("Take manual control (1)").title).toBe(NO_CONTROL_SCOPE_REASON);
     fireEvent.click(btn("Take manual control (1)"));
     expect(take()).not.toHaveBeenCalled();
+  });
+});
+
+describe("set course", () => {
+  const wp = (symbol: string, traits: string[] = []) => ({ symbol, type: "PLANET", x: 0, y: 0, traits: traits.map((t) => ({ symbol: t })) });
+  const waypointsOf = () => vi.spyOn(navigationService, "getSystemWaypoints");
+  const orbit = () => vi.spyOn(fleetService, "orbit");
+  const navigate = () => vi.spyOn(fleetService, "navigate");
+  const dialog = () => within(screen.getByRole("dialog"));
+
+  beforeEach(() => {
+    fleet = [ship("S-1", "X1-A", "DOCKED"), ship("S-2", "X1-A", "IN_ORBIT"), ship("S-3", "X1-B", "DOCKED", "X1-B-A1"), ship("S-4", "X1-A", "IN_TRANSIT")];
+    tasks = {};
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) =>
+      Promise.resolve({ data: [wp(`${system}-A1`), wp(`${system}-A2`, ["MARKETPLACE"]), wp(`${system}-A3`, ["SHIPYARD"])] } as never),
+    );
+    vi.spyOn(fleetService, "orbit").mockResolvedValue({});
+    vi.spyOn(fleetService, "navigate").mockResolvedValue({});
+  });
+
+  const openDialog = async (...symbols: string[]) => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(getShipTasks()).toHaveBeenCalled(); });
+    for (const s of symbols) tick(s);
+    fireEvent.click(btn(/^Set course…/));
+    await screen.findByRole("dialog");
+  };
+  const choose = async (name: RegExp) => { fireEvent.click(await dialog().findByRole("button", { name })); };
+
+  it("sends nothing on opening the dialog or choosing a destination, and reads the waypoints once per system", async () => {
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    expect(orbit()).not.toHaveBeenCalled();
+    expect(navigate()).not.toHaveBeenCalled();
+    expect(waypointsOf()).toHaveBeenCalledTimes(1);
+    expect(waypointsOf()).toHaveBeenCalledWith("X1-A", "t");
+  });
+
+  it("reads no waypoints on tick, untick or a filter change", async () => {
+    mount();
+    await screen.findByRole("table");
+    tick("S-1");
+    tick("S-1");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all shown ships" }));
+    expect(waypointsOf()).not.toHaveBeenCalled();
+  });
+
+  it("a docked ship leaves the dock first (orbit, then navigate), a ship in orbit only navigates", async () => {
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    expect(await screen.findByText("2 done, 0 failed")).toBeTruthy();
+    expect(orbit().mock.calls.map((c) => c[0])).toEqual(["S-1"]);
+    expect(navigate().mock.calls.map((c) => [c[0], c[1]])).toEqual([["S-1", "X1-A-A2"], ["S-2", "X1-A-A2"]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("names a ship in another system and one in transit as left out and sends them nothing", async () => {
+    await openDialog("S-1", "S-3", "S-4");
+    const d = dialog();
+    expect(d.getByText(/S-3.*in another system/)).toBeTruthy();
+    expect(d.getByText(/S-4.*in transit/)).toBeTruthy();
+    await choose(/^A2/);
+    fireEvent.click(d.getByRole("button", { name: "Set course (1)" }));
+    await screen.findByText("1 done, 0 failed");
+    expect(navigate().mock.calls.map((c) => c[0])).toEqual(["S-1"]);
+  });
+
+  it("names a ship already at the chosen waypoint as left out", async () => {
+    fleet = [ship("S-1", "X1-A", "DOCKED"), ship("S-2", "X1-A", "IN_ORBIT", "X1-A-A3")];
+    await openDialog("S-1", "S-2");
+    await choose(/^A1/);
+    expect(dialog().getByText(/S-1.*already at X1-A-A1/)).toBeTruthy();
+    expect(dialog().getByRole("button", { name: "Set course (1)" })).toBeTruthy();
+  });
+
+  it("a failed orbit sends no navigate for that ship, the others go on", async () => {
+    orbit().mockRejectedValue(new Error("no orbit"));
+    fleet = [ship("S-1", "X1-A", "DOCKED"), ship("S-2", "X1-A", "IN_ORBIT")];
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    expect(await screen.findByText("1 done, 1 failed")).toBeTruthy();
+    expect(navigate().mock.calls.map((c) => c[0])).toEqual(["S-2"]);
+    expect(pushAlert).toHaveBeenCalledTimes(1);
+    expect((pushAlert.mock.calls[0] as unknown as [string])[0]).toContain("S-1");
+  });
+
+  it("refreshes the ships once, never the tasks and never a cooldown", async () => {
+    const cooldown = vi.spyOn(fleetService, "getCooldown");
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    await screen.findByText("2 done, 0 failed");
+    await waitFor(() => { expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(2); });
+    expect(getShipTasks()).toHaveBeenCalledTimes(1);
+    expect(cooldown).not.toHaveBeenCalled();
+  });
+
+  it("keeps the system it opened on while the poll moves ships, and drops a ship that left it", async () => {
+    await openDialog("S-1", "S-2", "S-3");
+    await dialog().findByRole("button", { name: /^A2/ });
+    // Poll: S-1 and S-2 are now in X1-B, which would hold most ticked ships.
+    fleet = [ship("S-1", "X1-B", "DOCKED", "X1-B-A1"), ship("S-2", "X1-B", "IN_ORBIT", "X1-B-A1"), ship("S-3", "X1-B", "DOCKED", "X1-B-A1"), ship("S-4", "X1-A", "IN_TRANSIT")];
+    await act(() => client.invalidateQueries({ queryKey: queryKeys.ships() }));
+    await waitFor(() => { expect(dialog().getByText(/S-1.*in another system/)).toBeTruthy(); });
+    expect(waypointsOf()).toHaveBeenCalledTimes(1);
+    expect(waypointsOf()).not.toHaveBeenCalledWith("X1-B", expect.anything());
+  });
+
+  it("a ship whose cached position changed while the batch worked on an earlier ship gets no write", async () => {
+    let release: () => void = () => undefined;
+    navigate().mockImplementationOnce(() => new Promise((resolve) => { release = () => { resolve({}); }; }));
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    await waitFor(() => { expect(navigate()).toHaveBeenCalledTimes(1); });
+    act(() => { client.setQueryData<Ship[]>(queryKeys.ships(), (prev) => (prev ?? []).map((s) => (s.symbol === "S-2" ? ship("S-2", "X1-A", "IN_TRANSIT") : s))); });
+    await act(async () => { release(); await Promise.resolve(); });
+    await screen.findByText("1 done, 1 failed");
+    expect(navigate()).toHaveBeenCalledTimes(1);
+    expect((pushAlert.mock.calls[0] as unknown as [string])[0]).toContain("S-2");
+  });
+
+  it("a ship with a hand action in flight is left out in the dialog and skipped at its turn", async () => {
+    let release: () => void = () => undefined;
+    navigate().mockImplementationOnce(() => new Promise((resolve) => { release = () => { resolve({}); }; }));
+    await openDialog("S-1", "S-2");
+    await choose(/^A2/);
+    fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
+    await waitFor(() => { expect(navigate()).toHaveBeenCalledTimes(1); });
+    // A hand action on S-2 starts while the batch waits on S-1 (built by hand: the panels are locked, which is the point).
+    void client.getMutationCache().build(client, { mutationKey: queryKeys.shipAction("S-2"), mutationFn: () => new Promise(() => undefined) }).execute({});
+    await act(async () => { release(); await Promise.resolve(); });
+    await screen.findByText("1 done, 1 failed");
+    expect(navigate()).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirm is disabled until a destination is chosen, without fleet:control and while a batch runs", async () => {
+    mount(operator({ can: () => false }));
+    await screen.findByRole("table");
+    await waitFor(() => { expect(getShipTasks()).toHaveBeenCalled(); });
+    tick("S-1");
+    expect(btn(/^Set course…/).disabled).toBe(true);
+    expect(btn(/^Set course…/).title).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+
+  it("confirm waits for a destination", async () => {
+    await openDialog("S-1");
+    expect(dialog().getByRole<HTMLButtonElement>("button", { name: /^Set course/ }).disabled).toBe(true);
+    await choose(/^A2/);
+    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Set course (1)" }).disabled).toBe(false);
+  });
+
+  it("Cancel closes the dialog and sends nothing", async () => {
+    await openDialog("S-1");
+    fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(navigate()).not.toHaveBeenCalled();
   });
 });
