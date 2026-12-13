@@ -134,11 +134,13 @@
 .lcars-fleet__table td {
   box-sizing: border-box;
 }
-.lcars-fleet__table :is(th, td):nth-child(1) { width: 158px; padding-left: 12px; }
-.lcars-fleet__table :is(th, td):nth-child(2) { width: 162px; }
-.lcars-fleet__table :is(th, td):nth-child(3) { width: 112px; }
-.lcars-fleet__table :is(th, td):nth-child(5) { width: 102px; }
-.lcars-fleet__table :is(th, td):nth-child(6) { width: 108px; padding-right: 12px; }
+/* The first column is the tick box (meta#295); the mock's columns follow it. */
+.lcars-fleet__table :is(th, td):nth-child(1) { width: 40px; padding-left: 12px; }
+.lcars-fleet__table :is(th, td):nth-child(2) { width: 118px; }
+.lcars-fleet__table :is(th, td):nth-child(3) { width: 162px; }
+.lcars-fleet__table :is(th, td):nth-child(4) { width: 112px; }
+.lcars-fleet__table :is(th, td):nth-child(6) { width: 102px; }
+.lcars-fleet__table :is(th, td):nth-child(7) { width: 108px; padding-right: 12px; }
 
 .lcars-fleet__table .lcars-status-pill {
   font-size: 12px;
@@ -200,7 +202,6 @@
 }
 
 .lcars-fleet__tick {
-  width: 1.6rem;
   padding-right: 0;
 }
 
