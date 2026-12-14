@@ -4,6 +4,7 @@ import { agentService, type Contract } from "../../api/agentService";
 import { automationService, type ContractDecision } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { holdPress, settlePress, usePressGuard } from "../../hooks/pressGuard";
 import { useContractDecisionsQuery, useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref } from "../../routing/route";
@@ -352,33 +353,35 @@ export function ContractsSection() {
   };
   // After a press the lists are read again and the press stays pending until they have: a stale row saying `acceptable` must
   // not re-enable the button (the backend refuses a second game call too, but nothing here should ask).
-  const refreshAfterPress = (keys: readonly (readonly string[])[]) =>
-    Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  // The decisions are refetched, not just invalidated: a read already in flight is cancelled, so one that began before the
+  // press settled cannot be the read that releases the pressed contract (`pressGuard`).
+  const refreshAfterPress = (contractId: string, others: readonly (readonly string[])[]) => {
+    settlePress(contractId);
+    return Promise.all([
+      queryClient.refetchQueries({ queryKey: queryKeys.contractDecisions() }),
+      ...others.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    ]);
+  };
   // One press, one game call: the button is disabled while this runs (the refetch included) and a click that gets through anyway is refused in onAcceptAnyway.
   const handAcceptMutation = useMutation({
     mutationKey: queryKeys.contractHandAccept(),
     mutationFn: async (contractId: string) => automationService.acceptContractByHand(contractId, await getToken()),
-    onSuccess: () =>
-      refreshAfterPress([queryKeys.contractDecisions(), queryKeys.contracts(), queryKeys.agent(), queryKeys.shipTasks()]),
-    onError: (err: Error) => {
+    onSuccess: (_answer, contractId) =>
+      refreshAfterPress(contractId, [queryKeys.contracts(), queryKeys.agent(), queryKeys.shipTasks()]),
+    onError: (err: Error, contractId) => {
       pushAlert(pressErrorWords(err));
       // The row says what may be pressed next (a refused or unconfirmed press reads "outcome-pending" there): no blind retry.
-      return refreshAfterPress([queryKeys.contractDecisions(), queryKeys.contracts(), queryKeys.agent()]);
+      return refreshAfterPress(contractId, [queryKeys.contracts(), queryKeys.agent()]);
     },
   });
-  // The presses as the mutation cache holds them, not this component's own state: a remount while one is pending, or after
-  // one whose decisions refresh failed, still sees them. A press is "unconfirmed" until the decisions have been read
-  // successfully since it started (a failed refetch keeps the old row, whose `acceptable` is stale: `invalidateQueries`
-  // resolves either way, so only `dataUpdatedAt` tells). A cached press is dropped by the mutation cache's gc time (5 min).
+  // The pending press is read from the mutation cache, not this component's state: a remount while one runs still sees it.
+  // What stays closed after it ended is `pressGuard`'s: a module value, not subject to the cache's gc.
   const presses = useMutationState({
     filters: { mutationKey: queryKeys.contractHandAccept() },
-    select: (m) => ({ id: typeof m.state.variables === "string" ? m.state.variables : null, at: m.state.submittedAt, pending: m.state.status === "pending" }),
+    select: (m) => m.state.status === "pending",
   });
-  const handPending = presses.some((p) => p.pending);
-  const unconfirmed = useMemo(
-    () => new Set(presses.flatMap((p) => (p.id !== null && p.at > decisionsQuery.dataUpdatedAt ? [p.id] : []))),
-    [presses, decisionsQuery.dataUpdatedAt],
-  );
+  const handPending = presses.some(Boolean);
+  const unconfirmed = usePressGuard();
   const acceptMutation = useMutation({
     mutationFn: async (contractId: string) => agentService.acceptContract(contractId, await getToken()),
     onSuccess: invalidate,
@@ -400,6 +403,7 @@ export function ContractsSection() {
     unconfirmed,
     onAcceptAnyway: (contractId) => {
       if (queryClient.isMutating({ mutationKey: queryKeys.contractHandAccept() }) > 0) return;
+      holdPress(contractId);
       handAcceptMutation.mutate(contractId);
     },
     onFulfill: fulfillMutation.mutate,

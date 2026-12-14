@@ -9,6 +9,7 @@ import { automationService } from "../api/automationService";
 import { healthService } from "../api/healthService";
 import { useOperator } from "../context/OperatorContext";
 import { queryKeys } from "./queryKeys";
+import { readSucceeded, startRead } from "./pressGuard";
 import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../api/automationService";
 
 const SYSTEM_HEALTH_POLL_MS = 10_000;
@@ -118,7 +119,13 @@ export function useContractsQuery() {
 export function useContractDecisionsQuery({ enabled }: { enabled: boolean }) {
   return useGatedQuery({
     key: queryKeys.contractDecisions,
-    queryFn: (authToken) => automationService.getContractDecisions(authToken),
+    queryFn: async (authToken) => {
+      // A read that answers with a list releases the presses that settled before it started (`pressGuard`).
+      const startedAt = startRead();
+      const decisions = await automationService.getContractDecisions(authToken);
+      if (decisions !== null) readSucceeded(startedAt);
+      return decisions;
+    },
     enabled,
     refetchInterval: CONTRACTS_POLL_MS,
     retry: retryOnce,

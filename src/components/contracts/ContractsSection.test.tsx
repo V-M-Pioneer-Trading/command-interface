@@ -11,6 +11,7 @@ import {
 import { agentService, type Contract } from "../../api/agentService";
 import { ApiError } from "../../api/client";
 import { automationService, type ContractDecision, type Knob } from "../../api/automationService";
+import { resetPressGuard } from "../../hooks/pressGuard";
 import { queryKeys } from "../../hooks/queryKeys";
 import { AlertBanner } from "../layout/AlertBanner";
 import { ContractsSection } from "./ContractsSection";
@@ -78,8 +79,9 @@ function mount(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   prime?.(client);
   const invalidate = vi.spyOn(client, "invalidateQueries");
+  const refetch = vi.spyOn(client, "refetchQueries");
   render(tree(client, op));
-  return { invalidate, client };
+  return { invalidate, refetch, client };
 }
 const tree = (client: QueryClient, op: Operator) => (
   <QueryClientProvider client={client}>
@@ -97,6 +99,7 @@ const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", {
 
 afterEach(() => {
   cleanup();
+  resetPressGuard();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -230,22 +233,23 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
 
   it("after a success reads the decisions, the contracts, the agent and the ship tasks again", async () => {
     vi.spyOn(automationService, "acceptContractByHand").mockResolvedValue(answer);
-    const { invalidate } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+    const { invalidate, refetch } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
     await press();
     await waitFor(() => {
-      for (const queryKey of [queryKeys.contractDecisions(), queryKeys.contracts(), queryKeys.agent(), queryKeys.shipTasks()]) {
+      for (const queryKey of [queryKeys.contracts(), queryKeys.agent(), queryKeys.shipTasks()]) {
         expect(invalidate).toHaveBeenCalledWith({ queryKey });
       }
+      expect(refetch).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() });
     });
   });
 
   it("a 409 expired says so and reads the list again (A4)", async () => {
     vi.spyOn(automationService, "acceptContractByHand").mockRejectedValue(new ApiError(409, "expired"));
-    const { invalidate } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+    const { invalidate, refetch } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
     await press();
     expect(await screen.findByText("This offer expired.")).toBeTruthy();
     await waitFor(() => {
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() });
+      expect(refetch).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() });
       expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.contracts() });
       expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.agent() });
     });
@@ -253,10 +257,10 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
 
   it("a 502 says the game may or may not have accepted it and to check Running first", async () => {
     vi.spyOn(automationService, "acceptContractByHand").mockRejectedValue(new ApiError(502, "outcome-unknown"));
-    const { invalidate } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+    const { refetch } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
     await press();
     expect(await screen.findByText("The game may or may not have accepted it; check Running before pressing again.")).toBeTruthy();
-    await waitFor(() => { expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() }); });
+    await waitFor(() => { expect(refetch).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() }); });
   });
 
   it("after a 502 whose decisions refresh fails, the pressed contract stays disabled and sends nothing", async () => {
@@ -272,6 +276,66 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
     expect(btn.title).toBe("The press is not confirmed yet; the autopilot's view of this contract is read again shortly");
     fireEvent.click(btn);
     expect(hand).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the pressed contract stays closed until a read that started after the press settled has succeeded", () => {
+    const reason = "The press is not confirmed yet; the autopilot's view of this contract is read again shortly";
+    const failed = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    it("a read that started before the press and finished during the POST does not release it", async () => {
+      let answerEarly: (rows: ContractDecision[]) => void = () => undefined;
+      let failPress: (err: Error) => void = () => undefined;
+      const hand = vi.spyOn(automationService, "acceptContractByHand").mockImplementation(() => new Promise((_resolve, reject) => { failPress = reject; }));
+      const { client } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+      const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
+      vi.mocked(automationService.getContractDecisions).mockImplementationOnce(() => new Promise((resolve) => { answerEarly = resolve; }));
+      void client.refetchQueries({ queryKey: queryKeys.contractDecisions() });
+      await waitFor(() => { expect(vi.mocked(automationService.getContractDecisions)).toHaveBeenCalledTimes(2); });
+      fireEvent.click(btn);
+      await waitFor(() => { expect(hand).toHaveBeenCalledTimes(1); });
+      // The read that began before the press answers while the POST is pending, then the press fails and the refresh fails.
+      vi.mocked(automationService.getContractDecisions).mockRejectedValue(new Error("store down"));
+      await act(async () => { answerEarly([decision("OFF00001")]); await Promise.resolve(); });
+      await act(async () => { failPress(new ApiError(502, "outcome-unknown")); await failed(); });
+      expect(await screen.findByText(/may or may not have accepted it/)).toBeTruthy();
+      await failed();
+      expect(btn.disabled).toBe(true);
+      expect(btn.title).toBe(reason);
+      fireEvent.click(btn);
+      expect(hand).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays closed after a remount and after the mutation cache dropped the press (the old gc)", async () => {
+      const hand = vi.spyOn(automationService, "acceptContractByHand").mockRejectedValue(new ApiError(502, "outcome-unknown"));
+      const { client } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+      const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
+      vi.mocked(automationService.getContractDecisions).mockRejectedValue(new Error("store down"));
+      fireEvent.click(btn);
+      expect(await screen.findByText(/may or may not have accepted it/)).toBeTruthy();
+      await failed();
+      cleanup();
+      client.getMutationCache().clear();
+      render(tree(client, signedIn([SCOPE_FLEET_CONTROL])));
+      const again = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
+      expect(again.disabled).toBe(true);
+      expect(again.title).toBe(reason);
+      fireEvent.click(again);
+      expect(hand).toHaveBeenCalledTimes(1);
+    });
+
+    it("a fresh successful read releases it", async () => {
+      vi.spyOn(automationService, "acceptContractByHand").mockRejectedValue(new ApiError(502, "outcome-unknown"));
+      const { client } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+      const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
+      vi.mocked(automationService.getContractDecisions).mockRejectedValue(new Error("store down"));
+      fireEvent.click(btn);
+      expect(await screen.findByText(/may or may not have accepted it/)).toBeTruthy();
+      await failed();
+      expect(btn.disabled).toBe(true);
+      vi.mocked(automationService.getContractDecisions).mockResolvedValue([decision("OFF00001")]);
+      await act(async () => { await client.refetchQueries({ queryKey: queryKeys.contractDecisions() }); });
+      await waitFor(() => { expect(btn.disabled).toBe(false); });
+    });
   });
 
   it("a remount while a press is pending keeps every control disabled and a click sends nothing", async () => {
@@ -291,10 +355,10 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
 
   it("a 409 busy says another accept is in progress and reads the lists again", async () => {
     vi.spyOn(automationService, "acceptContractByHand").mockRejectedValue(new ApiError(409, "busy"));
-    const { invalidate } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+    const { refetch } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
     await press();
     expect(await screen.findByText("Another accept is in progress; try again shortly. No call reached the game.")).toBeTruthy();
-    await waitFor(() => { expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() }); });
+    await waitFor(() => { expect(refetch).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() }); });
   });
 
   it("a 409 outcome-pending and a 503 each get their own words, never a retry hint", async () => {
