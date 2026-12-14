@@ -541,6 +541,28 @@ describe("ShipSection a Confirm that cannot be pressed says why", () => {
   });
 });
 
+describe("ShipSection Market tab reads (meta#199)", () => {
+  it("a navigation miss says Not stored yet, never the empty text; another failure is the error", async () => {
+    vi.spyOn(navigationService, "getMarket").mockRejectedValue(new NotStoredError(401));
+    mount();
+    await screen.findByText("Not stored yet");
+    expect(screen.queryByText("No goods for sale here")).toBeNull();
+    cleanup();
+
+    vi.spyOn(navigationService, "getMarket").mockRejectedValue(new Error("nav down"));
+    mount();
+    await screen.findByText("nav down");
+    expect(screen.queryByText("No goods for sale here")).toBeNull();
+    expect(screen.queryByText("Not stored yet")).toBeNull();
+  });
+
+  it("a market that answered with no goods says so", async () => {
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [] } as unknown as Market);
+    mount();
+    await screen.findByText("No goods for sale here");
+  });
+});
+
 describe("ShipSection a waypoint list that has not answered", () => {
   it("pending: Market tab says Loading, never No market here; Sell is offered but disabled with its reason", async () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockReturnValue(new Promise(() => undefined));

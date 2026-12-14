@@ -115,6 +115,17 @@ describe("a signed-out visitor's traffic (meta#199)", () => {
     expect(paths.filter((p) => !PUBLIC_READS.some((re) => re.test(p)))).toEqual([]);
   });
 
+  it("a stored-only market miss reads Not stored yet on the Ship screen, signed out", async () => {
+    seen = installWorld(undefined, { marketMiss: true });
+    window.location.hash = "#/ship/S-1";
+    mountApp();
+    // The query cache tells the components on a faked 0 ms timer, so time has to pass after the answer too.
+    for (let i = 0; i < 6; i++) await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    expect(screen.getByText("Not stored yet")).toBeTruthy();
+    expect(screen.queryByText("No goods for sale here")).toBeNull();
+  });
+
   it("the list names every service's health probe", async () => {
     window.location.hash = "#/overview";
     mountApp();

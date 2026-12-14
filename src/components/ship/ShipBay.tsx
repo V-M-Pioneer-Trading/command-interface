@@ -50,7 +50,7 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
       ? waypointsQuery.isError ? "failed" : "pending"
       : !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
   const atMarket = docked && hasMarketplace === true;
-  const { data: market } = useMarketQuery(ship.nav.waypointSymbol, { enabled: atMarket });
+  const marketQuery = useMarketQuery(ship.nav.waypointSymbol, { enabled: atMarket });
 
   // The yard's fee for the Systems tab: stored data only, read for a ship that is not under way at a waypoint known to have a shipyard.
   const shipyard = waypointData === undefined ? "unknown" : here?.traits.some((t) => t.symbol === "SHIPYARD") === true ? "yes" : "no";
@@ -117,14 +117,20 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
           <QueryState query={dataOnly(waypointsQuery)} empty="Waypoints not loaded">
             {() =>
               atMarket ? (
-                <MarketList
-                  market={market}
-                  docked={docked}
-                  credits={agent?.credits}
-                  busy={off}
-                  blockedReason={blocked}
-                  onBuy={(tradeSymbol, units) => { act({ kind: "buy", tradeSymbol, units }); }}
-                />
+                // The market's own read: a miss (nothing stored for a visitor) is "Not stored yet", never "No goods for sale
+                // here", which only an answered, empty list says. A list on screen stays through a failed poll.
+                <QueryState query={dataOnly(marketQuery)} empty="Market not loaded">
+                  {(market) => (
+                    <MarketList
+                      market={market}
+                      docked={docked}
+                      credits={agent?.credits}
+                      busy={off}
+                      blockedReason={blocked}
+                      onBuy={(tradeSymbol, units) => { act({ kind: "buy", tradeSymbol, units }); }}
+                    />
+                  )}
+                </QueryState>
               ) : (
                 <p className="lcars-ship__hint">No market here</p>
               )

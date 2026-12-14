@@ -203,7 +203,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
 
   if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] });
   if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS });
-  if (path === `${navigation}/waypoints/${MARKET_WP}/market`) return json(MARKET);
+  if (path === `${navigation}/waypoints/${MARKET_WP}/market`) return options.marketMiss === true ? json({ error: "No cached data" }, 401) : json(MARKET);
   if (path === `${navigation}/waypoints/${YARD_WP}/shipyard`) return json(YARD);
   if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/shipyard")) return new Response(null, { status: 401 });
   if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/market")) return new Response(null, { status: 401 });
@@ -224,6 +224,8 @@ export interface Seen {
 /** Variants of the world: `acceptedRow` adds the decision row of a press that landed (Accept stays closed, the list is refreshing). */
 export interface WorldOptions {
   acceptedRow?: boolean;
+  /** Navigation has no stored market (a visitor's 401): the Ship screen's Market tab says "Not stored yet". */
+  marketMiss?: boolean;
 }
 
 /** What the autopilot status read answers: the states that draw different menu entries (Arm…, Go live…, Pause, Resume, Abort). */
