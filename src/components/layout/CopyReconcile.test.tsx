@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
 import { ApiError } from "../../api/client";
 import { AlertProvider } from "../../context/AlertProvider";
-import { NO_CONTROL_SCOPE_REASON, OperatorContext, SCOPE_FLEET_CONTROL, type Operator } from "../../context/OperatorContext";
+import { LOG_IN_REASON, NO_CONTROL_SCOPE_REASON, OperatorContext, SCOPE_FLEET_CONTROL, type Operator } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
 import { AlertBanner } from "./AlertBanner";
 import { CopyReconcile } from "./CopyReconcile";
@@ -79,7 +79,7 @@ describe("CopyReconcile", () => {
     const read = vi.spyOn(agentService, "getCopyStatus").mockResolvedValue(status());
     mount(operator(false, false));
     expect(button().disabled).toBe(true);
-    expect(screen.getByText("Sign in as an operator to reconcile with the game.")).toBeTruthy();
+    expect(screen.getByText(LOG_IN_REASON)).toBeTruthy();
     await waitFor(() => { expect(read).toHaveBeenCalledWith(); });
   });
 

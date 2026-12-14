@@ -1,4 +1,5 @@
 import type { Knob } from "../../api/automationService";
+import { LOG_IN_REASON } from "../../context/OperatorContext";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 
 /** The slice of a query result the gate reads. Structural, so a `UseQueryResult` fits and a test passes two fields. */
@@ -13,8 +14,8 @@ export interface BuyGateInput {
   agent: Read<{ credits: number }>;
   /** `null` is the knobs route answering 404, which is as unreadable as a failure. */
   knobs: Read<readonly Knob[] | null>;
-  /** Signed in with `fleet:control`. */
-  hasControl: boolean;
+  /** Why the account may not buy (`gateReason` for `fleet:control`), or `undefined` when it may. */
+  controlReason: string | undefined;
   /** Any ship purchase is in flight, at this yard or another. */
   purchasing: boolean;
 }
@@ -46,7 +47,7 @@ export function floorShortfall({ credits, price, floor }: { credits: number; pri
  * unread, below the floor. No price comes before the scope on purpose: it is what the waypoint panel always said.
  * Confirm takes the same list without the price, then "Not enough credits" (reachable only with the floor at 0).
  */
-export function buyGate({ price, agent, knobs, hasControl, purchasing }: BuyGateInput): BuyGate {
+export function buyGate({ price, agent, knobs, controlReason, purchasing }: BuyGateInput): BuyGate {
   const floorKnob = knobs.status === "success" ? knobs.data?.find((k) => k.name === RESERVE_FLOOR_KNOB) : undefined;
   const floor: BuyGate["floor"] =
     knobs.status === "pending" ? "Checking…" : floorKnob === undefined ? "Could not read" : floorKnob.value;
@@ -60,7 +61,7 @@ export function buyGate({ price, agent, knobs, hasControl, purchasing }: BuyGate
 
   // What stops a purchase of a priced type, in the order it is told.
   const reason = (): string | undefined => {
-    if (!hasControl) return "Sign in with fleet:control to buy ships";
+    if (controlReason !== undefined) return controlReason;
     if (purchasing) return "A purchase is under way";
     if (floor === "Checking…") return "Checking the reserve floor…";
     if (floor === "Could not read") return "Could not read the reserve floor";
@@ -69,7 +70,9 @@ export function buyGate({ price, agent, knobs, hasControl, purchasing }: BuyGate
     return undefined;
   };
 
-  const buyReason = price === undefined ? "Dock a ship here to see price & buy" : reason();
+  // Logged out comes first, so every control a visitor sees says the same thing.
+  const buyReason =
+    controlReason === LOG_IN_REASON ? LOG_IN_REASON : price === undefined ? "Dock a ship here to see price & buy" : reason();
   const confirmReason =
     reason() ?? (credits !== undefined && price !== undefined && credits < price ? "Not enough credits" : undefined);
 

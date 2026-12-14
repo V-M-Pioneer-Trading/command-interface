@@ -1,0 +1,264 @@
+import { vi } from "vitest";
+import { render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AlertProvider } from "../context/AlertProvider";
+import { OperatorContext, type Operator } from "../context/OperatorContext";
+import { Frame } from "../components/layout/Frame";
+
+/**
+ * A fake backend for the whole app, at the `fetch` boundary: every public read of every service answers a small, complete
+ * world (two ships and a yard at one system, a running and an offered contract with a decision row, an armed autopilot),
+ * and anything else answers 500. Every request is logged, so a test can say what a screen asked for and what it did not.
+ * Used by the visitor-traffic test and the controls test (meta#199). Clerk is not here: the test mocks `@clerk/clerk-react`.
+ */
+
+export const SYSTEM = "X1-A";
+export const MARKET_WP = "X1-A-A1";
+export const OTHER_WP = "X1-A-B2";
+export const YARD_WP = "X1-A-C3";
+
+/** The operator a signed-out visitor is: Clerk loaded, nobody logged in, no token. */
+export const VISITOR: Operator = {
+  isLoaded: true,
+  isSignedIn: false,
+  signOut: () => Promise.resolve(),
+  getToken: () => Promise.resolve(null),
+  can: () => false,
+};
+
+const part = (symbol: string) => ({ symbol, name: `${symbol} name`, description: `${symbol} description` });
+const moduleOf = (symbol: string, slots: number) => ({
+  ...part(symbol),
+  capacity: 0,
+  range: 0,
+  requirements: { power: 0, crew: 0, slots },
+});
+
+const ship = (
+  symbol: string,
+  status: "DOCKED" | "IN_ORBIT",
+  waypoint: string,
+  inventory = [{ symbol: "IRON_ORE", name: "Iron ore", description: "ore", units: 5 }],
+) => ({
+  symbol,
+  registration: { name: symbol, role: "EXCAVATOR", factionSymbol: "COSMIC" },
+  nav: {
+    systemSymbol: SYSTEM,
+    waypointSymbol: waypoint,
+    status,
+    flightMode: "CRUISE",
+    route: {
+      origin: { symbol: waypoint, type: "PLANET", systemSymbol: SYSTEM, x: 0, y: 0 },
+      destination: { symbol: waypoint, type: "PLANET", systemSymbol: SYSTEM, x: 0, y: 0 },
+      departureTime: "2099-01-01T00:00:00.000Z",
+      arrival: "2099-01-01T01:00:00.000Z",
+    },
+  },
+  frame: { symbol: "FRAME_FRIGATE", name: "Frigate", moduleSlots: 4, mountingPoints: 2 },
+  reactor: part("REACTOR"),
+  engine: part("ENGINE"),
+  modules: [moduleOf("CARGO", 2), moduleOf("CREW", 1)],
+  mounts: [part("MOUNT_LASER")],
+  fuel: { current: 50, capacity: 100 },
+  cargo: { units: inventory.reduce((n, i) => n + i.units, 0), capacity: 40, inventory },
+  cooldown: { shipSymbol: symbol, totalSeconds: 0, remainingSeconds: 0, expiration: "" },
+});
+
+/**
+ * S-1 docked at the market with ore (sell, deliver, transfer to S-4, refuel); S-2 in orbit at the yard's asteroid (survey,
+ * extract); S-3 docked at the yard with a mount and a module in its hold (install); S-4 docked beside S-1.
+ */
+export const SHIPS = [
+  ship("S-1", "DOCKED", MARKET_WP),
+  ship("S-2", "IN_ORBIT", YARD_WP),
+  ship("S-3", "DOCKED", YARD_WP, [
+    { symbol: "MOUNT_GAS_SIPHON_I", name: "Gas siphon", description: "mount", units: 1 },
+    { symbol: "MODULE_CARGO_HOLD_I", name: "Cargo hold", description: "module", units: 1 },
+  ]),
+  ship("S-4", "DOCKED", MARKET_WP, []),
+];
+
+const contract = (id: string, accepted: boolean, delivered: number) => ({
+  id,
+  factionSymbol: "COSMIC",
+  type: "PROCUREMENT",
+  accepted,
+  fulfilled: false,
+  expiration: "2099-01-02T00:00:00Z",
+  deadlineToAccept: "2099-01-01T00:00:00Z",
+  terms: {
+    deadline: "2099-01-03T00:00:00Z",
+    payment: { onAccepted: 100, onFulfilled: 900 },
+    deliver: [{ tradeSymbol: "IRON_ORE", destinationSymbol: MARKET_WP, unitsRequired: 10, unitsFulfilled: delivered }],
+  },
+});
+
+/** One running contract (Fulfill, Deliver), one offered with no decision row (Accept), one offered and passed over (Accept anyway). */
+export const CONTRACTS = [contract("RUN00001-contract", true, 10), contract("OFF00001-contract", false, 0), contract("OFF00002-contract", false, 0)];
+
+const DECISIONS = [
+  {
+    contractId: "OFF00002-contract",
+    status: "declined",
+    tradeSymbol: "IRON_ORE",
+    destinationWaypoint: OTHER_WP,
+    units: 10,
+    payment: 1000,
+    expectedCost: 1200,
+    expectedProfit: -200,
+    reason: "below-threshold",
+    acceptBy: "2099-01-01T00:00:00Z",
+    acceptable: true,
+    notAcceptableReason: null,
+    operatorAccepted: false,
+    waiting: null,
+  },
+];
+
+const waypoint = (symbol: string, type: string, x: number, y: number, traits: string[]) => ({
+  symbol,
+  type,
+  systemSymbol: SYSTEM,
+  x,
+  y,
+  orbitals: [],
+  traits: traits.map((t) => ({ symbol: t, name: t, description: t })),
+  isUnderConstruction: false,
+});
+const WAYPOINTS = [
+  waypoint(MARKET_WP, "PLANET", 0, 0, ["MARKETPLACE"]),
+  waypoint(OTHER_WP, "MOON", 3, 4, []),
+  waypoint(YARD_WP, "ASTEROID", 10, 10, ["SHIPYARD"]),
+];
+
+const MARKET = { symbol: MARKET_WP, tradeGoods: [{ symbol: "IRON_ORE", type: "EXCHANGE", tradeVolume: 50, supply: "MODERATE", purchasePrice: 10, sellPrice: 5 }] };
+const YARD = {
+  symbol: YARD_WP,
+  shipTypes: [{ type: "SHIP_MINING_DRONE" }, { type: "SHIP_PROBE" }],
+  ships: [{ type: "SHIP_MINING_DRONE", name: "Mining drone", description: "d", purchasePrice: 3000, supply: "MODERATE", frame: part("FRAME_DRONE"), reactor: part("REACTOR"), engine: part("ENGINE"), modules: [], mounts: [] }],
+};
+
+const KNOBS = [
+  { name: "credit.reserveFloor", class: "policy", value: 1000, default: 1000, min: 0, max: 1e6, description: "d" },
+  { name: "contract.minProfitThreshold", class: "policy", value: 5000, default: 5000, min: 0, max: 1e6, description: "d" },
+  { name: "contract.taskWeight", class: "policy", value: 1, default: 1, min: 0, max: 10, description: "d" },
+  { name: "travel.speedUnitsPerHourPrior", class: "prior", value: 30, default: 30, min: 0, max: 1e3, description: "d" },
+];
+
+const MODEL = {
+  creditsPerCycleByWaypoint: {},
+  fleetCreditsPerCycle: 5000,
+  speedUnitsPerHour: 30,
+  overheadHours: 0.3,
+  fuelCreditsPerUnitDistance: 5,
+  provenance: {
+    waypointsWithOwnAverage: [],
+    refuelSampleCount: 0,
+    flightSampleCount: 0,
+    miningSampleCount: 0,
+    fuel: "prior",
+    overhead: "prior",
+    speed: "prior",
+    creditsPerCycle: "prior",
+  },
+};
+
+const EVALUATION = {
+  shipSymbol: "S-1",
+  status: "autopilot",
+  current: { kind: "mining", target: MARKET_WP, creditsPerHour: 120 },
+  options: [{ kind: "mining", target: MARKET_WP, creditsPerHour: 120 }],
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+/** The answer for a GET, by the path with its origin dropped; `undefined` is a path the world does not serve. */
+function answer(path: string, autopilot: Autopilot): Response | undefined {
+  const agent = "/api/agent/v1";
+  const automation = "/api/automation/v1";
+  const navigation = "/api/navigation/v1";
+  if (path === `${agent}/copy/agent`) return json({ symbol: "AGENT", headquarters: MARKET_WP, credits: 5000, startingFaction: "COSMIC", shipCount: 2 });
+  if (path === `${agent}/copy/ships`) return json(SHIPS);
+  if (path === `${agent}/copy/contracts`) return json(CONTRACTS);
+  if (path === `${agent}/copy`) return json({ lastReconciledAt: "2026-12-14T10:00:00Z", reconciling: false, startedAt: "2026-12-14T09:00:00Z" });
+
+  if (path === `${automation}/autopilot/status`) return json(autopilot);
+  if (path === `${automation}/autopilot/ships`)
+    return json({
+      tasks: SHIPS.map((s) => ({
+        shipSymbol: s.symbol,
+        taskKind: "mining",
+        phase: "EXTRACT",
+        asteroidWaypoint: YARD_WP,
+        contractId: null,
+        // S-4 is hand-controlled (Back to autopilot), S-2 is pinned (Release).
+        manual: s.symbol === "S-4",
+        pinnedKind: s.symbol === "S-2" ? "mining" : null,
+      })),
+    });
+  if (path === `${automation}/autopilot/contracts`) return json({ contracts: DECISIONS });
+  if (path === `${automation}/autopilot/events`) return json({ events: [] });
+  if (path === `${automation}/planner/knobs`) return json({ knobs: KNOBS });
+  if (path === `${automation}/planner/model`) return json({ model: MODEL });
+  if (path === `${automation}/planner/evaluation`) return json({ evaluations: [EVALUATION] });
+  if (path === `${automation}/metrics/context` || path === `${automation}/anomalies/digest`) return json({ error: "not configured" }, 404);
+
+  if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] });
+  if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS });
+  if (path === `${navigation}/waypoints/${MARKET_WP}/market`) return json(MARKET);
+  if (path === `${navigation}/waypoints/${YARD_WP}/shipyard`) return json(YARD);
+  if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/shipyard")) return new Response(null, { status: 401 });
+  if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/market")) return new Response(null, { status: 401 });
+
+  if (/^\/api\/(agent|navigation|fleet|automation|auth|st-gateway)\/health$/.test(path) || path === "/health") return json({ status: "ok" });
+  return undefined;
+}
+
+/** One request the app made, as a test reads it. */
+export interface Seen {
+  method: string;
+  /** Path and query, no origin. */
+  path: string;
+  authorization: string | null;
+  headers: string[];
+}
+
+/** What the autopilot status read answers: the states that draw different menu entries (Arm…, Go live…, Pause, Resume, Abort). */
+export interface Autopilot {
+  status: "disarmed" | "armed" | "paused" | "aborted";
+  mode: "shadow" | "live" | null;
+}
+
+/** Installs the fake backend as `fetch`; every request is pushed to the returned list. Undo with `vi.unstubAllGlobals()`. */
+export function installWorld(autopilot: Autopilot = { status: "armed", mode: "shadow" }): Seen[] {
+  const seen: Seen[] = [];
+  vi.stubGlobal("fetch", (input: Request | string | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const url = new URL(request.url);
+    seen.push({
+      method: request.method,
+      path: `${url.pathname}${url.search}`,
+      authorization: request.headers.get("Authorization"),
+      headers: [...request.headers.keys()],
+    });
+    const response = request.method === "GET" ? answer(url.pathname, autopilot) : undefined;
+    return Promise.resolve(response ?? new Response(null, { status: 500, statusText: "the world does not serve this" }));
+  });
+  return seen;
+}
+
+/** The whole app (the frame, which draws every screen), as `main.tsx` mounts it, with the given operator and a fresh cache. */
+export function mountApp(operator: Operator = VISITOR) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0, refetchOnWindowFocus: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <AlertProvider>
+        <OperatorContext.Provider value={operator}>
+          <Frame />
+        </OperatorContext.Provider>
+      </AlertProvider>
+    </QueryClientProvider>,
+  );
+  return { ...view, client };
+}

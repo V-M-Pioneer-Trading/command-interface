@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../context/OperatorContext";
+import { LOG_IN_REASON, NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../context/OperatorContext";
 import { agentService } from "../api/agentService";
 import { automationService } from "../api/automationService";
 import { fleetService, type ShipSurvey } from "../api/fleetService";
@@ -185,7 +185,7 @@ describe("useShipActions: gating", () => {
     const none = setup(null);
     expect(none.result.current.blocked).toBe("No ship selected");
     const out = setup("S-1", operator({ isSignedIn: false, can: () => false }));
-    expect(out.result.current.blocked).toBe("Sign in to control ships");
+    expect(out.result.current.blocked).toBe(LOG_IN_REASON);
     const noScope = setup("S-1", operator({ can: () => false }));
     expect(noScope.result.current.blocked).toBe(NO_CONTROL_SCOPE_REASON);
     for (const r of [none, out, noScope]) act(() => { r.result.current.act({ kind: "orbit" }); });
@@ -275,7 +275,7 @@ describe("useShipActions: the autopilot lock (meta#191)", () => {
     answer(false);
     const signedOut = setup("S-1", operator({ isSignedIn: false }));
     await waitFor(() => { expect(vi.mocked(automationService.getShipTasks)).toHaveBeenCalled(); });
-    expect(signedOut.result.current.blocked).toBe("Sign in to control ships");
+    expect(signedOut.result.current.blocked).toBe(LOG_IN_REASON);
     const noScope = setup("S-1", operator({ can: () => false }));
     await waitFor(() => { expect(noScope.result.current.blocked).toBe(NO_CONTROL_SCOPE_REASON); });
   });

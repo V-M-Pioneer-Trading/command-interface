@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
 import {
+  LOG_IN_REASON,
   NO_ADVISE_SCOPE_REASON,
   OperatorContext,
-  SIGNED_OUT_ADVISE_REASON,
   type Operator,
 } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
@@ -142,11 +142,11 @@ describe("AutopilotSection Replan now", () => {
     expect(screen.getByRole("button", { name: "Replan now" })).toBeTruthy();
   });
 
-  it("is disabled with the sign-in reason when signed out", () => {
+  it("is disabled with the log-in reason when signed out", () => {
     mount("status", signedOut);
     const button = screen.getByRole<HTMLButtonElement>("button", { name: "Replan now" });
     expect(button.disabled).toBe(true);
-    expect(button.title).toBe(SIGNED_OUT_ADVISE_REASON);
+    expect(button.title).toBe(LOG_IN_REASON);
   });
 
   it("is disabled with the scope reason without planner:advise", () => {

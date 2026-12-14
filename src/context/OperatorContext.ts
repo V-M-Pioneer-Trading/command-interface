@@ -31,7 +31,12 @@ export const NO_CONTROL_SCOPE_REASON = "This account has no fleet:control scope.
 
 /** The same for `planner:advise`, which gates knob edits and "Replan now" (the Autopilot section). */
 export const NO_ADVISE_SCOPE_REASON = "This account has no planner:advise scope. Knobs and Replan are read-only.";
-export const SIGNED_OUT_ADVISE_REASON = "Sign in as an operator to change knobs or ask for a replan.";
+
+/**
+ * The one reason every control that changes something carries while nobody is logged in (meta#199): drawn, disabled,
+ * never hidden. The header's "Log in" opens the Google sign-in. A signed-in account without the scope keeps its own text.
+ */
+export const LOG_IN_REASON = "Log in to do this";
 
 /** What a tree with no OperatorProvider sees: a signed-out observer. */
 export interface Operator {
@@ -52,6 +57,19 @@ export const ANONYMOUS_OPERATOR: Operator = {
 };
 
 export const OperatorContext = createContext<Operator>(ANONYMOUS_OPERATOR);
+
+/**
+ * Why a control that needs `scope` is disabled for this operator, or `undefined` when it is not: `LOG_IN_REASON` while
+ * signed out, the scope's own text for a signed-in account without it. Every write control takes its reason from here.
+ */
+export function gateReason(
+  { isSignedIn, can }: Pick<Operator, "isSignedIn" | "can">,
+  scope: typeof SCOPE_FLEET_CONTROL | typeof SCOPE_PLANNER_ADVISE,
+): string | undefined {
+  if (!isSignedIn) return LOG_IN_REASON;
+  if (can(scope)) return undefined;
+  return scope === SCOPE_PLANNER_ADVISE ? NO_ADVISE_SCOPE_REASON : NO_CONTROL_SCOPE_REASON;
+}
 
 export function scopesFromToken(token: string | null | undefined): string[] {
   try {

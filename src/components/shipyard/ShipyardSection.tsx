@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
 import type { Shipyard, Waypoint } from "../../api/navigationService";
-import { SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { useAlerts } from "../../context/AlertContext";
 import { useAgentQuery, useKnobsQuery, useShipsQuery, useShipyardQuery, useSystemWaypointsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -96,7 +96,8 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
   const [pick, setPick] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
 
-  const { can, getToken } = useOperator();
+  const operator = useOperator();
+  const { getToken } = operator;
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
   const agent = useAgentQuery();
@@ -132,7 +133,7 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
 
   if (chosen === undefined) return <p className="lcars-shipyard__note">No ship types listed</p>;
 
-  const gate = buyGate({ price: chosen.price, agent, knobs, hasControl: can(SCOPE_FLEET_CONTROL), purchasing });
+  const gate = buyGate({ price: chosen.price, agent, knobs, controlReason: gateReason(operator, SCOPE_FLEET_CONTROL), purchasing });
   const floorText = typeof gate.floor === "number" ? formatNumber(gate.floor) : gate.floor;
   // Only when the ships read answered: an unanswered read says nothing about where our ships are.
   const nobodyHere =

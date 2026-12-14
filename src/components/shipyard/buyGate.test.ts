@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Knob } from "../../api/automationService";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
+import { LOG_IN_REASON, NO_CONTROL_SCOPE_REASON } from "../../context/OperatorContext";
 import { buyGate, floorShortfall, type BuyGateInput } from "./buyGate";
 
 const knob = (name: string, value: number): Knob =>
@@ -14,7 +15,7 @@ const ok: BuyGateInput = {
   price: PRICE,
   agent: { status: "success", data: { credits: 10_000 } },
   knobs: { status: "success", data: [knob(RESERVE_FLOOR_KNOB, FLOOR)] },
-  hasControl: true,
+  controlReason: undefined,
   purchasing: false,
 };
 
@@ -126,14 +127,14 @@ describe("buyGate", () => {
       price: undefined,
       agent: { status: "pending", data: undefined },
       knobs: { status: "pending", data: undefined },
-      hasControl: false,
+      controlReason: NO_CONTROL_SCOPE_REASON,
       purchasing: true,
     };
     expect(buyGate(worst).buy.title).toBe("Dock a ship here to see price & buy");
-    expect(buyGate({ ...worst, price: PRICE }).buy.title).toBe("Sign in with fleet:control to buy ships");
-    expect(buyGate({ ...worst, price: PRICE, hasControl: true }).buy.title).toBe("A purchase is under way");
-    expect(buyGate({ ...worst, price: PRICE, hasControl: true, purchasing: false }).buy.title).toBe("Checking the reserve floor…");
-    expect(buyGate({ ...worst, price: PRICE, hasControl: true, purchasing: false, knobs: ok.knobs }).buy.title).toBe(
+    expect(buyGate({ ...worst, price: PRICE }).buy.title).toBe(NO_CONTROL_SCOPE_REASON);
+    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined }).buy.title).toBe("A purchase is under way");
+    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined, purchasing: false }).buy.title).toBe("Checking the reserve floor…");
+    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined, purchasing: false, knobs: ok.knobs }).buy.title).toBe(
       "Checking your credits…",
     );
   });
@@ -147,10 +148,15 @@ describe("buyGate", () => {
   });
 
   it("without the scope Buy is disabled with the scope reason even when the rule would fire", () => {
-    const gate = buyGate({ ...withCredits(FLOOR + PRICE - 1), hasControl: false });
+    const gate = buyGate({ ...withCredits(FLOOR + PRICE - 1), controlReason: NO_CONTROL_SCOPE_REASON });
     expect(gate.buy.disabled).toBe(true);
-    expect(gate.buy.title).toBe("Sign in with fleet:control to buy ships");
-    expect(gate.confirm).toEqual({ disabled: true, title: "Sign in with fleet:control to buy ships" });
+    expect(gate.buy.title).toBe(NO_CONTROL_SCOPE_REASON);
+    expect(gate.confirm).toEqual({ disabled: true, title: NO_CONTROL_SCOPE_REASON });
+  });
+
+  it("logged out, Buy says to log in, even for a type with no price; Confirm says it too", () => {
+    expect(buyGate({ ...ok, price: undefined, controlReason: LOG_IN_REASON }).buy.title).toBe(LOG_IN_REASON);
+    expect(buyGate({ ...ok, controlReason: LOG_IN_REASON }).confirm).toEqual({ disabled: true, title: LOG_IN_REASON });
   });
 
   it("while a purchase is under way Buy and Confirm are both disabled with that reason", () => {

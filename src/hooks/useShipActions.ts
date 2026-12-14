@@ -2,7 +2,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from "@tansta
 import { agentService } from "../api/agentService";
 import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetService";
 import { useAlerts } from "../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../context/OperatorContext";
 import { nonEmpty } from "../utils/nonEmpty";
 import { navigateShip } from "./navigateShip";
 import { useShipInBatch } from "./useShipInBatch";
@@ -46,7 +46,6 @@ const FAILURE_TEXT: Partial<Record<ShipAction["kind"], string>> = {
 
 /** What a `blocked` reason says when there is no ship, or nobody signed in. */
 const NO_SHIP_REASON = "No ship selected";
-const SIGNED_OUT_REASON = "Sign in to control ships";
 const BUSY_REASON = "Another action is running";
 
 /**
@@ -61,7 +60,8 @@ const BUSY_REASON = "Another action is running";
  * still there on the other, and a component remount does not lose it.
  */
 export function useShipActions(symbol: string | null) {
-  const { isSignedIn, can, getToken } = useOperator();
+  const operator = useOperator();
+  const { getToken } = operator;
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
 
@@ -192,15 +192,8 @@ export function useShipActions(symbol: string | null) {
   const blocked =
     symbol === null
       ? NO_SHIP_REASON
-      : !isSignedIn
-        ? SIGNED_OUT_REASON
-        : !can(SCOPE_FLEET_CONTROL)
-          ? NO_CONTROL_SCOPE_REASON
-          : locked
-            ? ON_AUTOPILOT_REASON
-            : pending !== null || inBatch
-              ? BUSY_REASON
-              : null;
+      : (gateReason(operator, SCOPE_FLEET_CONTROL) ??
+        (locked ? ON_AUTOPILOT_REASON : pending !== null || inBatch ? BUSY_REASON : null));
 
   /** `onDone` runs only after the action succeeded (the Systems tab resets its pick there). */
   const act = (action: ShipAction, onDone?: () => void) => {

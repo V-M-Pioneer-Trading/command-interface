@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { handLocked } from "../../hooks/handLock";
 import { useAutopilotStatusQuery, useShipsQuery, useShipTaskReads } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
@@ -53,7 +53,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const tasks = useShipTaskReads(ships);
   const [chosen, setChosen] = useState<Chosen>({ kind: ALL, system: ALL, waypoint });
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  const { can } = useOperator();
+  const operator = useOperator();
   const { data: snapshot } = useAutopilotStatusQuery();
   const batch = useFleetBatch();
   const headerTick = useRef<HTMLInputElement>(null);
@@ -92,7 +92,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   };
   const courseSet = new Set(courseShips.map((r) => r.symbol));
   const courseCandidates = (ships ?? []).filter((s) => courseSet.has(s.symbol));
-  const blockedReason = !can(SCOPE_FLEET_CONTROL) ? NO_CONTROL_SCOPE_REASON : batch.running ? BUSY_REASON : undefined;
+  const blockedReason = gateReason(operator, SCOPE_FLEET_CONTROL) ?? (batch.running ? BUSY_REASON : undefined);
   // `chosen` is what the operator picked and is never rewritten by data: a kind or system with no ship left is shown
   // as All (`view.kind`, `view.system`, `view.waypoint`), and the pick applies again when ships of it return, unless the operator
   // clicks the shown All: every filter is `reclickable`, so that click reaches `setChosen` and clears the pick.

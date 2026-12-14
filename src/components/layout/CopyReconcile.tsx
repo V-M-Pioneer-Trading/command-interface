@@ -1,12 +1,12 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
+import { NOT_STORED_NOTE, NotStoredError } from "../../api/client";
 import { useAlerts } from "../../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { useCopyStatusQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { PillButton } from "../common/PillButton";
 
-const SIGNED_OUT_REASON = "Sign in as an operator to reconcile with the game.";
 
 /**
  * The services menu's stored-copy line and its button. The line is read when the menu opens and after a press (this
@@ -17,7 +17,8 @@ const SIGNED_OUT_REASON = "Sign in as an operator to reconcile with the game.";
  * line: a press then joins the running reconcile (single flight on the service).
  */
 export function CopyReconcile() {
-  const { isSignedIn, can, getToken } = useOperator();
+  const operator = useOperator();
+  const { getToken } = operator;
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
   const status = useCopyStatusQuery();
@@ -40,10 +41,12 @@ export function CopyReconcile() {
   });
 
   const busy = running;
-  const reason = can(SCOPE_FLEET_CONTROL) ? undefined : isSignedIn ? NO_CONTROL_SCOPE_REASON : SIGNED_OUT_REASON;
+  const reason = gateReason(operator, SCOPE_FLEET_CONTROL);
   const lastAt = status.data?.lastReconciledAt;
   const line = status.isError
-    ? "Could not read when the copy was last reconciled"
+    ? status.error instanceof NotStoredError
+      ? NOT_STORED_NOTE
+      : "Could not read when the copy was last reconciled"
     : status.data === undefined
       ? null
       : lastAt

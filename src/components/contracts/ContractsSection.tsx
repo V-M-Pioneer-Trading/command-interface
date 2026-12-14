@@ -3,7 +3,7 @@ import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-q
 import { agentService, type Contract } from "../../api/agentService";
 import { automationService, type ContractDecision } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { holdPress, settlePress, usePressGuard } from "../../hooks/pressGuard";
 import { useContractDecisionsQuery, useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -332,10 +332,11 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
 export function ContractsSection() {
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
-  const { can, getToken } = useOperator();
+  const operator = useOperator();
+  const { getToken } = operator;
   const { read } = useContractGroups();
   const [view, setView] = useState<View>("now");
-  const hasControl = can(SCOPE_FLEET_CONTROL);
+  const gate = gateReason(operator, SCOPE_FLEET_CONTROL);
   // The decisions read is public (meta#199): it is sent for a visitor too, so the passed-over numbers show signed out.
   // The plain Accept (agent-service direct) is open only once the read has answered with a list, and only for an offer with
   // no row in it: a read in flight, failed or 404 closes it, because the offer may already be passed over and the plain call
@@ -393,8 +394,8 @@ export function ContractsSection() {
   });
 
   const actions: Actions = {
-    busy: acceptMutation.isPending || handPending || fulfillMutation.isPending || !hasControl,
-    reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || handPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
+    busy: acceptMutation.isPending || handPending || fulfillMutation.isPending || gate !== undefined,
+    reason: gate ?? (acceptMutation.isPending || handPending || fulfillMutation.isPending ? PENDING_REASON : undefined),
     onAccept: acceptMutation.mutate,
     decisions,
     decisionsReason,
