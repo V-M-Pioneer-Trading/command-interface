@@ -11,7 +11,7 @@ const NAMES: Record<Section, string> = {
 };
 
 /**
- * `runningContracts` is the number beside Contracts: drawn only above 0, so `null` (signed out, loading, a failed
+ * `runningContracts` is the number beside Contracts: drawn only above 0, so `null` (loading, a failed
  * read: an unknown) and 0 draw nothing. The button's name says it in words.
  */
 export function SectionMenu({ current, runningContracts }: { current: Section | null; runningContracts?: number | null }) {

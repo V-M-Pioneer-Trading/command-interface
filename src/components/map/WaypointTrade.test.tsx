@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AlertContext } from "../../context/AlertContext";
+import { NotStoredError } from "../../api/client";
 import { navigationService, type Market, type Waypoint } from "../../api/navigationService";
 import { shipyardHref } from "../../routing/route";
 import { WaypointTrade } from "./WaypointTrade";
@@ -34,6 +35,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("WaypointTrade", () => {
+  it("says \"Not stored yet\" as a note, never as an error alert, for a visitor's miss (meta#199)", async () => {
+    vi.spyOn(navigationService, "getMarket").mockRejectedValue(new NotStoredError(401));
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Market" }));
+    expect(await screen.findByText("Not stored yet")).toBeTruthy();
+    expect(alerts).toEqual([]);
+  });
+
   it("reads nothing until Market is clicked, offers the Market button and the Shipyard link only for the traits the waypoint has", () => {
     mount();
     expect(navigationService.getMarket).not.toHaveBeenCalled();

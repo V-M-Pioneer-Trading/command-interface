@@ -8,7 +8,7 @@ import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { mapSystem } from "./mapSystem";
 import { claimRegistration, isStartDecided, markStartDecided } from "./startDecision";
 
-/** A read that is no longer waiting for an answer: answered, failed, or never asked (signed out). */
+/** A read that is no longer waiting for an answer: answered, failed, or never asked. */
 const settled = (query: { status: string; fetchStatus: string }): boolean => query.status !== "pending" || query.fetchStatus === "idle";
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };

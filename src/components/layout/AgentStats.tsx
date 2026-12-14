@@ -15,9 +15,8 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
 export function AgentStats() {
   const { data: agent, isLoading } = useAgentQuery();
 
-  // An anonymous visitor's agent query is disabled, not loading — react-query
-  // reports isLoading false with no data, so keying the placeholder off
-  // isLoading alone left the bar rendering four blank stats.
+  // A query that has not answered and is not loading (it failed, or the copy is not stored yet) has no data, so keying
+  // the placeholder off isLoading alone would leave the bar rendering four blank stats.
   const pending = isLoading ? "…" : null;
 
   return (

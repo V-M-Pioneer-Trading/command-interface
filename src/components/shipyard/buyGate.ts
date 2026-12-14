@@ -40,10 +40,10 @@ export function floorShortfall({ credits, price, floor }: { credits: number; pri
 /**
  * Everything the Shipyard section says about buying one type, from the reads and the operator: the one place the
  * reserve-floor rule and the order of the reasons live. A read counts as answered only when its `status` is `success`:
- * a failed refetch that still holds old data is a failed read, and a disabled (signed-out) read is a pending one. So a
+ * a failed refetch that still holds old data is a failed read, and a disabled read is a pending one. So a
  * read nobody could make never lets a purchase through as if the floor were 0.
  *
- * Buy's title is the first of: no price, no `fleet:control`, a purchase under way, the floor unread, the credits
+ * Buy's title is the first of: signed out (`LOG_IN_REASON`, before even the price), no price, no `fleet:control`, a purchase under way, the floor unread, the credits
  * unread, below the floor. No price comes before the scope on purpose: it is what the waypoint panel always said.
  * Confirm takes the same list without the price, then "Not enough credits" (reachable only with the floor at 0).
  */

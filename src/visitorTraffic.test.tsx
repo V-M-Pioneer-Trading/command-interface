@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { installMapSize, uninstallMapSize } from "./testing/mapSize";
 import { installWorld, mountApp, type Seen } from "./testing/visitorWorld";
 
@@ -30,44 +30,82 @@ const PUBLIC_READS: RegExp[] = [
 const OLD_LIVE_AGENT = /^\/api\/agent\/v1\/(agent|ships|contracts|current-agent)(\/|$)/;
 const FLEET_API = "/api/fleet/v1/";
 
-const SCREENS = [
-  "#/overview",
-  "#/system/X1-A",
-  "#/fleet",
-  "#/fleet/X1-A-A1",
-  "#/autopilot/status",
-  "#/autopilot/knobs",
-  "#/autopilot/model",
-  "#/autopilot/log",
-  "#/contracts",
-  "#/ship/S-1",
-  "#/ship/S-2",
-  "#/shipyard/X1-A-C3",
+/** What a visitor presses to get to the state: tabs, the services menu, the Replan dialog and its Evaluate. */
+const press = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+};
+const SCREENS: [string, string, (() => Promise<void>)?][] = [
+  ["overview", "#/overview"],
+  ["system", "#/system/X1-A"],
+  ["galaxy", "#/system/X1-A", async () => { await press(/Back to galaxy/); }],
+  ["overview Problems tab", "#/overview", async () => { await press(/^Problems/); }],
+  ["overview Ships tab", "#/system/X1-A", async () => { await press("Ships"); }],
+  ["fleet", "#/fleet"],
+  ["fleet at a waypoint", "#/fleet/X1-A-A1"],
+  ["autopilot status", "#/autopilot/status"],
+  ["autopilot knobs", "#/autopilot/knobs"],
+  ["autopilot model", "#/autopilot/model"],
+  ["autopilot log", "#/autopilot/log"],
+  ["contracts", "#/contracts"],
+  ["contracts History", "#/contracts", async () => { await press("History"); }],
+  ["ship", "#/ship/S-1"],
+  ["ship in orbit", "#/ship/S-2"],
+  ["ship Cargo tab", "#/ship/S-1", async () => { await press(/^Cargo/); }],
+  ["ship Systems tab", "#/ship/S-3", async () => { await press("Systems"); }],
+  ["shipyard", "#/shipyard/X1-A-C3"],
+  ["services menu", "#/overview", async () => { await press(/services/); }],
+  [
+    "Replan dialog, Evaluate",
+    "#/fleet",
+    async () => {
+      fireEvent.click(screen.getByLabelText("Select all shown ships"));
+      await press(/^Replan these/);
+      await press("Evaluate");
+    },
+  ],
 ];
+// Screens whose state is only reached by a press must show the request that press causes, so the list cannot go vacuous.
+const MUST_ASK: Record<string, string> = {
+  "Replan dialog, Evaluate": "/planner/evaluation",
+  "services menu": "/api/agent/v1/copy?",
+  "contracts": "/autopilot/contracts",
+};
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const STEP_MS = 5_000;
 
 let seen: Seen[];
+// jsdom has no <dialog>.showModal (CLAUDE.md, traps): the replan dialog opens by setting `open`.
+const dialog = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+const original = { showModal: dialog.showModal, close: dialog.close };
 beforeEach(() => {
+  dialog.showModal = function (this: HTMLDialogElement) { this.open = true; };
+  dialog.close = function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
   vi.useFakeTimers();
   installMapSize();
   seen = installWorld();
 });
 afterEach(() => {
+  dialog.showModal = original.showModal;
+  dialog.close = original.close;
   cleanup();
   uninstallMapSize();
   vi.useRealTimers();
 });
 
 describe("a signed-out visitor's traffic (meta#199)", () => {
-  it.each(SCREENS)("%s: ten minutes open send only public GET reads", async (hash) => {
+  it.each(SCREENS)("%s: ten minutes open send only public GET reads", async (name, hash, reach) => {
     window.location.hash = hash;
     mountApp();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await reach?.();
     for (let t = 0; t < TEN_MINUTES_MS; t += STEP_MS) {
       await act(() => vi.advanceTimersByTimeAsync(STEP_MS));
     }
 
     expect(seen.length).toBeGreaterThan(0);
+    const must = MUST_ASK[name];
+    if (must !== undefined) expect(seen.some((r) => r.path.includes(must) || `${r.path}?`.includes(must))).toBe(true);
     expect(seen.filter((r) => r.method !== "GET")).toEqual([]);
     expect(seen.filter((r) => r.path.includes("forceRefresh"))).toEqual([]);
     expect(seen.filter((r) => r.authorization !== null)).toEqual([]);

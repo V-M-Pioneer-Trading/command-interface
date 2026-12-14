@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../context/AlertProvider";
-import { OperatorContext, type Operator } from "../context/OperatorContext";
+import { ANONYMOUS_OPERATOR, OperatorContext, type Operator } from "../context/OperatorContext";
 import { Frame } from "../components/layout/Frame";
 
 /**
@@ -18,13 +18,7 @@ export const OTHER_WP = "X1-A-B2";
 export const YARD_WP = "X1-A-C3";
 
 /** The operator a signed-out visitor is: Clerk loaded, nobody logged in, no token. */
-export const VISITOR: Operator = {
-  isLoaded: true,
-  isSignedIn: false,
-  signOut: () => Promise.resolve(),
-  getToken: () => Promise.resolve(null),
-  can: () => false,
-};
+export const VISITOR: Operator = { ...ANONYMOUS_OPERATOR };
 
 const part = (symbol: string) => ({ symbol, name: `${symbol} name`, description: `${symbol} description` });
 const moduleOf = (symbol: string, slots: number) => ({
@@ -96,8 +90,12 @@ const contract = (id: string, accepted: boolean, delivered: number) => ({
 /** One running contract (Fulfill, Deliver), one offered with no decision row (Accept), one offered and passed over (Accept anyway). */
 export const CONTRACTS = [contract("RUN00001-contract", true, 10), contract("OFF00001-contract", false, 0), contract("OFF00002-contract", false, 0)];
 
-const DECISIONS = [
-  {
+/** The decision rows: a passed-over offer (OFF00002); with `acceptedRow`, also the press that landed for OFF00001 (its list is refreshing). */
+const decisions = (acceptedRow: boolean) => [
+  ...(acceptedRow ? [{ ...DECLINED, contractId: "OFF00001-contract", status: "accepted", operatorAccepted: true }] : []),
+  DECLINED,
+];
+const DECLINED = {
     contractId: "OFF00002-contract",
     status: "declined",
     tradeSymbol: "IRON_ORE",
@@ -112,8 +110,7 @@ const DECISIONS = [
     notAcceptableReason: null,
     operatorAccepted: false,
     waiting: null,
-  },
-];
+};
 
 const waypoint = (symbol: string, type: string, x: number, y: number, traits: string[]) => ({
   symbol,
@@ -174,7 +171,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /** The answer for a GET, by the path with its origin dropped; `undefined` is a path the world does not serve. */
-function answer(path: string, autopilot: Autopilot): Response | undefined {
+function answer(path: string, autopilot: Autopilot, options: WorldOptions): Response | undefined {
   const agent = "/api/agent/v1";
   const automation = "/api/automation/v1";
   const navigation = "/api/navigation/v1";
@@ -197,7 +194,7 @@ function answer(path: string, autopilot: Autopilot): Response | undefined {
         pinnedKind: s.symbol === "S-2" ? "mining" : null,
       })),
     });
-  if (path === `${automation}/autopilot/contracts`) return json({ contracts: DECISIONS });
+  if (path === `${automation}/autopilot/contracts`) return json({ contracts: decisions(options.acceptedRow === true) });
   if (path === `${automation}/autopilot/events`) return json({ events: [] });
   if (path === `${automation}/planner/knobs`) return json({ knobs: KNOBS });
   if (path === `${automation}/planner/model`) return json({ model: MODEL });
@@ -224,6 +221,11 @@ export interface Seen {
   headers: string[];
 }
 
+/** Variants of the world: `acceptedRow` adds the decision row of a press that landed (Accept stays closed, the list is refreshing). */
+export interface WorldOptions {
+  acceptedRow?: boolean;
+}
+
 /** What the autopilot status read answers: the states that draw different menu entries (Arm…, Go live…, Pause, Resume, Abort). */
 export interface Autopilot {
   status: "disarmed" | "armed" | "paused" | "aborted";
@@ -231,7 +233,7 @@ export interface Autopilot {
 }
 
 /** Installs the fake backend as `fetch`; every request is pushed to the returned list. Undo with `vi.unstubAllGlobals()`. */
-export function installWorld(autopilot: Autopilot = { status: "armed", mode: "shadow" }): Seen[] {
+export function installWorld(autopilot: Autopilot = { status: "armed", mode: "shadow" }, options: WorldOptions = {}): Seen[] {
   const seen: Seen[] = [];
   vi.stubGlobal("fetch", (input: Request | string | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
@@ -242,7 +244,7 @@ export function installWorld(autopilot: Autopilot = { status: "armed", mode: "sh
       authorization: request.headers.get("Authorization"),
       headers: [...request.headers.keys()],
     });
-    const response = request.method === "GET" ? answer(url.pathname, autopilot) : undefined;
+    const response = request.method === "GET" ? answer(url.pathname, autopilot, options) : undefined;
     return Promise.resolve(response ?? new Response(null, { status: 500, statusText: "the world does not serve this" }));
   });
   return seen;

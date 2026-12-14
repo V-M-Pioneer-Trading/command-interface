@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef } from "react";
+import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
 import { ApiError } from "../api/client";
@@ -138,6 +138,23 @@ function systemWaypointsOptions(
     retryOnMount: false,
     refetchOnReconnect: false,
   } as const;
+}
+
+/**
+ * A navigation miss is cached for good (`retry: false`, `gcTime: Infinity`, `retryOnMount: false`) and the keys carry no
+ * credential, so a visitor's 401 would stay for the operator who signs in without a reload (the new-account flow). When
+ * the signed-in state changes, the three navigation reads are reset: the cache forgets them and the mounted ones ask
+ * again, now with (or without) the token. Mounted once, by the frame.
+ */
+export function useResetNavigationReadsOnSignInChange() {
+  const { isSignedIn } = useOperator();
+  const queryClient = useQueryClient();
+  const previous = useRef(isSignedIn);
+  useEffect(() => {
+    if (previous.current === isSignedIn) return;
+    previous.current = isSignedIn;
+    for (const queryKey of queryKeys.navigationReads()) void queryClient.resetQueries({ queryKey });
+  }, [isSignedIn, queryClient]);
 }
 
 export function useSystemWaypointsQuery(systemSymbol: string | null | undefined) {

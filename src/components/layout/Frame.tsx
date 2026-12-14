@@ -5,6 +5,7 @@ import { BandControls } from "./BandControls";
 import { SectionCell } from "./SectionCell";
 import { SectionMenu } from "./SectionMenu";
 import { useContractGroups } from "../contracts/useContractGroups";
+import { useResetNavigationReadsOnSignInChange } from "../../hooks/queries";
 import "./Frame.css";
 
 /** The menu with the count of running contracts. Its own component, so the shared clock's tick re-renders the menu and not the frame, the section or the map. */
@@ -19,6 +20,7 @@ function Menu({ current }: { current: Section | null }) {
  */
 export function Frame() {
   const route = useRoute();
+  useResetNavigationReadsOnSignInChange();
   // The menu lights the route's section (every Autopilot tab lights Autopilot); a ship or a system has none. A section
   // nobody built yet is already Overview here (`useRoute`).
   const current = menuSectionOf(route);

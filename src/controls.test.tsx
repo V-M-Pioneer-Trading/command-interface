@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { LOG_IN_REASON } from "./context/OperatorContext";
 import { queryKeys } from "./hooks/queryKeys";
 import { installMapSize, uninstallMapSize } from "./testing/mapSize";
-import { installWorld, mountApp, SHIPS, type Autopilot, type Seen } from "./testing/visitorWorld";
+import { installWorld, mountApp, SHIPS, type Autopilot, type Seen, type WorldOptions } from "./testing/visitorWorld";
 
 vi.mock("@clerk/clerk-react", () => ({
   useSignIn: () => ({ isLoaded: true, signIn: { firstFactorVerification: { status: "idle" } } }),
@@ -24,6 +24,7 @@ const callSites = Object.values(sources)
 interface Control {
   hash: string;
   autopilot?: Autopilot;
+  world?: WorldOptions;
   /** What a visitor does to reach it (a tab, a menu, a pick). */
   reach?: () => Promise<void> | void;
   find: () => Promise<HTMLElement[]> | HTMLElement[];
@@ -56,6 +57,15 @@ const survey = {
   expiration: "2099-01-01T00:00:00.000Z",
   size: "SMALL",
 };
+/** The System map's ship panel: the ship picked from the Ships tab, and a course set by a press on a waypoint of the map. */
+const pickShip = (symbol: string) => async () => {
+  await click("Ships");
+  await click(new RegExp(`^${symbol}`));
+};
+const pickShipWithCourse = (symbol: string) => async () => {
+  await pickShip(symbol)();
+  fireEvent.click(await screen.findByRole("button", { name: /X1-A-B2/ }));
+};
 const DISARMED: Autopilot = { status: "disarmed", mode: null };
 const ARMED: Autopilot = { status: "armed", mode: "shadow" };
 const PAUSED: Autopilot = { status: "paused", mode: "shadow" };
@@ -64,7 +74,11 @@ const FLEET_PICK = async () => { fireEvent.click(await screen.findByLabelText("S
 /** One entry per write call site (several controls where more than one screen sends it). */
 const CONTROLS: Record<string, Control[]> = {
   "POST /api/agent/v1/copy/reconcile": [{ hash: "#/overview", reach: () => click(/services/), find: () => button("Reconcile with the game") }],
-  "POST /api/agent/v1/contracts/{contractId}/accept": [{ hash: "#/contracts", find: () => button("Accept") }],
+  "POST /api/agent/v1/contracts/{contractId}/accept": [
+    { hash: "#/contracts", find: () => button("Accept") },
+    // An offer whose decision is `accepted` (the press landed, the list is refreshing): a visitor still reads the log-in text.
+    { hash: "#/contracts", world: { acceptedRow: true }, find: () => button("Accept") },
+  ],
   "POST /api/agent/v1/contracts/{contractId}/fulfill": [{ hash: "#/contracts", find: () => button("Fulfill") }],
   "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1", find: () => button("Buy") }],
   "POST /api/agent/v1/ships/{shipSymbol}/sell": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Sell") }],
@@ -97,10 +111,18 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/automation/v1/planner/replan": [{ hash: "#/autopilot/status", find: () => button("Replan now") }],
   "PUT /api/automation/v1/planner/knobs/{name}": [{ hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] }],
 
-  "POST /api/fleet/v1/ships/{shipSymbol}/orbit": [{ hash: "#/ship/S-1", find: () => button("Orbit") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/dock": [{ hash: "#/ship/S-2", find: () => button("Docked") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/orbit": [
+    { hash: "#/ship/S-1", find: () => button("Orbit") },
+    { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Orbit") },
+  ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/dock": [
+    { hash: "#/ship/S-2", find: () => button("Docked") },
+    { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Docked") },
+  ],
   "POST /api/fleet/v1/ships/{shipSymbol}/navigate": [
     { hash: "#/ship/S-1", find: () => button("Navigate") },
+    // Fly there on the System map's ship panel. The fleet's Set course… dialog cannot open signed out: its button is the control.
+    { hash: "#/system/X1-A", reach: pickShipWithCourse("S-1"), find: () => button("Fly there") },
     { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Set course/) },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
@@ -150,7 +172,7 @@ describe("every write call site has a control a visitor sees disabled (meta#199)
   it.each(Object.entries(CONTROLS).flatMap(([site, controls]) => controls.map((c, i) => [`${site} #${String(i + 1)}`, c] as const)))(
     "%s: disabled with the log-in reason, a click sends nothing",
     async (_site, control) => {
-      seen = installWorld(control.autopilot);
+      seen = installWorld(control.autopilot, control.world);
       window.location.hash = control.hash;
       const { client } = mountApp();
       client.setQueryData(queryKeys.surveys("S-2"), [survey]);

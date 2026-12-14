@@ -32,6 +32,8 @@ interface Actions {
   /** Disabled while either mutation runs or without `fleet:control`; the reason is the `title` of a disabled button. */
   busy: boolean;
   reason: string | undefined;
+  /** Why the operator may not act at all (signed out: the log-in text; no `fleet:control`: the scope's), before any other reason. */
+  gate: string | undefined;
   onAccept: (contractId: string) => void;
   /** What the autopilot decided, by contract id; empty without `fleet:control`, while unread, on a failed read and on a 404. */
   decisions: ReadonlyMap<string, ContractDecision>;
@@ -130,7 +132,7 @@ function OfferedCard({ contract, actions }: { contract: Contract; actions: Actio
         action={
           <div className="lcars-contracts__foot">
             <span className="lcars-contracts__when">Accept by {formatWhen(contract.deadlineToAccept)}</span>
-            <PillButton accent="green" disabled title={ACCEPTED_REFRESHING_REASON}>
+            <PillButton accent="green" disabled title={actions.gate ?? ACCEPTED_REFRESHING_REASON}>
               Accept
             </PillButton>
           </div>
@@ -396,6 +398,7 @@ export function ContractsSection() {
   const actions: Actions = {
     busy: acceptMutation.isPending || handPending || fulfillMutation.isPending || gate !== undefined,
     reason: gate ?? (acceptMutation.isPending || handPending || fulfillMutation.isPending ? PENDING_REASON : undefined),
+    gate,
     onAccept: acceptMutation.mutate,
     decisions,
     decisionsReason,
