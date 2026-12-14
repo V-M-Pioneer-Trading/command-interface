@@ -50,6 +50,7 @@
 .lcars-system__row--none { --row-color: var(--kind-none); }
 .lcars-system__row--unknown { --row-color: var(--kind-unknown); }
 .lcars-system__row--plain { --row-color: var(--lcars-tan); }
+.lcars-system__row--home { --row-color: var(--lcars-orange); }
 
 .lcars-system__row-name {
   color: var(--lcars-tan);

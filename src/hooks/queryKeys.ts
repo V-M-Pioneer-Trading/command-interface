@@ -30,6 +30,8 @@ export const queryKeys = {
   /** The one reconcile in flight (a mutation key: a remounted menu still sees it). */
   reconcile: () => ["reconcile"] as const,
   contracts: () => ["contracts"] as const,
+  /** The known-systems list (the galaxy level): store-only, no token, one key. */
+  knownSystems: () => ["knownSystems"] as const,
   systemWaypoints: (systemSymbol: SymbolArg) => ["systemWaypoints", systemSymbol] as const,
   cooldown: (shipSymbol: SymbolArg) => ["cooldown", shipSymbol] as const,
   cargo: (shipSymbol: SymbolArg) => ["cargo", shipSymbol] as const,

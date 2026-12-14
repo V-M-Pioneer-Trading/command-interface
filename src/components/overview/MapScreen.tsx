@@ -43,6 +43,7 @@ export function MapScreen({
   tab,
   onTab,
   panelHidden,
+  onBackToGalaxy,
 }: {
   symbol: string;
   waypoints: readonly Waypoint[];
@@ -56,6 +57,8 @@ export function MapScreen({
   tab: Tab;
   onTab: (tab: Tab) => void;
   panelHidden: boolean;
+  /** A zoom-out past the fitted view leaves for the galaxy level. */
+  onBackToGalaxy: () => void;
 }) {
   const kindOfShip = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)), [tasks]);
   const isManual = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)) === "manual", [tasks]);
@@ -148,6 +151,7 @@ export function MapScreen({
           kindOf={kindOfShip}
           manual={isManual}
           hiddenTypes={hidden}
+          onZoomOutPastFit={onBackToGalaxy}
           overlay={
             <>
               <span className="lcars-overview__hint">{hintFor(pick, pickedShip, course !== null, panelHidden)}</span>

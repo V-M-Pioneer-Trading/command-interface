@@ -12,6 +12,7 @@ export function MapControls({
   onZoomOut,
   onReset,
   inline = false,
+  zoomOutAtFit = false,
 }: {
   scale: number;
   onZoomIn: () => void;
@@ -19,6 +20,8 @@ export function MapControls({
   onReset: () => void;
   /** Under the map in the row of its bar, not floating over its corner. The group is the same row either way: out, level, in, fit. */
   inline?: boolean;
+  /** Keeps Zoom out enabled at the fit (the caller's `onZoomOut` leaves the level there). Default: disabled at the fit, as for every other map. */
+  zoomOutAtFit?: boolean;
 }) {
   return (
     <div role="group" aria-label="Zoom" className={`lcars-map__controls${inline ? " lcars-map__controls--bar" : ""}`}>
@@ -26,7 +29,7 @@ export function MapControls({
         type="button"
         className="lcars-map__control"
         onClick={onZoomOut}
-        disabled={scale <= MIN_SCALE}
+        disabled={scale <= MIN_SCALE && !zoomOutAtFit}
         title="Zoom out"
         aria-label="Zoom out"
       >

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { queryOptions, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
 import { ApiError } from "../api/client";
@@ -125,15 +125,52 @@ export function useCopyStatusQuery() {
 // Public — navigation-service serves its SQLite cache to anyone; a session,
 // when there is one, only extends that to a live fetch-on-miss. So this fires
 // for a visitor too, and the map draws before anyone signs in.
-export function useSystemWaypointsQuery(systemSymbol: string | null | undefined) {
-  const { getToken } = useOperator();
-  return useQuery({
+//
+// One options object for the shown system's read and for the galaxy level's reads of the systems the operator's ships
+// are in, so both observers of one key agree. `retry: false`: a system's first walk calls the game, so a failed one is
+// never repeated by the global retry; the next page load (or a press) is the retry.
+function systemWaypointsOptions(systemSymbol: string | null | undefined, getToken: () => Promise<string | null>) {
+  return {
     queryKey: queryKeys.systemWaypoints(systemSymbol),
     queryFn: async () => navigationService.getSystemWaypoints(requireSymbol(systemSymbol), await getToken()),
-
-    // `enabled` below means the fn only runs with a symbol.
+    // `enabled` means the fn only runs with a symbol.
     enabled: !!systemSymbol,
     staleTime: Infinity,
+    retry: false,
+  } as const;
+}
+
+export function useSystemWaypointsQuery(systemSymbol: string | null | undefined) {
+  const { getToken } = useOperator();
+  return useQuery(systemWaypointsOptions(systemSymbol, getToken));
+}
+
+/**
+ * The known-systems list (the galaxy level, meta#298): store only, it never reaches the game, takes no token and sends
+ * no headers. Not polled for discovery: one read per minute of staleness at most, no refetch on focus, no retry.
+ */
+export function useKnownSystemsQuery() {
+  return useQuery({
+    queryKey: queryKeys.knownSystems(),
+    queryFn: () => navigationService.getSystems(),
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * One waypoint read per distinct system an operator's ship is in, on the same key as `useSystemWaypointsQuery` (so the
+ * shown system's read is the same request): a ship is the only trigger, listed or not, charted or not, and the read is
+ * what registers a newly reached system on the list. Never for a system with no ship of ours, and never from a click,
+ * a row, a zoom or a pan: `symbols` is the ships' systems and nothing else. `retryOnMount: false` so a failed first walk
+ * is not asked again when the section mounts again (the global `retry: 1` does not apply either). The answers come back
+ * in the order of `symbols`.
+ */
+export function useShipSystemWaypointReads(symbols: readonly string[]) {
+  const { getToken } = useOperator();
+  return useQueries({
+    queries: symbols.map((symbol) => ({ ...systemWaypointsOptions(symbol, getToken), retryOnMount: false })),
   });
 }
 

@@ -10,8 +10,15 @@ export interface SystemCounts {
   ships: number | undefined;
 }
 
+/** What the strip says on the galaxy level: how many systems are known, and in how many the operator has ships (each `undefined` until its read answered). */
+export interface GalaxyCounts {
+  systems: number | undefined;
+  withShips: number | undefined;
+}
+
 /**
- * The strip over the map. Left: the system (its symbol: no system names are known) and its counts. Right: credits per
+ * The strip over the map. Left: inside a system "‹ Back to galaxy" (`onBack`; on the galaxy level there is no button),
+ * then the system (its symbol: no system names are known) and its counts, or on the galaxy level the title "Galaxy" and its counts. Right: credits per
  * hour with the average, and the open problems, then the button that folds the right panel away. The numbers come from
  * `useAutopilotFacts`, the autopilot menu's own hook, so the two cannot disagree; a read that has not answered is a
  * dash, never 0.
@@ -19,11 +26,15 @@ export interface SystemCounts {
 export function MapStrip({
   symbol,
   counts,
+  galaxy = null,
+  onBack = null,
   panelHidden,
   onTogglePanel,
 }: {
   symbol: string | null;
   counts: SystemCounts | null;
+  galaxy?: GalaxyCounts | null;
+  onBack?: (() => void) | null;
   panelHidden: boolean;
   onTogglePanel: () => void;
 }) {
@@ -35,7 +46,18 @@ export function MapStrip({
 
   return (
     <header className="lcars-overview-strip">
-      <h2 className="lcars-overview-strip__title">{symbol ?? "Overview"}</h2>
+      {onBack !== null && (
+        <PillButton accent="blue" onClick={onBack}>
+          ‹ Back to galaxy
+        </PillButton>
+      )}
+      <h2 className="lcars-overview-strip__title">{galaxy ? "Galaxy" : (symbol ?? "Overview")}</h2>
+      {galaxy && (
+        <>
+          {galaxy.systems !== undefined && <span className="lcars-overview-strip__count">Systems known <b>{galaxy.systems}</b></span>}
+          {galaxy.withShips !== undefined && <span className="lcars-overview-strip__count">Ships in <b>{galaxy.withShips}</b></span>}
+        </>
+      )}
       {counts && (
         <>
           <span className="lcars-overview-strip__count">Waypoints <b>{counts.waypoints}</b></span>

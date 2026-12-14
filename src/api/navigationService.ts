@@ -4,6 +4,8 @@ import type { components, paths } from "../generated/navigation-service";
 
 // Types keep the spec's schema names. Call sites import them from here.
 type Schemas = components["schemas"];
+export type KnownSystem = Schemas["KnownSystem"];
+export type KnownSystemsResponse = Schemas["KnownSystemsResponse"];
 export type Waypoint = Schemas["Waypoint"];
 export type WaypointTrait = Schemas["WaypointTrait"];
 export type SystemWaypointsResponse = Schemas["SystemWaypointsResponse"];
@@ -28,6 +30,9 @@ const client = serviceClient<paths>(config.navigationServiceUrl);
 // The four POST .../refresh routes additionally require the `universe:refresh`
 // scope (decision 20) and are not called from this UI; nor is `forceRefresh`.
 export const navigationService = {
+  // The known-systems list (meta#201): answered from navigation-service's store alone, for any caller, never from the
+  // game. It takes no token and sends no headers (a CORS-simple request), even for a signed-in operator.
+  getSystems: () => unwrap(client.GET("/api/navigation/v1/systems")),
   getWaypoint: (symbol: string, authToken?: AuthToken) =>
     unwrap(client.GET("/api/navigation/v1/waypoints/{symbol}", { params: { path: { symbol } }, ...bearer(authToken) })),
   getSystemWaypoints: (systemSymbol: string, authToken?: AuthToken) =>

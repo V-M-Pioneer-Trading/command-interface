@@ -145,12 +145,17 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
+/** The raw hash string, as the browser has it (a replace re-renders it too). For the one reader that must tell `#/overview` from an unknown hash that also shows Overview. */
+export function useHash(): string {
+  return useSyncExternalStore(subscribe, () => window.location.hash, () => "");
+}
+
 /**
  * The current route. A section nobody built shows Overview. The snapshot is the raw hash string, so an unknown hash is
  * never rewritten, and the returned object only changes when the hash does (compare its fields in effects).
  */
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(subscribe, () => window.location.hash, () => "");
+  const hash = useHash();
   return useMemo(() => {
     const route = parseHash(hash);
     return route.kind === "section" && !BUILT_SECTIONS.includes(route.section) ? OVERVIEW : route;

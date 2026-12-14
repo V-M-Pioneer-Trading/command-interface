@@ -48,6 +48,8 @@ export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; 
  *   every ship is one kind.
  * - `hiddenTypes`: waypoints of these types are not drawn, so they cannot be clicked or focused, and the orbit rings
  *   around them and their labels are gone. Ships stay.
+ * - `onZoomOutPastFit`: opt-in. A zoom-out gesture at the fitted view calls it (the section goes up to the galaxy level);
+ *   the Zoom out button then stays enabled at the fit. Absent: a zoom-out at the fit does nothing and the button is disabled.
  * - `bar`: nodes shown in a row under the map, after the zoom buttons. Without it the zoom buttons float over the map.
  * - `overlay`: nodes drawn over the map (the Overview map's Full map link, the System section's hint).
  *
@@ -63,6 +65,7 @@ export function SystemCanvas({
   kindOf,
   manual,
   hiddenTypes,
+  onZoomOutPastFit,
   bar,
   overlay,
 }: {
@@ -74,6 +77,7 @@ export function SystemCanvas({
   /** Whether a ship is flown by hand: such a ship is never folded into a crowd, it is named in full at any zoom (`arrangeShips`). */
   manual?: (shipSymbol: string) => boolean;
   hiddenTypes?: ReadonlySet<string>;
+  onZoomOutPastFit?: () => void;
   bar?: ReactNode;
   overlay?: ReactNode;
 }) {
@@ -90,7 +94,12 @@ export function SystemCanvas({
     () => buildSystemLayout(waypoints, { width, height, padding: MAP_FIT_PADDING }, { bodyRadius }),
     [waypoints, width, height],
   );
-  const { view, isDragging, svgRef, zoomBy, reset, revealPoint, bind } = useMapViewport({ width, height, fit: layout.fit });
+  const { view, isDragging, svgRef, zoomBy, reset, revealPoint, bind } = useMapViewport({
+    width,
+    height,
+    fit: layout.fit,
+    ...(onZoomOutPastFit && { onZoomOutPastFit }),
+  });
   // What this map's own handlers just picked: that pick is on screen where it was clicked, so it is not revealed.
   const [mapPick, setMapPick] = useState<CanvasPick | null>(null);
   const [seenMarks, setSeenMarks] = useState(marks);
@@ -164,6 +173,7 @@ export function SystemCanvas({
     onZoomIn: () => { zoomBy(ZOOM_STEP); },
     onZoomOut: () => { zoomBy(1 / ZOOM_STEP); },
     onReset: reset,
+    zoomOutAtFit: onZoomOutPastFit !== undefined,
   };
 
   const canvas = (
