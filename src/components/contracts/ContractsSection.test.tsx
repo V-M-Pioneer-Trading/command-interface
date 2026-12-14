@@ -328,6 +328,39 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
     expect(button("Accept anyway").disabled).toBe(false);
   });
 
+  it("a row of any status keeps the direct agent-service Accept off: an accepted row is a disabled Accept with its reason", async () => {
+    const agentAccept = vi.spyOn(agentService, "acceptContract");
+    const hand = vi.spyOn(automationService, "acceptContractByHand");
+    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001", { status: "accepted", reason: null, acceptBy: null, acceptable: false })]);
+    const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept" });
+    expect(btn.disabled).toBe(true);
+    expect(btn.title).toBe("Accepted; the list is refreshing");
+    fireEvent.click(btn);
+    expect(agentAccept).not.toHaveBeenCalled();
+    expect(hand).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Accept anyway" })).toBeNull();
+  });
+
+  it("the button stays disabled until the decisions are read again after a press, and no second POST goes out", async () => {
+    const hand = vi.spyOn(automationService, "acceptContractByHand").mockResolvedValue(answer);
+    const agentAccept = vi.spyOn(agentService, "acceptContract");
+    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+    const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
+    // The read after the press is slow: the old row still says acceptable meanwhile.
+    let settle: (rows: ContractDecision[]) => void = () => undefined;
+    vi.mocked(automationService.getContractDecisions).mockImplementation(() => new Promise((resolve) => { settle = resolve; }));
+    fireEvent.click(btn);
+    await waitFor(() => { expect(hand).toHaveBeenCalledTimes(1); });
+    await waitFor(() => { expect(vi.mocked(automationService.getContractDecisions)).toHaveBeenCalledTimes(2); });
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(btn);
+    await act(async () => { settle([decision("OFF00001", { status: "accepted", reason: null, acceptBy: null, acceptable: false })]); await Promise.resolve(); });
+    await waitFor(() => { expect(screen.queryByRole("button", { name: "Accept anyway" })).toBeNull(); });
+    expect(button("Accept").disabled).toBe(true);
+    expect(hand).toHaveBeenCalledTimes(1);
+    expect(agentAccept).not.toHaveBeenCalled();
+  });
+
   it("a read that answered with no row for the offer opens the plain Accept", async () => {
     mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, []);
     await waitFor(() => { expect(button("Accept").disabled).toBe(false); });

@@ -12,7 +12,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
-import { CHECKING_DECISION_REASON, DECISIONS_UNAVAILABLE_REASON, notAcceptableWords, passedOverWords, pressErrorWords, waitingWords } from "./decisionWords";
+import { ACCEPTED_REFRESHING_REASON, CHECKING_DECISION_REASON, DECISIONS_UNAVAILABLE_REASON, notAcceptableWords, passedOverWords, pressErrorWords, waitingWords } from "./decisionWords";
 import { formatWhen, type ContractGroups, type HistoryRow } from "./contractView";
 import { useContractGroups } from "./useContractGroups";
 import "./ContractsSection.css";
@@ -119,7 +119,23 @@ function DecisionFacts({ decision }: { decision: ContractDecision }) {
 
 function OfferedCard({ contract, actions }: { contract: Contract; actions: Actions }) {
   const decision = actions.decisions.get(contract.id);
-  // An offer the autopilot passed over goes through the press endpoint; one it has not looked at keeps today's Accept.
+  // An offer the autopilot holds a row for never reaches the direct agent-service Accept. A `declined` row goes through the
+  // press endpoint; an `accepted` row (the press landed and the contracts list has not caught up) has nothing left to press.
+  if (decision?.status === "accepted") {
+    return (
+      <ContractCard
+        contract={contract}
+        action={
+          <div className="lcars-contracts__foot">
+            <span className="lcars-contracts__when">Accept by {formatWhen(contract.deadlineToAccept)}</span>
+            <PillButton accent="green" disabled title={ACCEPTED_REFRESHING_REASON}>
+              Accept
+            </PillButton>
+          </div>
+        }
+      />
+    );
+  }
   if (decision?.status === "declined") {
     const notAcceptable = notAcceptableWords(decision);
     return (
@@ -331,20 +347,20 @@ export function ContractsSection() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
   };
-  // One press, one game call: the button is disabled while this runs and a click that gets through anyway is refused in onAcceptAnyway.
+  // After a press the lists are read again and the press stays pending until they have: a stale row saying `acceptable` must
+  // not re-enable the button (the backend refuses a second game call too, but nothing here should ask).
+  const refreshAfterPress = (keys: readonly (readonly string[])[]) =>
+    Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  // One press, one game call: the button is disabled while this runs (the refetch included) and a click that gets through anyway is refused in onAcceptAnyway.
   const handAcceptMutation = useMutation({
     mutationKey: queryKeys.contractHandAccept(),
     mutationFn: async (contractId: string) => automationService.acceptContractByHand(contractId, await getToken()),
-    onSuccess: () => {
-      invalidate();
-      void queryClient.invalidateQueries({ queryKey: queryKeys.contractDecisions() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() });
-    },
+    onSuccess: () =>
+      refreshAfterPress([queryKeys.contractDecisions(), queryKeys.contracts(), queryKeys.agent(), queryKeys.shipTasks()]),
     onError: (err: Error) => {
       pushAlert(pressErrorWords(err));
       // The row says what may be pressed next (a refused or unconfirmed press reads "outcome-pending" there): no blind retry.
-      invalidate();
-      void queryClient.invalidateQueries({ queryKey: queryKeys.contractDecisions() });
+      return refreshAfterPress([queryKeys.contractDecisions(), queryKeys.contracts(), queryKeys.agent()]);
     },
   });
   const acceptMutation = useMutation({

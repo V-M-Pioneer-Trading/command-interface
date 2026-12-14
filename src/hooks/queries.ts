@@ -113,7 +113,7 @@ export function useContractsQuery() {
  * without it (`enabled`). It reaches no game, but it pulls the whole stored copy server-side, so it rides the contracts
  * read's cadence (`CONTRACTS_POLL_MS`, no timer of its own) and a failure is asked once, not on every mount, reconnect
  * or retry: `retryOnce` (none after a 503), `retryOnMount: false`, `refetchOnReconnect: false`, `gcTime: Infinity`
- * (sign-out clears the cache). `null` is the 404: no fleet scheduler, so no decisions.
+ * (a sign-out leaves the entry; the section draws from it only with `fleet:control`). `null` is the 404: no fleet scheduler, so no decisions.
  */
 export function useContractDecisionsQuery({ enabled }: { enabled: boolean }) {
   return useGatedQuery({
