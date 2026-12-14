@@ -5,9 +5,9 @@ const sys = (symbol: string, over: Record<string, unknown> = {}) => ({ symbol, c
 const at = (...systems: string[]) => systems.map((systemSymbol) => ({ nav: { systemSymbol } }));
 
 describe("systemRows", () => {
-  it("sorts by symbol, numbers as numbers, whatever the input order", () => {
+  it("sorts by symbol in code order, whatever the input order", () => {
     const rows = systemRows([sys("X1-10"), sys("X1-9"), sys("X1-A")], [], null);
-    expect(rows.map((r) => r.symbol)).toEqual(["X1-9", "X1-10", "X1-A"]);
+    expect(rows.map((r) => r.symbol)).toEqual(["X1-10", "X1-9", "X1-A"]);
     expect(systemRows([sys("X1-A"), sys("X1-9"), sys("X1-10")], [], null)).toEqual(rows);
   });
 

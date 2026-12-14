@@ -1,4 +1,4 @@
-import { collator } from "../fleet/fleetView";
+import { bySymbol } from "../../map/galaxyLayout";
 
 /**
  * The system `#/overview` opens the map on, among the KNOWN systems only (`known`: charted on the list, or its own
@@ -18,5 +18,5 @@ export function mapSystem(
   }
   const most = Math.max(0, ...counts.values());
   const pool = most === 0 ? [...known] : [...counts].filter(([, n]) => n === most).map(([symbol]) => symbol);
-  return pool.sort((a, b) => collator.compare(a, b))[0] ?? fallback;
+  return pool.sort(bySymbol)[0] ?? fallback;
 }

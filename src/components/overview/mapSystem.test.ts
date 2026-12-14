@@ -14,8 +14,8 @@ describe("mapSystem", () => {
     expect(mapSystem(at("X1-C", "X1-B"), known("X1-B", "X1-C"), null)).toBe("X1-B");
   });
 
-  it("orders symbols by number, not by text", () => {
-    expect(mapSystem(at("X1-10", "X1-9"), known("X1-9", "X1-10"), null)).toBe("X1-9");
+  it("orders symbols by code unit, the one order of the galaxy level", () => {
+    expect(mapSystem(at("X1-10", "X1-9"), known("X1-9", "X1-10"), null)).toBe("X1-10");
   });
 
   it("skips a system with ships that is not known, to the next", () => {

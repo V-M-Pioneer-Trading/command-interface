@@ -50,8 +50,8 @@ export interface GalaxyLayout {
 export const GALAXY_NODE_RADIUS_PX = 7;
 export const GALAXY_HIT_RADIUS_PX = 16;
 
-/** Not locale dependent: the same order on every machine and for every input order. */
-const bySymbol = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+/** The one symbol order of the galaxy level (layout, rows, start system): by code unit, not locale dependent, the same on every machine and for every input order ("X1-10" before "X1-9"). */
+export const bySymbol = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const finite = (n: number | null | undefined): n is number => n != null && Number.isFinite(n);
 

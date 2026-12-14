@@ -1,5 +1,4 @@
-import { isPlaced } from "../../map/galaxyLayout";
-import { collator } from "../fleet/fleetView";
+import { bySymbol, isPlaced } from "../../map/galaxyLayout";
 
 /** One row of the Systems tab. */
 export interface SystemRow {
@@ -26,7 +25,7 @@ interface RowSystem {
 }
 
 /**
- * The Systems tab's rows, pure: every known system sorted by symbol (numeric, so X1-9 before X1-10), with its ship
+ * The Systems tab's rows, pure: every known system sorted by symbol (`bySymbol`, code order), with its ship
  * count, the home mark and the reason a row carries. A system that is not charted is not openable, says so, and shows
  * no ships; a charted system with a null `x`, `y` or `type` stays openable and says its position is not read yet.
  */
@@ -38,7 +37,7 @@ export function systemRows(
   const counts = new Map<string, number>();
   for (const { nav } of ships ?? []) counts.set(nav.systemSymbol, (counts.get(nav.systemSymbol) ?? 0) + 1);
   return [...systems]
-    .sort((a, b) => collator.compare(a.symbol, b.symbol))
+    .sort((a, b) => bySymbol(a.symbol, b.symbol))
     .map((s) => {
       return {
         symbol: s.symbol,
