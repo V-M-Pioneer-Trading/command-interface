@@ -21,7 +21,7 @@ Verified against 562e1303 2026-10-29.
 - Empty `VITE_CLERK_PUBLISHABLE_KEY` renders a setup screen instead of the app (`src/main.tsx:32-47`).
 - No login wall: the whole dashboard renders signed out (`src/App.tsx:3-7`).
 - Sign-in: the "Log in" block starts the Clerk Google OAuth redirect (`src/components/operator/OperatorBadge.tsx:72-91`).
-- One credential: `Authorization: Bearer <Clerk getToken()>`, sent only when a token exists (`src/api/serviceClient.ts:39-41`, `src/api/automationService.ts:43-45`). Game token never in the browser; st-gateway injects it (`src/api/serviceClient.ts:31-37`).
+- One credential: `Authorization: Bearer <Clerk getToken()>`, sent only when a token exists (`src/api/serviceClient.ts:39-41`, `src/api/automationService.ts:46-48`). Game token never in the browser; st-gateway injects it (`src/api/serviceClient.ts:31-37`).
 - Scopes decoded client-side from the session token without a signature check, re-read every 60 s and on focus/visibility (`src/context/OperatorContext.ts:7-11,56-71`, `src/context/OperatorProvider.tsx:6,39-45`). `fleet:control`, `planner:advise` (`src/context/OperatorContext.ts:26-27`).
 
 ## Reads without sign-in
@@ -31,7 +31,7 @@ Verified against 562e1303 2026-10-29.
 ## Money / spend paths (UI → call; `fleet:control` unless noted)
 - Buy ship: "Buy" → "Confirm (Ncr)" → `agentService.purchaseShip`, in the Shipyard section only (`src/components/shipyard/ShipyardSection.tsx:115,205-215`, gated by `buyGate`, `src/components/shipyard/buyGate.ts:49`); Overview's waypoint panel only links to it (`src/components/map/WaypointTrade.tsx:43`). A purchase that would leave credits below the knob `credit.reserveFloor` is blocked (`floorShortfall`, `src/components/shipyard/buyGate.ts:35`).
 - Buy cargo: MarketList "Confirm (Ncr)" → `purchaseCargo` (`src/components/shipDetail/MarketList.tsx:64-74`, `src/hooks/useShipActions.ts:129-131`); sell via CargoList → `agentService.sell` (`src/hooks/useShipActions.ts:126-128`, `src/components/ship/ShipBay.tsx:150`).
-- Navigate (fuel) `src/hooks/useShipActions.ts:106-108`, refuel (credits) `:102-105,142-149`, extract `:106-111`, deliver `:125-127`; the Ship section reaches the same actions (`src/components/ship/ShipScreen.tsx`, `src/components/ship/ShipBay.tsx`, `src/components/ship/Helm.tsx`), and so does Overview's "Fly there" (`navigate`, orbit first for a docked ship, `src/components/system/ShipPanel.tsx:118-123`) and its Docked / Orbit switch (`:89-98`); a course drawn on the map sends nothing.
+- Navigate (fuel) `src/hooks/useShipActions.ts:106-108`, refuel (credits) `:102-105,142-149`, extract `:106-111`, deliver `:125-127`; the Ship section reaches the same actions (`src/components/ship/ShipScreen.tsx`, `src/components/ship/ShipBay.tsx`, `src/components/ship/Helm.tsx`), and so does Overview's "Fly there" (`navigate`, orbit first for a docked ship, `src/components/system/ShipPanel.tsx:120-125`) and its Docked / Orbit switch (`:89-98`); a course drawn on the map sends nothing.
 - Contract accept / fulfill (payout) `src/components/contracts/ContractsSection.tsx:261-270`.
 - Autopilot arm, no default mode: Arm… opens the dialog on Shadow, Go live… on Live, Resume re-arms in the status's mode (`src/components/autopilot/AutopilotButton.tsx:25-58,90-113`, `src/components/autopilot/ArmDialog.tsx`).
 - Knob set and Replan now need `planner:advise`, not `fleet:control` (`src/components/autopilot/KnobsTab.tsx:125-136,140`, `src/components/autopilot/AutopilotSection.tsx:33-39,62`); neither asks for a confirmation.
@@ -41,7 +41,7 @@ Verified against 562e1303 2026-10-29.
 - agent-service: GET `/current-agent`, `/agent`, `/ships`, `/ships/:s`, `/contracts`, `/contracts/:id`; POST `/contracts/:id/{accept,fulfill}`, `/ships/:s/{purchase,sell}`, `/ships/purchase` (`src/api/agentService.ts:17-49`).
 - navigation-service: GET `/waypoints/:sym`, `/systems/:id/waypoints`, `/waypoints/:sym/{market,shipyard}`; generated client since meta#173; token optional, an anonymous call sends no headers (`src/api/navigationService.ts:22-24,30-54`).
 - fleet-service: POST `/ships/:s/{orbit,dock,navigate,extract,extract/survey,survey,refuel,transfer}`, `/contracts/:id/deliver`; PATCH `/ships/:s/nav`; GET `/ships/:s/{cooldown,cargo}` (`src/api/fleetService.ts:21-87`).
-- automation-service: GET `/autopilot/status`, `/autopilot/ships` (404 = no fleet scheduler, no task for any ship), `/metrics/context`, `/anomalies/digest` (404 = not enabled), `/planner/knobs`, `/planner/model`, `/autopilot/events` (`limit`, 200 asked); POST `/autopilot/{arm,pause,abort}`, `/planner/replan` (404 = no fleet scheduler); PUT `/planner/knobs/:name` (`src/api/automationService.ts:60-118`).
+- automation-service: GET `/autopilot/status`, `/autopilot/ships` (404 = no fleet scheduler, no task for any ship), `/metrics/context`, `/anomalies/digest` (404 = not enabled), `/planner/knobs`, `/planner/model`, `/autopilot/events` (`limit`, 200 asked); POST `/autopilot/{arm,pause,abort}`, `/planner/replan` (404 = no fleet scheduler); PUT `/planner/knobs/:name` (`src/api/automationService.ts:63-150`).
 - Health only: `<origin>/api/{agent,navigation,fleet,automation,auth,st-gateway}/health`, ai-service bare `/health`; 5 s timeout; on an https page non-https targets are dropped (`src/api/healthService.ts:33-54,69-77,90-99`).
 - Called by: nothing, it is a static SPA with no server (`README.md:7-8`). Port 3000 is the backends' default CORS origin (`vite.config.js:6-9`; e.g. `../automation-service/src/config.ts:193`).
 
@@ -81,9 +81,9 @@ Verified against 562e1303 2026-10-29.
 - Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md` "Invariants").
 - Never `setPointerCapture` in `pointerdown` (`CLAUDE.md` "Invariants").
 - Sprite grid writes need integer indices (`CLAUDE.md` "Invariants").
-- automation-service GETs stay CORS-simple: no headers at all when unauthenticated (`src/api/automationService.ts:26-57`).
-- `getToken()` per request, never cached (`src/api/automationService.ts:22-24`).
-- 404 on ship task / metrics / anomalies is normal (`src/api/automationService.ts:71-87`).
+- automation-service GETs stay CORS-simple: no headers at all when unauthenticated (`src/api/automationService.ts:29-60`).
+- `getToken()` per request, never cached (`src/api/automationService.ts:25-27`).
+- 404 on ship task / metrics / anomalies is normal (`src/api/automationService.ts:74-90`).
 - Refuel `units === 0` = full tank or no tank (`CLAUDE.md` "Domain facts that are not obvious from the code", `src/hooks/useShipActions.ts:149-156`).
 - jsdom lacks `ResizeObserver` and measures every element as 0 x 0: a test that renders a map calls `installMapSize()` first (`src/testing/mapSize.ts`, `CLAUDE.md` "Traps in this harness"); it also lacks `HTMLDialogElement.showModal`, so `ArmDialog` tests stub it on the prototype (`src/components/autopilot/AutopilotButton.test.tsx`).
 - A `VITE_*` missing from .github/workflows/deploy.yml ships a localhost URL to production (`CLAUDE.md` "What is effectively public"); deliberate only for `VITE_AI_SERVICE_URL`, whose localhost health probe https pages drop (`src/api/healthService.ts:69-77`).
