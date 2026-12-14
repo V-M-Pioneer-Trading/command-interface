@@ -2,12 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { automationService, type Knob, type KnobClass } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
-import {
-  NO_ADVISE_SCOPE_REASON,
-  SCOPE_PLANNER_ADVISE,
-  SIGNED_OUT_ADVISE_REASON,
-  useOperator,
-} from "../../context/OperatorContext";
+import { SCOPE_PLANNER_ADVISE, gateReason, useOperator } from "../../context/OperatorContext";
 import { useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import type { Accent } from "../common/accent";
@@ -119,8 +114,9 @@ export function KnobsTab() {
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
   const knobsQuery = useKnobsQuery();
-  const { isSignedIn, can, getToken } = useOperator();
-  const canAdvise = can(SCOPE_PLANNER_ADVISE);
+  const operator = useOperator();
+  const { getToken } = operator;
+  const gate = gateReason(operator, SCOPE_PLANNER_ADVISE);
 
   const setMutation = useMutation({
     mutationFn: async ({ name, value }: { name: string; value: number }) =>
@@ -135,9 +131,8 @@ export function KnobsTab() {
     onError: (err: Error) => { pushAlert(err.message || "Failed to update knob"); },
   });
 
-  const gate = canAdvise ? undefined : isSignedIn ? NO_ADVISE_SCOPE_REASON : SIGNED_OUT_ADVISE_REASON;
   const editing: Editing = {
-    busy: setMutation.isPending || !canAdvise,
+    busy: setMutation.isPending || gate !== undefined,
     reason: gate,
     onSave: (name, value) => { setMutation.mutate({ name, value }); },
   };

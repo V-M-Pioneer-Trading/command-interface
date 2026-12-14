@@ -1,11 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { automationService } from "../../api/automationService";
-import {
-  NO_ADVISE_SCOPE_REASON,
-  SCOPE_PLANNER_ADVISE,
-  SIGNED_OUT_ADVISE_REASON,
-  useOperator,
-} from "../../context/OperatorContext";
+import { SCOPE_PLANNER_ADVISE, gateReason, useOperator } from "../../context/OperatorContext";
 import { useAlerts } from "../../context/AlertContext";
 import { AUTOPILOT_TABS, navigateRoute, type AutopilotTab } from "../../routing/route";
 import { JoinedButtons } from "../common/JoinedButtons";
@@ -25,8 +20,9 @@ const TAB_LABEL: Record<AutopilotTab, string> = { status: "Status", knobs: "Knob
 /** `#/autopilot/<tab>`: the autopilot's problems and plan, knobs, model and log, one tab at a time. The tab is the hash. */
 export function AutopilotSection({ tab }: { tab: AutopilotTab }) {
   const { pushAlert } = useAlerts();
-  const { isSignedIn, can, getToken } = useOperator();
-  const canAdvise = can(SCOPE_PLANNER_ADVISE);
+  const operator = useOperator();
+  const { getToken } = operator;
+  const replanReason = gateReason(operator, SCOPE_PLANNER_ADVISE);
 
   // The server only sets a flag; the replan itself runs after `replan.debounceSeconds`. So nothing is invalidated: the
   // polls pick up what it changes. `null` = the route 404'd (no fleet scheduler on this deployment).
@@ -38,7 +34,6 @@ export function AutopilotSection({ tab }: { tab: AutopilotTab }) {
     onError: (err: Error) => { pushAlert(err.message || "Replan failed"); },
   });
 
-  const replanReason = canAdvise ? undefined : isSignedIn ? NO_ADVISE_SCOPE_REASON : SIGNED_OUT_ADVISE_REASON;
 
   return (
     <div className="lcars-autopilot-section">
@@ -59,7 +54,7 @@ export function AutopilotSection({ tab }: { tab: AutopilotTab }) {
           )}
           <PillButton
             accent="tan"
-            disabled={!canAdvise || replan.isPending}
+            disabled={replanReason !== undefined || replan.isPending}
             title={replanReason ?? (replan.isPending ? "Asking for a replan…" : undefined)}
             onClick={() => { replan.mutate(); }}
           >

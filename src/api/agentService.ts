@@ -1,3 +1,4 @@
+import { storedRead } from "./client";
 import { config } from "./config";
 import { bearer, serviceClient, unwrap, type AuthToken } from "./serviceClient";
 import type { components, paths } from "../generated/agent-service";
@@ -13,19 +14,18 @@ export type Contract = Schemas["Contract"];
 
 const client = serviceClient<paths>(config.agentServiceUrl);
 
-// Reads require a signed-in Clerk session and no particular scope: they are
-// reads about the one account the fleet plays, so not anonymous (auth-design.md
-// decision 3), but they move nothing. Writes require fleet:control, same as
-// fleet-service. No game credential travels — st-gateway injects it upstream
-// (decision 5).
+// The stored-copy reads are public (meta#199): a visitor reads what the operator sees, and the reads send NO headers
+// (no `bearer`: a CORS-simple request, no preflight, no introspection per poll). Writes require fleet:control, same as
+// fleet-service. No game credential travels — st-gateway injects it upstream (decision 5).
 export const agentService = {
+  // A 503 on a copy read is "no copy yet": `NotStoredError`, shown as a neutral note.
   // The reads come from agent-service's stored copy, never the game (meta#297): the old live routes
   // (`/agent`, `/ships`, `/contracts`, `/current-agent`) are not called from here.
-  getAgent: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy/agent`, bearer(authToken))),
-  getShips: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy/ships`, bearer(authToken))),
-  getContracts: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy/contracts`, bearer(authToken))),
+  getAgent: () => storedRead(unwrap(client.GET(`/api/agent/v1/copy/agent`)), 503),
+  getShips: () => storedRead(unwrap(client.GET(`/api/agent/v1/copy/ships`)), 503),
+  getContracts: () => storedRead(unwrap(client.GET(`/api/agent/v1/copy/contracts`)), 503),
   /** When the copy was last reconciled with the game; answered from our own store. */
-  getCopyStatus: (authToken: AuthToken) => unwrap(client.GET(`/api/agent/v1/copy`, bearer(authToken))),
+  getCopyStatus: () => storedRead(unwrap(client.GET(`/api/agent/v1/copy`)), 503),
   /** The one call that reaches the game for a full compare. Sent only by a press of the button; answers when done. Needs fleet:control. */
   reconcile: (authToken: AuthToken) => unwrap(client.POST(`/api/agent/v1/copy/reconcile`, bearer(authToken))),
   acceptContract: (contractId: string, authToken: AuthToken) =>

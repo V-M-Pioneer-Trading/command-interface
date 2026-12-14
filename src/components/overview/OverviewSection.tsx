@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { Ship } from "../../api/agentService";
+import { NotStoredError } from "../../api/client";
 import { useShipTaskReads, useSystemWaypointsQuery } from "../../hooks/queries";
 import { navigateRoute, type Route } from "../../routing/route";
 import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
@@ -129,7 +130,7 @@ export function OverviewSection({ system }: { system: string | null }) {
     } else {
       const state = dataOnly(waypointsQuery);
       note = state.isLoading ? "Loading…" : state.isError ? (state.error?.message ?? "Request failed") : "No waypoints";
-      map = <p className={`lcars-query-state${state.isError ? " lcars-query-state--error" : ""}`}>{note}</p>;
+      map = <p className={`lcars-query-state${state.isError && !(state.error instanceof NotStoredError) ? " lcars-query-state--error" : ""}`}>{note}</p>;
     }
     body = (
       <MapBody

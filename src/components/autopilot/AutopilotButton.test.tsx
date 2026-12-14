@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
-import { OperatorContext, SCOPE_FLEET_CONTROL, type Operator } from "../../context/OperatorContext";
+import { LOG_IN_REASON, OperatorContext, SCOPE_FLEET_CONTROL, type Operator } from "../../context/OperatorContext";
 import { automationService } from "../../api/automationService";
 import type { AutopilotSnapshot, CalibratedModel, Knob } from "../../api/automationService";
 import { AutopilotButton } from "./AutopilotButton";
@@ -358,7 +358,7 @@ describe("AutopilotButton gating", () => {
     const spies = stubReads({ status: snap("armed", "shadow") });
     mount(signedOut);
     await open("shadow");
-    const reason = "Sign in as an operator to arm, pause or abort.";
+    const reason = LOG_IN_REASON;
     expect(screen.getByText(reason)).toBeTruthy();
     for (const name of ["Go live…", "Pause", "Abort"]) {
       expect(button(name).disabled).toBe(true);
@@ -383,7 +383,7 @@ describe("AutopilotButton gating", () => {
     stubReads({ status: new Promise(() => undefined) });
     mount(signedOut);
     fireEvent.click(trigger());
-    expect(screen.getByText("Sign in as an operator to arm, pause or abort.")).toBeTruthy();
+    expect(screen.getByText(LOG_IN_REASON)).toBeTruthy();
   });
 });
 

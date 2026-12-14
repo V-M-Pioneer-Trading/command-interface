@@ -16,14 +16,14 @@ export function ShipsList({
   onPickShip,
 }: {
   systemSymbol: string;
-  /** This system's ships: loading, the error, "never asked" (signed out) or the list. */
+  /** This system's ships: loading, the error or the list. */
   ships: QueryStateSource<readonly Ship[]>;
   tasks: ReadonlyMap<string, TaskRead>;
   onPickShip: (symbol: string) => void;
 }) {
   return (
     <>
-      <QueryState query={ships} empty="Sign in to see ships.">
+      <QueryState query={ships}>
         {(list) =>
           list.length === 0 ? (
             <p className="lcars-system__none">No ships in {systemSymbol}</p>

@@ -62,7 +62,7 @@ export interface paths {
          *     options: `manual` (the operator flies it), `unknown-ship` (not in the stored copy), `system-not-charted` (its
          *     system's waypoints are not stored; nothing is walked for it). A read: nothing is assigned, written or logged, and
          *     no SpaceTraders call is made: ships come from agent-service's stored copy and waypoints from navigation-service's
-         *     cache. Needs `fleet:control`, for any kind of caller. Served only when the service has a fleet scheduler.
+         *     cache. Public, like every read: it reads stores only and uses this service's own machine token, never the caller's header. Served only when the service has a fleet scheduler.
          */
         get: operations["PlannerEvaluation"];
         put?: never;
@@ -326,7 +326,7 @@ export interface paths {
          * @description The contracts the autopilot looked at (meta#193): every declined offer still open, with the numbers behind the
          *     decision (payment, expected cost, expected profit, why it was declined, the deadline to accept), and every accepted
          *     contract nobody works yet, with why it waits. Joins Postgres with agent-service's stored copy and makes no game call.
-         *     Needs `fleet:control` for any kind of caller, like Evaluate. Served only when the service has a fleet scheduler.
+         *     Public, like every read: it reads stores only and uses this service's own machine token, never the caller's header. Served only when the service has a fleet scheduler.
          */
         get: operations["ContractDecisions"];
         put?: never;

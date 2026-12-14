@@ -8,6 +8,29 @@ export class ApiError extends Error {
   }
 }
 
+/** The one neutral note for a read of our own store that has no row yet (meta#199): not an error, the same for operator and visitor. */
+export const NOT_STORED_NOTE = "Not stored yet";
+
+/**
+ * A stored read that found nothing: agent-service's copy answering 503 (no copy yet, `Retry-After`) or navigation-service
+ * answering 401 on a miss with no session to fetch live. Still an `ApiError` with its status, so retry rules keyed on
+ * the status hold; `QueryState` and the screens that draw an error themselves show it as a muted note instead.
+ */
+export class NotStoredError extends ApiError {
+  constructor(status: number) {
+    super(status, NOT_STORED_NOTE);
+  }
+}
+
+/** Reads `read`; a rejection with `status` becomes a `NotStoredError`, every other failure passes through. */
+export async function storedRead<T>(read: Promise<T>, status: 401 | 503): Promise<T> {
+  try {
+    return await read;
+  } catch (err) {
+    throw err instanceof ApiError && err.status === status ? new NotStoredError(status) : err;
+  }
+}
+
 const MAX_TEXT_MESSAGE = 500;
 
 /**

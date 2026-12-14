@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
 import {
+  LOG_IN_REASON,
   NO_ADVISE_SCOPE_REASON,
   OperatorContext,
-  SIGNED_OUT_ADVISE_REASON,
   type Operator,
 } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
@@ -142,11 +142,11 @@ describe("AutopilotSection Replan now", () => {
     expect(screen.getByRole("button", { name: "Replan now" })).toBeTruthy();
   });
 
-  it("is disabled with the sign-in reason when signed out", () => {
+  it("is disabled with the log-in reason when signed out", () => {
     mount("status", signedOut);
     const button = screen.getByRole<HTMLButtonElement>("button", { name: "Replan now" });
     expect(button.disabled).toBe(true);
-    expect(button.title).toBe(SIGNED_OUT_ADVISE_REASON);
+    expect(button.title).toBe(LOG_IN_REASON);
   });
 
   it("is disabled with the scope reason without planner:advise", () => {
@@ -270,10 +270,10 @@ describe("Status tab", () => {
     expect(screen.queryByText("No task")).toBeNull();
   });
 
-  it("says to sign in when signed out, and asks for no ships", async () => {
+  it("shows a signed-out visitor the fleet's plan, with the ships read sent with no token", async () => {
     mount("status", signedOut);
-    expect(await screen.findByText("Sign in to see the fleet.")).toBeTruthy();
-    expect(agentService.getShips).not.toHaveBeenCalled();
+    await waitFor(() => { expect(agentService.getShips).toHaveBeenCalledWith(); });
+    expect(screen.queryByText(/Sign in/)).toBeNull();
   });
 });
 

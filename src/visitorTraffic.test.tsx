@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { installMapSize, uninstallMapSize } from "./testing/mapSize";
+import { installWorld, mountApp, type Seen } from "./testing/visitorWorld";
+
+vi.mock("@clerk/clerk-react", () => ({
+  useSignIn: () => ({ isLoaded: true, signIn: { firstFactorVerification: { status: "idle" } } }),
+  useSignUp: () => ({ isLoaded: true, signUp: {}, setActive: () => undefined }),
+  useUser: () => ({ user: null }),
+}));
+
+// What a signed-out visitor's page may ask for, whatever screen it is on and however long it stays open (meta#199): the
+// stored copy, the automation reads, the navigation reads and every service's health probe. Anything else is a failure.
+const AGENT = "/api/agent/v1/copy";
+const AUTOMATION = "/api/automation/v1";
+const NAVIGATION = "/api/navigation/v1";
+const PUBLIC_READS: RegExp[] = [
+  new RegExp(`^${AGENT}(/agent|/ships|/contracts)?$`),
+  new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
+  new RegExp(`^${AUTOMATION}/planner/(knobs|model|evaluation)$`),
+  new RegExp(`^${AUTOMATION}/(metrics/context|anomalies/digest)$`),
+  new RegExp(`^${NAVIGATION}/systems$`),
+  new RegExp(`^${NAVIGATION}/systems/[^/]+/waypoints$`),
+  new RegExp(`^${NAVIGATION}/waypoints/[^/]+/(market|shipyard)$`),
+  // Health probes of every service, st-gateway and ai-service included.
+  /^\/api\/(agent|navigation|fleet|automation|auth|st-gateway)\/health$/,
+  /^\/health$/,
+];
+// The routes of the old live agent reads, which reach the game on every call.
+const OLD_LIVE_AGENT = /^\/api\/agent\/v1\/(agent|ships|contracts|current-agent)(\/|$)/;
+const FLEET_API = "/api/fleet/v1/";
+
+/** What a visitor presses to get to the state: tabs, the services menu, the Replan dialog and its Evaluate. */
+const press = async (name: string | RegExp) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+};
+const SCREENS: [string, string, (() => Promise<void>)?][] = [
+  ["overview", "#/overview"],
+  ["system", "#/system/X1-A"],
+  ["galaxy", "#/system/X1-A", async () => { await press(/Back to galaxy/); }],
+  ["overview Problems tab", "#/overview", async () => { await press(/^Problems/); }],
+  ["overview Ships tab", "#/system/X1-A", async () => { await press("Ships"); }],
+  ["fleet", "#/fleet"],
+  ["fleet at a waypoint", "#/fleet/X1-A-A1"],
+  ["autopilot status", "#/autopilot/status"],
+  ["autopilot knobs", "#/autopilot/knobs"],
+  ["autopilot model", "#/autopilot/model"],
+  ["autopilot log", "#/autopilot/log"],
+  ["contracts", "#/contracts"],
+  ["contracts History", "#/contracts", async () => { await press("History"); }],
+  ["ship", "#/ship/S-1"],
+  ["ship in orbit", "#/ship/S-2"],
+  ["ship Cargo tab", "#/ship/S-1", async () => { await press(/^Cargo/); }],
+  ["ship Systems tab", "#/ship/S-3", async () => { await press("Systems"); }],
+  ["shipyard", "#/shipyard/X1-A-C3"],
+  ["services menu", "#/overview", async () => { await press(/services/); }],
+  [
+    "Replan dialog, Evaluate",
+    "#/fleet",
+    async () => {
+      fireEvent.click(screen.getByLabelText("Select all shown ships"));
+      await press(/^Replan these/);
+      await press("Evaluate");
+    },
+  ],
+];
+// Screens whose state is only reached by a press must show the request that press causes, so the list cannot go vacuous.
+const MUST_ASK: Record<string, string> = {
+  "Replan dialog, Evaluate": "/planner/evaluation",
+  "services menu": "/api/agent/v1/copy?",
+  "contracts": "/autopilot/contracts",
+};
+const TEN_MINUTES_MS = 10 * 60 * 1000;
+const STEP_MS = 5_000;
+
+let seen: Seen[];
+// jsdom has no <dialog>.showModal (CLAUDE.md, traps): the replan dialog opens by setting `open`.
+const dialog = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+const original = { showModal: dialog.showModal, close: dialog.close };
+beforeEach(() => {
+  dialog.showModal = function (this: HTMLDialogElement) { this.open = true; };
+  dialog.close = function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
+  vi.useFakeTimers();
+  installMapSize();
+  seen = installWorld();
+});
+afterEach(() => {
+  dialog.showModal = original.showModal;
+  dialog.close = original.close;
+  cleanup();
+  uninstallMapSize();
+  vi.useRealTimers();
+});
+
+describe("a signed-out visitor's traffic (meta#199)", () => {
+  it.each(SCREENS)("%s: ten minutes open send only public GET reads", async (name, hash, reach) => {
+    window.location.hash = hash;
+    mountApp();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await reach?.();
+    for (let t = 0; t < TEN_MINUTES_MS; t += STEP_MS) {
+      await act(() => vi.advanceTimersByTimeAsync(STEP_MS));
+    }
+
+    expect(seen.length).toBeGreaterThan(0);
+    const must = MUST_ASK[name];
+    if (must !== undefined) expect(seen.some((r) => r.path.includes(must) || `${r.path}?`.includes(must))).toBe(true);
+    expect(seen.filter((r) => r.method !== "GET")).toEqual([]);
+    expect(seen.filter((r) => r.path.includes("forceRefresh"))).toEqual([]);
+    expect(seen.filter((r) => r.authorization !== null)).toEqual([]);
+    const paths = seen.map((r) => r.path.split("?")[0] ?? "");
+    expect(paths.filter((p) => OLD_LIVE_AGENT.test(p))).toEqual([]);
+    expect(paths.filter((p) => p.startsWith(FLEET_API))).toEqual([]);
+    expect(paths.filter((p) => !PUBLIC_READS.some((re) => re.test(p)))).toEqual([]);
+  });
+
+  it("a stored-only market miss reads Not stored yet on the Ship screen, signed out", async () => {
+    seen = installWorld(undefined, { marketMiss: true });
+    window.location.hash = "#/ship/S-1";
+    mountApp();
+    // The query cache tells the components on a faked 0 ms timer, so time has to pass after the answer too.
+    for (let i = 0; i < 6; i++) await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+    expect(screen.getByText("Not stored yet")).toBeTruthy();
+    expect(screen.queryByText("No goods for sale here")).toBeNull();
+  });
+
+  it("the list names every service's health probe", async () => {
+    window.location.hash = "#/overview";
+    mountApp();
+    await act(() => vi.advanceTimersByTimeAsync(STEP_MS));
+    const probes = new Set(seen.map((r) => r.path).filter((p) => p.endsWith("/health")));
+    expect(probes.size).toBe(7);
+  });
+});

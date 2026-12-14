@@ -1,0 +1,194 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { LOG_IN_REASON } from "./context/OperatorContext";
+import { queryKeys } from "./hooks/queryKeys";
+import { installMapSize, uninstallMapSize } from "./testing/mapSize";
+import { installWorld, mountApp, SHIPS, type Autopilot, type Seen, type WorldOptions } from "./testing/visitorWorld";
+
+vi.mock("@clerk/clerk-react", () => ({
+  useSignIn: () => ({ isLoaded: true, signIn: { firstFactorVerification: { status: "idle" } } }),
+  useSignUp: () => ({ isLoaded: true, signUp: {}, setActive: () => undefined }),
+  useUser: () => ({ user: null }),
+}));
+
+// Every call that changes something is a write call site in src/api/*.ts (POST, PUT, PATCH, DELETE on the generated
+// client). A signed-out visitor sees each one's control drawn and disabled with "Log in to do this", and a click sends
+// nothing (meta#199). The call sites are read from the source; a new one with no entry below fails the first test.
+const sources = import.meta.glob(["./api/*.ts", "!./api/*.test.ts"], { query: "?raw", import: "default", eager: true });
+const WRITE = /client\.(POST|PUT|PATCH|DELETE)\(\s*[`"]([^`"]+)[`"]/g;
+const callSites = Object.values(sources)
+  .flatMap((text) => [...String(text).matchAll(WRITE)].map((m) => `${m[1] ?? ""} ${m[2] ?? ""}`))
+  .sort();
+
+/** One control: the screen it is on, the state that screen is in, and how to find it (each element found must be disabled). */
+interface Control {
+  hash: string;
+  autopilot?: Autopilot;
+  world?: WorldOptions;
+  /** What a visitor does to reach it (a tab, a menu, a pick). */
+  reach?: () => Promise<void> | void;
+  find: () => Promise<HTMLElement[]> | HTMLElement[];
+}
+
+const nth = <T,>(list: T[], index: number): T => {
+  const item = list.at(index);
+  if (item === undefined) throw new Error(`no element at ${String(index)}`);
+  return item;
+};
+const button = async (name: string | RegExp): Promise<HTMLElement[]> => [await screen.findByRole("button", { name })];
+const lastButton = async (name: string | RegExp): Promise<HTMLElement[]> => [nth(await screen.findAllByRole("button", { name }), -1)];
+const click = async (name: string | RegExp) => { fireEvent.click(await screen.findByRole("button", { name })); };
+const clickIn = async (list: string, index: number) => {
+  const items = within(await screen.findByLabelText(list)).getAllByRole("button");
+  fireEvent.click(nth(items, index));
+};
+const AUTOPILOT_MENU = /^Autopilot ·/;
+const menuEntry = (autopilot: Autopilot, name: string | RegExp): Control => ({
+  hash: "#/overview",
+  autopilot,
+  reach: () => click(AUTOPILOT_MENU),
+  find: () => button(name),
+});
+const shipTab = (tab: string | RegExp) => () => click(tab);
+const survey = {
+  signature: "sig",
+  symbol: "S-2-survey",
+  deposits: [{ symbol: "IRON_ORE" }],
+  expiration: "2099-01-01T00:00:00.000Z",
+  size: "SMALL",
+};
+/** The System map's ship panel: the ship picked from the Ships tab, and a course set by a press on a waypoint of the map. */
+const pickShip = (symbol: string) => async () => {
+  await click("Ships");
+  await click(new RegExp(`^${symbol}`));
+};
+const pickShipWithCourse = (symbol: string) => async () => {
+  await pickShip(symbol)();
+  fireEvent.click(await screen.findByRole("button", { name: /X1-A-B2/ }));
+};
+const DISARMED: Autopilot = { status: "disarmed", mode: null };
+const ARMED: Autopilot = { status: "armed", mode: "shadow" };
+const PAUSED: Autopilot = { status: "paused", mode: "shadow" };
+const FLEET_PICK = async () => { fireEvent.click(await screen.findByLabelText("Select all shown ships")); };
+
+/** One entry per write call site (several controls where more than one screen sends it). */
+const CONTROLS: Record<string, Control[]> = {
+  "POST /api/agent/v1/copy/reconcile": [{ hash: "#/overview", reach: () => click(/services/), find: () => button("Reconcile with the game") }],
+  "POST /api/agent/v1/contracts/{contractId}/accept": [
+    { hash: "#/contracts", find: () => button("Accept") },
+    // An offer whose decision is `accepted` (the press landed, the list is refreshing): a visitor still reads the log-in text.
+    { hash: "#/contracts", world: { acceptedRow: true }, find: () => button("Accept") },
+  ],
+  "POST /api/agent/v1/contracts/{contractId}/fulfill": [{ hash: "#/contracts", find: () => button("Fulfill") }],
+  "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1", find: () => button("Buy") }],
+  "POST /api/agent/v1/ships/{shipSymbol}/sell": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Sell") }],
+  "POST /api/agent/v1/ships/purchase": [{ hash: "#/shipyard/X1-A-C3", find: () => button("Buy") }],
+
+  "POST /api/automation/v1/autopilot/arm": [
+    menuEntry(DISARMED, "Arm…"),
+    menuEntry(ARMED, "Go live…"),
+    menuEntry(PAUSED, "Resume"),
+  ],
+  "POST /api/automation/v1/autopilot/pause": [menuEntry(ARMED, "Pause")],
+  "POST /api/automation/v1/autopilot/abort": [menuEntry(ARMED, "Abort")],
+  "POST /api/automation/v1/autopilot/ships/{shipSymbol}/manual": [
+    { hash: "#/ship/S-1", find: () => button("Take manual control") },
+    { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Take manual control \(/) },
+  ],
+  "POST /api/automation/v1/autopilot/ships/{shipSymbol}/autopilot": [
+    { hash: "#/ship/S-4", find: () => button("Back to autopilot") },
+    { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Back to autopilot \(/) },
+  ],
+  "POST /api/automation/v1/autopilot/ships/{shipSymbol}/pin": [
+    {
+      hash: "#/fleet",
+      reach: async () => { await FLEET_PICK(); await click(/^Replan these/); fireEvent.click(await screen.findByRole("radio", { name: /mining/i })); },
+      find: () => button(/^Apply/),
+    },
+  ],
+  "POST /api/automation/v1/autopilot/ships/{shipSymbol}/unpin": [{ hash: "#/ship/S-2", find: () => button("Release") }],
+  "POST /api/automation/v1/autopilot/contracts/{contractId}/accept": [{ hash: "#/contracts", find: () => button("Accept anyway") }],
+  "POST /api/automation/v1/planner/replan": [{ hash: "#/autopilot/status", find: () => button("Replan now") }],
+  "PUT /api/automation/v1/planner/knobs/{name}": [{ hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] }],
+
+  "POST /api/fleet/v1/ships/{shipSymbol}/orbit": [
+    { hash: "#/ship/S-1", find: () => button("Orbit") },
+    { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Orbit") },
+  ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/dock": [
+    { hash: "#/ship/S-2", find: () => button("Docked") },
+    { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Docked") },
+  ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/navigate": [
+    { hash: "#/ship/S-1", find: () => button("Navigate") },
+    // Fly there on the System map's ship panel. The fleet's Set course… dialog cannot open signed out: its button is the control.
+    { hash: "#/system/X1-A", reach: pickShipWithCourse("S-1"), find: () => button("Fly there") },
+    { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Set course/) },
+  ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2", find: () => lastButton("Extract") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2", find: () => button("Survey") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/refuel": [{ hash: "#/ship/S-1", find: () => button("Refuel") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/mounts/install": [
+    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Mounting points", 1); }, find: () => button("Install") },
+  ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/mounts/remove": [
+    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Installed mounts", 0); }, find: () => button("Remove to hold") },
+  ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/modules/install": [
+    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await click("Free"); }, find: () => button("Install") },
+  ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/modules/remove": [
+    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Installed modules", 0); }, find: () => button("Remove to hold") },
+  ],
+  "POST /api/fleet/v1/contracts/{contractId}/deliver": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Deliver") }],
+  "PATCH /api/fleet/v1/ships/{shipSymbol}/nav": [{ hash: "#/ship/S-1", find: () => button("Burn") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/transfer": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Transfer") }],
+};
+
+let seen: Seen[];
+// jsdom has no <dialog>.showModal (CLAUDE.md, traps): the replan dialog opens by setting `open`.
+const dialog: Record<string, unknown> = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+const original = { showModal: dialog.showModal, close: dialog.close };
+beforeEach(() => {
+  installMapSize();
+  dialog.showModal = function (this: HTMLDialogElement) { this.open = true; };
+  dialog.close = function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
+});
+afterEach(() => {
+  cleanup();
+  uninstallMapSize();
+  dialog.showModal = original.showModal;
+  dialog.close = original.close;
+});
+
+describe("every write call site has a control a visitor sees disabled (meta#199)", () => {
+  it("lists exactly the write call sites in src/api", () => {
+    expect(callSites.length).toBeGreaterThan(0);
+    const unique = [...new Set(callSites)];
+    expect(Object.keys(CONTROLS).sort()).toEqual(unique);
+  });
+
+  it.each(Object.entries(CONTROLS).flatMap(([site, controls]) => controls.map((c, i) => [`${site} #${String(i + 1)}`, c] as const)))(
+    "%s: disabled with the log-in reason, a click sends nothing",
+    async (_site, control) => {
+      seen = installWorld(control.autopilot, control.world);
+      window.location.hash = control.hash;
+      const { client } = mountApp();
+      client.setQueryData(queryKeys.surveys("S-2"), [survey]);
+      expect(SHIPS.length).toBeGreaterThan(0);
+      await control.reach?.();
+      const found = await control.find();
+      expect(found.length).toBeGreaterThan(0);
+      const before = seen.length;
+      for (const el of found) {
+        expect((el as HTMLButtonElement).disabled).toBe(true);
+        expect(el.getAttribute("title") ?? el.closest("[title]")?.getAttribute("title")).toBe(LOG_IN_REASON);
+        fireEvent.click(el);
+      }
+      // Nothing was sent by the click: no request of any method after it.
+      expect(seen.slice(before).filter((r) => r.method !== "GET")).toEqual([]);
+      expect(seen.filter((r) => r.method !== "GET")).toEqual([]);
+    },
+  );
+});

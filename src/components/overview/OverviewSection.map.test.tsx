@@ -174,17 +174,16 @@ describe("OverviewSection (system) no-data states", () => {
     expect(panel().getByRole("button", { name: "Activity" })).toBeTruthy();
   });
 
-  it("works signed out: the map and the Waypoints tab answer, the Ships tab asks to sign in and never says 'No ships'", async () => {
+  it("works signed out: the map, the Ships tab and the Waypoints tab answer from reads that carry no token", async () => {
     mount(SYSTEM, operator({ isSignedIn: false, can: () => false }));
     await ready();
-    expect(agentService.getShips).not.toHaveBeenCalled();
-    expect(panel().getByText("Sign in to see ships.")).toBeTruthy();
-    expect(screen.queryByText(/No ships/)).toBeNull();
+    expect(agentService.getShips).toHaveBeenCalledWith();
+    expect(await panel().findByRole("button", { name: /^S-1 / })).toBeTruthy();
+    expect(screen.queryByText(/Sign in/)).toBeNull();
     tab(/^Waypoints/);
     expect(panel().getByRole("button", { name: /A1.*Planet/ })).toBeTruthy();
     fireEvent.click(mapButton(`${A1} · PLANET`));
-    expect(panel().getByText("Sign in to see ships.")).toBeTruthy();
-    expect(screen.queryByText("Nobody")).toBeNull();
+    expect(screen.queryByText(/Sign in/)).toBeNull();
   });
 });
 

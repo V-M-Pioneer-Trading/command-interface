@@ -32,9 +32,9 @@ export const queryKeys = {
   contracts: () => ["contracts"] as const,
   /** The known-systems list (the galaxy level): store-only, no token, one key. */
   knownSystems: () => ["knownSystems"] as const,
+  /** The roots of the three reads that send the session when there is one (a miss for a visitor is cached for good): reset when the operator signs in or out. */
+  navigationReads: () => [["systemWaypoints"], ["market"], ["shipyard"]] as const,
   systemWaypoints: (systemSymbol: SymbolArg) => ["systemWaypoints", systemSymbol] as const,
-  cooldown: (shipSymbol: SymbolArg) => ["cooldown", shipSymbol] as const,
-  cargo: (shipSymbol: SymbolArg) => ["cargo", shipSymbol] as const,
   market: (waypointSymbol: SymbolArg) => ["market", waypointSymbol] as const,
   shipyard: (waypointSymbol: SymbolArg) => ["shipyard", waypointSymbol] as const,
   /** The yard as navigation-service has it stored, read with no token (a miss answers 401, never an upstream call): the Systems tab's fee. Not `shipyard`: that read sends the session. */

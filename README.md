@@ -14,9 +14,10 @@ map does not magnify — it *fans* co-located bodies onto a ring and then grows
 spacing faster than it grows icons. [Everything about how that works is below.](#system-map)
 
 The second thing worth knowing before reading the code: **there is no login
-wall**. The dashboard renders for anyone. Signing in unlocks more of it, and
-gated controls render *disabled and visible* rather than hidden, so what exists
-and what is withheld is never ambiguous.
+wall, and a visitor can look but not touch**. The dashboard renders for anyone,
+and every screen reads from the stored copy with no credentials. Every control
+that changes something is drawn *disabled and visible*, with the reason "Log in
+to do this", so what exists and what is withheld is never ambiguous.
 
 ## Architecture
 
@@ -49,10 +50,10 @@ on screen is polled and thrown away.
 
 | Service | What this app asks it for | Reachable without credentials? |
 | --- | --- | --- |
-| **agent-service** `:8080` | Agent stats, ship list, contracts, cargo purchase/sale, ship purchase | No — needs a Clerk session |
+| **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
 | **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
-| **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, flight mode, contract delivery | No — needs `fleet:control` |
-| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest, contract decisions and the hand accept of a passed-over contract | Reads yes (the contract decisions need `fleet:control`), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
+| **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
+| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest, contract decisions, Evaluate and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
 | **auth-service** `:8082` | Nothing directly — health probe only. Every authenticated request to the services above is verified through it | Health probe is public |
 | **st-gateway** `:3002` | Nothing directly — health probe only. It is the rate-limited chokepoint the four services above share | Health probe is public |
 | **ai-service** `:3004` | Nothing yet — health probe only, and only in local development | See [known limitations](#known-limitations) |
@@ -82,11 +83,10 @@ browser can no longer promote itself by declaring a header.
 
 ```mermaid
 flowchart TD
-    start["A panel wants data"] --> pub{"Is the route public?"}
-    pub -- "navigation-service<br/>automation-service reads" --> send["Send it — with the<br/>session if there is one"]
-    pub -- "agent-service / fleet-service" --> signed{"Signed in?"}
-    signed -- no --> skip["Query stays disabled.<br/>The panel says why."]
-    signed -- yes --> send
+    start["A panel wants data"] --> pub{"Which read?"}
+    pub -- "stored copy, automation reads" --> send["Send it with no header"]
+    pub -- "navigation-service reads" --> nav["Send it — with the<br/>session if there is one"]
+    nav --> send
     send --> resp{"Response"}
     resp -- "2xx" --> render["Render it"]
     resp -- "404 on an optional route" --> off["'Not configured on this deployment'"]
@@ -142,7 +142,7 @@ The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what
 
 | Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
-| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; `fleet:control`, never sent without it) | Accept (an offer the autopilot has not looked at, once the decisions read answered), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
+| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; public) | Accept (an offer the autopilot has not looked at, once the decisions read answered), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
 
 ### Autopilot
 
@@ -167,7 +167,7 @@ while disarmed or aborted, Go live…, Pause and Abort while armed in shadow, Pa
 Abort while armed live, Resume and Abort while paused. Arm… and Go live… open a dialog
 (Shadow or Live, with warnings read from the knobs, the planner model and the anomaly
 digest) so arming live is never one click; Resume re-arms in the mode the status reports.
-Signed out, or without `fleet:control`, the actions are disabled with the reason. `unknown` is the
+Signed out, the actions are disabled with "Log in to do this"; without `fleet:control`, with the scope's reason. `unknown` is the
 pre-first-poll state only — once a status has arrived, a later failed poll keeps
 showing the last one rather than reverting. A ship the autopilot
 is not managing 404s on its per-ship route — that is a normal *not managed*
@@ -332,10 +332,11 @@ Things this implementation deliberately does not do, or does not do yet.
 - **One system.** The map draws the agent's headquarters system and nothing else.
   `src/map/viewport.ts` is deliberately free of any system knowledge so a future
   sector map can reuse it, but no such map exists.
-- **Anonymous visitors see the map, not the fleet.** navigation-service serves
-  waypoints without credentials, but agent-service holds no game credential of
-  its own, so ships, contracts and agent stats need a signed-in operator, whose
-  session is the only credential sent: st-gateway injects the game token.
+- **Visitors read the stored copy, nothing live.** Ships, contracts and agent stats
+  come from agent-service's stored copy with no credentials; before its first
+  reconcile, and for a navigation read nobody stored, a screen says "Not stored
+  yet". Only an operator's session reaches the game (the "Reconcile with the game"
+  button, every write): st-gateway injects the game token.
 - **Surveys live in the browser only.** They are held per ship, in memory, and
   are gone on reload. Nothing prunes expired ones from the list; they render as
   `EXPIRED` with the Extract button disabled.

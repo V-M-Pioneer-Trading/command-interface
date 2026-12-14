@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NotStoredError } from "../../api/client";
 import { navigationService } from "../../api/navigationService";
 import type { Market, Waypoint } from "../../api/navigationService";
 import { PillButton } from "../common/PillButton";
@@ -14,6 +15,7 @@ import "./SystemCanvas.css";
 export function WaypointTrade({ waypoint }: { waypoint: Waypoint }) {
   const [market, setMarket] = useState<Market | null>(null);
   const [loading, setLoading] = useState(false);
+  const [notStored, setNotStored] = useState<string | null>(null);
   const { pushAlert } = useAlerts();
 
   const traitSymbols = waypoint.traits.map((t) => t.symbol);
@@ -23,9 +25,12 @@ export function WaypointTrade({ waypoint }: { waypoint: Waypoint }) {
   const loadMarket = async () => {
     setLoading(true);
     try {
+      setNotStored(null);
       setMarket(await navigationService.getMarket(waypoint.symbol));
     } catch (err) {
-      pushAlert((err instanceof Error && err.message) || "Failed to load market");
+      // Nothing stored for a visitor: the one neutral note, not an error alert.
+      if (err instanceof NotStoredError) setNotStored(err.message);
+      else pushAlert((err instanceof Error && err.message) || "Failed to load market");
     } finally {
       setLoading(false);
     }
@@ -43,6 +48,7 @@ export function WaypointTrade({ waypoint }: { waypoint: Waypoint }) {
           <a className="lcars-waypoint-trade__link" href={shipyardHref(waypoint.symbol)}>Shipyard ›</a>
         )}
       </div>
+      {notStored !== null && <p className="lcars-waypoint-trade__none">{notStored}</p>}
       {market &&
         ((market.tradeGoods ?? []).length === 0 ? (
           <p className="lcars-waypoint-trade__none">No prices yet</p>

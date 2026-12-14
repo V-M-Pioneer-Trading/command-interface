@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { automationService } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { useShipTaskQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { useShipInBatch } from "../../hooks/useShipInBatch";
@@ -18,7 +18,8 @@ export const BACK_LABEL = "Back to autopilot";
  * read, which both screens' controls unlock from; a failure is an alert.
  */
 export function ManualControlButton({ symbol }: { symbol: string }) {
-  const { can, getToken } = useOperator();
+  const operator = useOperator();
+  const { getToken } = operator;
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
   const { data: task } = useShipTaskQuery(symbol);
@@ -35,7 +36,7 @@ export function ManualControlButton({ symbol }: { symbol: string }) {
 
   // A ship in a running Fleet batch (meta#295) is busy: the batch is about to write to it.
   const inBatch = useShipInBatch(symbol);
-  const reason = !can(SCOPE_FLEET_CONTROL) ? NO_CONTROL_SCOPE_REASON : mutation.isPending || inBatch ? "Another action is running" : undefined;
+  const reason = gateReason(operator, SCOPE_FLEET_CONTROL) ?? (mutation.isPending || inBatch ? "Another action is running" : undefined);
   return (
     <PillButton
       accent="tan"

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { automationService } from "../../api/automationService";
 import type { AutopilotMode } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref } from "../../routing/route";
 import { useAutopilotStatusQuery } from "../../hooks/queries";
@@ -14,7 +14,6 @@ import { useAutopilotFacts, useAutopilotView } from "./useAutopilotFacts";
 import "./AutopilotButton.css";
 
 const ARM_FAILED = "Failed to arm autopilot";
-const SIGNED_OUT = "Sign in as an operator to arm, pause or abort.";
 
 /**
  * The autopilot's writes, in today's sequence: `await getToken()` → the service call → the status invalidation
@@ -78,14 +77,14 @@ function MenuFacts() {
  */
 export function AutopilotButton() {
   const { data: status } = useAutopilotStatusQuery();
-  const { isSignedIn, can } = useOperator();
+  const operator = useOperator();
   const controls = useAutopilotControls();
   const view = useAutopilotView();
   const rootRef = useRef<HTMLDivElement>(null);
   // null = closed; otherwise the mode the dialog opens with.
   const [dialogMode, setDialogMode] = useState<AutopilotMode | null>(null);
 
-  const scopeReason = can(SCOPE_FLEET_CONTROL) ? undefined : isSignedIn ? NO_CONTROL_SCOPE_REASON : SIGNED_OUT;
+  const scopeReason = gateReason(operator, SCOPE_FLEET_CONTROL);
 
   const click = (action: AutopilotAction, close: () => void) => {
     switch (action) {

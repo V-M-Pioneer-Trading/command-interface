@@ -112,18 +112,10 @@ describe("Frame menu count of running contracts", () => {
     expect(menuBlock().textContent).toBe("06Contracts");
   });
 
-  it("draws nothing signed out, and asks for nothing", () => {
+  it("names it signed out too: the contracts read is public and carries no token", async () => {
     mount(signedOut);
-    expect(menuBlock().textContent).toBe("06Contracts");
-    expect(agentService.getContracts).not.toHaveBeenCalled();
-  });
-
-  it("draws nothing signed out even with running contracts still in the cache: a sign-out does not clear it", () => {
-    const client = newClient();
-    client.setQueryData(queryKeys.contracts(), [contract("a", true, false)]);
-    mount(signedOut, client);
-    expect(menuBlock().textContent).toBe("06Contracts");
-    expect(agentService.getContracts).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Contracts, 1 running" })).toBeTruthy();
+    expect(agentService.getContracts).toHaveBeenCalledWith();
   });
 
   it("draws nothing for a failed read", async () => {

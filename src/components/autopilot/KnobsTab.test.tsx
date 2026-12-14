@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
 import {
+  LOG_IN_REASON,
   NO_ADVISE_SCOPE_REASON,
   OperatorContext,
-  SIGNED_OUT_ADVISE_REASON,
   type Operator,
 } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -63,18 +63,18 @@ describe("Knobs tab scope gating", () => {
     expect(screen.getByText(NO_ADVISE_SCOPE_REASON)).toBeTruthy();
   });
 
-  it("renders inputs and Save disabled, with the sign-in wording, when signed out", async () => {
+  it("renders inputs and Save disabled, with the log-in wording, when signed out", async () => {
     const input = await show(signedOut).input();
     expect(input.disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(true);
-    expect(screen.getByText(SIGNED_OUT_ADVISE_REASON)).toBeTruthy();
+    expect(screen.getByText(LOG_IN_REASON)).toBeTruthy();
   });
 
   it("says why each gated control is disabled, in its title", async () => {
     const input = await show(signedOut).input();
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
-    expect(input.title).toBe(SIGNED_OUT_ADVISE_REASON);
-    expect(save.title).toBe(SIGNED_OUT_ADVISE_REASON);
+    expect(input.title).toBe(LOG_IN_REASON);
+    expect(save.title).toBe(LOG_IN_REASON);
   });
 
   it("saves with planner:advise: setKnob gets the name, the value and the session token", async () => {

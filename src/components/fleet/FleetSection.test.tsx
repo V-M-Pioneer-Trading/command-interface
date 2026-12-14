@@ -91,11 +91,12 @@ describe("FleetSection no-data states", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("asks a signed-out visitor to sign in and reads no task", async () => {
+  it("shows a signed-out visitor the fleet and its tasks, from reads that carry no token", async () => {
     mount(false);
-    expect(await screen.findByText("Sign in to see the fleet.")).toBeTruthy();
-    expect(getShips()).not.toHaveBeenCalled();
-    expect(getShipTasks()).not.toHaveBeenCalled();
+    expect((await screen.findAllByText("S-1")).length).toBeGreaterThan(0);
+    expect(getShips()).toHaveBeenCalledWith();
+    await waitFor(() => { expect(getShipTasks()).toHaveBeenCalled(); });
+    expect(screen.queryByText(/Sign in/)).toBeNull();
   });
 
   it("shows No ships, with no bar and no filters, for an empty fleet", async () => {

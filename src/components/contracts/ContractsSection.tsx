@@ -3,7 +3,7 @@ import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-q
 import { agentService, type Contract } from "../../api/agentService";
 import { automationService, type ContractDecision } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
+import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { holdPress, settlePress, usePressGuard } from "../../hooks/pressGuard";
 import { useContractDecisionsQuery, useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -24,7 +24,6 @@ const VIEW_LABEL: Record<View, string> = { now: "Now", history: "History" };
 
 const NOT_DELIVERED_REASON = "Deliver all required cargo first";
 const PENDING_REASON = "Another contract action is still running";
-const SIGN_IN_TEXT = "Sign in to see contracts.";
 
 const MIN_PROFIT_KNOB = "contract.minProfitThreshold";
 const TASK_WEIGHT_KNOB = "contract.taskWeight";
@@ -33,6 +32,8 @@ interface Actions {
   /** Disabled while either mutation runs or without `fleet:control`; the reason is the `title` of a disabled button. */
   busy: boolean;
   reason: string | undefined;
+  /** Why the operator may not act at all (signed out: the log-in text; no `fleet:control`: the scope's), before any other reason. */
+  gate: string | undefined;
   onAccept: (contractId: string) => void;
   /** What the autopilot decided, by contract id; empty without `fleet:control`, while unread, on a failed read and on a 404. */
   decisions: ReadonlyMap<string, ContractDecision>;
@@ -131,7 +132,7 @@ function OfferedCard({ contract, actions }: { contract: Contract; actions: Actio
         action={
           <div className="lcars-contracts__foot">
             <span className="lcars-contracts__when">Accept by {formatWhen(contract.deadlineToAccept)}</span>
-            <PillButton accent="green" disabled title={ACCEPTED_REFRESHING_REASON}>
+            <PillButton accent="green" disabled title={actions.gate ?? ACCEPTED_REFRESHING_REASON}>
               Accept
             </PillButton>
           </div>
@@ -333,19 +334,20 @@ function HistoryTable({ rows }: { rows: HistoryRow[] }) {
 export function ContractsSection() {
   const { pushAlert } = useAlerts();
   const queryClient = useQueryClient();
-  const { can, getToken } = useOperator();
+  const operator = useOperator();
+  const { getToken } = operator;
   const { read } = useContractGroups();
   const [view, setView] = useState<View>("now");
-  const hasControl = can(SCOPE_FLEET_CONTROL);
-  // The read needs `fleet:control`: without it nothing is sent and today's cards stay (Accept disabled with the scope reason).
+  const gate = gateReason(operator, SCOPE_FLEET_CONTROL);
+  // The decisions read is public (meta#199): it is sent for a visitor too, so the passed-over numbers show signed out.
   // The plain Accept (agent-service direct) is open only once the read has answered with a list, and only for an offer with
   // no row in it: a read in flight, failed or 404 closes it, because the offer may already be passed over and the plain call
   // skips the press endpoint's refusals and the operator entry. Data kept through a failed background refetch still counts.
-  const decisionsQuery = useContractDecisionsQuery({ enabled: hasControl });
-  const decisionList = hasControl ? decisionsQuery.data : undefined;
+  const decisionsQuery = useContractDecisionsQuery();
+  const decisionList = decisionsQuery.data;
   const decisions = useMemo(() => new Map((decisionList ?? []).map((d) => [d.contractId, d])), [decisionList]);
   const decisionsReason =
-    !hasControl || Array.isArray(decisionList) ? undefined : decisionsQuery.isLoading ? CHECKING_DECISION_REASON : DECISIONS_UNAVAILABLE_REASON;
+    Array.isArray(decisionList) ? undefined : decisionsQuery.isLoading ? CHECKING_DECISION_REASON : DECISIONS_UNAVAILABLE_REASON;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
@@ -394,9 +396,9 @@ export function ContractsSection() {
   });
 
   const actions: Actions = {
-    busy: acceptMutation.isPending || handPending || fulfillMutation.isPending || !hasControl,
-    // Signed out there are no cards (the read is not asked), so the only account without the scope here is a signed-in one.
-    reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || handPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
+    busy: acceptMutation.isPending || handPending || fulfillMutation.isPending || gate !== undefined,
+    reason: gate ?? (acceptMutation.isPending || handPending || fulfillMutation.isPending ? PENDING_REASON : undefined),
+    gate,
     onAccept: acceptMutation.mutate,
     decisions,
     decisionsReason,
@@ -414,13 +416,13 @@ export function ContractsSection() {
       <Strip view={view} onView={setView} groups={read.data} />
       {view === "now" ? (
         <div className="lcars-contracts__now">
-          <QueryState query={read} empty={SIGN_IN_TEXT}>
+          <QueryState query={read}>
             {(groups) => <Lists groups={groups} actions={actions} />}
           </QueryState>
           <AcceptRules />
         </div>
       ) : (
-        <QueryState query={read} empty={SIGN_IN_TEXT}>
+        <QueryState query={read}>
           {(groups) => <HistoryTable rows={groups.history} />}
         </QueryState>
       )}

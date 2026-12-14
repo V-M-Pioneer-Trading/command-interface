@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "./client";
+import { ApiError, NOT_STORED_NOTE, NotStoredError } from "./client";
 import { navigationService } from "./navigationService";
 
 const json = (body: unknown, status = 200) =>
@@ -101,5 +101,29 @@ describe("navigationService errors", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(404);
     if (message) expect((err as ApiError).message).toBe(message);
+  });
+});
+
+describe("navigationService misses (meta#199)", () => {
+  const stored: [string, () => Promise<unknown>][] = [
+    ["getWaypoint", () => navigationService.getWaypoint("X1-A-B1")],
+    ["getSystemWaypoints", () => navigationService.getSystemWaypoints("X1-A")],
+    ["getMarket", () => navigationService.getMarket("X1-A-B1")],
+    ["getShipyard", () => navigationService.getShipyard("X1-A-B1")],
+  ];
+
+  it.each(stored)("%s: a 401 is a NotStoredError, one neutral note, still an ApiError with its status", async (_n, run) => {
+    capture(() => new Response(null, { status: 401, statusText: "Unauthorized" }));
+    const err = await run().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NotStoredError);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 401, message: NOT_STORED_NOTE });
+  });
+
+  it.each(stored)("%s: any other failure stays a plain ApiError", async (_n, run) => {
+    capture(() => new Response(null, { status: 500, statusText: "Server Error" }));
+    const err = await run().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).not.toBeInstanceOf(NotStoredError);
   });
 });

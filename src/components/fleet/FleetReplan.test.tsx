@@ -114,12 +114,14 @@ describe("the Replan these button", () => {
     expect(btn("Replan these… (1)")).toBeTruthy();
   });
 
-  it("is disabled with the reason without fleet:control", async () => {
+  it("opens without fleet:control: Evaluate is a public read, only Apply is a control", async () => {
     mount(operator({ can: () => false }));
     await ready();
     tick("S-1");
-    expect(btn(/Replan these/).disabled).toBe(true);
-    expect(btn(/Replan these/).title).toBe(NO_CONTROL_SCOPE_REASON);
+    expect(btn(/Replan these/).disabled).toBe(false);
+    fireEvent.click(btn(/Replan these/));
+    const dialog = within(await screen.findByRole("dialog", { hidden: true }));
+    expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Evaluate" }).disabled).toBe(false);
   });
 
   it("is disabled while a batch runs", async () => {
@@ -143,7 +145,7 @@ describe("the dialog", () => {
     expect(screen.queryByText(/Trade/)).toBeNull();
   });
 
-  it("sends nothing before Evaluate, then ONE read with the frozen autopilot symbols and the Clerk token", async () => {
+  it("sends nothing before Evaluate, then ONE read with the frozen autopilot symbols and no token", async () => {
     const read = getEvaluation().mockResolvedValue([
       evaluation({}),
       evaluation({ shipSymbol: "S-2", status: "manual", options: [], current: null }),
@@ -154,7 +156,7 @@ describe("the dialog", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
     await dialog.findByText(/Already on the best work/);
     expect(read).toHaveBeenCalledTimes(1);
-    expect(read).toHaveBeenCalledWith(["S-1", "S-2"], "t");
+    expect(read).toHaveBeenCalledWith(["S-1", "S-2"]);
     expect(dialog.getByText(/Now: Mining, 120 credits\/h/)).toBeTruthy();
     expect(dialog.getByText(/Best: Mining X1-A-B1, 120 credits\/h/)).toBeTruthy();
     expect(dialog.getByText(/Close: Scout 100 credits\/h \(16.7% less\)/)).toBeTruthy();
@@ -204,7 +206,7 @@ describe("the dialog", () => {
     expect(pinShip()).not.toHaveBeenCalled();
   });
 
-  it("disables Evaluate with the reason once fleet:control is gone", async () => {
+  it("Evaluate still reads once fleet:control is gone, and Apply is disabled with the reason", async () => {
     const read = getEvaluation().mockResolvedValue([]);
     const view = mount();
     await ready();
@@ -213,11 +215,14 @@ describe("the dialog", () => {
     const dialog = within(await screen.findByRole("dialog", { hidden: true }));
     view.rerender(tree(operator({ can: () => false })));
     const evaluate = dialog.getByRole<HTMLButtonElement>("button", { name: "Evaluate" });
-    expect(evaluate.disabled).toBe(true);
-    expect(evaluate.title).toBe(NO_CONTROL_SCOPE_REASON);
+    expect(evaluate.disabled).toBe(false);
     fireEvent.click(evaluate);
     await flush();
-    expect(read).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledTimes(1);
+    fireEvent.click(dialog.getByRole("radio", { name: "Scout" }));
+    const apply = dialog.getByRole<HTMLButtonElement>("button", { name: /^Apply/ });
+    expect(apply.disabled).toBe(true);
+    expect(apply.title).toBe(NO_CONTROL_SCOPE_REASON);
   });
 });
 

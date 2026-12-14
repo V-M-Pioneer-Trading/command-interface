@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentService } from "./agentService";
-import { ApiError } from "./client";
+import { ApiError, NOT_STORED_NOTE, NotStoredError } from "./client";
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -29,11 +29,13 @@ describe("agentService requests", () => {
     method: string;
     path: string;
     body?: unknown;
+    /** A public read: sends no Authorization header at all (meta#199). */
+    anonymous?: true;
   }[] = [
-    { name: "getAgent", run: () => agentService.getAgent("t"), method: "GET", path: "/copy/agent" },
-    { name: "getShips", run: () => agentService.getShips("t"), method: "GET", path: "/copy/ships" },
-    { name: "getContracts", run: () => agentService.getContracts("t"), method: "GET", path: "/copy/contracts" },
-    { name: "getCopyStatus", run: () => agentService.getCopyStatus("t"), method: "GET", path: "/copy" },
+    { name: "getAgent", run: () => agentService.getAgent(), method: "GET", path: "/copy/agent", anonymous: true },
+    { name: "getShips", run: () => agentService.getShips(), method: "GET", path: "/copy/ships", anonymous: true },
+    { name: "getContracts", run: () => agentService.getContracts(), method: "GET", path: "/copy/contracts", anonymous: true },
+    { name: "getCopyStatus", run: () => agentService.getCopyStatus(), method: "GET", path: "/copy", anonymous: true },
     { name: "reconcile", run: () => agentService.reconcile("t"), method: "POST", path: "/copy/reconcile" },
     {
       name: "acceptContract",
@@ -70,7 +72,7 @@ describe("agentService requests", () => {
     },
   ];
 
-  it.each(cases)("$name: method, url, bearer, body", async ({ run, method, path, body }) => {
+  it.each(cases)("$name: method, url, bearer, body", async ({ run, method, path, body, anonymous }) => {
     const seen = stubFetch();
     await run();
     expect(seen).toHaveLength(1);
@@ -78,7 +80,8 @@ describe("agentService requests", () => {
     if (!req) throw new Error("no request was made");
     expect(new URL(req.url).pathname).toBe(`${MOUNT}${path}`);
     expect(req.method).toBe(method);
-    expect(req.headers.get("Authorization")).toBe("Bearer t");
+    if (anonymous) expect([...req.headers.keys()]).toEqual([]);
+    else expect(req.headers.get("Authorization")).toBe("Bearer t");
     if (body === undefined) {
       expect(await req.text()).toBe("");
       expect(req.headers.has("Content-Type")).toBe(false);
@@ -88,17 +91,11 @@ describe("agentService requests", () => {
     }
   });
 
-  it("sends no Authorization without a token", async () => {
-    const seen = stubFetch();
-    await agentService.getAgent(null);
-    expect(seen[0]?.headers.has("Authorization")).toBe(false);
-  });
-
   it("does not remember a token between calls", async () => {
     const seen = stubFetch();
-    await agentService.getAgent("first");
-    await agentService.getAgent("second");
-    await agentService.getAgent(null);
+    await agentService.acceptContract("c1", "first");
+    await agentService.acceptContract("c1", "second");
+    await agentService.acceptContract("c1", null);
     expect(seen.map((r) => r.headers.get("Authorization"))).toEqual(["Bearer first", "Bearer second", null]);
   });
 });
@@ -107,7 +104,7 @@ describe("agentService answers", () => {
   it("throws ApiError from a flat, message or nested error body, else statusText", async () => {
     const attempt = async (res: Response) => {
       stubFetch(() => res);
-      return agentService.getAgent("t").catch((e: unknown) => e);
+      return agentService.getAgent().catch((e: unknown) => e);
     };
     expect(await attempt(jsonResponse({ error: "flat" }, 403))).toEqual(new ApiError(403, "flat"));
     expect(await attempt(jsonResponse({ message: "msg" }, 400))).toEqual(new ApiError(400, "msg"));
@@ -162,5 +159,29 @@ describe("agentService old live read routes", () => {
     " * a comment about /api/agent/v1/ships",
   ])("the guard lets %s through", (line) => {
     expect(liveReadLines(line)).toHaveLength(0);
+  });
+});
+
+describe("agentService copy reads with no copy yet (meta#199)", () => {
+  const reads: [string, () => Promise<unknown>][] = [
+    ["getAgent", () => agentService.getAgent()],
+    ["getShips", () => agentService.getShips()],
+    ["getContracts", () => agentService.getContracts()],
+    ["getCopyStatus", () => agentService.getCopyStatus()],
+  ];
+
+  it.each(reads)("%s: a 503 is a NotStoredError, one neutral note, still an ApiError with its status", async (_n, run) => {
+    stubFetch(() => new Response(null, { status: 503, statusText: "Service Unavailable", headers: { "Retry-After": "5" } }));
+    const err = await run().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NotStoredError);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 503, message: NOT_STORED_NOTE });
+  });
+
+  it.each(reads)("%s: any other failure stays a plain ApiError", async (_n, run) => {
+    stubFetch(() => new Response(null, { status: 500, statusText: "Server Error" }));
+    const err = await run().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).not.toBeInstanceOf(NotStoredError);
   });
 });

@@ -28,7 +28,7 @@ export function WaypointPanel({
   systemSymbol: string;
   waypoint: Waypoint;
   waypoints: readonly Waypoint[];
-  /** This system's ships: loading, the error, "never asked" (signed out) or the list. */
+  /** This system's ships: loading, the error or the list. */
   ships: QueryStateSource<readonly Ship[]>;
   onPickWaypoint: (symbol: string) => void;
   /** "Send a ship here": pick that ship with this waypoint as its destination. */
@@ -61,7 +61,7 @@ export function WaypointPanel({
       )}
 
       <h3 className="lcars-system__sub">Ships here</h3>
-      <QueryState query={ships} empty="Sign in to see ships.">
+      <QueryState query={ships}>
         {(list) => {
           const here = list.filter((s) => s.nav.status !== "IN_TRANSIT" && s.nav.waypointSymbol === waypoint.symbol);
           return here.length === 0 ? (
@@ -96,7 +96,7 @@ export function WaypointPanel({
       <WaypointTrade waypoint={waypoint} />
 
       <h3 className="lcars-system__sub">Send a ship here</h3>
-      <QueryState query={ships} empty="Sign in to send a ship.">
+      <QueryState query={ships}>
         {(list) =>
           list.length === 0 ? (
             <p className="lcars-system__none">No ships in {system}</p>
