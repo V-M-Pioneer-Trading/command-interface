@@ -4,6 +4,7 @@ import type { ContractDecision, NotAcceptableReason, WaitingReason } from "../..
 /** The pure wording of what the autopilot decided about a contract (meta#193). */
 
 export const CHECKING_DECISION_REASON = "Checking what the autopilot decided";
+export const DECISIONS_UNAVAILABLE_REASON = "Contract decisions are unavailable; the autopilot's view of this offer is not known. Try again shortly.";
 
 const PASSED_OVER: Record<NonNullable<ContractDecision["reason"]>, string> = {
   "below-threshold": "Passed over: expected profit below the minimum when it was evaluated",

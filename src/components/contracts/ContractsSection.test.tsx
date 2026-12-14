@@ -68,7 +68,7 @@ function mount(
   contracts: Contract[] | Promise<never>,
   op: Operator = signedIn([SCOPE_FLEET_CONTROL]),
   prime?: (client: QueryClient) => void,
-  decisions: ContractDecision[] | null | Promise<never> = null,
+  decisions: ContractDecision[] | null | Promise<never> = [],
 ) {
   vi.spyOn(automationService, "getContractDecisions").mockImplementation(() => Promise.resolve<ContractDecision[] | null>(decisions as ContractDecision[] | null));
   vi.spyOn(agentService, "getContracts").mockImplementation(() => contracts as Promise<Contract[]>);
@@ -305,12 +305,31 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
     expect(hand).not.toHaveBeenCalled();
   });
 
-  it("a failed decisions read or a 404 draws no error and keeps today's Accept", async () => {
-    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, Promise.reject(new Error("store down")));
-    await waitFor(() => { expect(button("Accept").disabled).toBe(false); });
+  const unanswered: [string, () => ContractDecision[] | null | Promise<never>][] = [
+    ["a failed read", () => Promise.reject(new Error("store down"))],
+    ["a 404", () => null],
+  ];
+  it.each(unanswered)("%s closes Accept with the reason, draws no error and never calls agent-service", async (_name, decisions) => {
+    const agentAccept = vi.spyOn(agentService, "acceptContract");
+    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, decisions());
+    const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept" });
+    await waitFor(() => { expect(btn.title).toBe("Contract decisions are unavailable; the autopilot's view of this offer is not known. Try again shortly."); });
+    expect(btn.disabled).toBe(true);
+    fireEvent.click(btn);
+    expect(agentAccept).not.toHaveBeenCalled();
     expect(screen.queryByText("store down")).toBeNull();
-    cleanup();
-    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, null);
+  });
+
+  it("a failed background refetch keeps working off the last good data", async () => {
+    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), (client) => { client.setQueryData(queryKeys.contractDecisions(), [decision("OFF00001")]); }, Promise.reject(new Error("store down")));
+    expect(await screen.findByRole("button", { name: "Accept anyway" })).toBeTruthy();
+    await waitFor(() => { expect(automationService.getContractDecisions).toHaveBeenCalled(); });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(button("Accept anyway").disabled).toBe(false);
+  });
+
+  it("a read that answered with no row for the offer opens the plain Accept", async () => {
+    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, []);
     await waitFor(() => { expect(button("Accept").disabled).toBe(false); });
   });
 

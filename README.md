@@ -142,7 +142,7 @@ The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what
 
 | Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
-| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; `fleet:control`, never sent without it) | Accept (an offer the autopilot has not looked at), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
+| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; `fleet:control`, never sent without it) | Accept (an offer the autopilot has not looked at, once the decisions read answered), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
 
 ### Autopilot
 
