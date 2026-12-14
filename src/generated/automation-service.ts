@@ -47,6 +47,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/planner/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description What each kind of work is worth to each named ship now, and what the ship is doing (meta#192): `?ships=A,B,C`, at
+         *     most 100 distinct symbols, answered in the asked order. Per ship, one option per kind of work that has something
+         *     worthwhile (mining, contract, scout), best first and at most three, scored as the planner scores them
+         *     (`creditsPerHour` is its weighted currency, `differencePercent` the gap to the best). `status` says why a ship has no
+         *     options: `manual` (the operator flies it), `unknown-ship` (not in the stored copy), `system-not-charted` (its
+         *     system's waypoints are not stored; nothing is walked for it). A read: nothing is assigned, written or logged, and
+         *     no SpaceTraders call is made: ships come from agent-service's stored copy and waypoints from navigation-service's
+         *     cache. Needs `fleet:control`, for any kind of caller. Served only when the service has a fleet scheduler.
+         */
+        get: operations["PlannerEvaluation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/planner/replan": {
         parameters: {
             query?: never;
@@ -272,6 +298,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/autopilot/ships/{shipSymbol}/unpin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Releases a ship's pin (meta#192). Operator only. A ship with no row is a 404; one with no pin is a no-op. A task under way is untouched. */
+        post: operations["UnpinShip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/autopilot/ships/{shipSymbol}/hand-control": {
         parameters: {
             query?: never;
@@ -304,6 +347,29 @@ export interface paths {
         put?: never;
         /** @description Arms the autopilot. The body is `{ "mode": "live" | "shadow" }`, live when absent. */
         post: operations["Arm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/autopilot/ships/{shipSymbol}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Pins a ship to one kind of work (meta#192). The body is `{ "kind": "mining" | "contract" | "scout" }`. From the next
+         *     assignment on, the planner gives the ship that kind or nothing, and never another. The pin is stored and survives a
+         *     restart, a replan, a pause and manual control (it applies again after back to autopilot). It preempts nothing: a task
+         *     under way finishes. Pinning a pinned ship replaces the pin; pinning to the same kind changes nothing and logs nothing.
+         *     Operator only, like take. Makes no call to any upstream service.
+         */
+        post: operations["PinShip"];
         delete?: never;
         options?: never;
         head?: never;
@@ -458,6 +524,55 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        EvaluationStatus: "evaluated" | "manual" | "unknown-ship" | "system-not-charted";
+        /** @enum {string} */
+        TaskKind: "mining" | "contract" | "scout";
+        /** @description What the ship is doing now, scored the way the planner scores that target from where the ship is. */
+        EvaluationCurrent: {
+            kind: components["schemas"]["TaskKind"];
+            target: string;
+            /**
+             * Format: double
+             * @description Null when the target cannot be scored from here (an unreachable field, a contract with nowhere to buy the good).
+             */
+            creditsPerHour: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description One kind of work a ship could do now, as an evaluation reports it (meta#192). Credits per hour is the planner's own currency: weighted by the kind's task weight. */
+        EvaluationOption: {
+            kind: components["schemas"]["TaskKind"];
+            /** @description The field, the contract id or the market the planner would send the ship to. */
+            target: string;
+            /** Format: double */
+            creditsPerHour: number;
+            /**
+             * Format: double
+             * @description How far below the best option this one scores, in percent with one decimal; 0 for the best.
+             */
+            differencePercent: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ShipEvaluation: {
+            shipSymbol: string;
+            /** @description "evaluated"; "manual" (the operator flies it, no options); "unknown-ship" (not in the stored copy); "system-not-charted" (its system's waypoints are not stored, no options). */
+            status: components["schemas"]["EvaluationStatus"];
+            pinnedKind: components["schemas"]["TaskKind"] | null;
+            /** @description What the ship is doing now; null when it has no task. */
+            current: components["schemas"]["EvaluationCurrent"] | null;
+            /** @description One per kind of work with something worthwhile, best first, at most three. */
+            options: components["schemas"]["EvaluationOption"][];
+        } & {
+            [key: string]: unknown;
+        };
+        EvaluationAnswer: {
+            /** @description One entry per asked ship, in the asked order, duplicates left out. */
+            evaluations: components["schemas"]["ShipEvaluation"][];
+        } & {
+            [key: string]: unknown;
+        };
         ReplanAnswer: {
             /** @enum {boolean} */
             requested: true;
@@ -543,8 +658,14 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** @enum {string} */
-        TaskKind: "mining" | "contract" | "scout";
+        /**
+         * @description What a paused ship is doing about its step (meta#197): `finishing` has a wait
+         *     the scheduler will still resolve, `waiting` starts and resolves nothing until
+         *     Resume. On the wire the field is optional in the OpenAPI schema (generated
+         *     consumer types must not break) but always sent; `null` means not applicable.
+         * @enum {string}
+         */
+        PauseState: "finishing" | "waiting";
         /** @enum {string} */
         MiningPhase: "TRAVEL_TO_ASTEROID" | "SURVEY" | "EXTRACT" | "TRAVEL_TO_MARKET" | "SELL";
         /** @enum {string} */
@@ -627,6 +748,14 @@ export interface components {
              *     `recordFailure()` never list the column, so no tick can clear it.
              */
             manual: boolean;
+            /**
+             * @description The operator pinned this ship to one kind of work (meta#192): the planner
+             *     assigns it that kind or nothing. Written only by the pin/unpin routes
+             *     (`setPin`): `save()` and `recordFailure()` never list the column, and
+             *     `idleTask` spreads the row, so it survives every assignment and completion.
+             */
+            pinnedKind: components["schemas"]["TaskKind"] | null;
+            pauseState?: components["schemas"]["PauseState"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -708,6 +837,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelAnswer"];
+                };
+            };
+        };
+    };
+    PlannerEvaluation: {
+        parameters: {
+            query?: {
+                ships?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationAnswer"];
+                };
+            };
+            /** @description ships must be a comma-separated list of 1 to 100 distinct ship symbols */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description a store the evaluation reads did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the stored copy does not exist yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1059,6 +1237,55 @@ export interface operations {
             };
         };
     };
+    UnpinShip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                };
+            };
+            /** @description shipSymbol is not a ship symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description only an operator may pin or release a ship */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description no task for this ship yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     HandControl: {
         parameters: {
             query?: never;
@@ -1111,6 +1338,53 @@ export interface operations {
             };
             /** @description mode must be "live" or "shadow" */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    PinShip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "mining" | "contract" | "scout";
+                };
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                };
+            };
+            /** @description shipSymbol is not a ship symbol; kind must be mining, contract or scout */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description only an operator may pin or release a ship */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

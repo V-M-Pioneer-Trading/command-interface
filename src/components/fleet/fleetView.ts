@@ -47,6 +47,8 @@ export interface FleetRow {
   where: string;
   status: string;
   kind: WorkKind;
+  /** The kind of work the operator pinned the ship to (meta#192), or null; kept in manual control too. */
+  pinnedKind: TaskKind | null;
   /** Lower case words ("travel to asteroid"), `null` without a task. */
   phase: string | null;
   fuel: Gauge;
@@ -94,6 +96,13 @@ export function kindOf(read: TaskRead): WorkKind {
   return read.asteroidWaypoint === null && read.contractId === null ? "none" : read.taskKind;
 }
 
+/** The pin of a task read, null without a read or a row. */
+export const pinnedKindOf = (read: TaskRead): TaskKind | null => read?.pinnedKind ?? null;
+
+/** The words of a pin mark; a manual ship says the pin waits for the way back. */
+export const pinWords = (kind: TaskKind, manual: boolean): string =>
+  `Pinned to ${workKindLabel(kind)}${manual ? " (applies after back to autopilot)" : ""}`;
+
 function gauge(current: number, capacity: number): Gauge {
   return { current, capacity, fraction: capacity > 0 ? Math.min(1, Math.max(0, current / capacity)) : null };
 }
@@ -109,6 +118,7 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
     where: whereOf(ship),
     status: ship.nav.status,
     kind: kindOf(read),
+    pinnedKind: pinnedKindOf(read),
     phase: phaseOf(read),
     fuel: gauge(ship.fuel.current, ship.fuel.capacity),
     cargo: gauge(ship.cargo.units, ship.cargo.capacity),
