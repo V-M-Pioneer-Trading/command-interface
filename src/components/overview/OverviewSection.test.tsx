@@ -8,14 +8,16 @@ import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Agent, type Ship } from "../../api/agentService";
 import { fleetService } from "../../api/fleetService";
 import { automationService, type Anomaly, type ShipTask } from "../../api/automationService";
-import { navigationService, type SystemWaypointsResponse } from "../../api/navigationService";
+import { navigationService, type KnownSystem, type SystemWaypointsResponse } from "../../api/navigationService";
 import { installMapSize, resizeMap, uninstallMapSize } from "../../testing/mapSize";
+import { ZOOM_OUT_QUIET_MS } from "../../hooks/useMapViewport";
 import { useRoute } from "../../routing/route";
 import { SectionCell } from "../layout/SectionCell";
 import { AutopilotButton } from "../autopilot/AutopilotButton";
 import { StatusTab } from "../autopilot/StatusTab";
 import { OverviewSection } from "./OverviewSection";
 import { resetPanelHidden } from "./panelHidden";
+import { resetStartDecision } from "./startDecision";
 
 const signedIn: Operator = {
   isLoaded: true,
@@ -61,7 +63,12 @@ const task = (taskKind: ShipTask["taskKind"] = "mining", failureCount = 0) =>
 const anomaly = (dedupeKey: string, detectedAt: string, detail: Anomaly["detail"] = {}, type = "consecutive_failures"): Anomaly =>
   ({ id: `${dedupeKey}@${detectedAt}`, type, dedupeKey, detectedAt, detail, deliveredAt: null, deliveryAttempts: 0 });
 
+/** A known system as the list answers it: charted and placed unless said otherwise. */
+const knownSystem = (symbol: string, over: Partial<KnownSystem> = {}): KnownSystem =>
+  ({ symbol, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [], ...over });
+
 interface World {
+  systems: KnownSystem[] | "fail" | "pending";
   agent: Partial<Agent> | "fail" | "pending";
   ships: Ship[];
   tasks: Record<string, ShipTask | null | "fail">;
@@ -71,6 +78,7 @@ interface World {
 }
 let world: World;
 const baseWorld = (): World => ({
+  systems: [knownSystem("X1-A")],
   agent: { headquarters: "X1-A-A1", credits: 1 },
   ships: [ship("S-1")],
   tasks: { "S-1": task() },
@@ -94,6 +102,13 @@ function stub() {
   );
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(world.ships));
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
+  vi.spyOn(navigationService, "getSystems").mockImplementation(() =>
+    world.systems === "fail"
+      ? Promise.reject(new Error("systems down"))
+      : world.systems === "pending"
+        ? new Promise(() => undefined)
+        : Promise.resolve({ data: world.systems, total: world.systems.length }),
+  );
   // One read answers every ship: a ship with a null task is not in the answer, and a "fail" fails the whole read.
   vi.spyOn(automationService, "getShipTasks").mockImplementation(() => {
     const entries = Object.entries(world.tasks);
@@ -156,6 +171,7 @@ const waypointGroup = (container: HTMLElement, type: string): Element => {
 
 beforeEach(() => {
   resetPanelHidden();
+  resetStartDecision();
   world = baseWorld();
   window.location.hash = "#/overview";
   installMapSize();
@@ -172,6 +188,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   uninstallMapSize();
 });
 
@@ -293,12 +310,12 @@ describe("OverviewSection pick in place", () => {
     await ready(container);
 
     fireEvent.click(first(container, ".lcars-map__ship"));
-    expect(window.location.hash).toBe("#/overview");
+    expect(window.location.hash).toBe("#/system/X1-A");
     expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
     fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
 
     fireEvent.click(waypointGroup(container, "GAS_GIANT"));
-    expect(window.location.hash).toBe("#/overview");
+    expect(window.location.hash).toBe("#/system/X1-A");
     expect(panel().getByRole("heading", { name: "C3" })).toBeTruthy();
     expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0 });
     expect(fetchCalls.filter((m) => m !== "GET")).toEqual([]);
@@ -312,7 +329,7 @@ describe("OverviewSection pick in place", () => {
     fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
     fireEvent.keyDown(shipButton(), { key: " " });
     expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
-    expect(window.location.hash).toBe("#/overview");
+    expect(window.location.hash).toBe("#/system/X1-A");
   });
 
   it("clears the pick on a click on empty map and keeps the hash", async () => {
@@ -321,7 +338,7 @@ describe("OverviewSection pick in place", () => {
     fireEvent.click(shipButton());
     fireEvent.click(first(container, "svg.lcars-system-map__svg"));
     expect(screen.getByText("Click a ship or a place")).toBeTruthy();
-    expect(window.location.hash).toBe("#/overview");
+    expect(window.location.hash).toBe("#/system/X1-A");
   });
 
   it("draws only the ships of the shown system, with no mark on any of them until one is picked", async () => {
@@ -349,39 +366,136 @@ describe("OverviewSection pick in place", () => {
 
 describe("OverviewSection which system", () => {
   const waypointsOf = vi.fn<(system: string) => Promise<SystemWaypointsResponse>>();
+  const onePlanet = (system: string) => ({ data: [{ symbol: `${system}-A1`, type: "PLANET", x: 0, y: 0, traits: [] }] }) as unknown as SystemWaypointsResponse;
   beforeEach(() => {
     waypointsOf.mockReset();
-    waypointsOf.mockImplementation((system) =>
-      Promise.resolve(system === "X1-A" ? waypoints : ({ data: [{ symbol: `${system}-A1`, type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse)),
-    );
+    waypointsOf.mockImplementation((system) => Promise.resolve(system === "X1-A" ? waypoints : onePlanet(system)));
     vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) => waypointsOf(system));
+    world.systems = [knownSystem("X1-A", { x: 0 }), knownSystem("X1-B", { x: 100 })];
   });
+  const readSystems = () => waypointsOf.mock.calls.map(([system]) => system).sort();
 
-  it("opens on the system with the most ships, not the headquarters", async () => {
+  it("opens on the known system with the most ships, not the headquarters, and writes it to the hash", async () => {
     world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" })];
-    mount();
+    mount(<Routed />);
     expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-B");
+    // One waypoint read per distinct system a ship is in, and none for any other.
+    expect(readSystems()).toEqual(["X1-A", "X1-B"]);
+  });
+
+  it("gives a tie to the first symbol, not the headquarters system", async () => {
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" })];
+    world.agent = { headquarters: "X1-B-A1" };
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-A");
+  });
+
+  it("does not wait for the agent read, and still rings the home system once it answers", async () => {
+    world.agent = "pending";
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    expect(screen.queryByText("Sign in to see your home system.")).toBeNull();
+  });
+
+  it("waits for Clerk before deciding: a signed-out look while it loads never reaches the URL", async () => {
+    world.systems = [knownSystem("X1-A"), knownSystem("X1-B")];
+    world.ships = [ship("S-1", { system: "X1-B", waypoint: "X1-B-A1" })];
+    const loading: Operator = { ...signedOut, isLoaded: false };
+    const view = mount(<Routed />, loading);
+    await waitFor(() => { expect(navigationService.getSystems).toHaveBeenCalled(); });
+    await settledReads();
+    expect(window.location.hash).toBe("#/overview");
+    expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
+    expect(readSystems()).toEqual([]);
+
+    view.rerender(
+      <QueryClientProvider client={client}>
+        <AlertProvider>
+          <OperatorContext.Provider value={signedIn}><Routed /></OperatorContext.Provider>
+        </AlertProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-B");
+    expect(readSystems()).not.toContain("X1-A-nothing");
     expect(waypointsOf).not.toHaveBeenCalledWith("X1-A");
   });
 
-  it("gives a tie to the headquarters system, deciding only once the agent has answered even when the ships came first", async () => {
-    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" })];
-    let answer: () => void = () => undefined;
-    vi.spyOn(agentService, "getAgent").mockImplementation(() => new Promise((resolve) => { answer = () => { resolve({ headquarters: "X1-B-A1" } as Agent); }; }));
-    mount();
-    await waitFor(() => { expect(agentService.getShips).toHaveBeenCalled(); });
-    await act(async () => { await Promise.resolve(); });
-    expect(waypointsOf).not.toHaveBeenCalled();
-    expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
-    act(() => { answer(); });
+  it("skips a system with ships that is not charted while its own read has not answered, and reads it once", async () => {
+    world.systems = [knownSystem("X1-A"), knownSystem("X1-B", { charted: false })];
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" })];
+    waypointsOf.mockImplementation((system) => (system === "X1-B" ? Promise.reject(new Error("first walk failed")) : Promise.resolve(waypoints)));
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-A");
+    // No retry: a failed first walk calls the game once.
+    expect(readSystems().filter((s) => s === "X1-B")).toHaveLength(1);
+  });
+
+  it("counts a system the list holds as not charted once a ship's own read answered, and asks the list again once, never in a loop", async () => {
+    world.systems = [knownSystem("X1-A"), knownSystem("X1-B", { charted: false })];
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" })];
+    mount(<Routed />);
     expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
-    expect(waypointsOf).not.toHaveBeenCalledWith("X1-A");
+    expect(window.location.hash).toBe("#/system/X1-B");
+    await waitFor(() => { expect(vi.mocked(navigationService.getSystems).mock.calls.length).toBe(2); });
+    // The stub still says not charted: the guard stops a second invalidation.
+    await settledReads();
+    expect(vi.mocked(navigationService.getSystems).mock.calls.length).toBe(2);
+  });
+
+  it("is the first known system by symbol with no ships, signed out too, with no Sign in message", async () => {
+    world.ships = [];
+    world.systems = [knownSystem("X1-C"), knownSystem("X1-B")];
+    mount(<Routed />, signedOut);
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-B");
+    expect(screen.queryByText("Sign in to see your home system.")).toBeNull();
+  });
+
+  it("opens the galaxy level when no system is known, with the points dim", async () => {
+    world.ships = [];
+    world.systems = [knownSystem("X1-A", { charted: false }), knownSystem("X1-B", { charted: false, x: 5 })];
+    const { container } = mount(<Routed />);
+    await waitFor(() => { expect(container.querySelectorAll(".lcars-galaxy__system.is-dim")).toHaveLength(2); });
+    expect(window.location.hash).toBe("#/overview");
+    expect(waypointsOf).not.toHaveBeenCalled();
+  });
+
+  it("says so, without throwing, when no system is known at all", async () => {
+    world.ships = [];
+    world.systems = [];
+    mount(<Routed />);
+    expect(await screen.findByText("No systems known yet", { selector: ".lcars-overview__map *" })).toBeTruthy();
+    expect(band()).toBeTruthy();
+    expect(tab("Activity")).toBeTruthy();
+  });
+
+  it("with the systems read failed and no data: every ship system counts as known, no ships means the home system, and #/system/X opens as it always did", async () => {
+    world.systems = "fail";
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" })];
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    cleanup();
+    resetStartDecision();
+    world.ships = [];
+    world.agent = { headquarters: "X1-A B/C-A1" };
+    window.location.hash = "#/overview";
+    mount(<Routed />);
+    await waitFor(() => { expect(navigationService.getSystemWaypoints).toHaveBeenCalledWith("X1-A B/C", "tok"); });
+    cleanup();
+    resetStartDecision();
+    window.location.hash = "#/system/X1-ANYTHING";
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-ANYTHING-A1 · PLANET" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-ANYTHING");
   });
 
   it("holds the decision: a ship that arrives elsewhere later does not move the map or drop the pick", async () => {
     world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" })];
-    world.agent = { headquarters: "X1-A-A1" };
-    const { container } = mount();
+    const { container } = mount(<Routed />);
     await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3); });
     fireEvent.click(await screen.findByRole("button", { name: "S-1 · in orbit" }));
     world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" })];
@@ -390,47 +504,6 @@ describe("OverviewSection which system", () => {
     await waitFor(() => { expect(vi.mocked(agentService.getShips).mock.calls.length).toBeGreaterThan(reads); });
     expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(3);
     expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
-  });
-
-  it("decides again after a visit to another system: #/overview, then #/system/B, then #/overview", async () => {
-    const view = mount(<OverviewSection system={null} />);
-    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
-    view.rerender(withSystem("X1-B"));
-    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
-    world.ships = [ship("S-1", { system: "X1-B", waypoint: "X1-B-A1" })];
-    await act(async () => { await client.invalidateQueries(); });
-    view.rerender(withSystem(null));
-    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeNull();
-  });
-
-  it("opens on the headquarters system with no ships to count, and encodes it in the read", async () => {
-    world.ships = [];
-    world.agent = { headquarters: "X1-A B/C-A1" };
-    const { container } = mount();
-    await waitFor(() => { expect(container.querySelectorAll(".lcars-map__waypoint")).toHaveLength(1); });
-    expect(navigationService.getSystemWaypoints).toHaveBeenCalledWith("X1-A B/C", "tok");
-  });
-
-  it.each([
-    ["signed out", () => { /* no change */ }, "Sign in to see your home system.", signedOut],
-    ["loading", () => { world.agent = "pending"; }, "Loading…", signedIn],
-    ["a failed agent read with no ships", () => { world.agent = "fail"; world.ships = []; }, "agent down", signedIn],
-    ["no headquarters and no ships", () => { world.agent = { headquarters: "" }; world.ships = []; }, "No home system known.", signedIn],
-  ])("says so, without throwing, when there is no system to draw: %s", async (_name, change, words, operator) => {
-    change();
-    const { container } = mount(<OverviewSection system={null} />, operator);
-    expect(await within(container.querySelector<HTMLElement>(".lcars-overview__map") ?? container).findByText(words)).toBeTruthy();
-    expect(container.querySelector(".lcars-system-map__canvas")).toBeNull();
-    // The rest of the screen is still there.
-    expect(band()).toBeTruthy();
-    expect(tab("Activity")).toBeTruthy();
-  });
-
-  it("says when the shown system has no waypoints", async () => {
-    waypointsOf.mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
-    mount();
-    expect(await screen.findByText("No waypoints known for X1-A")).toBeTruthy();
   });
 
   it("keeps a tab chosen while the map still says Loading… once the map is drawn", async () => {
@@ -445,33 +518,150 @@ describe("OverviewSection which system", () => {
   });
 });
 
+function Routed() {
+  const route = useRoute();
+  return <SectionCell route={route} />;
+}
+const waypointsB = { data: [{ symbol: "X1-B-A1", type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse;
+/** Every read the section started has answered: nothing is in flight, so a count taken now is final. */
+const settledReads = async () => {
+  await waitFor(() => { expect(client.isFetching()).toBe(0); });
+  await act(async () => { await Promise.resolve(); });
+};
+const galaxySvg = () => document.querySelector("svg.lcars-galaxy");
+const backButton = () => screen.queryByRole("button", { name: "‹ Back to galaxy" });
+const clickBack = () => {
+  const button = backButton();
+  if (!button) throw new Error("no Back to galaxy button");
+  fireEvent.click(button);
+};
+const pointOf = (system: string): Element => {
+  const found = document.querySelector(`.lcars-galaxy__system[data-system="${system}"]`);
+  if (!found) throw new Error(`no point for ${system}`);
+  return found;
+};
+const wheel = (el: Element, deltaY: number, deltaX = 0) => {
+  act(() => { el.dispatchEvent(new WheelEvent("wheel", { deltaY, deltaX, bubbles: true, cancelable: true })); });
+};
+
 describe("OverviewSection routes", () => {
-  function Routed() {
-    const route = useRoute();
-    return <SectionCell route={route} />;
-  }
-  const waypointsB = { data: [{ symbol: "X1-B-A1", type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse;
+  beforeEach(() => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) => Promise.resolve(system === "X1-A" ? waypoints : waypointsB));
+    world.systems = [knownSystem("X1-A"), knownSystem("X1-B", { x: 100, y: 50 })];
+  });
 
-  it("shows the same section for #/system/X1-A and #/overview: the pick survives the hash change both ways, Back and Forward included", async () => {
+  it("replaces #/overview with #/system/<symbol> once, never shows the galaxy on the way, and does not loop", async () => {
+    const replace = vi.spyOn(window.history, "replaceState");
+    let galaxyShown = false;
+    const watcher = new MutationObserver(() => { if (galaxySvg()) galaxyShown = true; });
+    watcher.observe(document.body, { childList: true, subtree: true });
     mount(<Routed />);
-    fireEvent.click(await screen.findByRole("button", { name: "S-1 · in orbit" }));
-    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    await settledReads();
+    watcher.disconnect();
+    expect(window.location.hash).toBe("#/system/X1-A");
+    expect(replace.mock.calls.filter(([, , url]) => String(url).startsWith("#/system/"))).toHaveLength(1);
+    expect(galaxyShown).toBe(false);
+  });
 
-    act(() => { window.location.hash = "#/system/X1-A"; });
-    await waitFor(() => { expect(window.location.hash).toBe("#/system/X1-A"); });
-    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+  it("shows '‹ Back to galaxy' at the left inside a system; it goes to #/overview, the galaxy has no button, and browser Back returns", async () => {
+    mount(<Routed />);
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    const strip = band();
+    expect(strip.firstElementChild?.textContent).toBe("‹ Back to galaxy");
+
+    clickBack();
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+    expect(window.location.hash).toBe("#/overview");
+    expect(backButton()).toBeNull();
+    expect(within(band()).getByRole("heading", { name: "Galaxy" })).toBeTruthy();
+    expect(band().firstElementChild?.tagName).toBe("H2");
 
     act(() => { window.history.back(); });
-    await waitFor(() => { expect(window.location.hash).toBe("#/overview"); });
-    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-A");
+  });
 
-    act(() => { window.history.forward(); });
-    await waitFor(() => { expect(window.location.hash).toBe("#/system/X1-A"); });
-    expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+  it("opens a charted system on a click on its point, fitted, with the hash following", async () => {
+    mount(<Routed />);
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    clickBack();
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+    fireEvent.click(pointOf("X1-B"));
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-B");
+    expect(galaxySvg()).toBeNull();
+  });
+
+  it("goes to the galaxy on one zoom-out gesture past the fit, not on a sideways swipe, and a burst from a zoomed-in view stops at the fit", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { container } = mount(<Routed />);
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    const svg = first(container, "svg.lcars-system-map__svg");
+
+    wheel(svg, 0, 120);
+    wheel(svg, 0, -120);
+    expect(window.location.hash).toBe("#/system/X1-A");
+
+    // Zoomed in, a burst of zoom-outs reaches the fit and goes no further.
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    for (let i = 0; i < 6; i++) wheel(svg, 100);
+    expect(window.location.hash).toBe("#/system/X1-A");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Zoom out" }).disabled).toBe(false);
+
+    vi.setSystemTime(Date.now() + ZOOM_OUT_QUIET_MS + 50);
+    wheel(svg, 100);
+    await waitFor(() => { expect(window.location.hash).toBe("#/overview"); });
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+  });
+
+  it("leaves for the galaxy with the Zoom out button at the fit, which stays enabled there", async () => {
+    mount(<Routed />);
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    const out = screen.getByRole<HTMLButtonElement>("button", { name: "Zoom out" });
+    expect(out.disabled).toBe(false);
+    fireEvent.click(out);
+    await waitFor(() => { expect(window.location.hash).toBe("#/overview"); });
+  });
+
+  it("opens a reload of #/system/<known> as it is, and counts it as the decision (#/overview is the galaxy after it)", async () => {
+    window.location.hash = "#/system/X1-B";
+    const replace = vi.spyOn(window.history, "replaceState");
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(replace.mock.calls.filter(([, , url]) => String(url).startsWith("#/"))).toHaveLength(0);
+    act(() => { window.location.hash = "#/overview"; });
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+    expect(window.location.hash).toBe("#/overview");
+  });
+
+  it.each([
+    ["a symbol that is not in the list", "X1-NOPE"],
+    ["a system that is not charted, with no ship of ours", "X1-C"],
+  ])("runs the start rule for %s, rewrites the hash and never reads its waypoints", async (_name, symbol) => {
+    world.systems = [knownSystem("X1-A"), knownSystem("X1-B", { x: 100 }), knownSystem("X1-C", { charted: false, x: 50 })];
+    window.location.hash = `#/system/${symbol}`;
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-A");
+    expect(navigationService.getSystemWaypoints).not.toHaveBeenCalledWith(symbol, expect.anything());
+    expect(navigationService.getSystemWaypoints).not.toHaveBeenCalledWith(symbol);
+  });
+
+  it("shows the start system for an unknown hash that reaches Overview, leaves the hash alone, and the next #/overview is the galaxy", async () => {
+    window.location.hash = "#/routes";
+    const replace = vi.spyOn(window.history, "replaceState");
+    mount(<Routed />);
+    expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/routes");
+    expect(replace.mock.calls.filter(([, , url]) => String(url).startsWith("#/"))).toHaveLength(0);
+    act(() => { window.location.hash = "#/overview"; });
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+    expect(window.location.hash).toBe("#/overview");
   });
 
   it("drops the pick when the hash moves to a different system", async () => {
-    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) => Promise.resolve(system === "X1-A" ? waypoints : waypointsB));
     mount(<Routed />);
     fireEvent.click(await screen.findByRole("button", { name: "S-1 · in orbit" }));
     act(() => { window.location.hash = "#/system/X1-B"; });
@@ -479,24 +669,184 @@ describe("OverviewSection routes", () => {
     expect(screen.getByText("Click a ship or a place")).toBeTruthy();
   });
 
-  it("reads the same things on both routes, and the agent only on #/overview", async () => {
-    // Entries that never fetched (a disabled read: no agent on a system route, no symbol yet) are no request; surveys are a local store, never read.
+  it("reads the same things at both levels (the agent too, for the home ring) and adds the systems list", async () => {
+    // Entries that never fetched (a disabled read: no symbol yet) are no request; surveys are a local store, never read.
     const keys = () => client.getQueryCache().getAll().filter((q) => q.queryKey[0] !== "surveys" && (q.state.status !== "pending" || q.state.fetchStatus !== "idle")).map((q) => JSON.stringify(q.queryKey)).sort();
     mount(<Routed />);
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
-    const overviewKeys = keys();
-    expect(overviewKeys).toEqual([
-      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["metricsContext"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
+    expect(keys()).toEqual([
+      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["knownSystems"]', '["metricsContext"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
     ]);
-    cleanup();
-    vi.mocked(agentService.getAgent).mockClear();
+  });
+});
+
+describe("OverviewSection galaxy level", () => {
+  beforeEach(() => {
+    world.systems = [
+      knownSystem("X1-A", { x: 0, y: 0, connections: ["X1-B", "X1-C"] }),
+      knownSystem("X1-B", { x: 100, y: 40, connections: ["X1-A"] }),
+      knownSystem("X1-C", { x: -60, y: 90, charted: false }),
+      knownSystem("X1-D", { x: null, y: null, type: null }),
+    ];
+    world.agent = { headquarters: "X1-A-A1", credits: 1 };
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) => Promise.resolve(system === "X1-A" ? waypoints : waypointsB));
+  });
+  const toGalaxy = async () => {
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    clickBack();
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+  };
+
+  it("draws the known systems as points with names, the home ring, one dashed line per gate pair, and the not charted one dim and labelled", async () => {
+    mount(<Routed />);
+    await toGalaxy();
+    expect([...document.querySelectorAll(".lcars-galaxy__system")].map((g) => g.getAttribute("data-system"))).toEqual(["X1-A", "X1-B", "X1-C"]);
+    expect(pointOf("X1-A").querySelector(".lcars-galaxy__home")).not.toBeNull();
+    expect(pointOf("X1-B").querySelector(".lcars-galaxy__home")).toBeNull();
+    // A lists B and C, B lists A: A-B once, A-C once (C has no position problem, it is placed).
+    expect([...document.querySelectorAll(".lcars-galaxy__gate")].map((l) => l.getAttribute("data-gate"))).toEqual(["X1-A|X1-B", "X1-A|X1-C"]);
+    const dim = pointOf("X1-C");
+    expect(dim.classList.contains("is-dim")).toBe(true);
+    expect(dim.textContent).toContain("X1-C");
+    expect(dim.textContent).toContain("not charted");
+    expect(dim.getAttribute("role")).toBe("img");
+    expect(dim.getAttribute("tabindex")).toBeNull();
+    expect(pointOf("X1-B").getAttribute("role")).toBe("button");
+  });
+
+  it.each(["Enter", " "])("opens a charted system from the keyboard (%j), the hash following", async (key) => {
+    mount(<Routed />);
+    await toGalaxy();
+    fireEvent.keyDown(pointOf("X1-B"), { key });
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-B");
+  });
+
+  it("does nothing for a click on a point that is not charted, reads nothing for it, and says why", async () => {
+    mount(<Routed />);
+    await toGalaxy();
+    const reads = vi.mocked(navigationService.getSystemWaypoints).mock.calls.length;
+    fireEvent.click(pointOf("X1-C"));
+    fireEvent.keyDown(pointOf("X1-C"), { key: "Enter" });
+    expect(window.location.hash).toBe("#/overview");
+    expect(galaxySvg()).not.toBeNull();
+    expect(vi.mocked(navigationService.getSystemWaypoints).mock.calls.length).toBe(reads);
+    expect(fetchCalls).toEqual([]);
+    expect(vi.mocked(navigationService.getSystemWaypoints)).not.toHaveBeenCalledWith("X1-C", expect.anything());
+    expect(pointOf("X1-C").querySelector("title")?.textContent).toContain("not charted");
+  });
+
+  it("names up to three ships under a system and draws one block per kind with its count above three", async () => {
+    world.ships = [ship("S-1"), ship("S-2", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-3", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-4", { system: "X1-B", waypoint: "X1-B-A1" }), ship("S-5", { system: "X1-B", waypoint: "X1-B-A1" })];
+    world.tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("mining"), "S-4": task("scout"), "S-5": task("scout") };
+    mount(<Routed />);
+    await screen.findByRole("button", { name: "X1-B-A1 · PLANET" });
+    clickBack();
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+    await waitFor(() => { expect(within(pointOf("X1-B") as HTMLElement).getAllByText(/^[0-9]+$/)).toHaveLength(2); });
+    const blocks = [...pointOf("X1-B").querySelectorAll(".lcars-map__crowd-block")].map((b) => [b.getAttribute("class")?.split(" ").pop(), b.textContent]);
+    expect(blocks).toEqual([["lcars-kind-dot--mining", "2"], ["lcars-kind-dot--scout", "2"]]);
+    expect(pointOf("X1-A").textContent).toContain("S-1");
+    expect(pointOf("X1-C").querySelector(".lcars-map__crowd-block, .lcars-galaxy__ship")).toBeNull();
+  });
+
+  it("lists the systems on the Systems tab: a charted row opens it, a not charted row is disabled with its reason, a null position says so and still opens", async () => {
+    mount(<Routed />);
+    await toGalaxy();
+    expect(["Activity", "Problems · 2", "Systems 4"].every((name) => screen.queryByRole("button", { name }))).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Ships/ })).toBeNull();
+    fireEvent.click(tab(/^Systems/));
+    const rows = panel().getAllByRole("button").filter((b) => b.classList.contains("lcars-system__row"));
+    expect(rows.map((r) => r.querySelector(".lcars-system__row-name")?.textContent)).toEqual(["X1-A · home", "X1-B", "X1-C", "X1-D"]);
+    const [a, , c, d] = rows as HTMLButtonElement[];
+    expect(c?.disabled).toBe(true);
+    expect(c?.textContent).toContain("not charted yet");
+    expect(d?.disabled).toBe(false);
+    expect(d?.textContent).toContain("position not read yet");
+    expect(a?.textContent).toContain("1 ship");
+    fireEvent.click(c as HTMLElement);
+    expect(window.location.hash).toBe("#/overview");
+    fireEvent.click(d as HTMLElement);
+    await waitFor(() => { expect(window.location.hash).toBe("#/system/X1-D"); });
+  });
+
+  it("does not draw a system with a null position, and says how many are not placed", async () => {
+    mount(<Routed />);
+    await toGalaxy();
+    expect(document.querySelector('.lcars-galaxy__system[data-system="X1-D"]')).toBeNull();
+    expect(screen.getByText(/1 system not placed yet/)).toBeTruthy();
+  });
+
+  it("opens the system of an Activity row on the galaxy, and says 'not charted yet' for a row whose system is not known", async () => {
+    world.ships = [ship("S-1"), ship("S-FAR", { system: "X1-Z", waypoint: "X1-Z-A1", status: "IN_TRANSIT", destination: "X1-Z-B2" })];
+    world.tasks = { "S-1": task("mining", 2), "S-FAR": task("mining", 3) };
+    // The ship's own read of X1-Z fails: nothing says X1-Z is charted.
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) => (system === "X1-Z" ? Promise.reject(new Error("walk failed")) : Promise.resolve(waypoints)));
+    mount(<Routed />);
+    await toGalaxy();
+    const far = (await screen.findByText("S-FAR", { selector: ".lcars-overview-activity__ship" })).closest("button");
+    expect(far?.disabled).toBe(true);
+    expect(far?.title).toBe("X1-Z is not charted yet");
+    fireEvent.click((await screen.findByText("S-1", { selector: ".lcars-overview-activity__ship" })).closest("button") as HTMLElement);
+    await waitFor(() => { expect(window.location.hash).toBe("#/system/X1-A"); });
+  });
+
+  it("goes back to Activity whenever the level changes", async () => {
+    mount(<Routed />);
+    await toGalaxy();
+    fireEvent.click(tab(/^Systems/));
+    expect(tab(/^Systems/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(pointOf("X1-B"));
+    await screen.findByRole("button", { name: "X1-B-A1 · PLANET" });
+    expect(tab("Activity").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("works with a single known system: one point, ringed, no gate, and Back to galaxy, zoom-out and a click all work", async () => {
+    world.systems = [knownSystem("X1-A", { connections: [] })];
+    mount(<Routed />);
+    await toGalaxy();
+    expect(document.querySelectorAll(".lcars-galaxy__system")).toHaveLength(1);
+    expect(document.querySelectorAll(".lcars-galaxy__gate")).toHaveLength(0);
+    expect(pointOf("X1-A").querySelector(".lcars-galaxy__home")).not.toBeNull();
+    expect(pointOf("X1-A").getAttribute("transform")).not.toContain("NaN");
+    fireEvent.click(pointOf("X1-A"));
+    await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
+    expect(window.location.hash).toBe("#/system/X1-A");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
+  });
+
+  it("says why when the systems read failed with no data, in the map cell and in the Systems tab", async () => {
+    world.systems = "fail";
     window.location.hash = "#/system/X1-A";
     mount(<Routed />);
-    await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
-    expect(keys()).toEqual(overviewKeys.filter((k) => k !== '["agent"]'));
-    expect(agentService.getAgent).not.toHaveBeenCalled();
+    clickBack();
+    expect(await screen.findByText("systems down", { selector: ".lcars-overview__map *" })).toBeTruthy();
+    fireEvent.click(tab("Systems"));
+    expect(await within(screen.getByRole("complementary")).findByText("systems down")).toBeTruthy();
+  });
+
+  it("sends one systems read and no waypoint read from a click, a zoom, a pan or a Systems row, and never a refresh", async () => {
+    world.ships = [ship("S-1")];
+    mount(<Routed />);
+    await toGalaxy();
+    const calls = () => [vi.mocked(navigationService.getSystems).mock.calls.length, vi.mocked(navigationService.getSystemWaypoints).mock.calls.length];
+    await settledReads();
+    const before = calls();
+    expect(before).toEqual([1, 1]);
+    const svg = galaxySvg() ?? document.body;
+    wheel(svg, -100);
+    wheel(svg, 100);
+    fireEvent.pointerDown(svg, { clientX: 10, clientY: 10, button: 0 });
+    fireEvent.pointerMove(svg, { clientX: 60, clientY: 40, buttons: 1 });
+    fireEvent.pointerUp(svg);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.click(pointOf("X1-C"));
+    fireEvent.click(tab(/^Systems/));
+    expect(calls()).toEqual(before);
+    expect(fetchCalls.filter((m) => m !== "GET")).toEqual([]);
   });
 });
 
@@ -551,6 +901,7 @@ describe("OverviewSection panel tabs", () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((system) =>
       Promise.resolve(system === "X1-A" ? waypoints : ({ data: [{ symbol: "X1-B-A1", type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse)),
     );
+    world.systems = [knownSystem("X1-A"), knownSystem("X1-B")];
     const view = mount(<OverviewSection system="X1-A" />);
     fireEvent.click(await screen.findByRole("button", { name: /^Problems/ }));
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
@@ -599,7 +950,7 @@ describe("OverviewSection Activity", () => {
     fireEvent.click(await screen.findByText("S-2", { selector: ".lcars-overview-activity__ship" }));
     expect(panel().getByRole("heading", { name: "S-2" })).toBeTruthy();
     expect(container.querySelector(".lcars-map__ring--ship")).not.toBeNull();
-    expect(window.location.hash).toBe("#/overview");
+    expect(window.location.hash).toBe("#/system/X1-A");
     fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
     fireEvent.click(await screen.findByText("S-1", { selector: ".lcars-overview-activity__ship" }));
     expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
@@ -614,7 +965,7 @@ describe("OverviewSection Activity", () => {
     expect(far?.disabled).toBe(true);
     expect(far?.title).toBe("S-FAR is not in the system the map shows");
     fireEvent.click(far as HTMLElement);
-    expect(screen.getByText("Click a ship or a place")).toBeTruthy();
+    expect(await screen.findByText("Click a ship or a place")).toBeTruthy();
   });
 
   it("never calls a task read that did not answer 'No task'", async () => {
@@ -680,7 +1031,7 @@ describe("OverviewSection Problems", () => {
     fireEvent.click(tab(/^Problems/));
     fireEvent.click(await screen.findByRole("button", { name: "Show S-1 on the map ›" }));
     expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
-    expect(window.location.hash).toBe("#/overview");
+    expect(window.location.hash).toBe("#/system/X1-A");
   });
 
   it("disables the pick of a problem whose ship is not in the shown system, with the reason", async () => {

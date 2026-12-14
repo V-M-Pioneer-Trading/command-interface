@@ -12,6 +12,7 @@ import { X1_PZ26 } from "../../map/x1Pz26.fixture";
 import { shipyardHref } from "../../routing/route";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden } from "./panelHidden";
+import { resetStartDecision } from "./startDecision";
 import { OverviewSection } from "./OverviewSection";
 
 // The one map on the recorded home system (what the System section's tests covered, moved with its code): every pick path, the course, the filters and the keyboard.
@@ -111,6 +112,7 @@ const LEAVES_DOCK = "leaves the dock first";
 
 beforeEach(() => {
   resetPanelHidden();
+  resetStartDecision();
   installMapSize();
   fleet = [ship("S-1", "DOCKED", A1), ship("S-2", "IN_ORBIT", A1), ship("OTHER-1", "IN_ORBIT", "X1-ZZ9-A1", "X1-ZZ9")];
   task = null;
@@ -125,6 +127,8 @@ beforeEach(() => {
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(fleet));
   vi.spyOn(agentService, "getAgent").mockImplementation(() => Promise.resolve({ credits } as never));
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
+  // The list holds the system as charted: a `system` prop that is not listed would run the start rule instead.
+  vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
   vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
   // The strip's two reads: not the point of these tests, answered 404 ("not configured").
   vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);

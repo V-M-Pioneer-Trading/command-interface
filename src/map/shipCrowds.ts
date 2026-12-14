@@ -19,7 +19,8 @@ export const CHIP_HEIGHT_PX = CHIP_FONT_PX + 6;
 export const CROWD_SPRITE_PX = 12;
 
 const BODY_GAP_PX = 6;
-const BLOCK_GAP_PX = 4;
+/** The gap between two blocks of one row, screen px. */
+export const BLOCK_GAP_PX = 4;
 const RING_STEP_PX = 34;
 const ARC_PX = 8;
 const DEFAULT_BODY_RADIUS = 8;
@@ -31,6 +32,9 @@ export function numberOf(symbol: string): string {
 
 /** The width of a chip carrying `text`, in screen px. */
 export const chipWidthPx = (text: string): number => text.length * CHIP_CHAR_PX + CHIP_PAD_PX * 2;
+
+/** The width of a block carrying a count: a chip with room for its digits and the rounded ends, screen px. */
+export const blockWidthPx = (count: number): number => chipWidthPx("0") + (String(count).length - 1) * CHIP_CHAR_PX + CHIP_HEIGHT_PX;
 
 export interface Box {
   left: number;
@@ -187,7 +191,7 @@ export function arrangeShips<S extends PlaceableShip>(
     /** One block per kind in a row centred over the body, its top edge at `top` px. */
     const placeBlocks = (top: number) => {
       crowd.top = top;
-      const widths = blockKinds.map(([, m]) => chipWidthPx("0") + (String(m.length).length - 1) * CHIP_CHAR_PX + CHIP_HEIGHT_PX);
+      const widths = blockKinds.map(([, m]) => blockWidthPx(m.length));
       const row = widths.reduce((sum, w) => sum + w, 0) + BLOCK_GAP_PX * Math.max(0, blockKinds.length - 1);
       let x = -row / 2;
       blockKinds.forEach(([kind, m], i) => {

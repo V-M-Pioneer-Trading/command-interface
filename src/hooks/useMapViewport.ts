@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   IDENTITY_VIEW,
+  MIN_SCALE,
   ZOOM_STEP,
   clampPan,
   panBy,
@@ -27,13 +28,33 @@ import {
 const DRAG_CURSOR_THRESHOLD = 4;
 const CLICK_SUPPRESS_THRESHOLD = 10;
 const KEY_PAN_STEP = 48;
+/**
+ * A zoom-out past the fit needs this long without any zoom before it: one gesture leaves the map level, and a burst of
+ * wheel events (or a held key) that ran from a zoomed-in view down to the fit cannot carry on past it.
+ */
+export const ZOOM_OUT_QUIET_MS = 400;
 
 /**
  * React binding for the pure viewport math: wheel zoom, drag pan, keyboard, and
  * a re-clamp whenever the container resizes (with the `fit` of the layout, a resize keeps the point at the centre). Holds no knowledge of what's being
  * drawn — the map passes container px in and gets a {scale, tx, ty} back.
  */
-export function useMapViewport({ width, height, fit }: { width: number; height: number; fit?: Fit }) {
+export function useMapViewport({
+  width,
+  height,
+  fit,
+  onZoomOutPastFit,
+}: {
+  width: number;
+  height: number;
+  fit?: Fit;
+  /**
+   * Opt-in: a zoom-out gesture (wheel with deltaY > 0, the zoom-out button, the `-` key) at the fitted view calls this
+   * instead of doing nothing. It fires only when the view was already at the fit and no zoom happened in the last
+   * `ZOOM_OUT_QUIET_MS`. Held in a ref, so a listener bound once never calls a stale one.
+   */
+  onZoomOutPastFit?: () => void;
+}) {
   const [view, setView] = useState<View>(IDENTITY_VIEW);
   const [isDragging, setIsDragging] = useState(false);
   const [node, setNode] = useState<SVGSVGElement | null>(null);
@@ -45,6 +66,23 @@ export function useMapViewport({ width, height, fit }: { width: number; height: 
   // would make all but the last one a no-op.
   const sizeRef = useRef({ width, height });
   sizeRef.current = { width, height };
+  // The scale as last rendered, the callback, and when a zoom last happened: refs, never read inside a `setView`
+  // updater (updaters run twice in StrictMode, and this one has a side effect).
+  const scaleRef = useRef(view.scale);
+  scaleRef.current = view.scale;
+  const pastFitRef = useRef(onZoomOutPastFit);
+  pastFitRef.current = onZoomOutPastFit;
+  const zoomedAt = useRef(0);
+  /** Every zoom-out asks first, and the call records the zoom time (the quiet period counts from it). True = at the fit with the opt-in: it left the map level or was swallowed as part of a burst, so nothing zooms. */
+  const takeZoomOutAtFit = useCallback((): boolean => {
+    const now = Date.now();
+    const quiet = now - zoomedAt.current >= ZOOM_OUT_QUIET_MS;
+    zoomedAt.current = now;
+    if (!pastFitRef.current || scaleRef.current > MIN_SCALE) return false;
+    if (quiet) pastFitRef.current();
+    return true;
+  }, []);
+  const zoomedNow = useCallback(() => { zoomedAt.current = Date.now(); }, []);
   // `moved` is the gesture's travel distance. It lives in the ref, not in
   // state, because the click that ends a gesture is dispatched before React has
   // necessarily re-rendered — reading a state value there would be stale.
@@ -91,6 +129,10 @@ export function useMapViewport({ width, height, fit }: { width: number; height: 
     if (!node) return undefined;
     function onWheel(e: WheelEvent) {
       e.preventDefault();
+      // A sideways swipe or a shift-scroll has no vertical delta: it is no zoom, and never leaves the level.
+      if (e.deltaY === 0) return;
+      if (e.deltaY > 0 && takeZoomOutAtFit()) return;
+      zoomedNow();
       const { width: w, height: h } = sizeRef.current;
       const { x, y } = toLocal(e.clientX, e.clientY);
       const factor = e.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP;
@@ -98,12 +140,14 @@ export function useMapViewport({ width, height, fit }: { width: number; height: 
     }
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => { node.removeEventListener("wheel", onWheel); };
-  }, [node, toLocal]);
+  }, [node, toLocal, takeZoomOutAtFit, zoomedNow]);
 
   const zoomBy = useCallback((factor: number) => {
+    if (factor < 1 && takeZoomOutAtFit()) return;
+    zoomedNow();
     const { width: w, height: h } = sizeRef.current;
     setView((v) => zoomCentered(v, factor, w, h));
-  }, []);
+  }, [takeZoomOutAtFit, zoomedNow]);
 
   const reset = useCallback(() => { setView(IDENTITY_VIEW); }, []);
 
@@ -223,11 +267,15 @@ export function useMapViewport({ width, height, fit }: { width: number; height: 
         break;
       case "+":
       case "=":
+        zoomedNow();
         setView((v) => zoomCentered(v, ZOOM_STEP, w, h));
         break;
       case "-":
       case "_":
-        setView((v) => zoomCentered(v, 1 / ZOOM_STEP, w, h));
+        if (!takeZoomOutAtFit()) {
+          zoomedNow();
+          setView((v) => zoomCentered(v, 1 / ZOOM_STEP, w, h));
+        }
         break;
       case "0":
         setView(IDENTITY_VIEW);

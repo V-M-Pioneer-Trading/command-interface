@@ -24,6 +24,7 @@ function only(seen: Request[]): Request {
 afterEach(() => vi.unstubAllGlobals());
 
 const reads: [string, (token?: string | null) => Promise<unknown>, string, unknown][] = [
+  ["getSystems", () => navigationService.getSystems(), "/api/navigation/v1/systems", { data: [] }],
   ["getWaypoint", (t) => navigationService.getWaypoint("X1-A-B1", t), "/api/navigation/v1/waypoints/X1-A-B1", {}],
   [
     "getSystemWaypoints",
@@ -57,7 +58,8 @@ describe("navigationService reads", () => {
     }
   });
 
-  it.each(reads)("%s sends exactly one Bearer header with a token", async (_n, run, _p, body) => {
+  // getSystems takes no token at all: its own test below pins that it sends none.
+  it.each(reads.filter(([name]) => name !== "getSystems"))("%s sends exactly one Bearer header with a token", async (_n, run, _p, body) => {
     const seen = capture(() => json(body));
     await run("clerk-jwt");
     expect([...only(seen).headers]).toEqual([["authorization", "Bearer clerk-jwt"]]);
@@ -68,6 +70,14 @@ describe("navigationService reads", () => {
     await run("clerk-jwt");
     expect(only(seen).headers.has("x-spacetraders-token")).toBe(false);
     expect(only(seen).headers.has("x-priority")).toBe(false);
+  });
+
+  it("getSystems is one request with no headers and no query: store-only, CORS-simple", async () => {
+    const seen = capture(() => json({ data: [] }));
+    await navigationService.getSystems();
+    expect(seen).toHaveLength(1);
+    expect([...only(seen).headers]).toEqual([]);
+    expect(new URL(only(seen).url).search).toBe("");
   });
 
   it("never sends forceRefresh", async () => {

@@ -1,16 +1,22 @@
-import { collator } from "../fleet/fleetView";
+import { bySymbol } from "../../map/galaxyLayout";
 
 /**
- * The system `#/overview` opens the map on: the one with the most of the operator's ships; a tie goes to the home
- * system (the one the headquarters is in), then to symbol order. With no ships to count (signed out, a failed or an
- * empty read) it is the home system, and `null` when that is not known either. Pure: it makes no read.
+ * The system `#/overview` opens the map on, among the KNOWN systems only (`known`: charted on the list, or its own
+ * waypoint read answered): the one with the most of the operator's ships, a tie to the first symbol in ascending order
+ * (the home system gets no preference). With no ship in a known system it is the first known system by symbol. With no
+ * known system at all it is `fallback` (the caller passes the home system only when the list could not be read, else
+ * null), and `null` means the galaxy level. Pure: it makes no read.
  */
-export function mapSystem(ships: readonly { nav: { systemSymbol: string } }[] | undefined, home: string | null): string | null {
+export function mapSystem(
+  ships: readonly { nav: { systemSymbol: string } }[] | undefined,
+  known: ReadonlySet<string>,
+  fallback: string | null,
+): string | null {
   const counts = new Map<string, number>();
-  for (const { nav } of ships ?? []) counts.set(nav.systemSymbol, (counts.get(nav.systemSymbol) ?? 0) + 1);
+  for (const { nav } of ships ?? []) {
+    if (known.has(nav.systemSymbol)) counts.set(nav.systemSymbol, (counts.get(nav.systemSymbol) ?? 0) + 1);
+  }
   const most = Math.max(0, ...counts.values());
-  if (most === 0) return home;
-  const leaders = [...counts].filter(([, n]) => n === most).map(([symbol]) => symbol);
-  if (home !== null && leaders.includes(home)) return home;
-  return leaders.sort((a, b) => collator.compare(a, b))[0] ?? home;
+  const pool = most === 0 ? [...known] : [...counts].filter(([, n]) => n === most).map(([symbol]) => symbol);
+  return pool.sort(bySymbol)[0] ?? fallback;
 }

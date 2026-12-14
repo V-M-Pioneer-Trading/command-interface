@@ -75,3 +75,8 @@
   height: auto;
   margin-top: 0.4rem;
 }
+
+/* A note that is information, not an error (the galaxy's systems with no position yet). */
+.lcars-overview__ships-note--info {
+  color: var(--lcars-text-dim);
+}

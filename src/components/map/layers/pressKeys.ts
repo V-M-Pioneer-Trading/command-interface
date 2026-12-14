@@ -8,7 +8,7 @@ export function pressKeys(action: () => void) {
   };
 }
 
-type ButtonState = { "aria-pressed": boolean } | { "aria-expanded": boolean };
+type ButtonState = { "aria-pressed": boolean } | { "aria-expanded": boolean } | undefined;
 
 function buttonAttributes(press: () => void, label: string, state: ButtonState) {
   return {
@@ -32,4 +32,9 @@ export function pressAttributes(press: () => void, label: string, pressed: boole
 /** The same for a node that opens something (the crowd list): `expanded` says whether it is open. */
 export function disclosureAttributes(press: () => void, label: string, expanded: boolean) {
   return buttonAttributes(press, label, { "aria-expanded": expanded });
+}
+
+/** The same for a node that goes somewhere (the galaxy's systems): a button with no state, it is neither picked nor open. */
+export function navigateAttributes(press: () => void, label: string) {
+  return buttonAttributes(press, label, undefined);
 }
