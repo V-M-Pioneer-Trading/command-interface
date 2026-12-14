@@ -34,6 +34,15 @@ describe("eventSummary", () => {
     );
   });
 
+  it("renders the marker written before an accept call, and one left from before the rename", () => {
+    expect(eventSummary(event("1", "contract_accept_attempted", { contractId: "c1", outcome: "started", actor: "user_1", attemptedAt: "2026-12-14T10:00:00Z" }))).toBe(
+      "contractId: c1, outcome: started, actor: user_1",
+    );
+    expect(eventSummary(event("1", "contract_accept_attempted", { contractId: "c1", outcome: "refused", actor: null }))).toBe(
+      "contractId: c1, outcome: refused, actor: none",
+    );
+  });
+
   it("falls back to pairs for a decision it cannot read", () => {
     expect(eventSummary(event("1", "planner_shadow_assignment", { chosenKind: "teleport", shipSymbol: "S-1" }))).toBe("chosenKind: teleport, shipSymbol: S-1");
     expect(eventSummary(event("1", "planner_shadow_assignment", {}))).toBe("");

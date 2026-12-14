@@ -258,6 +258,14 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
     await waitFor(() => { expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() }); });
   });
 
+  it("a 409 busy says another accept is in progress and reads the lists again", async () => {
+    vi.spyOn(automationService, "acceptContractByHand").mockRejectedValue(new ApiError(409, "busy"));
+    const { invalidate } = mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+    await press();
+    expect(await screen.findByText("Another accept is in progress; try again shortly. No call reached the game.")).toBeTruthy();
+    await waitFor(() => { expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.contractDecisions() }); });
+  });
+
   it("a 409 outcome-pending and a 503 each get their own words, never a retry hint", async () => {
     const hand = vi.spyOn(automationService, "acceptContractByHand").mockRejectedValue(new ApiError(409, "outcome-pending"));
     mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);

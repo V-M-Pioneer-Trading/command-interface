@@ -350,11 +350,12 @@ export interface paths {
          * @description Accepts a declined contract by hand (meta#193), past `contract.minProfitThreshold` only: `credit.reserveFloor` still
          *     holds when the planner assigns it, and `contract.taskWeight` 0 refuses the press. Operator only: the service's own
          *     machine token holds `fleet:control` too. **At most one game call per press, and a repeat press, a retry or a
-         *     replica never makes another**: a contract not declined answers with its state and no call; after an attempt that
-         *     ended without a confirmed answer, presses answer 409 `outcome-pending` until a copy reconcile has run since. Logged as
-         *     a `contract_accepted` event with `by: "operator"`. Allowed while paused, aborted or in shadow; the planner assigns
+         *     replica never makes another**: a contract not declined answers with its state and no call. A marker event
+         *     (`contract_accept_attempted`) is committed before the call, so after any attempt, crashed or not, presses answer 409
+         *     `outcome-pending` until a copy reconcile has settled more than 135 s after the call started. At most 2 presses run at
+         *     once in a process: another answers 409 `busy`, with no call. Logged as a `contract_accepted` event with `by: "operator"`. Allowed while paused, aborted or in shadow; the planner assigns
          *     it on its next assignment while live. The 409 messages are the codes: `expired` (offer gone or past its deadline),
-         *     `not-workable`, `contracts-off`, `refused` (the game refused), `outcome-pending`; 502 `outcome-unknown` when the
+         *     `not-workable`, `contracts-off`, `refused` (the game refused), `outcome-pending`, `busy`; 502 `outcome-unknown` when the
          *     game did not answer.
          */
         post: operations["AcceptContractByHand"];
@@ -1420,6 +1421,15 @@ export interface operations {
                     "application/json": components["schemas"]["ContractDecisionsAnswer"];
                 };
             };
+            /** @description the service has no fleet scheduler */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description a store the read needs did not answer */
             502: {
                 headers: {
@@ -1469,7 +1479,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description no such contract */
+            /** @description no such contract, or the service has no fleet scheduler */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1478,7 +1488,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description expired, not-workable, contracts-off, refused or outcome-pending */
+            /** @description expired, not-workable, contracts-off, refused, outcome-pending or busy */
             409: {
                 headers: {
                     [name: string]: unknown;

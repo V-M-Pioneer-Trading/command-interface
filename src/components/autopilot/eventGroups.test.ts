@@ -27,7 +27,7 @@ describe("eventGroupOf", () => {
   });
 
   it("puts a type the map does not know, and the types left out on purpose, in other", () => {
-    for (const t of ["brand_new_thing", "ai_review", "agent_credits_snapshot", "contract_accepted", "contract_accept_blocked", "contract_evaluated", "contract_reconciled"]) {
+    for (const t of ["brand_new_thing", "ai_review", "agent_credits_snapshot", "contract_accepted", "contract_accept_blocked", "contract_accept_attempted", "contract_evaluated", "contract_reconciled"]) {
       expect(eventGroupOf(t)).toBe("other");
     }
   });

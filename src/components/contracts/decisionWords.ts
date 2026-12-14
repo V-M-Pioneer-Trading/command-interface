@@ -57,6 +57,7 @@ const PRESS_ERRORS: Record<string, string> = {
   "contracts-off": "Not accepted: contracts are switched off (contract.taskWeight is 0).",
   refused: "The game refused the contract. The list was read again.",
   "outcome-pending": `${NOT_ACCEPTABLE["outcome-pending"]}.`,
+  busy: "Another accept is in progress; try again shortly. No call reached the game.",
   "outcome-unknown": "The game may or may not have accepted it; check Running before pressing again.",
 };
 
