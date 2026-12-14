@@ -9,6 +9,7 @@ import { StatusPill } from "../common/StatusPill";
 import { TransitTimer } from "../shipDetail/TransitTimer";
 import { Helm } from "./Helm";
 import { ManualControlButton } from "./ManualControlButton";
+import { PinMark } from "./PinMark";
 import { ShipBay } from "./ShipBay";
 import { ShipRight } from "./ShipRight";
 
@@ -63,6 +64,7 @@ function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; a
         />
       )}
       <ManualControlButton symbol={ship.symbol} />
+      <PinMark symbol={ship.symbol} />
       <span className="lcars-ship__where">
         {ship.nav.waypointSymbol}
         {status === "IN_TRANSIT" ? " (destination)" : ""}

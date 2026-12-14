@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
-import { automationService } from "../../api/automationService";
+import { automationService, type PinKind } from "../../api/automationService";
 import type { Ship } from "../../api/agentService";
 import { useAlerts } from "../../context/AlertContext";
 import { useOperator } from "../../context/OperatorContext";
@@ -9,7 +9,7 @@ import { queryKeys } from "../../hooks/queryKeys";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { BACK_LABEL, TAKE_LABEL } from "../ship/ManualControlButton";
 
-export type BatchKind = "take" | "back" | "course";
+export type BatchKind = "take" | "back" | "course" | "pin" | "unpin";
 
 /** A SNAPSHOT built at the press: symbols and the waypoint, never recomputed from live state. */
 export interface BatchJob {
@@ -17,6 +17,8 @@ export interface BatchJob {
   ships: { symbol: string }[];
   /** Set course only: the destination. */
   waypoint?: string;
+  /** Pin only: the kind of work. */
+  pinKind?: PinKind;
 }
 
 export interface BatchResult {
@@ -28,14 +30,14 @@ export interface BatchResult {
 
 export const BUSY_REASON = "Another action is running";
 const SIGNED_OUT = "Not sent: signed out";
-const LABELS: Record<BatchKind, string> = { take: TAKE_LABEL, back: BACK_LABEL, course: "Set course" };
+const LABELS: Record<BatchKind, string> = { take: TAKE_LABEL, back: BACK_LABEL, course: "Set course", pin: "Move to", unpin: "Leave it to the autopilot" };
 
 const messageOf = (err: unknown, fallback: string) => nonEmpty(err instanceof Error ? err.message : "") ?? fallback;
 
 /**
  * The Fleet group runner (meta#295): one mutation, ships ONE AFTER THE OTHER (the gateway shares one rate budget, so
  * parallel is no faster, and orbit-then-navigate needs its order per ship). Fixed choices, no knobs: no concurrency,
- * no batch size, no cancel. One call per ship (take / back: one; course: one navigate, a docked ship's orbit first), only on the press; no read per ship, no retry, no polling.
+ * no batch size, no cancel. One call per ship (take / back: one; course: one navigate, a docked ship's orbit first; pin / unpin: one write), only on the press; no read per ship, no retry, no polling.
  *
  * `mutationFn` never throws: a failed ship is recorded and the loop goes on. Everything it needs comes from the job
  * or from refs/the cache, never from render state (the options are frozen when `mutate` starts). A course job
@@ -90,6 +92,18 @@ export function useFleetBatch() {
             }
             attempted += 1;
             await navigateShip(symbol, waypoint, current.nav.status === "DOCKED", token);
+          } else if (job.kind === "pin" || job.kind === "unpin") {
+            if (job.kind === "pin") {
+              if (job.pinKind === undefined) {
+                failed.push({ symbol, message: "No kind of work chosen" });
+                continue;
+              }
+              attempted += 1;
+              await automationService.pinShip(symbol, job.pinKind, token);
+            } else {
+              attempted += 1;
+              await automationService.unpinShip(symbol, token);
+            }
           } else {
             attempted += 1;
             await (job.kind === "take" ? automationService.takeManualControl(symbol, token) : automationService.returnToAutopilot(symbol, token));

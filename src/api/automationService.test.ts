@@ -36,6 +36,9 @@ describe("automationService Authorization", () => {
     ["abort", (t) => automationService.abort(t)],
     ["setKnob", (t) => automationService.setKnob("minMargin", 3, t)],
     ["replan", (t) => automationService.replan(t)],
+    ["pinShip", (t) => automationService.pinShip("S-1", "mining", t)],
+    ["unpinShip", (t) => automationService.unpinShip("S-1", t)],
+    ["getEvaluation", (t) => automationService.getEvaluation(["S-1", "S-2"], t)],
   ];
 
   it.each(writes)("%s sends the Clerk session as a Bearer token", async (_name, run) => {
@@ -117,6 +120,28 @@ describe("automationService events and replan", () => {
   it("replan raises ApiError with the nested message on another non-2xx", async () => {
     capture(() => json({ error: { message: "forbidden" } }, 403));
     await expect(automationService.replan("t")).rejects.toMatchObject({ status: 403, message: "forbidden" });
+  });
+});
+
+describe("automationService pin and evaluation", () => {
+  it("pin posts the kind in a JSON body to the ship's pin route, unpin posts bodiless", async () => {
+    const seen = capture(() => json({}));
+    await automationService.pinShip("S-1", "scout", "t");
+    await automationService.unpinShip("S-1", "t");
+    expect(seen[0]?.method).toBe("POST");
+    expect(new URL(seen[0]?.url ?? "").pathname).toBe("/api/automation/v1/autopilot/ships/S-1/pin");
+    expect(await seen[0]?.json()).toEqual({ kind: "scout" });
+    expect(new URL(seen[1]?.url ?? "").pathname).toBe("/api/automation/v1/autopilot/ships/S-1/unpin");
+    expect(await seen[1]?.text()).toBe("");
+  });
+
+  it("getEvaluation joins the symbols in one query param and returns the evaluations", async () => {
+    const seen = capture(() => json({ evaluations: [{ shipSymbol: "S-1" }] }));
+    expect(await automationService.getEvaluation(["S-1", "S-2"], "t")).toEqual([{ shipSymbol: "S-1" }]);
+    expect(seen).toHaveLength(1);
+    const url = new URL(seen[0]?.url ?? "");
+    expect(url.pathname).toBe("/api/automation/v1/planner/evaluation");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ships: "S-1,S-2" });
   });
 });
 

@@ -1,0 +1,329 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AlertContext } from "../../context/AlertContext";
+import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
+import { agentService, type Ship } from "../../api/agentService";
+import { automationService, type ShipEvaluation, type ShipTask } from "../../api/automationService";
+import { ManualControlButton } from "../ship/ManualControlButton";
+import { PinMark } from "../ship/PinMark";
+import { FleetSection } from "./FleetSection";
+
+const operator = (extra: Partial<Operator> = {}): Operator => ({
+  isLoaded: true,
+  isSignedIn: true,
+  signOut: () => Promise.resolve(),
+  getToken: () => Promise.resolve("t"),
+  can: () => true,
+  ...extra,
+});
+
+const ship = (symbol: string) =>
+  ({
+    symbol,
+    nav: { systemSymbol: "X1-A", waypointSymbol: "X1-A-A1", status: "DOCKED", route: { destination: { symbol: "X1-A-Z9" } } },
+    fuel: { current: 50, capacity: 100 },
+    cargo: { units: 0, capacity: 40 },
+  }) as Ship;
+
+const row = (manual: boolean, pinnedKind: ShipTask["pinnedKind"] = null) =>
+  ({ taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-A-B1", contractId: null, manual, pinnedKind }) as Partial<ShipTask>;
+
+let tasks: Record<string, Partial<ShipTask>>;
+const pushAlert = vi.fn(() => 1);
+let client: QueryClient;
+
+const tree = (op: Operator) => (
+  <QueryClientProvider client={client}>
+    <AlertContext.Provider value={{ alerts: [], pushAlert, dismiss: vi.fn() }}>
+      <OperatorContext.Provider value={op}>
+        <FleetSection />
+        <ManualControlButton symbol="S-1" />
+        <PinMark symbol="S-1" />
+      </OperatorContext.Provider>
+    </AlertContext.Provider>
+  </QueryClientProvider>
+);
+const mount = (op = operator()) => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(tree(op));
+};
+
+const getShipTasks = () => vi.spyOn(automationService, "getShipTasks");
+const getEvaluation = () => vi.spyOn(automationService, "getEvaluation");
+const pinShip = () => vi.spyOn(automationService, "pinShip");
+const unpinShip = () => vi.spyOn(automationService, "unpinShip");
+
+const protoDialog = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+beforeEach(() => {
+  protoDialog.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  protoDialog.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+  pushAlert.mockClear();
+  tasks = { "S-1": row(false), "S-2": row(false, "scout"), "S-3": row(true) };
+  vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve([ship("S-1"), ship("S-2"), ship("S-3")]));
+  vi.spyOn(automationService, "getStatus").mockResolvedValue({ mode: "shadow", status: "armed" });
+  vi.spyOn(automationService, "getShipTasks").mockImplementation(() =>
+    Promise.resolve(Object.entries(tasks).map(([shipSymbol, t]) => ({ ...t, shipSymbol }) as ShipTask)),
+  );
+  vi.spyOn(automationService, "pinShip").mockResolvedValue({} as never);
+  vi.spyOn(automationService, "unpinShip").mockImplementation((s) => {
+    tasks[s] = row(false);
+    return Promise.resolve({} as never);
+  });
+});
+afterEach(() => {
+  cleanup();
+  delete protoDialog.showModal;
+  delete protoDialog.close;
+});
+
+const tick = (symbol: string) => { fireEvent.click(screen.getByRole("checkbox", { name: `Select ${symbol}` })); };
+const btn = (name: RegExp | string) => screen.getByRole<HTMLButtonElement>("button", { name });
+const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+const ready = async () => { await screen.findByRole("table"); await waitFor(() => { expect(getShipTasks()).toHaveBeenCalled(); }); await screen.findByText("Mining 2"); };
+const openDialog = async (...symbols: string[]) => {
+  mount();
+  await ready();
+  for (const s of symbols) tick(s);
+  fireEvent.click(btn(/^Replan these…/));
+  return within(await screen.findByRole("dialog", { hidden: true }));
+};
+
+const evaluation = (extra: Partial<ShipEvaluation>): ShipEvaluation => ({
+  shipSymbol: "S-1",
+  status: "evaluated",
+  pinnedKind: null,
+  current: { kind: "mining", target: "X1-A-B1", creditsPerHour: 120 },
+  options: [
+    { kind: "mining", target: "X1-A-B1", creditsPerHour: 120, differencePercent: 0 },
+    { kind: "scout", target: "X1-A-M1", creditsPerHour: 100, differencePercent: 16.7 },
+  ],
+  ...extra,
+});
+
+describe("the Replan these button", () => {
+  it("shows only with an autopilot ship ticked", async () => {
+    mount();
+    await ready();
+    tick("S-3");
+    expect(screen.queryByRole("button", { name: /Replan these/ })).toBeNull();
+    tick("S-1");
+    expect(btn("Replan these… (1)")).toBeTruthy();
+  });
+
+  it("is disabled with the reason without fleet:control", async () => {
+    mount(operator({ can: () => false }));
+    await ready();
+    tick("S-1");
+    expect(btn(/Replan these/).disabled).toBe(true);
+    expect(btn(/Replan these/).title).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+
+  it("is disabled while a batch runs", async () => {
+    let release: () => void = () => undefined;
+    pinShip().mockImplementation(() => new Promise((resolve) => { release = () => { resolve({} as never); }; }));
+    const dialog = await openDialog("S-1");
+    fireEvent.click(dialog.getByRole("radio", { name: "Mining" }));
+    fireEvent.click(dialog.getByRole("button", { name: /^Apply/ }));
+    await waitFor(() => { expect(btn(/Replan these/).disabled).toBe(true); });
+    expect(btn(/Replan these/).title).toBe("Another action is running");
+    release();
+  });
+});
+
+describe("the dialog", () => {
+  it("offers Mining, Contract, Scout and leaving it to the autopilot, never Trade", async () => {
+    const dialog = await openDialog("S-1");
+    expect(dialog.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
+      "Mining", "Contract", "Scout", "Leave it to the autopilot",
+    ]);
+    expect(screen.queryByText(/Trade/)).toBeNull();
+  });
+
+  it("sends nothing before Evaluate, then ONE read with the frozen autopilot symbols and the Clerk token", async () => {
+    const read = getEvaluation().mockResolvedValue([
+      evaluation({}),
+      evaluation({ shipSymbol: "S-2", status: "manual", options: [], current: null }),
+    ]);
+    const dialog = await openDialog("S-1", "S-2", "S-3");
+    await flush();
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    await dialog.findByText(/Already on the best work/);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith(["S-1", "S-2"], "t");
+    expect(dialog.getByText(/Now: Mining, 120 credits\/h/)).toBeTruthy();
+    expect(dialog.getByText(/Best: Mining X1-A-B1, 120 credits\/h/)).toBeTruthy();
+    expect(dialog.getByText(/Close: Scout 100 credits\/h \(16.7% less\)/)).toBeTruthy();
+    expect(dialog.getByText("In manual control, not evaluated")).toBeTruthy();
+    expect(pinShip()).not.toHaveBeenCalled();
+    expect(unpinShip()).not.toHaveBeenCalled();
+  });
+
+  it("compares credits per hour, not kinds: same kind on a poorer target is not the best work, a richer current is", async () => {
+    getEvaluation().mockResolvedValue([
+      evaluation({ shipSymbol: "S-1", current: { kind: "mining", target: "X1-A-B2", creditsPerHour: 40 } }),
+      evaluation({ shipSymbol: "S-2", current: { kind: "contract", target: "c1", creditsPerHour: 500 } }),
+    ]);
+    const dialog = await openDialog("S-1", "S-2");
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    await dialog.findByText("Would earn more");
+    expect(dialog.getByText("Already on the best work")).toBeTruthy();
+  });
+
+  it("says not scored, and no verdict, when the current estimate is null", async () => {
+    getEvaluation().mockResolvedValue([evaluation({ current: { kind: "mining", target: "X1-A-B1", creditsPerHour: null } })]);
+    const dialog = await openDialog("S-1");
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    await dialog.findByText(/Now: Mining, not scored/);
+    expect(dialog.queryByText(/earns nothing|Already on the best work|Would earn more/)).toBeNull();
+  });
+
+  it("words the other statuses, a better option and a ship with no task", async () => {
+    getEvaluation().mockResolvedValue([
+      evaluation({ shipSymbol: "S-1", current: null }),
+      evaluation({ shipSymbol: "S-2", status: "unknown-ship", options: [], current: null }),
+      evaluation({ shipSymbol: "S-3", status: "system-not-charted", options: [], current: null }),
+    ]);
+    const dialog = await openDialog("S-1", "S-2");
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    await dialog.findByText("Not in the stored copy");
+    expect(dialog.getByText("Now: no task")).toBeTruthy();
+    expect(dialog.getByText("No map of this system yet")).toBeTruthy();
+  });
+
+  it("shows a failed evaluation as an alert and stays usable", async () => {
+    getEvaluation().mockRejectedValue(new Error("down"));
+    const dialog = await openDialog("S-1");
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    expect((await dialog.findByRole("alert")).textContent).toBe("down");
+    expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Evaluate" }).disabled).toBe(false);
+    expect(pinShip()).not.toHaveBeenCalled();
+  });
+
+  it("disables Evaluate with the reason once fleet:control is gone", async () => {
+    const read = getEvaluation().mockResolvedValue([]);
+    const view = mount();
+    await ready();
+    tick("S-1");
+    fireEvent.click(btn(/^Replan these…/));
+    const dialog = within(await screen.findByRole("dialog", { hidden: true }));
+    view.rerender(tree(operator({ can: () => false })));
+    const evaluate = dialog.getByRole<HTMLButtonElement>("button", { name: "Evaluate" });
+    expect(evaluate.disabled).toBe(true);
+    expect(evaluate.title).toBe(NO_CONTROL_SCOPE_REASON);
+    fireEvent.click(evaluate);
+    await flush();
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
+describe("Move to", () => {
+  it("pins every ticked autopilot ship, one write each in order, one shipTasks read after, nothing else", async () => {
+    const order: string[] = [];
+    pinShip().mockImplementation((s) => { order.push(s); return Promise.resolve({} as never); });
+    const tasksRead = getShipTasks();
+    const dialog = await openDialog("S-1", "S-2", "S-3");
+    await flush();
+    const before = tasksRead.mock.calls.length;
+    const shipsRead = vi.mocked(agentService.getShips).mock.calls.length;
+    fireEvent.click(dialog.getByRole("radio", { name: "Scout" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Apply (2)" }));
+    await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("2 done, 0 failed"); });
+    expect(order).toEqual(["S-1", "S-2"]);
+    expect(pinShip()).toHaveBeenCalledWith("S-1", "scout", "t");
+    await waitFor(() => { expect(tasksRead.mock.calls.length).toBe(before + 1); });
+    expect(vi.mocked(agentService.getShips).mock.calls.length).toBe(shipsRead);
+  });
+
+  it("goes on after one ship fails and names it", async () => {
+    pinShip().mockImplementation((s) => (s === "S-1" ? Promise.reject(new Error("nope")) : Promise.resolve({} as never)));
+    const dialog = await openDialog("S-1", "S-2");
+    fireEvent.click(dialog.getByRole("radio", { name: "Contract" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Apply (2)" }));
+    await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("1 done, 1 failed"); });
+    expect(pinShip()).toHaveBeenCalledTimes(2);
+    expect(pushAlert).toHaveBeenCalledWith("Move to failed: S-1 (nope)", { sticky: true });
+  });
+
+  it("Leave it to the autopilot releases only ships with a pin", async () => {
+    const dialog = await openDialog("S-1", "S-2");
+    fireEvent.click(dialog.getByRole("radio", { name: "Leave it to the autopilot" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Apply (1)" }));
+    await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("1 done, 0 failed"); });
+    expect(unpinShip()).toHaveBeenCalledTimes(1);
+    expect(unpinShip()).toHaveBeenCalledWith("S-2", "t");
+  });
+
+  it("still releases a pinned ship that left the filter while the dialog was open", async () => {
+    mount();
+    await ready();
+    tick("S-2");
+    tick("S-1");
+    fireEvent.click(btn(/^Replan these…/));
+    const dialog = within(await screen.findByRole("dialog", { hidden: true }));
+    // The filter changes while the dialog is open: both ticked ships leave the list.
+    fireEvent.click(btn(/Manual 1/));
+    await waitFor(() => { expect(screen.queryByRole("checkbox", { name: "Select S-2" })).toBeNull(); });
+    fireEvent.click(dialog.getByRole("radio", { name: "Leave it to the autopilot" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Apply (1)" }));
+    await waitFor(() => { expect(unpinShip()).toHaveBeenCalledWith("S-2", "t"); });
+  });
+
+  it("a second press while the batch runs sends nothing", async () => {
+    let release: () => void = () => undefined;
+    pinShip().mockImplementation(() => new Promise((resolve) => { release = () => { resolve({} as never); }; }));
+    const dialog = await openDialog("S-1");
+    fireEvent.click(dialog.getByRole("radio", { name: "Mining" }));
+    const apply = dialog.getByRole("button", { name: /^Apply/ });
+    fireEvent.click(apply);
+    fireEvent.click(apply);
+    await flush();
+    expect(pinShip()).toHaveBeenCalledTimes(1);
+    release();
+  });
+});
+
+describe("the pin mark", () => {
+  it("shows Pinned to <kind> on the Fleet row and the ship panel, never waiting", async () => {
+    mount();
+    await ready();
+    await screen.findAllByText("Pinned to Scout");
+    expect(document.body.textContent).not.toMatch(/waiting/i);
+    tasks["S-1"] = row(false, "mining");
+    void client.invalidateQueries();
+    await screen.findAllByText("Pinned to Mining");
+    expect(screen.getAllByText("Pinned to Mining")).toHaveLength(2);
+  });
+
+  it("says the pin applies after back to autopilot for a manual ship", async () => {
+    tasks["S-3"] = row(true, "contract");
+    mount();
+    await ready();
+    await screen.findByText("Pinned to Contract (applies after back to autopilot)");
+  });
+
+  it("Release sends one unpin, re-reads only the task read and is disabled without scope", async () => {
+    tasks["S-1"] = row(false, "mining");
+    mount();
+    await ready();
+    await screen.findAllByText("Pinned to Mining");
+    const tasksRead = getShipTasks();
+    const before = tasksRead.mock.calls.length;
+    fireEvent.click(btn("Release"));
+    await waitFor(() => { expect(unpinShip()).toHaveBeenCalledWith("S-1", "t"); });
+    await waitFor(() => { expect(tasksRead.mock.calls.length).toBe(before + 1); });
+    expect(unpinShip()).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Pinned to Mining")).toBeNull();
+    cleanup();
+    tasks["S-1"] = row(false, "mining");
+    mount(operator({ can: () => false }));
+    await ready();
+    await screen.findAllByText("Pinned to Mining");
+    expect(btn("Release").disabled).toBe(true);
+    expect(btn("Release").title).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+});

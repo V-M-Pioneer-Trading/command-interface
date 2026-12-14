@@ -14,6 +14,9 @@ export type EventLogEntry = Schemas["EventLogEntry"];
 export type MetricsRollup = Schemas["MetricsRollup"];
 export type Anomaly = Schemas["Anomaly"];
 export type CalibratedModel = Schemas["CalibratedModel"];
+export type PinKind = Schemas["TaskKind"];
+export type ShipEvaluation = Schemas["ShipEvaluation"];
+export type EvaluationOption = Schemas["EvaluationOption"];
 
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
@@ -90,6 +93,35 @@ export const automationService = {
         ...bearer(authToken),
       }),
     ),
+  // Pin a ship to one kind of work, and release it (meta#192). Operator only: `fleet:control` and a Clerk operator
+  // token. Both answer the ship's task. No upstream call on the server either.
+  pinShip: (shipSymbol: string, kind: PinKind, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/pin", {
+        params: { path: { shipSymbol } },
+        body: { kind },
+        ...bearer(authToken),
+      }),
+    ),
+  unpinShip: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/unpin", {
+        params: { path: { shipSymbol } },
+        ...bearer(authToken),
+      }),
+    ),
+  // What each kind of work is worth to the named ships now (meta#192): a read that changes nothing, but it needs
+  // `fleet:control`, so unlike the public reads it sends the Clerk token. Only the Evaluate button calls it: no
+  // retry, no polling. The spec types `ships` as one string; the symbols are joined here.
+  getEvaluation: async (shipSymbols: readonly string[], authToken: AuthToken) =>
+    (
+      await unwrap(
+        client.GET("/api/automation/v1/planner/evaluation", {
+          params: { query: { ships: shipSymbols.join(",") } },
+          ...bearer(authToken),
+        }),
+      )
+    ).evaluations,
   // Both routes below only exist if the operator configured the relevant
   // scheduler (metricsRollupIntervalMs / an anomaly webhook) — otherwise
   // automation-service never registers them and a call 404s. That's a normal

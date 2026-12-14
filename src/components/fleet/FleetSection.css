@@ -224,3 +224,18 @@
   color: var(--lcars-text);
   font-size: 0.8rem;
 }
+
+.lcars-fleet__pin,
+.lcars-pin__mark {
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--lcars-tan, currentColor);
+  font-size: 0.7rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

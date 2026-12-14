@@ -19,3 +19,28 @@
   color: var(--lcars-text-dim);
   font-size: 0.8rem;
 }
+
+.lcars-replan__step {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-replan__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 14rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.lcars-replan__row {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem 0.6rem;
+  background: var(--lcars-row);
+  font-size: 0.8rem;
+}

@@ -10,10 +10,11 @@ import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { StatusPill } from "../common/StatusPill";
 import { CourseDialog } from "./CourseDialog";
+import { ReplanDialog } from "./ReplanDialog";
 import { KindDot } from "./KindDot";
 import { BUSY_REASON, useFleetBatch } from "./useFleetBatch";
 import type { Ship } from "../../api/agentService";
-import { ALL, collator, countOf, fleetView, workKindLabel, type Chosen, type Gauge } from "./fleetView";
+import { ALL, collator, countOf, fleetView, pinnedKindOf, pinWords, workKindLabel, type Chosen, type Gauge } from "./fleetView";
 import "./FleetSection.css";
 
 /**
@@ -58,6 +59,8 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const headerTick = useRef<HTMLInputElement>(null);
   /** The system of the open set-course dialog, frozen when "Set course…" was pressed; null while it is closed. */
   const [courseSystem, setCourseSystem] = useState<string | null>(null);
+  /** The ships of the open replan dialog, frozen when "Replan these…" was pressed; null while it is closed. */
+  const [replanShips, setReplanShips] = useState<readonly string[] | null>(null);
 
   const view = fleetView(ships ?? [], tasks, chosen);
 
@@ -72,6 +75,10 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const takeShips = tickedRows.filter((r) => tasks.get(r.symbol) !== undefined && tasks.get(r.symbol)?.manual !== true);
   const backShips = tickedRows.filter((r) => tasks.get(r.symbol)?.manual === true);
   const courseShips = tickedRows.filter((r) => !handLocked(snapshot, tasks.get(r.symbol)));
+  // On autopilot: a task read that is not manual, or no row (not manual). An unanswered read is neither.
+  const replanRows = tickedRows.filter((r) => tasks.get(r.symbol) !== undefined && tasks.get(r.symbol)?.manual !== true);
+  // From the stored pin of the frozen ships, not from the ticked rows: a ship that left the filter while the dialog is open is still pinned.
+  const pinnedSet = new Set((replanShips ?? []).filter((symbol) => pinnedKindOf(tasks.get(symbol)) !== null));
   const allTicked = view.rows.length > 0 && tickedRows.length === view.rows.length;
   useEffect(() => {
     if (headerTick.current) headerTick.current.indeterminate = tickedRows.length > 0 && !allTicked;
@@ -194,6 +201,16 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                         Set course… ({courseShips.length})
                       </PillButton>
                     )}
+                    {replanRows.length > 0 && (
+                      <PillButton
+                        accent="blue"
+                        disabled={blockedReason !== undefined}
+                        title={blockedReason}
+                        onClick={() => { setReplanShips(replanRows.map((r) => r.symbol)); }}
+                      >
+                        Replan these… ({replanRows.length})
+                      </PillButton>
+                    )}
                     {batch.result && (
                       <span className="lcars-fleet__actions-result" role="status">
                         {batch.result.done} done, {batch.result.failed.length} failed
@@ -208,6 +225,17 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                     blockedReason={blockedReason}
                     onConfirm={(waypoint, symbols) => { batch.run({ kind: "course", ships: symbols.map((symbol) => ({ symbol })), waypoint }); }}
                     onClose={() => { setCourseSystem(null); }}
+                  />
+                )}
+                {replanShips !== null && (
+                  <ReplanDialog
+                    symbols={replanShips}
+                    pinned={pinnedSet}
+                    blockedReason={blockedReason}
+                    onApply={(pinKind, symbols) => {
+                      batch.run(pinKind === null ? { kind: "unpin", ships: symbols.map((symbol) => ({ symbol })) } : { kind: "pin", ships: symbols.map((symbol) => ({ symbol })), pinKind });
+                    }}
+                    onClose={() => { setReplanShips(null); }}
                   />
                 )}
                 {view.rows.length === 0 ? (
@@ -255,6 +283,9 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                             <KindDot kind={row.kind} />
                             {workKindLabel(row.kind)}
                             <span className="lcars-fleet__phase">· {row.phase ?? "—"}</span>
+                            {row.pinnedKind !== null && (
+                              <span className="lcars-fleet__pin">{pinWords(row.pinnedKind, row.kind === "manual")}</span>
+                            )}
                           </td>
                           <td><GaugeCell gauge={row.fuel} name="fuel" /></td>
                           <td><GaugeCell gauge={row.cargo} name="cargo" /></td>
