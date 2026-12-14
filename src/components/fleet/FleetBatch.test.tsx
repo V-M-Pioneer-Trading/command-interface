@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { onlineManager, QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
@@ -40,20 +40,12 @@ const pushAlert = vi.fn(() => 1);
 const row = (manual: boolean) => ({ taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-A-B1", contractId: null, manual }) as Partial<ShipTask>;
 
 let client: QueryClient;
-/** Observers of the per-ship cooldown and cargo reads: a batch that invalidated them would show as a refetch. */
-let probes = false;
-function Probes() {
-  useQuery({ queryKey: queryKeys.cooldown("S-1"), queryFn: () => fleetService.getCooldown("S-1", "t"), staleTime: Infinity });
-  useQuery({ queryKey: queryKeys.cargo("S-1"), queryFn: () => fleetService.getCargo("S-1", "t"), staleTime: Infinity });
-  return null;
-}
 const tree = (op: Operator, extra?: React.ReactNode) => (
   <QueryClientProvider client={client}>
     <AlertContext.Provider value={{ alerts: [], pushAlert, dismiss: vi.fn() }}>
       <OperatorContext.Provider value={op}>
         <FleetSection />
         {extra}
-        {probes && <Probes />}
       </OperatorContext.Provider>
     </AlertContext.Provider>
   </QueryClientProvider>
@@ -76,9 +68,6 @@ beforeEach(() => {
     this.dispatchEvent(new Event("close"));
   };
   pushAlert.mockClear();
-  probes = false;
-  vi.spyOn(fleetService, "getCooldown").mockResolvedValue(null);
-  vi.spyOn(fleetService, "getCargo").mockResolvedValue({});
   fleet = [ship("S-1"), ship("S-2"), ship("S-3")];
   tasks = { "S-1": row(false), "S-2": row(false), "S-3": row(true) };
   snapshot = { mode: "shadow", status: "armed" };
@@ -439,34 +428,25 @@ describe("set course", () => {
     expect((pushAlert.mock.calls[0] as unknown as [string])[0]).toContain("S-1");
   });
 
-  it("refreshes the ships once, never the tasks, a cooldown or a cargo", async () => {
-    probes = true;
+  it("refreshes the ships once (they carry cargo and cooldown), never the tasks", async () => {
     await openDialog("S-1", "S-2");
-    // The observers' own first reads.
-    await waitFor(() => { expect(fleetService.getCooldown).toHaveBeenCalledTimes(1); });
-    await waitFor(() => { expect(fleetService.getCargo).toHaveBeenCalledTimes(1); });
     await choose(/^A2/);
     fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
     await screen.findByText("2 done, 0 failed");
     await waitFor(() => { expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(2); });
     expect(getShipTasks()).toHaveBeenCalledTimes(1);
-    expect(fleetService.getCooldown).toHaveBeenCalledTimes(1);
-    expect(fleetService.getCargo).toHaveBeenCalledTimes(1);
   });
 
   it("every orbit failing: no navigate, still exactly one refresh of the ships, none of the tasks", async () => {
-    probes = true;
     orbit().mockRejectedValue(new Error("no orbit"));
     fleet = [ship("S-1", "X1-A", "DOCKED"), ship("S-2", "X1-A", "DOCKED")];
     await openDialog("S-1", "S-2");
-    await waitFor(() => { expect(fleetService.getCooldown).toHaveBeenCalledTimes(1); });
     await choose(/^A2/);
     fireEvent.click(dialog().getByRole("button", { name: "Set course (2)" }));
     expect(await screen.findByText("0 done, 2 failed")).toBeTruthy();
     await waitFor(() => { expect(vi.spyOn(agentService, "getShips")).toHaveBeenCalledTimes(2); });
     expect(navigate()).not.toHaveBeenCalled();
     expect(getShipTasks()).toHaveBeenCalledTimes(1);
-    expect(fleetService.getCooldown).toHaveBeenCalledTimes(1);
   });
 
   it("an offline pause does not hold the course writes back either", async () => {

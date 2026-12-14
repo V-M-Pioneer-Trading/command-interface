@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { automationService, type PinKind, type ShipEvaluation } from "../../api/automationService";
-import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
 import { formatNumber } from "../../utils/formatNumber";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { workKindLabel } from "./fleetView";
@@ -78,10 +77,9 @@ export function ReplanDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const { can, getToken } = useOperator();
   const [choice, setChoice] = useState<PinKind | typeof LEAVE | null>(null);
   const evaluation = useMutation({
-    mutationFn: async () => automationService.getEvaluation(symbols, await getToken()),
+    mutationFn: () => automationService.getEvaluation(symbols),
     retry: false,
   });
 
@@ -93,9 +91,9 @@ export function ReplanDialog({
 
   const releasing = symbols.filter((s) => pinned.has(s));
   const sent = choice === LEAVE ? releasing : symbols;
-  const evaluateReason = !can(SCOPE_FLEET_CONTROL)
-    ? NO_CONTROL_SCOPE_REASON
-    : symbols.length > MAX_EVALUATED
+  // Evaluate is a public read (meta#199): a visitor runs it too; only Apply is a control.
+  const evaluateReason =
+    symbols.length > MAX_EVALUATED
       ? `At most ${String(MAX_EVALUATED)} ships can be evaluated at once`
       : evaluation.isPending
         ? "Evaluating"

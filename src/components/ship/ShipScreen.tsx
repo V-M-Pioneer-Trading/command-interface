@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useCargoQuery, useShipsQuery } from "../../hooks/queries";
+import { useShipsQuery } from "../../hooks/queries";
 import { useShipActions, type ShipActions } from "../../hooks/useShipActions";
 import { goBack, replaceRoute } from "../../routing/route";
 import { nonEmpty } from "../../utils/nonEmpty";
@@ -19,7 +19,7 @@ const SWITCH_LABEL = { DOCKED: "Docked", IN_ORBIT: "Orbit" } as const;
 const MAX_SWITCHER_BLOCKS = 6;
 
 function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; actions: ShipActions }) {
-  const { data: cargo } = useCargoQuery(ship.symbol);
+  const { cargo } = ship;
   const { act, blocked } = actions;
   const status = ship.nav.status;
   const switchValue = SWITCH.find((s) => s === status);
@@ -70,7 +70,7 @@ function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; a
         {status === "IN_TRANSIT" ? " (destination)" : ""}
       </span>
       <span className="lcars-ship__gauge">FUEL {ship.fuel.current}/{ship.fuel.capacity}</span>
-      <span className="lcars-ship__gauge">CARGO {cargo?.units ?? ship.cargo.units}/{cargo?.capacity ?? ship.cargo.capacity}</span>
+      <span className="lcars-ship__gauge">CARGO {cargo.units}/{cargo.capacity}</span>
       <h2 className="lcars-ship__title">
         {ship.symbol} · {nonEmpty(ship.frame.name) ?? ship.frame.symbol} · {nonEmpty(ship.registration.role) ?? "—"}
       </h2>

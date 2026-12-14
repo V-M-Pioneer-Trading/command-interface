@@ -79,15 +79,13 @@ export function useShipActions(symbol: string | null) {
     gcTime: Infinity,
   });
 
-  const invalidateShip = (shipSymbol: string) => {
+  // The ships copy carries each ship's cargo and cooldown (meta#199), so one read is the whole refresh.
+  const invalidateShip = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.ships() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.cooldown(shipSymbol) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.cargo(shipSymbol) });
   };
   /** An outfitting call moves the parts, the hold and the credits, nothing else: no cooldown. */
-  const invalidateOutfit = (shipSymbol: string) => {
+  const invalidateOutfit = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.ships() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.cargo(shipSymbol) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
   };
   const invalidateAgent = () => void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
@@ -166,18 +164,18 @@ export function useShipActions(symbol: string | null) {
         pushAlert(`${verb} ${action.name ?? action.symbol}${fee}`, { severity: "info", timeoutMs: 5000 });
       }
       if (OUTFITTING.has(action.kind)) {
-        invalidateOutfit(shipSymbol);
+        invalidateOutfit();
       } else {
-        invalidateShip(shipSymbol);
+        invalidateShip();
         if (SPENDING.has(action.kind)) invalidateAgent();
       }
       if (action.kind === "deliver") void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
     },
-    onError: (err, { symbol: shipSymbol, action }) => {
+    onError: (err, { action }) => {
       // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
-      if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip(shipSymbol);
+      if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip();
       // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
-      if (OUTFITTING.has(action.kind)) invalidateOutfit(shipSymbol);
+      if (OUTFITTING.has(action.kind)) invalidateOutfit();
       pushAlert(nonEmpty(err.message) ?? FAILURE_TEXT[action.kind] ?? "Action failed");
     },
   });

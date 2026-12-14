@@ -24,7 +24,6 @@ const VIEW_LABEL: Record<View, string> = { now: "Now", history: "History" };
 
 const NOT_DELIVERED_REASON = "Deliver all required cargo first";
 const PENDING_REASON = "Another contract action is still running";
-const SIGN_IN_TEXT = "Sign in to see contracts.";
 
 const MIN_PROFIT_KNOB = "contract.minProfitThreshold";
 const TASK_WEIGHT_KNOB = "contract.taskWeight";
@@ -337,15 +336,15 @@ export function ContractsSection() {
   const { read } = useContractGroups();
   const [view, setView] = useState<View>("now");
   const hasControl = can(SCOPE_FLEET_CONTROL);
-  // The read needs `fleet:control`: without it nothing is sent and today's cards stay (Accept disabled with the scope reason).
+  // The decisions read is public (meta#199): it is sent for a visitor too, so the passed-over numbers show signed out.
   // The plain Accept (agent-service direct) is open only once the read has answered with a list, and only for an offer with
   // no row in it: a read in flight, failed or 404 closes it, because the offer may already be passed over and the plain call
   // skips the press endpoint's refusals and the operator entry. Data kept through a failed background refetch still counts.
-  const decisionsQuery = useContractDecisionsQuery({ enabled: hasControl });
-  const decisionList = hasControl ? decisionsQuery.data : undefined;
+  const decisionsQuery = useContractDecisionsQuery();
+  const decisionList = decisionsQuery.data;
   const decisions = useMemo(() => new Map((decisionList ?? []).map((d) => [d.contractId, d])), [decisionList]);
   const decisionsReason =
-    !hasControl || Array.isArray(decisionList) ? undefined : decisionsQuery.isLoading ? CHECKING_DECISION_REASON : DECISIONS_UNAVAILABLE_REASON;
+    Array.isArray(decisionList) ? undefined : decisionsQuery.isLoading ? CHECKING_DECISION_REASON : DECISIONS_UNAVAILABLE_REASON;
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
@@ -395,7 +394,6 @@ export function ContractsSection() {
 
   const actions: Actions = {
     busy: acceptMutation.isPending || handPending || fulfillMutation.isPending || !hasControl,
-    // Signed out there are no cards (the read is not asked), so the only account without the scope here is a signed-in one.
     reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || handPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
     onAccept: acceptMutation.mutate,
     decisions,
@@ -414,13 +412,13 @@ export function ContractsSection() {
       <Strip view={view} onView={setView} groups={read.data} />
       {view === "now" ? (
         <div className="lcars-contracts__now">
-          <QueryState query={read} empty={SIGN_IN_TEXT}>
+          <QueryState query={read}>
             {(groups) => <Lists groups={groups} actions={actions} />}
           </QueryState>
           <AcceptRules />
         </div>
       ) : (
-        <QueryState query={read} empty={SIGN_IN_TEXT}>
+        <QueryState query={read}>
           {(groups) => <HistoryTable rows={groups.history} />}
         </QueryState>
       )}

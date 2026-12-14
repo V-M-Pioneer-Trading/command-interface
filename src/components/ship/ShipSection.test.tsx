@@ -5,7 +5,7 @@ import { AlertContext } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Contract, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
-import { ApiError } from "../../api/client";
+import { ApiError, NotStoredError } from "../../api/client";
 import { fleetService, type ShipSurvey } from "../../api/fleetService";
 import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import { ShipSection } from "./ShipSection";
@@ -53,7 +53,8 @@ const ship = (symbol: string, status: Status = "DOCKED", waypoint = WP, extra: P
     modules: [module_("CARGO", 2), module_("CREW", 1)],
     mounts: [part("MOUNT_LASER")],
     fuel: { current: 50, capacity: 100 },
-    cargo: { units: 5, capacity: 40 },
+    cargo: { units: 5, capacity: 40, inventory: [{ symbol: "IRON_ORE", units: 5 }] },
+    cooldown: { shipSymbol: symbol, totalSeconds: 0, remainingSeconds: 0, expiration: "" },
     ...extra,
   }) as unknown as Ship;
 
@@ -82,7 +83,6 @@ const survey = { signature: "sig", symbol: OTHER, size: "SMALL", deposits: [{ sy
 
 let client: QueryClient;
 let fleet: Ship[];
-let cooldown: unknown;
 let task: ShipTask | null | "fail" | "pending";
 let alerts: string[];
 
@@ -113,14 +113,11 @@ const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("group",
 
 beforeEach(() => {
   fleet = [ship("S-1")];
-  cooldown = null;
   task = null;
   alerts = [];
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(fleet));
   vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
   vi.spyOn(agentService, "getContracts").mockResolvedValue(contracts);
-  vi.spyOn(fleetService, "getCooldown").mockImplementation(() => Promise.resolve(cooldown as never));
-  vi.spyOn(fleetService, "getCargo").mockResolvedValue({ data: { units: 5, capacity: 40, inventory: [{ symbol: "IRON_ORE", units: 5 }] } } as never);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
   // The stored yard read (outfitting fee): a miss is a 401 unless a test says otherwise.
@@ -152,9 +149,18 @@ describe("ShipSection no-data states", () => {
     expect(screen.getByText("Loading…")).toBeTruthy();
   });
 
-  it("asks a signed-out visitor to sign in", () => {
-    mount("S-1", operator({ isSignedIn: false }));
-    expect(screen.getByText("Sign in to see the ship.")).toBeTruthy();
+  it("shows a signed-out visitor the ship from the ships read, which carries no token, with no sign-in wall", async () => {
+    mount("S-1", operator({ isSignedIn: false, can: () => false }));
+    await screen.findByRole("heading", { name: /S-1 · Frigate/ });
+    expect(agentService.getShips).toHaveBeenCalledWith();
+    expect(screen.queryByText(/Sign in/)).toBeNull();
+  });
+
+  it("a ships copy that is not there yet (503) is the neutral note Not stored yet, not an error", async () => {
+    vi.spyOn(agentService, "getShips").mockRejectedValue(new NotStoredError(503));
+    mount();
+    const note = await screen.findByText("Not stored yet");
+    expect(note.className).not.toContain("--error");
   });
 
   it("shows the error of a failing ships request that has no data", async () => {
@@ -167,8 +173,6 @@ describe("ShipSection no-data states", () => {
     mount("NOPE");
     await screen.findByText("No such ship NOPE");
     expect(screen.getByRole("link", { name: /fleet/i }).getAttribute("href")).toBe("#/fleet");
-    expect(fleetService.getCargo).not.toHaveBeenCalled();
-    expect(fleetService.getCooldown).not.toHaveBeenCalled();
     expect(automationService.getShipTasks).not.toHaveBeenCalled();
     expect(navigationService.getMarket).not.toHaveBeenCalled();
   });
@@ -182,10 +186,12 @@ describe("ShipSection no-data states", () => {
     expect(screen.getByRole("heading", { name: /S-1 · Frigate/ })).toBeTruthy();
   });
 
-  it("reads the cargo of the route's ship with the session token", async () => {
+  it("shows the cargo and cooldown the ships copy carries, with no fleet-service read", async () => {
+    fleet = [ship("S-1", "IN_ORBIT", WP, { cargo: { units: 7, capacity: 40, inventory: [] } })];
     mount();
     await screen.findByRole("heading", { name: /S-1 · Frigate/ });
-    expect(fleetService.getCargo).toHaveBeenCalledWith("S-1", "tok");
+    expect(screen.getByText(/CARGO 7\/40/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cargo 7/40" })).toBeTruthy();
   });
 });
 
@@ -395,7 +401,7 @@ describe("ShipSection in orbit", () => {
   });
 
   it("a cooldown disables survey and extract with the reason", async () => {
-    cooldown = { data: { expiration: "2099-01-01T00:00:00.000Z" } };
+    fleet = [ship("S-1", "IN_ORBIT", WP, { cooldown: { shipSymbol: "S-1", totalSeconds: 60, remainingSeconds: 60, expiration: "2099-01-01T00:00:00.000Z" } })];
     mount();
     await waitFor(() => { expect(off("Survey")).toBe(true); });
     expect((btn("Extract") as HTMLButtonElement).title).toBe("The ship is cooling down");
@@ -595,7 +601,7 @@ describe("ShipSection switching ships", () => {
     await screen.findByText("10cr");
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(screen.queryByText(/Destination:/)).toBeNull();
-    expect(fleetService.getCargo).toHaveBeenCalledWith("S-2", "tok");
+    expect(screen.getByText(/CARGO 5\/40/)).toBeTruthy();
   });
 
   const fleetOf = (n: number) => Array.from({ length: n }, (_, i) => ship(`S-${String(i + 1)}`));
@@ -1056,7 +1062,7 @@ describe("ShipSection outfitting (meta#196)", () => {
     fireEvent.click(btn("Confirm"));
     await waitFor(() => { expect(fleetService.removeMount).toHaveBeenCalledTimes(1); });
     expect(fleetService.removeMount).toHaveBeenCalledWith("S-1", "MOUNT_LASER", "tok");
-    await waitFor(() => { expect(keysInvalidated(invalidate)).toEqual(expect.arrayContaining(["ships", "cargo", "agent"])); });
+    await waitFor(() => { expect(keysInvalidated(invalidate)).toEqual(expect.arrayContaining(["ships", "agent"])); });
     expect(yard).toHaveBeenCalledTimes(1); // no yard read after the action
     expect(fleetService.installMount).not.toHaveBeenCalled();
     expect(fleetService.removeModule).not.toHaveBeenCalled();
@@ -1245,7 +1251,7 @@ describe("ShipSection outfitting (meta#196)", () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
     fireEvent.click(btn("Confirm"));
     await waitFor(() => { expect(alerts).toContain("504 gateway timeout"); });
-    await waitFor(() => { expect(keysInvalidated(invalidate)).toEqual(expect.arrayContaining(["ships", "cargo", "agent"])); });
+    await waitFor(() => { expect(keysInvalidated(invalidate)).toEqual(expect.arrayContaining(["ships", "agent"])); });
     expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
     expect(fleetService.removeMount).toHaveBeenCalledTimes(1);
   });

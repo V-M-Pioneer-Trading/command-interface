@@ -295,7 +295,7 @@ describe("OverviewSection strip", () => {
     expect(bandValues()).toHaveLength(2);
     expect(tab("Activity")).toBeTruthy();
     expect(tab(/^Problems/)).toBeTruthy();
-    expect(await screen.findByText("Sign in to see the fleet.")).toBeTruthy();
+    expect(screen.queryByText(/Sign in/)).toBeNull();
   });
 });
 
@@ -977,13 +977,16 @@ describe("OverviewSection Activity", () => {
     expect(document.querySelector(".lcars-overview-activity__legend")?.textContent).toBe("1Task unknown");
   });
 
-  it.each([
-    ["signed out", () => { /* no change */ }, "Sign in to see the fleet.", signedOut],
-    ["no ships", () => { world.ships = []; }, "No ships", signedIn],
-  ])("says so for %s", async (_name, change, words, operator) => {
-    change();
-    mount(<OverviewSection system="X1-A" />, operator);
-    expect(await screen.findByText(words)).toBeTruthy();
+  it("says No ships for an empty fleet", async () => {
+    world.ships = [];
+    mount(<OverviewSection system="X1-A" />, signedIn);
+    expect(await screen.findByText("No ships")).toBeTruthy();
+  });
+
+  it("shows a signed-out visitor the same fleet, with no sign-in wall", async () => {
+    mount(<OverviewSection system="X1-A" />, signedOut);
+    expect((await screen.findAllByText(/S-1/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Sign in/)).toBeNull();
   });
 
   it("shows the error, not an empty fleet, when the ships read failed", async () => {

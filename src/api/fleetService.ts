@@ -1,5 +1,5 @@
 import { config } from "./config";
-import { bearer, serviceClient, unwrap, unwrapOrNull, type AuthToken } from "./serviceClient";
+import { bearer, serviceClient, unwrap, type AuthToken } from "./serviceClient";
 import type { components, paths } from "../generated/fleet-service";
 
 // Types keep the spec's schema names. Call sites import them from here.
@@ -14,7 +14,7 @@ export const FLIGHT_MODES = ["DRIFT", "STEALTH", "CRUISE", "BURN"] as const sati
 const client = serviceClient<paths>(config.fleetServiceUrl);
 
 // One credential: `authToken`, the Clerk session. fleet-service verifies it
-// (fleet:control on every mutation, a signed-in operator on the two reads) and
+// (fleet:control on every mutation) and
 // forwards it to st-gateway, which injects the game token and derives queue
 // priority from the session it just verified — auth-design.md decisions 2 and 5.
 //
@@ -72,11 +72,6 @@ export const fleetService = {
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/modules/install", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
   removeModule: (shipSymbol: string, symbol: string, authToken: AuthToken) =>
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/modules/remove", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
-  // A ship with no cooldown answers 204: that is `null`, not a failure.
-  getCooldown: (shipSymbol: string, authToken: AuthToken) =>
-    unwrapOrNull(client.GET("/api/fleet/v1/ships/{shipSymbol}/cooldown", shipParams(shipSymbol, authToken)), 204),
-  getCargo: (shipSymbol: string, authToken: AuthToken) =>
-    unwrap(client.GET("/api/fleet/v1/ships/{shipSymbol}/cargo", shipParams(shipSymbol, authToken))),
   deliverContract: (
     contractId: string,
     shipSymbol: string,

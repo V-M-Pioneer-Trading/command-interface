@@ -113,23 +113,20 @@ export const automationService = {
         ...bearer(authToken),
       }),
     ),
-  // What each kind of work is worth to the named ships now (meta#192): a read that changes nothing, but it needs
-  // `fleet:control`, so unlike the public reads it sends the Clerk token. Only the Evaluate button calls it: no
-  // retry, no polling. The spec types `ships` as one string; the symbols are joined here.
-  getEvaluation: async (shipSymbols: readonly string[], authToken: AuthToken) =>
+  // What each kind of work is worth to the named ships now (meta#192): a read that changes nothing, public like the
+  // other automation reads (meta#199), so no headers. Only the Evaluate button calls it: no retry, no polling. The
+  // spec types `ships` as one string; the symbols are joined here.
+  getEvaluation: async (shipSymbols: readonly string[]) =>
     (
       await unwrap(
-        client.GET("/api/automation/v1/planner/evaluation", {
-          params: { query: { ships: shipSymbols.join(",") } },
-          ...bearer(authToken),
-        }),
+        client.GET("/api/automation/v1/planner/evaluation", { params: { query: { ships: shipSymbols.join(",") } } }),
       )
     ).evaluations,
   // What the autopilot decided about each declined offer and each accepted contract nobody works (meta#193): numbers
-  // from our own store, no game call. Needs `fleet:control` for any caller, so like the evaluation read it sends the
-  // Clerk token. The route exists only with a fleet scheduler; a 404 is "no decisions", `null`, not an error.
-  getContractDecisions: async (authToken: AuthToken) => {
-    const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/contracts", bearer(authToken)), 404);
+  // from our own store, no game call. Public (meta#199), so no headers. The route exists only with a fleet scheduler;
+  // a 404 is "no decisions", `null`, not an error.
+  getContractDecisions: async () => {
+    const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/contracts"), 404);
     return body ? body.contracts : null;
   },
   // Accepts a declined offer by hand. Operator only (`fleet:control`). The server makes at most one game call per press

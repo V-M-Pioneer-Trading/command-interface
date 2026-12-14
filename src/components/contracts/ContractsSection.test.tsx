@@ -424,13 +424,12 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
     expect(hand).not.toHaveBeenCalled();
   });
 
-  it("without fleet:control the decisions are not asked, today's Accept stays, disabled with the scope reason (A5)", async () => {
+  it("without fleet:control the decisions are still read (public), Accept stays disabled with the scope reason (A5)", async () => {
     mount(offer(), signedIn([]));
     const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept" });
     expect(btn.disabled).toBe(true);
     expect(btn.title).toBe(NO_CONTROL_SCOPE_REASON);
-    expect(automationService.getContractDecisions).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Accept anyway" })).toBeNull();
+    await waitFor(() => { expect(automationService.getContractDecisions).toHaveBeenCalledWith(); });
   });
 
   it("an offer the autopilot has not looked at keeps today's Accept, through agent-service", async () => {
@@ -532,13 +531,14 @@ describe("why a running contract waits (meta#193)", () => {
 });
 
 describe("what the contracts read can answer", () => {
-  it("signed out: both views say sign in and no card is drawn, though the cache still holds contracts", async () => {
-    mount(resolved([]), signedOut, (client) => { client.setQueryData(queryKeys.contracts(), [contract("OFF00001")]); });
-    expect(await screen.findByText("Sign in to see contracts.")).toBeTruthy();
-    expect(screen.queryByText("OFF00001")).toBeNull();
+  it("signed out: the cards and the passed-over numbers are drawn from two reads that carry no token", async () => {
+    mount(resolved([contract("OFF00001")]), signedOut, undefined, [decision("OFF00001")]);
+    expect(await screen.findByText("OFF00001")).toBeTruthy();
+    expect(await screen.findByText("Expected profit")).toBeTruthy();
+    expect(agentService.getContracts).toHaveBeenCalledWith();
+    expect(automationService.getContractDecisions).toHaveBeenCalledWith();
     history();
-    expect(screen.getByText("Sign in to see contracts.")).toBeTruthy();
-    expect(screen.queryByText(/Running \d/)).toBeNull();
+    expect(screen.queryByText(/Sign in/)).toBeNull();
   });
 
   it("loading shows Loading… in both views", async () => {
@@ -674,7 +674,6 @@ describe("what the autopilot accepts", () => {
   it("signed out still shows the values: the read is public", async () => {
     mount(resolved([]), signedOut);
     expect(await screen.findByText(`${n(5000)} cr`)).toBeTruthy();
-    expect(screen.getByText("Sign in to see contracts.")).toBeTruthy();
   });
 
   it("a failing knobs read says so there and still shows the contracts", async () => {

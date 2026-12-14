@@ -51,8 +51,6 @@ const calls: [string, (t: string | null) => Promise<unknown>, string, string, un
   ["removeMount", (t) => fleetService.removeMount("SHIP-1", "MOUNT_X", t), "POST", "/ships/SHIP-1/mounts/remove", { symbol: "MOUNT_X" }],
   ["installModule", (t) => fleetService.installModule("SHIP-1", "MODULE_X", t), "POST", "/ships/SHIP-1/modules/install", { symbol: "MODULE_X" }],
   ["removeModule", (t) => fleetService.removeModule("SHIP-1", "MODULE_X", t), "POST", "/ships/SHIP-1/modules/remove", { symbol: "MODULE_X" }],
-  ["getCooldown", (t) => fleetService.getCooldown("SHIP-1", t), "GET", "/ships/SHIP-1/cooldown", undefined],
-  ["getCargo", (t) => fleetService.getCargo("SHIP-1", t), "GET", "/ships/SHIP-1/cargo", undefined],
   [
     "deliverContract",
     (t) => fleetService.deliverContract("C-9", "SHIP-1", "IRON_ORE", 5, t),
@@ -114,22 +112,6 @@ describe("fleetService requests", () => {
 });
 
 describe("fleetService responses", () => {
-  it("getCooldown: 204 reads as null", async () => {
-    capture(() => new Response(null, { status: 204 }));
-    expect(await fleetService.getCooldown("S", "t")).toBeNull();
-  });
-
-  it("getCooldown: 200 returns the body", async () => {
-    const body = { data: { shipSymbol: "S", totalSeconds: 60, remainingSeconds: 30 } };
-    capture(() => json(body));
-    expect(await fleetService.getCooldown("S", "t")).toEqual(body);
-  });
-
-  it("getCooldown: other non-2xx still throws", async () => {
-    capture(() => json({ error: "nope" }, 500));
-    await expect(fleetService.getCooldown("S", "t")).rejects.toMatchObject({ status: 500, message: "nope" });
-  });
-
   it("raises ApiError with a flat error message", async () => {
     capture(() => json({ error: "Ship is not docked" }, 400));
     const err = await fleetService.refuel("S", "t").catch((e: unknown) => e);

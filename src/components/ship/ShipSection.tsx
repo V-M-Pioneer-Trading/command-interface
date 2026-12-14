@@ -1,3 +1,4 @@
+import { NotStoredError } from "../../api/client";
 import { useOperator } from "../../context/OperatorContext";
 import { useShipsQuery } from "../../hooks/queries";
 import { sectionHref } from "../../routing/route";
@@ -10,15 +11,16 @@ import "./ShipSection.css";
  * found ship goes to `ShipScreen`, which owns every per-ship hook, so nothing per-ship runs for an unknown symbol.
  */
 export function ShipSection({ symbol }: { symbol: string }) {
-  const { isLoaded, isSignedIn } = useOperator();
+  const { isLoaded } = useOperator();
   const query = useShipsQuery();
 
   if (!isLoaded) return <p className="lcars-ship__note">Loading…</p>;
-  if (!isSignedIn) return <p className="lcars-ship__note">Sign in to see the ship.</p>;
   const ships = query.data;
   if (ships === undefined) {
     return query.isError ? (
-      <p className="lcars-ship__note lcars-ship__note--error">{nonEmpty(query.error.message) ?? "Request failed"}</p>
+      <p className={query.error instanceof NotStoredError ? "lcars-ship__note" : "lcars-ship__note lcars-ship__note--error"}>
+        {nonEmpty(query.error.message) ?? "Request failed"}
+      </p>
     ) : (
       <p className="lcars-ship__note">Loading…</p>
     );

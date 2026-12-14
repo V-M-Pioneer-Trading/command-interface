@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
-import { ApiError } from "../../api/client";
 import type { Shipyard, Waypoint } from "../../api/navigationService";
 import { SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
 import { useAlerts } from "../../context/AlertContext";
@@ -18,7 +17,7 @@ import { dataOnly } from "../ship/dataOnly";
 import { Sprite } from "../system/Sprite";
 import { typeWords } from "../system/typeCopy";
 import { buyGate } from "./buyGate";
-import { NOT_CACHED_NOTE, UNPRICED_NOTE, readYard, shipyardsIn, type YardShip } from "./yard";
+import { UNPRICED_NOTE, readYard, shipyardsIn, type YardShip } from "./yard";
 import "./ShipyardSection.css";
 
 type ShipyardRoute = Extract<Route, { kind: "shipyard" }>;
@@ -221,14 +220,10 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
   );
 }
 
-/** One yard's read: a list already on screen stays through a failed refetch; a 401 for a visitor is the cache line. */
+/** One yard's read: a list already on screen stays through a failed refetch; a miss (401) is "Not stored yet" (QueryState). */
 function YardScreen({ symbol }: { symbol: string }) {
-  const { isSignedIn } = useOperator();
   const query = useShipyardQuery(symbol);
-  const source: QueryStateSource<Shipyard> =
-    !isSignedIn && query.data === undefined && query.error instanceof ApiError && query.error.status === 401
-      ? { isError: true, error: { message: NOT_CACHED_NOTE } }
-      : dataOnly(query);
+  const source: QueryStateSource<Shipyard> = dataOnly(query);
   return (
     <QueryState query={source} empty="No ship types known" notConfigured="No ship types known">
       {(yard) => <YardBody symbol={symbol} yard={yard} />}

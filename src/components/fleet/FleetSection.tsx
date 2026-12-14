@@ -99,7 +99,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
 
   return (
     <div className="lcars-fleet">
-      <QueryState query={shipsQuery} empty="Sign in to see the fleet.">
+      <QueryState query={shipsQuery}>
         {(all) =>
           all.length === 0 ? (
             <p className="lcars-fleet__empty">No ships</p>
@@ -204,8 +204,9 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                     {replanRows.length > 0 && (
                       <PillButton
                         accent="blue"
-                        disabled={blockedReason !== undefined}
-                        title={blockedReason}
+                        // Opening the dialog changes nothing, and its Evaluate is a public read (meta#199): only a running batch closes it. Apply carries the scope reason.
+                        disabled={batch.running}
+                        title={batch.running ? BUSY_REASON : undefined}
                         onClick={() => { setReplanShips(replanRows.map((r) => r.symbol)); }}
                       >
                         Replan these… ({replanRows.length})

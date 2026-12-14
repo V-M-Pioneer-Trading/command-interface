@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService } from "../../api/agentService";
-import { ApiError } from "../../api/client";
+import { NOT_STORED_NOTE, NotStoredError } from "../../api/client";
 import { automationService, type Knob } from "../../api/automationService";
 import { navigationService, type Shipyard, type Waypoint } from "../../api/navigationService";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -12,7 +12,7 @@ import { autopilotHref, shipyardHref, useRoute } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { ShipyardSection } from "./ShipyardSection";
-import { NOT_CACHED_NOTE, UNPRICED_NOTE } from "./yard";
+import { UNPRICED_NOTE } from "./yard";
 
 // The Shipyard section with its services spied. The first describe holds the four pins that were written for the
 // waypoint panel's Buy (the spend path moved here intact): their titles and `expect` lines are unchanged, and the
@@ -355,15 +355,15 @@ describe("ShipyardSection, who may buy", () => {
   beforeEach(() => { yardData = pricedYard; });
 
   it("signed out: the types and the floor show, Buy says to sign in for a priced type and to dock for an unpriced one", async () => {
-    floor = 5000;
+    floor = 1000;
     mount(false, false);
     await openShipyard();
     await settled(queryKeys.knobs());
     expect(fact(floorLabel)).toBe(formatNumber(floor));
     expect(buyButton().disabled).toBe(true);
     expect(buyButton().title).toBe("Sign in with fleet:control to buy ships");
-    expect(agentService.getAgent).not.toHaveBeenCalled();
-    expect(fact("Credits after")).toBe("—");
+    expect(agentService.getAgent).toHaveBeenCalledWith();
+    expect(fact("Credits after")).not.toBe("—"); // the credits read is public: a visitor sees the arithmetic too
     cleanup();
 
     yardData = shipyard;
@@ -373,10 +373,11 @@ describe("ShipyardSection, who may buy", () => {
     expect(buyButton().title).toBe("Dock a ship here to see price & buy");
   });
 
-  it("signed out and the yard is not cached: says to sign in, and does not retry the 401", async () => {
-    vi.mocked(navigationService.getShipyard).mockRejectedValue(new ApiError(401, "Unauthorized"));
+  it("a yard that is not stored (a miss, 401) says Not stored yet, with no sign-in text, and is not retried", async () => {
+    vi.mocked(navigationService.getShipyard).mockRejectedValue(new NotStoredError(401));
     mount(false, false);
-    expect(await screen.findByText(NOT_CACHED_NOTE)).toBeTruthy();
+    expect(await screen.findByText(NOT_STORED_NOTE)).toBeTruthy();
+    expect(screen.queryByText(/Sign in/)).toBeNull();
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
   });
 

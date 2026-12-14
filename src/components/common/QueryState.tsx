@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import "./QueryState.css";
 import { nonEmpty } from "../../utils/nonEmpty";
+import { NOT_STORED_NOTE, NotStoredError } from "../../api/client";
 
 /**
  * The slice of react-query's result this component reads. Structural, so a
@@ -24,7 +25,8 @@ export interface QueryStateSource<T> {
  *
  * - fetching            → "Loading…"
  * - rejected            → the error, because a stalled panel with no signal is
- *                         indistinguishable from a quiet one
+ *                         indistinguishable from a quiet one; a `NotStoredError`
+ *                         is no error but a muted "Not stored yet" (meta#199)
  * - `null` data         → `notConfigured`: the route 404'd, meaning the optional
  *                         backend feature was never enabled here
  * - `undefined` data    → `empty`: the query is disabled, so nothing was asked
@@ -46,6 +48,7 @@ export function QueryState<T>({
 
   if (isLoading) return <p className="lcars-query-state">Loading…</p>;
   if (isError) {
+    if (error instanceof NotStoredError) return <p className="lcars-query-state lcars-query-state--muted">{NOT_STORED_NOTE}</p>;
     return (
       <p className="lcars-query-state lcars-query-state--error">
         {nonEmpty(error?.message) ?? "Request failed"}

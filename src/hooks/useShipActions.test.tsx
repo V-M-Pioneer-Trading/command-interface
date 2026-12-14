@@ -62,7 +62,7 @@ describe("useShipActions: one call per kind", () => {
     ["removeMount", "Removed"],
     ["installModule", "Installed"],
     ["removeModule", "Removed"],
-  ] as const)("%s: one call, then exactly ships, cargo and agent invalidated (no cooldown); the alert names the part and the fee", async (kind, verb) => {
+  ] as const)("%s: one call, then exactly ships and agent invalidated (cargo and cooldown ride the ships copy); the alert names the part and the fee", async (kind, verb) => {
     const service = vi.spyOn(fleetService, kind).mockResolvedValue({ data: { transaction: { totalPrice: 3000 } } } as never);
     const { result } = setup("S-1");
     const spy = vi.spyOn(client, "invalidateQueries");
@@ -71,7 +71,7 @@ describe("useShipActions: one call per kind", () => {
     await waitFor(() => { expect(done).toHaveBeenCalledTimes(1); });
     expect(service).toHaveBeenCalledTimes(1);
     expect(service).toHaveBeenCalledWith("S-1", "MOUNT_X", "tok");
-    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.cargo("S-1"), queryKeys.agent()]);
+    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.agent()]);
     expect(pushAlert).toHaveBeenCalledWith(`${verb} Mining Laser I · fee ${(3000).toLocaleString()} credits`, expect.anything());
   });
 
@@ -85,14 +85,14 @@ describe("useShipActions: one call per kind", () => {
   });
 
   it.each(["installMount", "removeMount", "installModule", "removeModule"] as const)(
-    "%s failing (the call may have gone through) re-reads ships, cargo and agent, and never retries",
+    "%s failing (the call may have gone through) re-reads ships and agent, and never retries",
     async (kind) => {
       const service = vi.spyOn(fleetService, kind).mockRejectedValue(new Error("504"));
       const { result } = setup("S-1");
       const spy = vi.spyOn(client, "invalidateQueries");
       act(() => { result.current.act({ kind, symbol: "X" }); });
       await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("504"); });
-      expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.cargo("S-1"), queryKeys.agent()]);
+      expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.agent()]);
       expect(service).toHaveBeenCalledTimes(1);
     },
   );
@@ -107,13 +107,13 @@ describe("useShipActions: one call per kind", () => {
 });
 
 describe("useShipActions: invalidation and alerts", () => {
-  it("a ship action invalidates ships, cooldown and cargo of that ship", async () => {
+  it("a ship action invalidates the ships copy, which carries its cargo and cooldown", async () => {
     vi.spyOn(fleetService, "orbit").mockResolvedValue({});
     const { result } = setup("S-1");
     const spy = vi.spyOn(client, "invalidateQueries");
     act(() => { result.current.act({ kind: "orbit" }); });
-    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(3); });
-    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.cooldown("S-1"), queryKeys.cargo("S-1")]);
+    await waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
+    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships()]);
   });
 
   it("refuel, sell and buy also invalidate the agent; deliver also the contracts", async () => {
@@ -207,7 +207,7 @@ describe("useShipActions: gating", () => {
 });
 
 describe("useShipActions: the symbol is pinned at the call", () => {
-  it("a rerender with another ship mid-flight changes neither the call, the invalidation nor the survey tag", async () => {
+  it("a rerender with another ship mid-flight changes neither the call nor the survey tag", async () => {
     let resolve: (v: unknown) => void = () => undefined;
     const survey1 = vi.spyOn(fleetService, "survey").mockReturnValue(new Promise((r) => { resolve = r; }) as never);
     const { result, rerender } = setup("S-1");
@@ -219,8 +219,7 @@ describe("useShipActions: the symbol is pinned at the call", () => {
     expect(result.current.surveys).toEqual([]);
     await act(async () => { resolve({ data: { surveys: [survey("one")] } }); await Promise.resolve(); });
 
-    await waitFor(() => { expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toContainEqual(queryKeys.cargo("S-1")); });
-    expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).not.toContainEqual(queryKeys.cargo("S-2"));
+    await waitFor(() => { expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toContainEqual(queryKeys.ships()); });
     expect(client.getQueryData<ShipSurvey[]>(queryKeys.surveys("S-1"))?.map((s) => s.signature)).toEqual(["one"]);
     expect(client.getQueryData<ShipSurvey[]>(queryKeys.surveys("S-2"))).toEqual([]);
   });

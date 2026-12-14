@@ -1,9 +1,7 @@
 import { useState } from "react";
 import {
   useAgentQuery,
-  useCargoQuery,
   useContractsQuery,
-  useCooldownQuery,
   useMarketQuery,
   useStoredShipyardQuery,
   useSystemWaypointsQuery,
@@ -32,14 +30,13 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
   const { act, blocked, surveys } = actions;
   const [tab, setTab] = useState<Tab>("market");
 
-  const { data: cooldownResp } = useCooldownQuery(ship.symbol);
-  const { data: cargo } = useCargoQuery(ship.symbol);
+  // Cargo and cooldown come from the ships copy the screen already polls (meta#199): fleet-service answers a session only.
+  const { cargo, cooldown } = ship;
   const waypointsQuery = useSystemWaypointsQuery(ship.nav.systemSymbol);
   const waypointData = waypointsQuery.data;
   const { data: contracts } = useContractsQuery();
   const { data: agent } = useAgentQuery();
-  const cooldown = cooldownResp?.data;
-  const cooling = useCountdown(cooldown?.expiration) > 0;
+  const cooling = useCountdown(cooldown.expiration) > 0;
 
   const status = ship.nav.status;
   const docked = status === "DOCKED";
@@ -111,7 +108,7 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
         value={tab}
         onChange={setTab}
         labelOf={(t) =>
-          t === "market" ? "Market" : t === "cargo" ? `Cargo ${String(cargo?.units ?? ship.cargo.units)}/${String(cargo?.capacity ?? ship.cargo.capacity)}` : "Systems"
+          t === "market" ? "Market" : t === "cargo" ? `Cargo ${String(cargo.units)}/${String(cargo.capacity)}` : "Systems"
         }
       />
 

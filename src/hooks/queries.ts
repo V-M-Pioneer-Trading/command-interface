@@ -1,13 +1,12 @@
 import { useMemo } from "react";
-import { queryOptions, useQueries, useQuery, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
 import { ApiError } from "../api/client";
 import { retryOnce } from "../api/retry";
-import { fleetService } from "../api/fleetService";
 import { automationService } from "../api/automationService";
 import { healthService } from "../api/healthService";
-import { useOperator } from "../context/OperatorContext";
+import { useOperator, type Operator } from "../context/OperatorContext";
 import { queryKeys } from "./queryKeys";
 import { readSucceeded, startRead } from "./pressGuard";
 import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../api/automationService";
@@ -16,7 +15,6 @@ const SYSTEM_HEALTH_POLL_MS = 10_000;
 const SHIPS_POLL_MS = 12_000;
 const AGENT_POLL_MS = 20_000;
 const CONTRACTS_POLL_MS = 30_000;
-const COOLDOWN_POLL_MS = 5_000;
 const MARKET_POLL_MS = 30_000;
 const AUTOPILOT_STATUS_POLL_MS = 5_000;
 const SHIP_TASK_POLL_MS = 5_000;
@@ -37,42 +35,8 @@ function requireSymbol(symbol: string | null | undefined): string {
   return symbol;
 }
 
-/**
- * A read that agent-service or fleet-service will only answer for a signed-in
- * operator: no scope, just an authenticated caller (auth-design.md decision 3 —
- * these are reads about the one account the fleet plays, so not anonymous,
- * though they move nothing).
- *
- * Gated here rather than only server-side so a visitor doesn't fire a doomed
- * request on every poll interval. Every such query goes through this helper so
- * the rule lives in one place.
- */
-interface GatedQueryOptions<TData, TSelected>
-  extends Omit<UseQueryOptions<TData, Error, TSelected>, "queryKey" | "queryFn" | "enabled"> {
-  key: () => QueryKey;
-  /** `signal` aborts when TanStack cancels the read (a refetch with `cancelRefetch`): a result that arrives after that is not the query's data. */
-  queryFn: (authToken: string | null, signal: AbortSignal) => Promise<TData>;
-  enabled?: boolean;
-}
-
-function useGatedQuery<TData, TSelected = TData>({
-  key,
-  queryFn,
-  enabled = true,
-  ...options
-}: GatedQueryOptions<TData, TSelected>) {
-  const { isSignedIn, getToken } = useOperator();
-  return useQuery({
-    ...options,
-    queryKey: key(),
-    queryFn: async ({ signal }) => queryFn(await getToken(), signal),
-    enabled: isSignedIn && enabled,
-  });
-}
-
-
-// Unauthenticated and unconditional — the dashboard has no login wall, so
-// this never gates on a session the way the queries below do.
+// Unauthenticated and unconditional — the dashboard has no login wall (meta#199): every read below fires for a visitor
+// too and sends no Authorization header, except the navigation reads, which add the session when there is one.
 export function useSystemHealthQuery() {
   return useQuery({
     queryKey: queryKeys.systemHealth(),
@@ -82,10 +46,10 @@ export function useSystemHealthQuery() {
 }
 
 export function useAgentQuery({ enabled = true }: { enabled?: boolean } = {}) {
-  return useGatedQuery({
-    key: queryKeys.agent,
+  return useQuery({
+    queryKey: queryKeys.agent(),
     enabled,
-    queryFn: (authToken) => agentService.getAgent(authToken),
+    queryFn: () => agentService.getAgent(),
     refetchInterval: AGENT_POLL_MS,
     retry: retryOnce,
   });
@@ -93,42 +57,40 @@ export function useAgentQuery({ enabled = true }: { enabled?: boolean } = {}) {
 
 // The copy answers `[]` for an empty fleet, so QueryState reaches the panel's own empty state.
 export function useShipsQuery() {
-  return useGatedQuery({
-    key: queryKeys.ships,
-    queryFn: (authToken) => agentService.getShips(authToken),
+  return useQuery({
+    queryKey: queryKeys.ships(),
+    queryFn: () => agentService.getShips(),
     refetchInterval: SHIPS_POLL_MS,
     retry: retryOnce,
   });
 }
 
 export function useContractsQuery() {
-  return useGatedQuery({
-    key: queryKeys.contracts,
-    queryFn: (authToken) => agentService.getContracts(authToken),
+  return useQuery({
+    queryKey: queryKeys.contracts(),
+    queryFn: () => agentService.getContracts(),
     refetchInterval: CONTRACTS_POLL_MS,
     retry: retryOnce,
   });
 }
 
 /**
- * What the autopilot decided about each contract (meta#193). The read needs `fleet:control`, so it is never sent
- * without it (`enabled`). It reaches no game, but it pulls the whole stored copy server-side, so it rides the contracts
+ * What the autopilot decided about each contract (meta#193). Public (meta#199): it fires for a visitor, with no header.
+ * It reaches no game, but it pulls the whole stored copy server-side, so it rides the contracts
  * read's cadence (`CONTRACTS_POLL_MS`, no timer of its own) and a failure is asked once, not on every mount, reconnect
- * or retry: `retryOnce` (none after a 503), `retryOnMount: false`, `refetchOnReconnect: false`, `gcTime: Infinity`
- * (a sign-out leaves the entry; the section draws from it only with `fleet:control`). `null` is the 404: no fleet scheduler, so no decisions.
+ * or retry: `retryOnce` (none after a 503), `retryOnMount: false`, `refetchOnReconnect: false`, `gcTime: Infinity`. `null` is the 404: no fleet scheduler, so no decisions.
  */
-export function useContractDecisionsQuery({ enabled }: { enabled: boolean }) {
-  return useGatedQuery({
-    key: queryKeys.contractDecisions,
-    queryFn: async (authToken, signal) => {
+export function useContractDecisionsQuery() {
+  return useQuery({
+    queryKey: queryKeys.contractDecisions(),
+    queryFn: async ({ signal }) => {
       // A read that answers with a list releases the presses that settled before it started (`pressGuard`), unless it was
       // cancelled meanwhile: the query drops a cancelled read's result, so it must not release anything either.
       const startedAt = startRead();
-      const decisions = await automationService.getContractDecisions(authToken);
+      const decisions = await automationService.getContractDecisions();
       if (decisions !== null && !signal.aborted) readSucceeded(startedAt);
       return decisions;
     },
-    enabled,
     refetchInterval: CONTRACTS_POLL_MS,
     retry: retryOnce,
     retryOnMount: false,
@@ -143,9 +105,9 @@ export function useContractDecisionsQuery({ enabled }: { enabled: boolean }) {
  * no refetch on window focus. It never reaches the game.
  */
 export function useCopyStatusQuery() {
-  return useGatedQuery({
-    key: queryKeys.copyStatus,
-    queryFn: (authToken) => agentService.getCopyStatus(authToken),
+  return useQuery({
+    queryKey: queryKeys.copyStatus(),
+    queryFn: () => agentService.getCopyStatus(),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -160,12 +122,16 @@ export function useCopyStatusQuery() {
 // page load: `retry: false` (no global retry), `retryOnMount: false` (no ask when a screen mounts again),
 // `refetchOnReconnect: false` (none when the network returns) and `gcTime: Infinity` (the entry, a failure too, is
 // never collected, as the surveys'); the next page load is the retry. Every consumer of this hook gets the same rule.
-function systemWaypointsOptions(systemSymbol: string | null | undefined, getToken: () => Promise<string | null>) {
+function systemWaypointsOptions(
+  systemSymbol: string | null | undefined,
+  { getToken, isLoaded }: Pick<Operator, "getToken" | "isLoaded">,
+) {
   return {
     queryKey: queryKeys.systemWaypoints(systemSymbol),
     queryFn: async () => navigationService.getSystemWaypoints(requireSymbol(systemSymbol), await getToken()),
-    // `enabled` means the fn only runs with a symbol.
-    enabled: !!systemSymbol,
+    // `enabled` means the fn only runs with a symbol. Not before Clerk has loaded: a read sent with no token would be
+    // an operator's first read of a system too, a miss (401) that this options object never asks again.
+    enabled: !!systemSymbol && isLoaded,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,
@@ -175,8 +141,8 @@ function systemWaypointsOptions(systemSymbol: string | null | undefined, getToke
 }
 
 export function useSystemWaypointsQuery(systemSymbol: string | null | undefined) {
-  const { getToken } = useOperator();
-  return useQuery(systemWaypointsOptions(systemSymbol, getToken));
+  const operator = useOperator();
+  return useQuery(systemWaypointsOptions(systemSymbol, operator));
 }
 
 /**
@@ -201,30 +167,9 @@ export function useKnownSystemsQuery() {
  * asked once per page load). The answers come back in the order of `symbols`.
  */
 export function useShipSystemWaypointReads(symbols: readonly string[]) {
-  const { getToken } = useOperator();
+  const operator = useOperator();
   return useQueries({
-    queries: symbols.map((symbol) => systemWaypointsOptions(symbol, getToken)),
-  });
-}
-
-export function useCooldownQuery(
-  shipSymbol: string | null | undefined,
-  { enabled = true }: { enabled?: boolean } = {},
-) {
-  return useGatedQuery({
-    key: () => queryKeys.cooldown(shipSymbol),
-    queryFn: (authToken) => fleetService.getCooldown(requireSymbol(shipSymbol), authToken),
-    enabled: !!shipSymbol && enabled,
-    refetchInterval: COOLDOWN_POLL_MS,
-  });
-}
-
-export function useCargoQuery(shipSymbol: string | null | undefined) {
-  return useGatedQuery({
-    key: () => queryKeys.cargo(shipSymbol),
-    queryFn: (authToken) => fleetService.getCargo(requireSymbol(shipSymbol), authToken),
-    enabled: !!shipSymbol,
-    select: (res) => res.data ?? null,
+    queries: symbols.map((symbol) => systemWaypointsOptions(symbol, operator)),
   });
 }
 
@@ -232,12 +177,13 @@ export function useMarketQuery(
   waypointSymbol: string | null | undefined,
   { enabled = true }: { enabled?: boolean } = {},
 ) {
-  const { getToken } = useOperator();
+  const { getToken, isLoaded } = useOperator();
   return useQuery({
     queryKey: queryKeys.market(waypointSymbol),
     queryFn: async () => navigationService.getMarket(requireSymbol(waypointSymbol), await getToken()),
 
-    enabled: !!waypointSymbol && enabled,
+    // Not before Clerk has loaded: the session is what lets an operator's miss fetch live.
+    enabled: !!waypointSymbol && enabled && isLoaded,
     refetchInterval: MARKET_POLL_MS,
   });
 }
@@ -251,10 +197,11 @@ export function useMarketQuery(
  * waypoint only.
  */
 export function useShipyardQuery(waypointSymbol: string) {
-  const { getToken } = useOperator();
+  const { getToken, isLoaded } = useOperator();
   return useQuery({
     queryKey: queryKeys.shipyard(waypointSymbol),
     queryFn: async () => navigationService.getShipyard(waypointSymbol, await getToken()),
+    enabled: isLoaded,
     retry: (failureCount, error) => !(error instanceof ApiError && error.status === 401) && failureCount < 1,
   });
 }

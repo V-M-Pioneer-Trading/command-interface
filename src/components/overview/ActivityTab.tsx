@@ -29,7 +29,7 @@ export function ActivityTab({ pickable, onPick }: { pickable: Pickable; onPick: 
   const tasks = useShipTaskReads(shipsQuery.data);
 
   return (
-    <QueryState query={shipsQuery} empty="Sign in to see the fleet.">
+    <QueryState query={shipsQuery}>
       {(ships) => {
         if (ships.length === 0) return <p className="lcars-query-state lcars-query-state--muted">No ships</p>;
         const view = activityView(ships, tasks);

@@ -1,3 +1,4 @@
+import { storedRead } from "./client";
 import { config } from "./config";
 import { bearer, serviceClient, unwrap, type AuthToken } from "./serviceClient";
 import type { components, paths } from "../generated/navigation-service";
@@ -27,6 +28,8 @@ const client = serviceClient<paths>(config.navigationServiceUrl);
 // parameters and declares every error status without a body, so a 4xx still
 // raises `ApiError` from the status text (or from a JSON body, if one came).
 //
+// A 401 on a read is a miss with no session to fetch live: `NotStoredError`, a neutral note, never a sign-in prompt.
+//
 // The four POST .../refresh routes additionally require the `universe:refresh`
 // scope (decision 20) and are not called from this UI; nor is `forceRefresh`.
 export const navigationService = {
@@ -34,26 +37,38 @@ export const navigationService = {
   // game. It takes no token and sends no headers (a CORS-simple request), even for a signed-in operator.
   getSystems: () => unwrap(client.GET("/api/navigation/v1/systems")),
   getWaypoint: (symbol: string, authToken?: AuthToken) =>
-    unwrap(client.GET("/api/navigation/v1/waypoints/{symbol}", { params: { path: { symbol } }, ...bearer(authToken) })),
+    storedRead(
+      unwrap(client.GET("/api/navigation/v1/waypoints/{symbol}", { params: { path: { symbol } }, ...bearer(authToken) })),
+      401,
+    ),
   getSystemWaypoints: (systemSymbol: string, authToken?: AuthToken) =>
-    unwrap(
-      client.GET("/api/navigation/v1/systems/{systemSymbol}/waypoints", {
-        params: { path: { systemSymbol } },
-        ...bearer(authToken),
-      }),
+    storedRead(
+      unwrap(
+        client.GET("/api/navigation/v1/systems/{systemSymbol}/waypoints", {
+          params: { path: { systemSymbol } },
+          ...bearer(authToken),
+        }),
+      ),
+      401,
     ),
   getMarket: (waypointSymbol: string, authToken?: AuthToken) =>
-    unwrap(
-      client.GET("/api/navigation/v1/waypoints/{symbol}/market", {
-        params: { path: { symbol: waypointSymbol } },
-        ...bearer(authToken),
-      }),
+    storedRead(
+      unwrap(
+        client.GET("/api/navigation/v1/waypoints/{symbol}/market", {
+          params: { path: { symbol: waypointSymbol } },
+          ...bearer(authToken),
+        }),
+      ),
+      401,
     ),
   getShipyard: (waypointSymbol: string, authToken?: AuthToken) =>
-    unwrap(
-      client.GET("/api/navigation/v1/waypoints/{symbol}/shipyard", {
-        params: { path: { symbol: waypointSymbol } },
-        ...bearer(authToken),
-      }),
+    storedRead(
+      unwrap(
+        client.GET("/api/navigation/v1/waypoints/{symbol}/shipyard", {
+          params: { path: { symbol: waypointSymbol } },
+          ...bearer(authToken),
+        }),
+      ),
+      401,
     ),
 };

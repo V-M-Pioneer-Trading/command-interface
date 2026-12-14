@@ -76,7 +76,7 @@ function Plan() {
   const shipsQuery = useShipsQuery();
   const tasks = useShipTaskReads(shipsQuery.data);
   return (
-    <QueryState query={shipsQuery} empty="Sign in to see the fleet.">
+    <QueryState query={shipsQuery}>
       {(ships) => {
         const rows = planRows(ships, tasks);
         if (rows.length === 0) return <p className="lcars-autopilot-section__note">No ships</p>;
