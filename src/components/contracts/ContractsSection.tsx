@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { agentService, type Contract } from "../../api/agentService";
+import { automationService, type ContractDecision } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, SCOPE_FLEET_CONTROL, useOperator } from "../../context/OperatorContext";
-import { useKnobsQuery } from "../../hooks/queries";
+import { useContractDecisionsQuery, useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
@@ -11,6 +12,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
+import { CHECKING_DECISION_REASON, notAcceptableWords, passedOverWords, pressErrorWords, waitingWords } from "./decisionWords";
 import { formatWhen, type ContractGroups, type HistoryRow } from "./contractView";
 import { useContractGroups } from "./useContractGroups";
 import "./ContractsSection.css";
@@ -31,6 +33,12 @@ interface Actions {
   busy: boolean;
   reason: string | undefined;
   onAccept: (contractId: string) => void;
+  /** What the autopilot decided, by contract id; empty without `fleet:control`, while unread, on a failed read and on a 404. */
+  decisions: ReadonlyMap<string, ContractDecision>;
+  /** The first decisions read is under way: a plain Accept waits for it, so a press never skips a row the autopilot holds. */
+  decisionsLoading: boolean;
+  /** The hand accept: the one call of the press, to automation-service (not agent-service). */
+  onAcceptAnyway: (contractId: string) => void;
   onFulfill: (contractId: string) => void;
 }
 
@@ -67,12 +75,14 @@ function RunningCard({ contract, actions }: { contract: Contract; actions: Actio
   // A contract with no deliver terms has nothing left to deliver, so Fulfill is open.
   const allDelivered = (contract.terms.deliver ?? []).every((d) => d.unitsFulfilled >= d.unitsRequired);
   const reason = actions.reason ?? (allDelivered ? undefined : NOT_DELIVERED_REASON);
+  const waiting = waitingWords(actions.decisions.get(contract.id)?.waiting ?? null);
   return (
     <ContractCard
       contract={contract}
       action={
         <div className="lcars-contracts__foot">
           <span className="lcars-contracts__when">Due {formatWhen(contract.terms.deadline)}</span>
+          {waiting !== null && <span className="lcars-contracts__waiting">{waiting}</span>}
           <PillButton
             accent="orange"
             disabled={actions.busy || !allDelivered}
@@ -87,14 +97,68 @@ function RunningCard({ contract, actions }: { contract: Contract; actions: Actio
   );
 }
 
+/** The numbers behind a pass: what the autopilot saw when it declined the offer. */
+function DecisionFacts({ decision }: { decision: ContractDecision }) {
+  return (
+    <dl className="lcars-contracts__decision">
+      <div>
+        <dt>Payment</dt>
+        <dd>{formatNumber(decision.payment)} cr</dd>
+      </div>
+      <div>
+        <dt>Expected cost</dt>
+        <dd>{decision.expectedCost === null ? "—" : `${formatNumber(decision.expectedCost)} cr`}</dd>
+      </div>
+      <div>
+        <dt>Expected profit</dt>
+        <dd>{decision.expectedProfit === null ? "can't be worked" : `${formatNumber(decision.expectedProfit)} cr`}</dd>
+      </div>
+    </dl>
+  );
+}
+
 function OfferedCard({ contract, actions }: { contract: Contract; actions: Actions }) {
+  const decision = actions.decisions.get(contract.id);
+  // An offer the autopilot passed over goes through the press endpoint; one it has not looked at keeps today's Accept.
+  if (decision?.status === "declined") {
+    const notAcceptable = notAcceptableWords(decision);
+    return (
+      <ContractCard
+        contract={contract}
+        action={
+          <>
+            <DecisionFacts decision={decision} />
+            <p className="lcars-contracts__passed">{passedOverWords(decision.reason)}</p>
+            <div className="lcars-contracts__foot">
+              <span className="lcars-contracts__when">
+                Accept by {formatWhen(decision.acceptBy ?? contract.deadlineToAccept)} · Due {formatWhen(contract.terms.deadline)}
+              </span>
+              <PillButton
+                accent="green"
+                disabled={actions.busy || notAcceptable !== undefined}
+                title={actions.reason ?? notAcceptable}
+                onClick={() => { actions.onAcceptAnyway(contract.id); }}
+              >
+                Accept anyway
+              </PillButton>
+            </div>
+          </>
+        }
+      />
+    );
+  }
   return (
     <ContractCard
       contract={contract}
       action={
         <div className="lcars-contracts__foot">
           <span className="lcars-contracts__when">Accept by {formatWhen(contract.deadlineToAccept)}</span>
-          <PillButton accent="green" disabled={actions.busy} title={actions.reason} onClick={() => { actions.onAccept(contract.id); }}>
+          <PillButton
+            accent="green"
+            disabled={actions.busy || actions.decisionsLoading}
+            title={actions.reason ?? (actions.decisionsLoading ? CHECKING_DECISION_REASON : undefined)}
+            onClick={() => { actions.onAccept(contract.id); }}
+          >
             Accept
           </PillButton>
         </div>
@@ -253,11 +317,34 @@ export function ContractsSection() {
   const { read } = useContractGroups();
   const [view, setView] = useState<View>("now");
   const hasControl = can(SCOPE_FLEET_CONTROL);
+  // The read needs `fleet:control`: without it nothing is sent and today's cards stay. A failed or 404 read draws no panel
+  // and no error; its offers keep the plain Accept.
+  const decisionsQuery = useContractDecisionsQuery({ enabled: hasControl });
+  const decisions = useMemo(
+    () => new Map((hasControl && decisionsQuery.status === "success" ? (decisionsQuery.data ?? []) : []).map((d) => [d.contractId, d])),
+    [hasControl, decisionsQuery.status, decisionsQuery.data],
+  );
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
     void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
   };
+  // One press, one game call: the button is disabled while this runs and a click that gets through anyway is refused in onAcceptAnyway.
+  const handAcceptMutation = useMutation({
+    mutationKey: queryKeys.contractHandAccept(),
+    mutationFn: async (contractId: string) => automationService.acceptContractByHand(contractId, await getToken()),
+    onSuccess: () => {
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.contractDecisions() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() });
+    },
+    onError: (err: Error) => {
+      pushAlert(pressErrorWords(err));
+      // The row says what may be pressed next (a refused or unconfirmed press reads "outcome-pending" there): no blind retry.
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.contractDecisions() });
+    },
+  });
   const acceptMutation = useMutation({
     mutationFn: async (contractId: string) => agentService.acceptContract(contractId, await getToken()),
     onSuccess: invalidate,
@@ -270,10 +357,16 @@ export function ContractsSection() {
   });
 
   const actions: Actions = {
-    busy: acceptMutation.isPending || fulfillMutation.isPending || !hasControl,
+    busy: acceptMutation.isPending || handAcceptMutation.isPending || fulfillMutation.isPending || !hasControl,
     // Signed out there are no cards (the read is not asked), so the only account without the scope here is a signed-in one.
-    reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
+    reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || handAcceptMutation.isPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
     onAccept: acceptMutation.mutate,
+    decisions,
+    decisionsLoading: hasControl && decisionsQuery.isLoading,
+    onAcceptAnyway: (contractId) => {
+      if (queryClient.isMutating({ mutationKey: queryKeys.contractHandAccept() }) > 0) return;
+      handAcceptMutation.mutate(contractId);
+    },
     onFulfill: fulfillMutation.mutate,
   };
 

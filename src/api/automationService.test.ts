@@ -39,6 +39,8 @@ describe("automationService Authorization", () => {
     ["pinShip", (t) => automationService.pinShip("S-1", "mining", t)],
     ["unpinShip", (t) => automationService.unpinShip("S-1", t)],
     ["getEvaluation", (t) => automationService.getEvaluation(["S-1", "S-2"], t)],
+    ["getContractDecisions", (t) => automationService.getContractDecisions(t)],
+    ["acceptContractByHand", (t) => automationService.acceptContractByHand("c-1", t)],
   ];
 
   it.each(writes)("%s sends the Clerk session as a Bearer token", async (_name, run) => {
@@ -142,6 +144,32 @@ describe("automationService pin and evaluation", () => {
     const url = new URL(seen[0]?.url ?? "");
     expect(url.pathname).toBe("/api/automation/v1/planner/evaluation");
     expect(Object.fromEntries(url.searchParams)).toEqual({ ships: "S-1,S-2" });
+  });
+});
+
+describe("contract decisions (meta#193)", () => {
+  it("getContractDecisions reads the list with the token and returns the contracts; a 404 is null", async () => {
+    const seen = capture(() => json({ contracts: [{ contractId: "c-1" }] }));
+    expect(await automationService.getContractDecisions("t")).toEqual([{ contractId: "c-1" }]);
+    expect(new URL(seen[0]?.url ?? "").pathname).toBe("/api/automation/v1/autopilot/contracts");
+    expect(seen[0]?.method).toBe("GET");
+    capture(() => json({ error: { message: "not found" } }, 404));
+    expect(await automationService.getContractDecisions("t")).toBeNull();
+  });
+
+  it("acceptContractByHand posts bodiless to the contract's accept route and returns the answer", async () => {
+    const answer = { contractId: "c-1", status: "accepted", operatorAccepted: true, gameCall: true };
+    const seen = capture(() => json(answer));
+    expect(await automationService.acceptContractByHand("c-1", "t")).toEqual(answer);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.method).toBe("POST");
+    expect(new URL(seen[0]?.url ?? "").pathname).toBe("/api/automation/v1/autopilot/contracts/c-1/accept");
+    expect(await seen[0]?.text()).toBe("");
+  });
+
+  it("a 409 carries its code as the error message, and the status", async () => {
+    capture(() => json({ error: { message: "outcome-pending" } }, 409));
+    await expect(automationService.acceptContractByHand("c-1", "t")).rejects.toMatchObject({ status: 409, message: "outcome-pending" });
   });
 });
 

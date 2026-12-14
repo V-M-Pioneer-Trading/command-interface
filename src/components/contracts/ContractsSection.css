@@ -187,3 +187,29 @@
   font-size: 0.85rem;
   vertical-align: top;
 }
+
+.lcars-contracts__decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+}
+
+.lcars-contracts__decision dt {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.lcars-contracts__decision dd {
+  margin: 0;
+}
+
+.lcars-contracts__passed,
+.lcars-contracts__waiting {
+  margin: 0;
+  color: var(--lcars-text-dim);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}

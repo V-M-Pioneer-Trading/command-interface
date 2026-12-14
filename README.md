@@ -52,7 +52,7 @@ on screen is polled and thrown away.
 | **agent-service** `:8080` | Agent stats, ship list, contracts, cargo purchase/sale, ship purchase | No — needs a Clerk session |
 | **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
 | **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, flight mode, contract delivery | No — needs `fleet:control` |
-| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest | Reads yes, autopilot writes need `fleet:control`, knob writes need `planner:advise` |
+| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest, contract decisions and the hand accept of a passed-over contract | Reads yes (the contract decisions need `fleet:control`), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
 | **auth-service** `:8082` | Nothing directly — health probe only. Every authenticated request to the services above is verified through it | Health probe is public |
 | **st-gateway** `:3002` | Nothing directly — health probe only. It is the rate-limited chokepoint the four services above share | Health probe is public |
 | **ai-service** `:3004` | Nothing yet — health probe only, and only in local development | See [known limitations](#known-limitations) |
@@ -142,7 +142,7 @@ The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what
 
 | Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
-| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts) | Accept, fulfill | `fleet:control` |
+| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; `fleet:control`, never sent without it) | Accept (an offer the autopilot has not looked at), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
 
 ### Autopilot
 

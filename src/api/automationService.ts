@@ -17,6 +17,9 @@ export type CalibratedModel = Schemas["CalibratedModel"];
 export type PinKind = Schemas["TaskKind"];
 export type ShipEvaluation = Schemas["ShipEvaluation"];
 export type EvaluationOption = Schemas["EvaluationOption"];
+export type ContractDecision = Schemas["ContractDecision"];
+export type NotAcceptableReason = Schemas["NotAcceptableReason"];
+export type WaitingReason = Schemas["WaitingReason"];
 
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
@@ -122,6 +125,23 @@ export const automationService = {
         }),
       )
     ).evaluations,
+  // What the autopilot decided about each declined offer and each accepted contract nobody works (meta#193): numbers
+  // from our own store, no game call. Needs `fleet:control` for any caller, so like the evaluation read it sends the
+  // Clerk token. The route exists only with a fleet scheduler; a 404 is "no decisions", `null`, not an error.
+  getContractDecisions: async (authToken: AuthToken) => {
+    const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/contracts", bearer(authToken)), 404);
+    return body ? body.contracts : null;
+  },
+  // Accepts a declined offer by hand. Operator only (`fleet:control`). The server makes at most one game call per press
+  // and none on a repeat; its 409/502 messages are codes (`expired`, `not-workable`, `contracts-off`, `refused`,
+  // `outcome-pending`, `outcome-unknown`), which arrive as the `ApiError` message.
+  acceptContractByHand: (contractId: string, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/automation/v1/autopilot/contracts/{contractId}/accept", {
+        params: { path: { contractId } },
+        ...bearer(authToken),
+      }),
+    ),
   // Both routes below only exist if the operator configured the relevant
   // scheduler (metricsRollupIntervalMs / an anomaly webhook) — otherwise
   // automation-service never registers them and a call 404s. That's a normal

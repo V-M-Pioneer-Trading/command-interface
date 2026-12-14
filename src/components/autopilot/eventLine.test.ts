@@ -19,6 +19,21 @@ describe("eventSummary", () => {
     expect(eventSummary(event("1", type, { chosenKind: "scout", miningDetail: { shipSymbol: "S-3" } }))).toBe("S-3 · Scout");
   });
 
+  it("words a contract accepted by hand with its actor, whatever order jsonb stored the keys in", () => {
+    const detail = { contractId: "abcdef1234", payment: 100, expectedProfit: -5, by: "operator", actor: "user_1", previousStatus: "declined", gameCall: true };
+    expect(eventSummary(event("1", "contract_accepted", detail))).toBe("abcdef12 accepted by user_1");
+    expect(eventSummary(event("1", "contract_accepted", { ...detail, actor: null }))).toBe("abcdef12 accepted by operator");
+  });
+
+  it("keeps the generic pairs for an accept the autopilot made, and renders a blocked press", () => {
+    expect(eventSummary(event("1", "contract_accepted", { contractId: "c1", payment: 100, expectedProfit: 5, by: "autopilot" }))).toBe(
+      "contractId: c1, payment: 100, expectedProfit: 5",
+    );
+    expect(eventSummary(event("1", "contract_accept_blocked", { contractId: "c1", outcome: "unknown", actor: "user_1", attemptedAt: "2026-12-14T10:00:00Z" }))).toBe(
+      "contractId: c1, outcome: unknown, actor: user_1",
+    );
+  });
+
   it("falls back to pairs for a decision it cannot read", () => {
     expect(eventSummary(event("1", "planner_shadow_assignment", { chosenKind: "teleport", shipSymbol: "S-1" }))).toBe("chosenKind: teleport, shipSymbol: S-1");
     expect(eventSummary(event("1", "planner_shadow_assignment", {}))).toBe("");

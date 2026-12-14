@@ -315,6 +315,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/autopilot/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The contracts the autopilot looked at (meta#193): every declined offer still open, with the numbers behind the
+         *     decision (payment, expected cost, expected profit, why it was declined, the deadline to accept), and every accepted
+         *     contract nobody works yet, with why it waits. Joins Postgres with agent-service's stored copy and makes no game call.
+         *     Needs `fleet:control` for any kind of caller, like Evaluate. Served only when the service has a fleet scheduler.
+         */
+        get: operations["ContractDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/autopilot/contracts/{contractId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Accepts a declined contract by hand (meta#193), past `contract.minProfitThreshold` only: `credit.reserveFloor` still
+         *     holds when the planner assigns it, and `contract.taskWeight` 0 refuses the press. Operator only: the service's own
+         *     machine token holds `fleet:control` too. **At most one game call per press, and a repeat press, a retry or a
+         *     replica never makes another**: a contract not declined answers with its state and no call; after an attempt that
+         *     ended without a confirmed answer, presses answer 409 `outcome-pending` until a copy reconcile has run since. Logged as
+         *     a `contract_accepted` event with `by: "operator"`. Allowed while paused, aborted or in shadow; the planner assigns
+         *     it on its next assignment while live. The 409 messages are the codes: `expired` (offer gone or past its deadline),
+         *     `not-workable`, `contracts-off`, `refused` (the game refused), `outcome-pending`; 502 `outcome-unknown` when the
+         *     game did not answer.
+         */
+        post: operations["AcceptContractByHand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/autopilot/ships/{shipSymbol}/hand-control": {
         parameters: {
             query?: never;
@@ -766,6 +815,73 @@ export interface components {
         };
         ShipTaskAnswer: {
             task: components["schemas"]["ShipTask"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @enum {string} */
+        NotAcceptableReason: "not-workable" | "contracts-off" | "outcome-pending";
+        /** @enum {string} */
+        WaitingReason: "not-workable" | "not-live" | "manual" | "pinned-away" | "reserve-floor";
+        /** @description One contract the autopilot declined, or an accepted one nobody works yet. */
+        ContractDecision: {
+            contractId: string;
+            /** @enum {string} */
+            status: "declined" | "accepted";
+            tradeSymbol: string;
+            destinationWaypoint: string;
+            /**
+             * Format: double
+             * @description Units still owed when the contract was evaluated.
+             */
+            units: number;
+            /**
+             * Format: double
+             * @description Total payment, on accepted plus on fulfilled.
+             */
+            payment: number;
+            /**
+             * Format: double
+             * @description The planner's estimate of what the contract costs (payment minus expected profit); null when it is unworkable.
+             */
+            expectedCost: number | null;
+            /**
+             * Format: double
+             * @description Null when it is unworkable.
+             */
+            expectedProfit: number | null;
+            /**
+             * @description Why it was declined: `unworkable` (nowhere to buy the good) or `below-threshold` (below the minimum when it was evaluated; the knob may have moved). Null for an accepted contract.
+             * @enum {string|null}
+             */
+            reason: "unworkable" | "below-threshold" | null;
+            /** @description The offer's deadline to accept; null for an accepted contract. */
+            acceptBy: string | null;
+            /** @description A declined offer the press would call the game for. False for an accepted contract: there is nothing to accept. */
+            acceptable: boolean;
+            /** @description Why a declined offer is not acceptable now; null when it is, and for an accepted contract. */
+            notAcceptableReason: components["schemas"]["NotAcceptableReason"] | null;
+            /** @description Whether an operator accepted it by hand. */
+            operatorAccepted: boolean;
+            /** @description For an accepted contract: why no ship works it yet; null when nothing holds it back. */
+            waiting: components["schemas"]["WaitingReason"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description The Contracts read (meta#193). */
+        ContractDecisionsAnswer: {
+            contracts: components["schemas"]["ContractDecision"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @enum {string} */
+        ContractStatus: "declined" | "accepted" | "assigned" | "fulfilled";
+        /** @description What a press answers: the row as it stands, and whether this press called the game. */
+        HandAcceptAnswer: {
+            contractId: string;
+            status: components["schemas"]["ContractStatus"];
+            operatorAccepted: boolean;
+            /** @description True only when this press sent the game call. */
+            gameCall: boolean;
         } & {
             [key: string]: unknown;
         };
@@ -1277,6 +1393,111 @@ export interface operations {
             };
             /** @description no task for this ship yet */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ContractDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractDecisionsAnswer"];
+                };
+            };
+            /** @description a store the read needs did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the stored copy does not exist yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    AcceptContractByHand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandAcceptAnswer"];
+                };
+            };
+            /** @description only an operator may accept a contract by hand */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description no such contract */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description expired, not-workable, contracts-off, refused or outcome-pending */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description outcome-unknown, or a store the press reads did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the stored copy does not exist yet */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

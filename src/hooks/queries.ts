@@ -109,6 +109,26 @@ export function useContractsQuery() {
 }
 
 /**
+ * What the autopilot decided about each contract (meta#193). The read needs `fleet:control`, so it is never sent
+ * without it (`enabled`). It reaches no game, but it pulls the whole stored copy server-side, so it rides the contracts
+ * read's cadence (`CONTRACTS_POLL_MS`, no timer of its own) and a failure is asked once, not on every mount, reconnect
+ * or retry: `retryOnce` (none after a 503), `retryOnMount: false`, `refetchOnReconnect: false`, `gcTime: Infinity`
+ * (sign-out clears the cache). `null` is the 404: no fleet scheduler, so no decisions.
+ */
+export function useContractDecisionsQuery({ enabled }: { enabled: boolean }) {
+  return useGatedQuery({
+    key: queryKeys.contractDecisions,
+    queryFn: (authToken) => automationService.getContractDecisions(authToken),
+    enabled,
+    refetchInterval: CONTRACTS_POLL_MS,
+    retry: retryOnce,
+    retryOnMount: false,
+    refetchOnReconnect: false,
+    gcTime: Infinity,
+  });
+}
+
+/**
  * When the stored copy was last reconciled with the game. Read from our own store when the services menu opens (the
  * only caller mounts while the menu is open) and again after a press of "Reconcile with the game": no poll, no retry,
  * no refetch on window focus. It never reaches the game.
