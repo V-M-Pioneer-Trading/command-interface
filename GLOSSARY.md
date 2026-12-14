@@ -5,8 +5,12 @@ The operator dashboard: what an operator sees of the fleet, the systems and the 
 ## Language
 
 **Overview map**:
-The one map of the dashboard: one system at a time, opened on the system with the most ships or on the system a link names. Nothing on it leads to another page; a click picks.
-_Avoid_: System map, System section, galaxy (a level that does not exist yet)
+The one map of the dashboard, at two levels: the galaxy (the known systems and the gates between them) and one system at a time. A page load opens it on the system with the most ships or on the system a link names; from then on the address says which level is shown. Nothing on it leads to another page; a click picks.
+_Avoid_: System map, System section
+
+**Galaxy level**:
+The Overview map above the system level: the known systems as points, the home system ringed, a gate connection as a dashed line, a system that is not charted dim. A click on a charted system opens it; a system that is not charted cannot be opened.
+_Avoid_: sector map, universe view
 
 **Pick**:
 The one ship or waypoint chosen on the Overview map, shown in the right panel. A waypoint chosen while a ship is picked plots that ship's course instead of replacing the pick; nothing is sent until "Fly there".
