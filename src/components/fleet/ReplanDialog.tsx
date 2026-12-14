@@ -30,14 +30,16 @@ function EvaluationRow({ e }: { e: ShipEvaluation }) {
           Now:{" "}
           {e.current === null
             ? "no task"
-            : `${workKindLabel(e.current.kind)}, ${e.current.creditsPerHour === null ? "earns nothing" : perHour(e.current.creditsPerHour)}`}
+            : `${workKindLabel(e.current.kind)}, ${e.current.creditsPerHour === null ? "not scored" : perHour(e.current.creditsPerHour)}`}
         </span>
         {best === undefined ? (
           <span>Best: nothing worthwhile</span>
         ) : (
           <>
             <span>Best: {workKindLabel(best.kind)} {best.target}, {perHour(best.creditsPerHour)}</span>
-            <span>{e.current?.kind === best.kind ? "Already on the best work" : "Would earn more"}</span>
+            {e.current?.creditsPerHour != null && (
+              <span>{e.current.creditsPerHour >= best.creditsPerHour ? "Already on the best work" : "Would earn more"}</span>
+            )}
             {e.options.length > 1 && (
               <span>
                 Close: {e.options.slice(1).map((o) => `${workKindLabel(o.kind)} ${perHour(o.creditsPerHour)} (${formatNumber(o.differencePercent)}% less)`).join("; ")}
@@ -69,7 +71,7 @@ export function ReplanDialog({
 }: {
   symbols: readonly string[];
   pinned: ReadonlySet<string>;
-  /** Why Apply is disabled (a batch running), or undefined. */
+  /** Why Apply is disabled (no scope, a batch running), or undefined. */
   blockedReason: string | undefined;
   onApply: (kind: PinKind | null, symbols: string[]) => void;
   onClose: () => void;

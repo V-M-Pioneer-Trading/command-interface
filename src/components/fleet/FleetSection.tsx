@@ -14,7 +14,7 @@ import { ReplanDialog } from "./ReplanDialog";
 import { KindDot } from "./KindDot";
 import { BUSY_REASON, useFleetBatch } from "./useFleetBatch";
 import type { Ship } from "../../api/agentService";
-import { ALL, collator, countOf, fleetView, pinWords, workKindLabel, type Chosen, type Gauge } from "./fleetView";
+import { ALL, collator, countOf, fleetView, pinnedKindOf, pinWords, workKindLabel, type Chosen, type Gauge } from "./fleetView";
 import "./FleetSection.css";
 
 /**
@@ -77,7 +77,8 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const courseShips = tickedRows.filter((r) => !handLocked(snapshot, tasks.get(r.symbol)));
   // On autopilot: a task read that is not manual, or no row (not manual). An unanswered read is neither.
   const replanRows = tickedRows.filter((r) => tasks.get(r.symbol) !== undefined && tasks.get(r.symbol)?.manual !== true);
-  const pinnedSet = new Set(tickedRows.filter((r) => r.pinnedKind !== null).map((r) => r.symbol));
+  // From the stored pin of the frozen ships, not from the ticked rows: a ship that left the filter while the dialog is open is still pinned.
+  const pinnedSet = new Set((replanShips ?? []).filter((symbol) => pinnedKindOf(tasks.get(symbol)) !== null));
   const allTicked = view.rows.length > 0 && tickedRows.length === view.rows.length;
   useEffect(() => {
     if (headerTick.current) headerTick.current.indeterminate = tickedRows.length > 0 && !allTicked;

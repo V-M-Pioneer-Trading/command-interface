@@ -163,6 +163,25 @@ describe("the dialog", () => {
     expect(unpinShip()).not.toHaveBeenCalled();
   });
 
+  it("compares credits per hour, not kinds: same kind on a poorer target is not the best work, a richer current is", async () => {
+    getEvaluation().mockResolvedValue([
+      evaluation({ shipSymbol: "S-1", current: { kind: "mining", target: "X1-A-B2", creditsPerHour: 40 } }),
+      evaluation({ shipSymbol: "S-2", current: { kind: "contract", target: "c1", creditsPerHour: 500 } }),
+    ]);
+    const dialog = await openDialog("S-1", "S-2");
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    await dialog.findByText("Would earn more");
+    expect(dialog.getByText("Already on the best work")).toBeTruthy();
+  });
+
+  it("says not scored, and no verdict, when the current estimate is null", async () => {
+    getEvaluation().mockResolvedValue([evaluation({ current: { kind: "mining", target: "X1-A-B1", creditsPerHour: null } })]);
+    const dialog = await openDialog("S-1");
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    await dialog.findByText(/Now: Mining, not scored/);
+    expect(dialog.queryByText(/earns nothing|Already on the best work|Would earn more/)).toBeNull();
+  });
+
   it("words the other statuses, a better option and a ship with no task", async () => {
     getEvaluation().mockResolvedValue([
       evaluation({ shipSymbol: "S-1", current: null }),
@@ -173,7 +192,6 @@ describe("the dialog", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
     await dialog.findByText("Not in the stored copy");
     expect(dialog.getByText("Now: no task")).toBeTruthy();
-    expect(dialog.getByText("Would earn more")).toBeTruthy();
     expect(dialog.getByText("No map of this system yet")).toBeTruthy();
   });
 
@@ -238,6 +256,21 @@ describe("Move to", () => {
     await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("1 done, 0 failed"); });
     expect(unpinShip()).toHaveBeenCalledTimes(1);
     expect(unpinShip()).toHaveBeenCalledWith("S-2", "t");
+  });
+
+  it("still releases a pinned ship that left the filter while the dialog was open", async () => {
+    mount();
+    await ready();
+    tick("S-2");
+    tick("S-1");
+    fireEvent.click(btn(/^Replan these…/));
+    const dialog = within(await screen.findByRole("dialog", { hidden: true }));
+    // The filter changes while the dialog is open: both ticked ships leave the list.
+    fireEvent.click(btn(/Manual 1/));
+    await waitFor(() => { expect(screen.queryByRole("checkbox", { name: "Select S-2" })).toBeNull(); });
+    fireEvent.click(dialog.getByRole("radio", { name: "Leave it to the autopilot" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Apply (1)" }));
+    await waitFor(() => { expect(unpinShip()).toHaveBeenCalledWith("S-2", "t"); });
   });
 
   it("a second press while the batch runs sends nothing", async () => {
