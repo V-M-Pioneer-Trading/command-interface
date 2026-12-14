@@ -9,6 +9,7 @@ import { automationService } from "../api/automationService";
 import { healthService } from "../api/healthService";
 import { useOperator } from "../context/OperatorContext";
 import { queryKeys } from "./queryKeys";
+import { readSucceeded, startRead } from "./pressGuard";
 import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../api/automationService";
 
 const SYSTEM_HEALTH_POLL_MS = 10_000;
@@ -49,7 +50,8 @@ function requireSymbol(symbol: string | null | undefined): string {
 interface GatedQueryOptions<TData, TSelected>
   extends Omit<UseQueryOptions<TData, Error, TSelected>, "queryKey" | "queryFn" | "enabled"> {
   key: () => QueryKey;
-  queryFn: (authToken: string | null) => Promise<TData>;
+  /** `signal` aborts when TanStack cancels the read (a refetch with `cancelRefetch`): a result that arrives after that is not the query's data. */
+  queryFn: (authToken: string | null, signal: AbortSignal) => Promise<TData>;
   enabled?: boolean;
 }
 
@@ -63,7 +65,7 @@ function useGatedQuery<TData, TSelected = TData>({
   return useQuery({
     ...options,
     queryKey: key(),
-    queryFn: async () => queryFn(await getToken()),
+    queryFn: async ({ signal }) => queryFn(await getToken(), signal),
     enabled: isSignedIn && enabled,
   });
 }
@@ -105,6 +107,33 @@ export function useContractsQuery() {
     queryFn: (authToken) => agentService.getContracts(authToken),
     refetchInterval: CONTRACTS_POLL_MS,
     retry: retryOnce,
+  });
+}
+
+/**
+ * What the autopilot decided about each contract (meta#193). The read needs `fleet:control`, so it is never sent
+ * without it (`enabled`). It reaches no game, but it pulls the whole stored copy server-side, so it rides the contracts
+ * read's cadence (`CONTRACTS_POLL_MS`, no timer of its own) and a failure is asked once, not on every mount, reconnect
+ * or retry: `retryOnce` (none after a 503), `retryOnMount: false`, `refetchOnReconnect: false`, `gcTime: Infinity`
+ * (a sign-out leaves the entry; the section draws from it only with `fleet:control`). `null` is the 404: no fleet scheduler, so no decisions.
+ */
+export function useContractDecisionsQuery({ enabled }: { enabled: boolean }) {
+  return useGatedQuery({
+    key: queryKeys.contractDecisions,
+    queryFn: async (authToken, signal) => {
+      // A read that answers with a list releases the presses that settled before it started (`pressGuard`), unless it was
+      // cancelled meanwhile: the query drops a cancelled read's result, so it must not release anything either.
+      const startedAt = startRead();
+      const decisions = await automationService.getContractDecisions(authToken);
+      if (decisions !== null && !signal.aborted) readSucceeded(startedAt);
+      return decisions;
+    },
+    enabled,
+    refetchInterval: CONTRACTS_POLL_MS,
+    retry: retryOnce,
+    retryOnMount: false,
+    refetchOnReconnect: false,
+    gcTime: Infinity,
   });
 }
 

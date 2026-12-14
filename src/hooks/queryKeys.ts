@@ -51,6 +51,10 @@ export const queryKeys = {
   autopilotStatus: () => ["autopilotStatus"] as const,
   /** Every ship's task in one read; no symbol, so each reader of one ship selects from the same entry. */
   shipTasks: () => ["shipTasks"] as const,
+  /** The one hand accept in flight (a mutation key: a press that gets past a disabled button still finds it). */
+  contractHandAccept: () => ["contractHandAccept"] as const,
+  /** What the autopilot decided about each contract (the Contracts section; needs `fleet:control`). */
+  contractDecisions: () => ["contractDecisions"] as const,
   metricsContext: (params?: MetricsContextParams) =>
     params ? (["metricsContext", params] as const) : (["metricsContext"] as const),
   anomaliesDigest: (params?: AnomaliesDigestParams) =>

@@ -72,10 +72,23 @@ function pairsSummary(detail: Detail): string {
     .join(", ");
 }
 
+/**
+ * A contract the operator accepted by hand (meta#193), "<contract> accepted by <actor>". The generic pairs would drop it:
+ * the detail is stored as jsonb, which reorders keys, so `by` and `actor` can sit past the third one. The contract id keeps
+ * two contracts accepted by one person from collapsing into one run. `null` for an accept the autopilot made.
+ */
+function operatorAcceptSummary(detail: Detail): string | null {
+  if (detail.by !== "operator") return null;
+  const contract = nonEmptyString(detail.contractId);
+  const who = `accepted by ${nonEmptyString(detail.actor) ?? "operator"}`;
+  return contract === null ? who : `${contract.slice(0, 8)} ${who}`;
+}
+
 /** One event as the Log words it: what happened, short. Empty for an event with no detail. */
 export function eventSummary(event: Pick<EventLogEntry, "type" | "detail">): string {
   const detail = event.detail;
-  return (ASSIGNMENT_TYPES.has(event.type) ? assignmentSummary(detail) : null) ?? pairsSummary(detail);
+  const own = ASSIGNMENT_TYPES.has(event.type) ? assignmentSummary(detail) : event.type === "contract_accepted" ? operatorAcceptSummary(detail) : null;
+  return own ?? pairsSummary(detail);
 }
 
 /** A run of consecutive events of one type and one summary, one line of the Log. */
