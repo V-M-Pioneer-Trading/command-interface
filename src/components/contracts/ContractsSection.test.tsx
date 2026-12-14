@@ -333,8 +333,8 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
         [decision("OFF00001"), decision("OFF00002")],
       );
       const buttons = await screen.findAllByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
-      const first = buttons[0] as HTMLButtonElement;
-      const second = buttons[1] as HTMLButtonElement;
+      const [first, second] = buttons;
+      if (!first || !second) throw new Error("two offers expected");
       // Press 1 fails and its refresh fails: contract 1 is held.
       vi.mocked(automationService.getContractDecisions).mockRejectedValue(new Error("store down"));
       fireEvent.click(first);
