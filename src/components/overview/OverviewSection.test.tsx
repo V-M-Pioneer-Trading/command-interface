@@ -10,6 +10,7 @@ import { fleetService } from "../../api/fleetService";
 import { automationService, type Anomaly, type ShipTask } from "../../api/automationService";
 import { navigationService, type KnownSystem, type SystemWaypointsResponse } from "../../api/navigationService";
 import { installMapSize, resizeMap, uninstallMapSize } from "../../testing/mapSize";
+import { ZOOM_OUT_QUIET_MS } from "../../hooks/useMapViewport";
 import { useRoute } from "../../routing/route";
 import { SectionCell } from "../layout/SectionCell";
 import { AutopilotButton } from "../autopilot/AutopilotButton";
@@ -187,6 +188,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   uninstallMapSize();
 });
 
@@ -403,7 +405,7 @@ describe("OverviewSection which system", () => {
     const loading: Operator = { ...signedOut, isLoaded: false };
     const view = mount(<Routed />, loading);
     await waitFor(() => { expect(navigationService.getSystems).toHaveBeenCalled(); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    await settledReads();
     expect(window.location.hash).toBe("#/overview");
     expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
     expect(readSystems()).toEqual([]);
@@ -440,7 +442,7 @@ describe("OverviewSection which system", () => {
     expect(window.location.hash).toBe("#/system/X1-B");
     await waitFor(() => { expect(vi.mocked(navigationService.getSystems).mock.calls.length).toBe(2); });
     // The stub still says not charted: the guard stops a second invalidation.
-    await act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+    await settledReads();
     expect(vi.mocked(navigationService.getSystems).mock.calls.length).toBe(2);
   });
 
@@ -521,6 +523,11 @@ function Routed() {
   return <SectionCell route={route} />;
 }
 const waypointsB = { data: [{ symbol: "X1-B-A1", type: "PLANET", x: 0, y: 0, traits: [] }] } as unknown as SystemWaypointsResponse;
+/** Every read the section started has answered: nothing is in flight, so a count taken now is final. */
+const settledReads = async () => {
+  await waitFor(() => { expect(client.isFetching()).toBe(0); });
+  await act(async () => { await Promise.resolve(); });
+};
 const galaxySvg = () => document.querySelector("svg.lcars-galaxy");
 const backButton = () => screen.queryByRole("button", { name: "‹ Back to galaxy" });
 const clickBack = () => {
@@ -550,7 +557,7 @@ describe("OverviewSection routes", () => {
     watcher.observe(document.body, { childList: true, subtree: true });
     mount(<Routed />);
     expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
-    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    await settledReads();
     watcher.disconnect();
     expect(window.location.hash).toBe("#/system/X1-A");
     expect(replace.mock.calls.filter(([, , url]) => String(url).startsWith("#/system/"))).toHaveLength(1);
@@ -587,6 +594,7 @@ describe("OverviewSection routes", () => {
   });
 
   it("goes to the galaxy on one zoom-out gesture past the fit, not on a sideways swipe, and a burst from a zoomed-in view stops at the fit", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     const { container } = mount(<Routed />);
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
     const svg = first(container, "svg.lcars-system-map__svg");
@@ -602,7 +610,7 @@ describe("OverviewSection routes", () => {
     expect(window.location.hash).toBe("#/system/X1-A");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Zoom out" }).disabled).toBe(false);
 
-    await act(async () => { await new Promise((r) => setTimeout(r, 450)); });
+    vi.setSystemTime(Date.now() + ZOOM_OUT_QUIET_MS + 50);
     wheel(svg, 100);
     await waitFor(() => { expect(window.location.hash).toBe("#/overview"); });
     await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
@@ -707,14 +715,24 @@ describe("OverviewSection galaxy level", () => {
     expect(pointOf("X1-B").getAttribute("role")).toBe("button");
   });
 
+  it.each(["Enter", " "])("opens a charted system from the keyboard (%j), the hash following", async (key) => {
+    mount(<Routed />);
+    await toGalaxy();
+    fireEvent.keyDown(pointOf("X1-B"), { key });
+    expect(await screen.findByRole("button", { name: "X1-B-A1 · PLANET" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/system/X1-B");
+  });
+
   it("does nothing for a click on a point that is not charted, reads nothing for it, and says why", async () => {
     mount(<Routed />);
     await toGalaxy();
     const reads = vi.mocked(navigationService.getSystemWaypoints).mock.calls.length;
     fireEvent.click(pointOf("X1-C"));
+    fireEvent.keyDown(pointOf("X1-C"), { key: "Enter" });
     expect(window.location.hash).toBe("#/overview");
     expect(galaxySvg()).not.toBeNull();
     expect(vi.mocked(navigationService.getSystemWaypoints).mock.calls.length).toBe(reads);
+    expect(fetchCalls).toEqual([]);
     expect(vi.mocked(navigationService.getSystemWaypoints)).not.toHaveBeenCalledWith("X1-C", expect.anything());
     expect(pointOf("X1-C").querySelector("title")?.textContent).toContain("not charted");
   });
@@ -728,7 +746,7 @@ describe("OverviewSection galaxy level", () => {
     await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });
     await waitFor(() => { expect(within(pointOf("X1-B") as HTMLElement).getAllByText(/^[0-9]+$/)).toHaveLength(2); });
     const blocks = [...pointOf("X1-B").querySelectorAll(".lcars-map__crowd-block")].map((b) => [b.getAttribute("class")?.split(" ").pop(), b.textContent]);
-    expect(blocks).toEqual([["lcars-kind-dot--mining", "2"], ["lcars-kind-dot--scout", "2"]].slice(0, 2).map(([k, c]) => [k, c]));
+    expect(blocks).toEqual([["lcars-kind-dot--mining", "2"], ["lcars-kind-dot--scout", "2"]]);
     expect(pointOf("X1-A").textContent).toContain("S-1");
     expect(pointOf("X1-C").querySelector(".lcars-map__crowd-block, .lcars-galaxy__ship")).toBeNull();
   });
@@ -815,7 +833,7 @@ describe("OverviewSection galaxy level", () => {
     mount(<Routed />);
     await toGalaxy();
     const calls = () => [vi.mocked(navigationService.getSystems).mock.calls.length, vi.mocked(navigationService.getSystemWaypoints).mock.calls.length];
-    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    await settledReads();
     const before = calls();
     expect(before).toEqual([1, 1]);
     const svg = galaxySvg() ?? document.body;

@@ -1,8 +1,17 @@
 /* The galaxy level (GalaxyCanvas). Everything inside a system's group is drawn in screen px (the group counter-scales). */
+.lcars-galaxy {
+  --galaxy-gate-opacity: var(--galaxy-gate-opacity);
+  --galaxy-dim-opacity: var(--galaxy-dim-opacity);
+  --galaxy-point-edge: 1.5px;
+  --galaxy-focus-edge: 3px;
+  --galaxy-ring-width: 3px;
+  --galaxy-name-halo: 3px;
+}
+
 .lcars-galaxy__gate {
   stroke: var(--lcars-text-dim);
   fill: none;
-  opacity: 0.7;
+  opacity: var(--galaxy-gate-opacity);
 }
 
 .lcars-galaxy__system {
@@ -20,12 +29,12 @@
 .lcars-galaxy__point {
   fill: var(--lcars-blue-light);
   stroke: var(--lcars-bg);
-  stroke-width: 1.5;
+  stroke-width: var(--galaxy-point-edge);
 }
 
 .lcars-galaxy__system:focus-visible .lcars-galaxy__point {
   stroke: var(--lcars-text);
-  stroke-width: 3;
+  stroke-width: var(--galaxy-focus-edge);
 }
 
 .lcars-galaxy__system:hover:not(.is-dim) .lcars-galaxy__point {
@@ -35,12 +44,12 @@
 .lcars-galaxy__home {
   fill: none;
   stroke: var(--lcars-orange);
-  stroke-width: 3;
+  stroke-width: var(--galaxy-ring-width);
 }
 
 .lcars-galaxy__system.is-dim .lcars-galaxy__point {
   fill: var(--lcars-text-dim);
-  opacity: 0.45;
+  opacity: var(--galaxy-dim-opacity);
 }
 
 .lcars-galaxy__name {
@@ -49,7 +58,7 @@
   text-anchor: middle;
   paint-order: stroke;
   stroke: var(--lcars-bg);
-  stroke-width: 3;
+  stroke-width: var(--galaxy-name-halo);
 }
 
 .lcars-galaxy__system.is-dim .lcars-galaxy__name {

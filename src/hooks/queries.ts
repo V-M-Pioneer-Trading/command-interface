@@ -127,8 +127,10 @@ export function useCopyStatusQuery() {
 // for a visitor too, and the map draws before anyone signs in.
 //
 // One options object for the shown system's read and for the galaxy level's reads of the systems the operator's ships
-// are in, so both observers of one key agree. `retry: false`: a system's first walk calls the game, so a failed one is
-// never repeated by the global retry; the next page load (or a press) is the retry.
+// are in, so both observers of one key agree. A system's first walk calls the game, so a failed one is asked once per
+// page load: `retry: false` (no global retry), `retryOnMount: false` (no ask when a screen mounts again),
+// `refetchOnReconnect: false` (none when the network returns) and `gcTime: Infinity` (the entry, a failure too, is
+// never collected, as the surveys'); the next page load is the retry. Every consumer of this hook gets the same rule.
 function systemWaypointsOptions(systemSymbol: string | null | undefined, getToken: () => Promise<string | null>) {
   return {
     queryKey: queryKeys.systemWaypoints(systemSymbol),
@@ -136,7 +138,10 @@ function systemWaypointsOptions(systemSymbol: string | null | undefined, getToke
     // `enabled` means the fn only runs with a symbol.
     enabled: !!systemSymbol,
     staleTime: Infinity,
+    gcTime: Infinity,
     retry: false,
+    retryOnMount: false,
+    refetchOnReconnect: false,
   } as const;
 }
 
@@ -163,14 +168,13 @@ export function useKnownSystemsQuery() {
  * One waypoint read per distinct system an operator's ship is in, on the same key as `useSystemWaypointsQuery` (so the
  * shown system's read is the same request): a ship is the only trigger, listed or not, charted or not, and the read is
  * what registers a newly reached system on the list. Never for a system with no ship of ours, and never from a click,
- * a row, a zoom or a pan: `symbols` is the ships' systems and nothing else. `retryOnMount: false` so a failed first walk
- * is not asked again when the section mounts again (the global `retry: 1` does not apply either). The answers come back
- * in the order of `symbols`.
+ * a row, a zoom or a pan: `symbols` is the ships' systems and nothing else. The options are `systemWaypointsOptions`' (a failed first walk is
+ * asked once per page load). The answers come back in the order of `symbols`.
  */
 export function useShipSystemWaypointReads(symbols: readonly string[]) {
   const { getToken } = useOperator();
   return useQueries({
-    queries: symbols.map((symbol) => ({ ...systemWaypointsOptions(symbol, getToken), retryOnMount: false })),
+    queries: symbols.map((symbol) => systemWaypointsOptions(symbol, getToken)),
   });
 }
 

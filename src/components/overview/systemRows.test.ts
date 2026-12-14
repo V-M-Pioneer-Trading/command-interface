@@ -25,7 +25,7 @@ describe("systemRows", () => {
   });
 
   it("keeps a charted system with a null position openable and says its position is not read yet", () => {
-    for (const over of [{ x: null }, { y: undefined }, { type: null }]) {
+    for (const over of [{ x: null }, { y: undefined }, { type: null }, { x: Number.NaN }, { y: Number.POSITIVE_INFINITY }]) {
       expect(systemRows([sys("X1-A", over)], [], null)[0]).toMatchObject({ openable: true, note: "position not read yet" });
     }
   });

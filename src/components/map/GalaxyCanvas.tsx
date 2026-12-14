@@ -9,14 +9,21 @@ import { CHIP_FONT_PX } from "../../map/shipCrowds";
 import { MAP_FIT_PADDING } from "../../map/systemLayout";
 import { ZOOM_STEP, screenToLocal } from "../../map/viewport";
 import { MapControls } from "./MapControls";
-import { pressAttributes } from "./layers/pressKeys";
+import { navigateAttributes } from "./layers/pressKeys";
 import "./SystemCanvas.css";
 import "./GalaxyCanvas.css";
 
-const HOME_RING_PX = GALAXY_NODE_RADIUS_PX + 5;
+/** The home ring sits this far outside the point, screen px. */
+const HOME_RING_GAP_PX = 5;
+const HOME_RING_PX = GALAXY_NODE_RADIUS_PX + HOME_RING_GAP_PX;
 const LABEL_GAP_PX = 8;
-/** Room kept at the sides: a name label is centred over its point and is wider than the fit padding. */
-const GALAXY_PADDING_PX = MAP_FIT_PADDING + 72;
+/** A system's name is a little larger than a ship chip's text. */
+const NAME_FONT_EXTRA_PX = 2;
+/** Room kept at the sides, beyond the fit padding: a name label is centred over its point and is wider than the padding. */
+const LABEL_ROOM_PX = 72;
+const GALAXY_PADDING_PX = MAP_FIT_PADDING + LABEL_ROOM_PX;
+/** A gate line's dash and its gap, in line widths. */
+const GATE_DASH_WIDTHS = 4;
 
 export const NOT_CHARTED_LABEL = "not charted";
 
@@ -89,7 +96,7 @@ export function GalaxyCanvas({
                   x2={g.x2}
                   y2={g.y2}
                   strokeWidth={unit}
-                  strokeDasharray={`${String(unit * 4)} ${String(unit * 4)}`}
+                  strokeDasharray={`${String(unit * GATE_DASH_WIDTHS)} ${String(unit * GATE_DASH_WIDTHS)}`}
                 />
               ))}
             </g>
@@ -107,14 +114,14 @@ export function GalaxyCanvas({
                   className={`lcars-galaxy__system${n.charted ? "" : " is-dim"}`}
                   data-system={n.symbol}
                   transform={`translate(${String(n.x)}, ${String(n.y)}) scale(${String(unit)})`}
-                  {...(open ? pressAttributes(open, aria, false) : { role: "img", "aria-label": aria })}
+                  {...(open ? navigateAttributes(open, aria) : { role: "img", "aria-label": aria })}
                 >
                   {!n.charted && <title>{`${n.symbol} is ${NOT_CHARTED_LABEL} yet`}</title>}
                   {/* The hit area: a click near the point counts. */}
                   <circle r={n.hitRadius} fill="transparent" />
                   {n.home && <circle className="lcars-galaxy__home" r={HOME_RING_PX} />}
                   <circle className="lcars-galaxy__point" r={GALAXY_NODE_RADIUS_PX} />
-                  <text className="lcars-galaxy__name" y={-(HOME_RING_PX + LABEL_GAP_PX)} fontSize={CHIP_FONT_PX + 2}>
+                  <text className="lcars-galaxy__name" y={-(HOME_RING_PX + LABEL_GAP_PX)} fontSize={CHIP_FONT_PX + NAME_FONT_EXTRA_PX}>
                     {label}
                     {!n.charted && <tspan className="lcars-galaxy__note">{` · ${NOT_CHARTED_LABEL}`}</tspan>}
                   </text>

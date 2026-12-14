@@ -1,3 +1,4 @@
+import { isPlaced } from "../../map/galaxyLayout";
 import { collator } from "../fleet/fleetView";
 
 /** One row of the Systems tab. */
@@ -39,13 +40,12 @@ export function systemRows(
   return [...systems]
     .sort((a, b) => collator.compare(a.symbol, b.symbol))
     .map((s) => {
-      const placed = s.x != null && s.y != null && s.type != null;
       return {
         symbol: s.symbol,
         home: s.symbol === home,
         ships: s.charted ? (counts.get(s.symbol) ?? 0) : 0,
         openable: s.charted,
-        note: !s.charted ? NOT_CHARTED_NOTE : placed ? null : NO_POSITION_NOTE,
+        note: !s.charted ? NOT_CHARTED_NOTE : isPlaced(s) ? null : NO_POSITION_NOTE,
       };
     });
 }

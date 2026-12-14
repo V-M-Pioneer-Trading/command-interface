@@ -55,6 +55,13 @@ const bySymbol = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const finite = (n: number | null | undefined): n is number => n != null && Number.isFinite(n);
 
+/** The one rule for "has a point": a finite `x` and `y` and a `type`; null when the system has none. */
+const placement = (s: Pick<GalaxySystem, "x" | "y" | "type">): { x: number; y: number; type: string } | null =>
+  finite(s.x) && finite(s.y) && s.type != null ? { x: s.x, y: s.y, type: s.type } : null;
+
+/** Whether a system has a point. The layout, the Systems rows and the count of unplaced systems all ask this one. */
+export const isPlaced = (s: Pick<GalaxySystem, "x" | "y" | "type">): boolean => placement(s) !== null;
+
 /**
  * The galaxy level's geometry, pure: the known systems with a position become points fitted into the frame (the one
  * point of a single known system is centred), the gate connections become one line per unordered pair, and the rest
@@ -70,8 +77,8 @@ export function buildGalaxyLayout(systems: readonly GalaxySystem[], frame: Galax
   const placed: { system: GalaxySystem; x: number; y: number; type: string }[] = [];
   const unplaced: string[] = [];
   for (const system of sorted) {
-    const { x, y, type } = system;
-    if (finite(x) && finite(y) && type != null) placed.push({ system, x, y, type });
+    const at = placement(system);
+    if (at) placed.push({ system, ...at });
     else unplaced.push(system.symbol);
   }
 

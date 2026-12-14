@@ -5,6 +5,7 @@ import type { TaskRead } from "../../hooks/queries";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { WORK_KINDS, kindOf } from "../fleet/fleetView";
+import { isPlaced } from "../../map/galaxyLayout";
 import { GalaxyCanvas } from "../map/GalaxyCanvas";
 import { dataOnly } from "../ship/dataOnly";
 import type { Hit } from "../system/pick";
@@ -68,7 +69,7 @@ export function GalaxyScreen({
             kindOf={kindOfShip}
             kindOrder={KIND_ORDER}
             onOpen={onOpen}
-            overlay={<GalaxyNotes unplaced={res.data.filter((s) => s.x == null || s.y == null || s.type == null).length} />}
+            overlay={<GalaxyNotes unplaced={res.data.filter((s) => !isPlaced(s)).length} />}
           />
         )
       }

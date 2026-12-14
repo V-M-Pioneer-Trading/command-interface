@@ -73,8 +73,8 @@ export function useMapViewport({
   const pastFitRef = useRef(onZoomOutPastFit);
   pastFitRef.current = onZoomOutPastFit;
   const zoomedAt = useRef(0);
-  /** Every zoom-out asks first; true = it left the map level (or was swallowed as part of a burst), so nothing zooms. */
-  const outPastFit = useCallback((): boolean => {
+  /** Every zoom-out asks first, and the call records the zoom time (the quiet period counts from it). True = at the fit with the opt-in: it left the map level or was swallowed as part of a burst, so nothing zooms. */
+  const takeZoomOutAtFit = useCallback((): boolean => {
     const now = Date.now();
     const quiet = now - zoomedAt.current >= ZOOM_OUT_QUIET_MS;
     zoomedAt.current = now;
@@ -131,7 +131,7 @@ export function useMapViewport({
       e.preventDefault();
       // A sideways swipe or a shift-scroll has no vertical delta: it is no zoom, and never leaves the level.
       if (e.deltaY === 0) return;
-      if (e.deltaY > 0 && outPastFit()) return;
+      if (e.deltaY > 0 && takeZoomOutAtFit()) return;
       zoomedNow();
       const { width: w, height: h } = sizeRef.current;
       const { x, y } = toLocal(e.clientX, e.clientY);
@@ -140,14 +140,14 @@ export function useMapViewport({
     }
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => { node.removeEventListener("wheel", onWheel); };
-  }, [node, toLocal, outPastFit, zoomedNow]);
+  }, [node, toLocal, takeZoomOutAtFit, zoomedNow]);
 
   const zoomBy = useCallback((factor: number) => {
-    if (factor < 1 && outPastFit()) return;
+    if (factor < 1 && takeZoomOutAtFit()) return;
     zoomedNow();
     const { width: w, height: h } = sizeRef.current;
     setView((v) => zoomCentered(v, factor, w, h));
-  }, [outPastFit, zoomedNow]);
+  }, [takeZoomOutAtFit, zoomedNow]);
 
   const reset = useCallback(() => { setView(IDENTITY_VIEW); }, []);
 
@@ -272,7 +272,7 @@ export function useMapViewport({
         break;
       case "-":
       case "_":
-        if (!outPastFit()) {
+        if (!takeZoomOutAtFit()) {
           zoomedNow();
           setView((v) => zoomCentered(v, 1 / ZOOM_STEP, w, h));
         }
