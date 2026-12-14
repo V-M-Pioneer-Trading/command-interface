@@ -45,15 +45,15 @@ const n = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 2 
 const knob = (name: string, value: number): Knob => ({ name, class: "policy", value, default: value, min: 0, max: 1e6, description: "" });
 
 function mount(
-  contracts: Contract[] | null | Promise<never>,
+  contracts: Contract[] | Promise<never>,
   op: Operator = signedIn([SCOPE_FLEET_CONTROL]),
   prime?: (client: QueryClient) => void,
 ) {
-  vi.spyOn(agentService, "getContracts").mockImplementation(() => contracts as Promise<Contract[] | null>);
+  vi.spyOn(agentService, "getContracts").mockImplementation(() => contracts as Promise<Contract[]>);
   if (!vi.isMockFunction(automationService.getKnobs)) {
     vi.spyOn(automationService, "getKnobs").mockResolvedValue([knob("contract.minProfitThreshold", 5000), knob("contract.taskWeight", 1)]);
   }
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   prime?.(client);
   const invalidate = vi.spyOn(client, "invalidateQueries");
   render(
@@ -68,7 +68,7 @@ function mount(
   );
   return { invalidate };
 }
-const resolved = (contracts: Contract[] | null) => Promise.resolve(contracts) as unknown as Promise<never>;
+const resolved = (contracts: Contract[]) => Promise.resolve(contracts) as unknown as Promise<never>;
 const history = () => fireEvent.click(screen.getByRole("button", { name: "History" }));
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
@@ -198,7 +198,7 @@ describe("what the contracts read can answer", () => {
     expect(screen.queryByText("OFF00001")).toBeNull();
   });
 
-  it.each([["an empty list", []], ["a literal null", null]])("%s says No contracts, with what the autopilot does", async (_name, answer) => {
+  it.each([["an empty list", []]])("%s says No contracts, with what the autopilot does", async (_name, answer) => {
     mount(resolved(answer));
     expect(await screen.findByText("No contracts")).toBeTruthy();
     expect(screen.getByText(/looks for new contracts right before every assignment/)).toBeTruthy();

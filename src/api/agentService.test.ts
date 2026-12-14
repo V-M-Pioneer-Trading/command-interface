@@ -30,12 +30,11 @@ describe("agentService requests", () => {
     path: string;
     body?: unknown;
   }[] = [
-    { name: "getCurrentAgent", run: () => agentService.getCurrentAgent("t"), method: "GET", path: "/current-agent" },
-    { name: "getAgent", run: () => agentService.getAgent("t"), method: "GET", path: "/agent" },
-    { name: "getShips", run: () => agentService.getShips("t"), method: "GET", path: "/ships" },
-    { name: "getShip", run: () => agentService.getShip("A B/1", "t"), method: "GET", path: "/ships/A%20B%2F1" },
-    { name: "getContracts", run: () => agentService.getContracts("t"), method: "GET", path: "/contracts" },
-    { name: "getContract", run: () => agentService.getContract("c 1", "t"), method: "GET", path: "/contracts/c%201" },
+    { name: "getAgent", run: () => agentService.getAgent("t"), method: "GET", path: "/copy/agent" },
+    { name: "getShips", run: () => agentService.getShips("t"), method: "GET", path: "/copy/ships" },
+    { name: "getContracts", run: () => agentService.getContracts("t"), method: "GET", path: "/copy/contracts" },
+    { name: "getCopyStatus", run: () => agentService.getCopyStatus("t"), method: "GET", path: "/copy" },
+    { name: "reconcile", run: () => agentService.reconcile("t"), method: "POST", path: "/copy/reconcile" },
     {
       name: "acceptContract",
       run: () => agentService.acceptContract("c1", "t"),
@@ -105,12 +104,6 @@ describe("agentService requests", () => {
 });
 
 describe("agentService answers", () => {
-  it("returns null for a literal JSON null from /ships and /contracts", async () => {
-    stubFetch(() => jsonResponse(null));
-    await expect(agentService.getShips("t")).resolves.toBeNull();
-    await expect(agentService.getContracts("t")).resolves.toBeNull();
-  });
-
   it("throws ApiError from a flat, message or nested error body, else statusText", async () => {
     const attempt = async (res: Response) => {
       stubFetch(() => res);
@@ -124,5 +117,50 @@ describe("agentService answers", () => {
     const err = await attempt(new Response(null, { status: 504, statusText: "Gateway Timeout" }));
     expect(err).toEqual(new ApiError(504, "Gateway Timeout"));
     expect(err).toMatchObject({ status: 504 });
+  });
+});
+
+// meta#297: nothing in the UI reads the game through agent-service's old live routes any more. The reads are
+// `/copy/...`; only the write routes (`ships/purchase`, `ships/{s}/purchase|sell`, `contracts/{id}/accept|fulfill`) remain.
+// A route name is "live" with any terminator after it (quote, backtick, slash, question mark, end of line).
+const LIVE_READ = /\/api\/agent\/v1\/(agent|ships|contracts|current-agent)(?![\w-])/;
+const WRITE_ROUTE = /ships\/purchase|\{shipSymbol\}\/(purchase|sell)|\{contractId\}\/(accept|fulfill)/;
+const COMMENT = /^\s*(\*|\/\/|\/\*)/;
+const liveReadLines = (text: string): string[] =>
+  text.split("\n").filter((l) => LIVE_READ.test(l) && !COMMENT.test(l) && !WRITE_ROUTE.test(l));
+
+describe("agentService old live read routes", () => {
+  const sources = import.meta.glob(["../**/*.{ts,tsx}", "!../generated/**", "!../**/*.test.*"], { query: "?raw", import: "default", eager: true });
+
+  it("are called by no source file", () => {
+    const hits = Object.entries(sources).flatMap(([file, text]) => liveReadLines(String(text)).map((l) => `${file}: ${l.trim()}`));
+    expect(hits).toEqual([]);
+  });
+
+  it("only agentService.ts and healthService.ts use config.agentServiceUrl (no fetch on it elsewhere)", () => {
+    const users = Object.entries(sources).filter(([, text]) => String(text).includes("agentServiceUrl")).map(([file]) => file);
+    expect(users.filter((f) => !/\/(config|agentService|healthService)\.ts$/.test(f))).toEqual([]);
+  });
+
+  // The checker itself: red for each way a live read can be written.
+  it.each([
+    ["backtick", "client.GET(`/api/agent/v1/ships`, x)"],
+    ["double quote", 'fetch("/api/agent/v1/contracts")'],
+    ["single quote", "fetch('/api/agent/v1/ships')"],
+    ["query string", "fetch(`/api/agent/v1/ships?x=1`)"],
+    ["a path below it", "client.GET(`/api/agent/v1/ships/{shipSymbol}`)"],
+    ["end of line", "const p = \"/api/agent/v1/current-agent"],
+    ["agent", "'/api/agent/v1/agent'"],
+  ])("the guard catches a live read written with a %s", (_, line) => {
+    expect(liveReadLines(line)).toHaveLength(1);
+  });
+
+  it.each([
+    "client.POST(`/api/agent/v1/ships/purchase`)",
+    "client.POST(`/api/agent/v1/ships/{shipSymbol}/sell`)",
+    "client.GET(`/api/agent/v1/copy/ships`)",
+    " * a comment about /api/agent/v1/ships",
+  ])("the guard lets %s through", (line) => {
+    expect(liveReadLines(line)).toHaveLength(0);
   });
 });

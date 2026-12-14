@@ -190,6 +190,19 @@ describe("Knobs tab policy groups", () => {
   });
 });
 
+describe("Knobs tab alert Timing group", () => {
+  it("shows reconcile.intervalMinutes in the Timing group of Alerts, apart from the thresholds", async () => {
+    show(["planner:advise"], [knob("anomaly.shipIdleMinutes", "alert"), knob("reconcile.intervalMinutes", "alert", 5, 5)]);
+    await screen.findByText("anomaly.shipIdleMinutes");
+    fireEvent.click(screen.getByRole("button", { name: /Alerts/ }));
+    const timing = screen.getByRole("group", { name: "Timing" });
+    expect(within(timing).getByText("reconcile.intervalMinutes")).toBeTruthy();
+    expect(within(timing).getByText("How often the stored copy is checked against the game")).toBeTruthy();
+    expect(within(timing).queryByText("anomaly.shipIdleMinutes")).toBeNull();
+    expect(screen.getByText("anomaly.shipIdleMinutes")).toBeTruthy();
+  });
+});
+
 describe("Knobs tab not at default", () => {
   it("lists every knob off its default from all three classes, even one in a hidden class", async () => {
     show(["planner:advise"], [

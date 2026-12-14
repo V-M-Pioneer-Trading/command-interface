@@ -27,19 +27,9 @@ const renderPanel = (panel: React.ReactNode) => {
   );
 };
 
-// agent-service answers a literal JSON `null` for /ships when the
-// gateway sent no list (`/contracts` is pinned in
-// `ContractsSection.test.tsx`). That is an empty fleet, not an unconfigured feature:
-// before the query functions normalised it, QueryState saw `null` and rendered
-// its blank "not configured" paragraph instead of the panel's own empty state.
-describe("null list answers from agent-service", () => {
+// The stored copy answers `[]` for an empty fleet, never a JSON `null` (agent-service, `/copy/ships`).
+describe("empty list answers from agent-service", () => {
   afterEach(cleanup);
-
-  it("renders the empty fleet state for a null /ships", async () => {
-    vi.spyOn(agentService, "getShips").mockResolvedValue(null);
-    renderPanel(<FleetSection />);
-    expect(await screen.findByText("No ships")).toBeTruthy();
-  });
 
   it("renders the empty fleet state for an empty /ships", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue([]);

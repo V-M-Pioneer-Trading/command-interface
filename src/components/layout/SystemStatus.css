@@ -75,3 +75,20 @@
 .lcars-system-status__item--down .lcars-system-status__state {
   color: var(--lcars-red-text);
 }
+
+.lcars-system-status__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--lcars-row);
+}
+
+.lcars-system-status__reconciled,
+.lcars-system-status__reason {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}

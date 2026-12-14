@@ -116,7 +116,7 @@ function stub() {
 }
 
 function mount(ui: ReactNode = <OverviewSection system={null} />, operator: Operator = signedIn) {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   return render(
     <QueryClientProvider client={client}>
       <AlertProvider>
