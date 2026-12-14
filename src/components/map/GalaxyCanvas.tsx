@@ -15,6 +15,8 @@ import "./GalaxyCanvas.css";
 
 const HOME_RING_PX = GALAXY_NODE_RADIUS_PX + 5;
 const LABEL_GAP_PX = 8;
+/** Room kept at the sides: a name label is centred over its point and is wider than the fit padding. */
+const GALAXY_PADDING_PX = MAP_FIT_PADDING + 72;
 
 export const NOT_CHARTED_LABEL = "not charted";
 
@@ -48,7 +50,7 @@ export function GalaxyCanvas({
   const { ref: canvasRef, size } = useElementSize();
   const { width, height } = size;
   const layout = useMemo(
-    () => buildGalaxyLayout(systems, { width, height, padding: MAP_FIT_PADDING }, home),
+    () => buildGalaxyLayout(systems, { width, height, padding: GALAXY_PADDING_PX }, home),
     [systems, width, height, home],
   );
   const { view, isDragging, svgRef, zoomBy, reset, bind } = useMapViewport({ width, height, fit: layout.fit });
