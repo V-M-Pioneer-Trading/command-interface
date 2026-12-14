@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { agentService, type Contract } from "../../api/agentService";
 import { automationService, type ContractDecision } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
@@ -12,7 +12,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
-import { ACCEPTED_REFRESHING_REASON, CHECKING_DECISION_REASON, DECISIONS_UNAVAILABLE_REASON, notAcceptableWords, passedOverWords, pressErrorWords, waitingWords } from "./decisionWords";
+import { ACCEPTED_REFRESHING_REASON, CHECKING_DECISION_REASON, DECISIONS_UNAVAILABLE_REASON, PRESS_UNCONFIRMED_REASON, notAcceptableWords, passedOverWords, pressErrorWords, waitingWords } from "./decisionWords";
 import { formatWhen, type ContractGroups, type HistoryRow } from "./contractView";
 import { useContractGroups } from "./useContractGroups";
 import "./ContractsSection.css";
@@ -37,6 +37,8 @@ interface Actions {
   decisions: ReadonlyMap<string, ContractDecision>;
   /** Why a plain Accept is closed: the decisions read has no answer (first read in flight, failed, 404). `undefined` once it has one. */
   decisionsReason: string | undefined;
+  /** Contracts pressed whose decisions have not been read since the press started: their Accept anyway stays closed. */
+  unconfirmed: ReadonlySet<string>;
   /** The hand accept: the one call of the press, to automation-service (not agent-service). */
   onAcceptAnyway: (contractId: string) => void;
   onFulfill: (contractId: string) => void;
@@ -138,6 +140,7 @@ function OfferedCard({ contract, actions }: { contract: Contract; actions: Actio
   }
   if (decision?.status === "declined") {
     const notAcceptable = notAcceptableWords(decision);
+    const unconfirmed = actions.unconfirmed.has(contract.id);
     return (
       <ContractCard
         contract={contract}
@@ -151,8 +154,8 @@ function OfferedCard({ contract, actions }: { contract: Contract; actions: Actio
               </span>
               <PillButton
                 accent="green"
-                disabled={actions.busy || notAcceptable !== undefined}
-                title={actions.reason ?? notAcceptable}
+                disabled={actions.busy || notAcceptable !== undefined || unconfirmed}
+                title={actions.reason ?? notAcceptable ?? (unconfirmed ? PRESS_UNCONFIRMED_REASON : undefined)}
                 onClick={() => { actions.onAcceptAnyway(contract.id); }}
               >
                 Accept anyway
@@ -363,6 +366,19 @@ export function ContractsSection() {
       return refreshAfterPress([queryKeys.contractDecisions(), queryKeys.contracts(), queryKeys.agent()]);
     },
   });
+  // The presses as the mutation cache holds them, not this component's own state: a remount while one is pending, or after
+  // one whose decisions refresh failed, still sees them. A press is "unconfirmed" until the decisions have been read
+  // successfully since it started (a failed refetch keeps the old row, whose `acceptable` is stale: `invalidateQueries`
+  // resolves either way, so only `dataUpdatedAt` tells). A cached press is dropped by the mutation cache's gc time (5 min).
+  const presses = useMutationState({
+    filters: { mutationKey: queryKeys.contractHandAccept() },
+    select: (m) => ({ id: typeof m.state.variables === "string" ? m.state.variables : null, at: m.state.submittedAt, pending: m.state.status === "pending" }),
+  });
+  const handPending = presses.some((p) => p.pending);
+  const unconfirmed = useMemo(
+    () => new Set(presses.flatMap((p) => (p.id !== null && p.at > decisionsQuery.dataUpdatedAt ? [p.id] : []))),
+    [presses, decisionsQuery.dataUpdatedAt],
+  );
   const acceptMutation = useMutation({
     mutationFn: async (contractId: string) => agentService.acceptContract(contractId, await getToken()),
     onSuccess: invalidate,
@@ -375,12 +391,13 @@ export function ContractsSection() {
   });
 
   const actions: Actions = {
-    busy: acceptMutation.isPending || handAcceptMutation.isPending || fulfillMutation.isPending || !hasControl,
+    busy: acceptMutation.isPending || handPending || fulfillMutation.isPending || !hasControl,
     // Signed out there are no cards (the read is not asked), so the only account without the scope here is a signed-in one.
-    reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || handAcceptMutation.isPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
+    reason: !hasControl ? NO_CONTROL_SCOPE_REASON : acceptMutation.isPending || handPending || fulfillMutation.isPending ? PENDING_REASON : undefined,
     onAccept: acceptMutation.mutate,
     decisions,
     decisionsReason,
+    unconfirmed,
     onAcceptAnyway: (contractId) => {
       if (queryClient.isMutating({ mutationKey: queryKeys.contractHandAccept() }) > 0) return;
       handAcceptMutation.mutate(contractId);

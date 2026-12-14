@@ -9,6 +9,7 @@ const own = (table: Readonly<Record<string, string>>, key: string): string | und
 const NO_MARKET_SENTENCE = "No market sells it or no route reaches it";
 const NO_MARKET = NO_MARKET_SENTENCE.toLowerCase();
 export const ACCEPTED_REFRESHING_REASON = "Accepted; the list is refreshing";
+export const PRESS_UNCONFIRMED_REASON = "The press is not confirmed yet; the autopilot's view of this contract is read again shortly";
 export const CHECKING_DECISION_REASON = "Checking what the autopilot decided";
 export const DECISIONS_UNAVAILABLE_REASON = "Contract decisions are unavailable; the autopilot's view of this offer is not known. Try again shortly.";
 
