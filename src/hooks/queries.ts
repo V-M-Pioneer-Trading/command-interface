@@ -50,7 +50,8 @@ function requireSymbol(symbol: string | null | undefined): string {
 interface GatedQueryOptions<TData, TSelected>
   extends Omit<UseQueryOptions<TData, Error, TSelected>, "queryKey" | "queryFn" | "enabled"> {
   key: () => QueryKey;
-  queryFn: (authToken: string | null) => Promise<TData>;
+  /** `signal` aborts when TanStack cancels the read (a refetch with `cancelRefetch`): a result that arrives after that is not the query's data. */
+  queryFn: (authToken: string | null, signal: AbortSignal) => Promise<TData>;
   enabled?: boolean;
 }
 
@@ -64,7 +65,7 @@ function useGatedQuery<TData, TSelected = TData>({
   return useQuery({
     ...options,
     queryKey: key(),
-    queryFn: async () => queryFn(await getToken()),
+    queryFn: async ({ signal }) => queryFn(await getToken(), signal),
     enabled: isSignedIn && enabled,
   });
 }
@@ -119,11 +120,12 @@ export function useContractsQuery() {
 export function useContractDecisionsQuery({ enabled }: { enabled: boolean }) {
   return useGatedQuery({
     key: queryKeys.contractDecisions,
-    queryFn: async (authToken) => {
-      // A read that answers with a list releases the presses that settled before it started (`pressGuard`).
+    queryFn: async (authToken, signal) => {
+      // A read that answers with a list releases the presses that settled before it started (`pressGuard`), unless it was
+      // cancelled meanwhile: the query drops a cancelled read's result, so it must not release anything either.
       const startedAt = startRead();
       const decisions = await automationService.getContractDecisions(authToken);
-      if (decisions !== null) readSucceeded(startedAt);
+      if (decisions !== null && !signal.aborted) readSucceeded(startedAt);
       return decisions;
     },
     enabled,
