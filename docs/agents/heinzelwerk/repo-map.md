@@ -14,7 +14,7 @@ Verified against 562e1303 2026-10-29.
 - `src/styles/` tokens `src/styles/theme.css:1-57`, fonts `src/styles/fonts.css:1-15`, globals `src/styles/global.css:1-52`.
 - `src/testing/mapSize.ts`: `installMapSize` / `uninstallMapSize`, the test stub that gives jsdom a `ResizeObserver` and a size so a map mounts (`CLAUDE.md` "Traps in this harness").
 - `src/devMap.tsx` + `dev-map.html`: dev-only map harness (a generated system on `SystemCanvas`, no fetch, no operator), never bundled (`README.md:122-129`, `CLAUDE.md` "Commands").
-- `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:6`, `README.md:356-358`).
+- `lcars-reference-files/`: vendored LCARS kit, reference only, eslint-ignored (`eslint.config.mjs:5`, `README.md:356-358`).
 
 ## Entry points and auth
 - Provider order Clerk > Operator > QueryClient > Alert > App, load-bearing (`src/main.tsx:49-65`, `CLAUDE.md` "Critical sequences").
@@ -75,7 +75,7 @@ Verified against 562e1303 2026-10-29.
 - `@clerk/clerk-react` imported only by `main.tsx`, `src/context/OperatorProvider.tsx`, `OperatorBadge.tsx` (+1 test) (`CLAUDE.md` "Dependency rules").
 - `undefined` / `null` / rejection stay distinct through `QueryState` (`src/components/common/QueryState.tsx:16-61`, `CLAUDE.md` "Invariants").
 - New `VITE_*` = 4 edits: `config.ts`, `vite-env.d.ts`, `.env.example`, `.github/workflows/deploy.yml` (`CLAUDE.md` "Extending each moving part").
-- Shared lint config from release tarball eslint-config v1.2.0 (`package.json:31`, `eslint.config.mjs:1-7`).
+- Shared lint config from release tarball eslint-config v1.2.0 (`package.json:31`, `eslint.config.mjs:1-6`).
 
 ## Traps
 - Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md` "Invariants").
