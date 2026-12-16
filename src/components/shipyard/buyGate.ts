@@ -38,7 +38,7 @@ export function floorShortfall({ credits, price, floor }: { credits: number; pri
 }
 
 /**
- * Everything the Shipyard section says about buying one type, from the reads and the operator: the one place the
+ * Everything the Shipyard tab says about buying one type, from the reads and the operator: the one place the
  * reserve-floor rule and the order of the reasons live. A read counts as answered only when its `status` is `success`:
  * a failed refetch that still holds old data is a failed read, and a disabled read is a pending one. So a
  * read nobody could make never lets a purchase through as if the floor were 0.

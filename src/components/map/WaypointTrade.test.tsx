@@ -3,11 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { AlertContext } from "../../context/AlertContext";
 import { NotStoredError } from "../../api/client";
 import { navigationService, type Market, type Waypoint } from "../../api/navigationService";
-import { shipyardHref } from "../../routing/route";
 import { WaypointTrade } from "./WaypointTrade";
 
-// Pins the market list and the link to the Shipyard section on `WaypointTrade` itself, the part the System map's
-// waypoint panel mounts. Buying a ship is not here any more: its pins are in shipyard/ShipyardSection.test.tsx.
+// Pins the market list on `WaypointTrade` itself, the part the System map's waypoint panel mounts. Buying a ship is not
+// here: it is the Shipyard tab's, pinned in shipyard/ShipyardTab.test.tsx.
 
 const yard = { symbol: "X1-A-H1", type: "ORBITAL_STATION", x: 0, y: 0, traits: [{ symbol: "MARKETPLACE" }, { symbol: "SHIPYARD" }] } as unknown as Waypoint;
 const market = {
@@ -43,22 +42,21 @@ describe("WaypointTrade", () => {
     expect(alerts).toEqual([]);
   });
 
-  it("reads nothing until Market is clicked, offers the Market button and the Shipyard link only for the traits the waypoint has", () => {
+  it("reads nothing until Market is clicked, offers the Market button only for a waypoint with a market, and never a Shipyard link", () => {
     mount();
     expect(navigationService.getMarket).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Market" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Shipyard ›" }).getAttribute("href")).toBe(shipyardHref("X1-A-H1"));
+    expect(screen.queryByRole("link", { name: /Shipyard/ })).toBeNull();
     cleanup();
 
     mount({ ...yard, traits: [] });
     expect(screen.queryByRole("button", { name: "Market" })).toBeNull();
-    expect(screen.queryByRole("link", { name: /Shipyard/ })).toBeNull();
   });
 
-  it("links a shipyard by its encoded symbol and offers no Market button when the waypoint has no market", () => {
+  it("offers no Market button when the waypoint has no market", () => {
     mount({ ...yard, symbol: "X1-A/H 1", traits: [{ symbol: "SHIPYARD" }] });
-    expect(screen.getByRole("link", { name: "Shipyard ›" }).getAttribute("href")).toBe("#/shipyard/X1-A%2FH%201");
     expect(screen.queryByRole("button", { name: "Market" })).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("lists the market's goods with sell and buy price, read for that waypoint", async () => {

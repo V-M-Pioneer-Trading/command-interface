@@ -5,7 +5,8 @@ import { Panel } from "../common/Panel";
 import { statusWord, UNDER_WAY } from "../common/statusWords";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
-import { WaypointTrade } from "../map/WaypointTrade";
+import { shipHref } from "../../routing/route";
+import { WaypointTabs } from "./WaypointTabs";
 import { distanceUnits } from "./distance";
 import { Sprite } from "./Sprite";
 import { shortSymbol } from "../../utils/spaceTraders";
@@ -14,7 +15,8 @@ import "./SystemPanels.css";
 
 /**
  * A waypoint picked, no ship: what it is, who is here, what is in orbit around it, its market (read on
- * click) and a link to its shipyard, and every ship of the system that could be sent here with its real distance.
+ * click) and, for a waypoint with a shipyard, the Shipyard tab where a ship is bought and a "Fit ›" link per ship here
+ * (its Systems tab), and every ship of the system that could be sent here with its real distance.
  */
 export function WaypointPanel({
   systemSymbol: system,
@@ -36,6 +38,7 @@ export function WaypointPanel({
   onDeselect: () => void;
 }) {
   // What orbits it is read from the list (`orbits` of the others), the same fact the layout fans onto a ring.
+  const hasYard = waypoint.traits.some((t) => t.symbol === "SHIPYARD");
   const orbitals = waypoints.filter((w) => w.orbits === waypoint.symbol);
 
   return (
@@ -71,6 +74,12 @@ export function WaypointPanel({
               {here.map((s) => (
                 <li key={s.symbol}>
                   {s.symbol} <span className="lcars-system__line">{statusWord(s.nav.status)}</span>
+                  {hasYard && (
+                    <>
+                      {" "}
+                      <a className="lcars-system__fit" href={shipHref(s.symbol, "systems")}>Fit ›</a>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -93,7 +102,7 @@ export function WaypointPanel({
         </>
       )}
 
-      <WaypointTrade waypoint={waypoint} />
+      <WaypointTabs key={waypoint.symbol} waypoint={waypoint} />
 
       <h3 className="lcars-system__sub">Send a ship here</h3>
       <QueryState query={ships}>

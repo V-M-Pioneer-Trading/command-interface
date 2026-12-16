@@ -125,7 +125,7 @@ const waypoint = (symbol: string, type: string, x: number, y: number, traits: st
 const WAYPOINTS = [
   waypoint(MARKET_WP, "PLANET", 0, 0, ["MARKETPLACE"]),
   waypoint(OTHER_WP, "MOON", 3, 4, []),
-  waypoint(YARD_WP, "ASTEROID", 10, 10, ["SHIPYARD"]),
+  waypoint(YARD_WP, "ASTEROID", 10, 10, ["MARKETPLACE", "SHIPYARD"]),
 ];
 
 const MARKET = { symbol: MARKET_WP, tradeGoods: [{ symbol: "IRON_ORE", type: "EXCHANGE", tradeVolume: 50, supply: "MODERATE", purchasePrice: 10, sellPrice: 5 }] };

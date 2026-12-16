@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Shipyard, Waypoint } from "../../api/navigationService";
+import type { Shipyard } from "../../api/navigationService";
 import { shipSpriteId } from "../../map/sprites/ships";
-import { readYard, shipyardsIn } from "./yard";
+import { readYard } from "./yard";
 
 const yardOf = (y: unknown): Shipyard => y as Shipyard;
-const waypoint = (symbol: string, traits: string[]): Waypoint =>
-  ({ symbol, type: "PLANET", x: 0, y: 0, traits: traits.map((t) => ({ symbol: t })) });
 
 const FULL_HAULER = {
   type: "SHIP_LIGHT_HAULER",
@@ -137,19 +135,6 @@ describe("readYard", () => {
   it("a type of no known frame draws the utility family's sprite", () => {
     const [ship] = readYard(yardOf({ shipTypes: [{ type: "SHIP_FROM_THE_FUTURE" }] })).ships;
     expect(ship?.spriteId).toBe(shipSpriteId(undefined));
-  });
-});
-
-describe("shipyardsIn", () => {
-  it("is the waypoints with the SHIPYARD trait, in symbol order with numbers read as numbers", () => {
-    const list = [
-      waypoint("X1-A-H10", ["SHIPYARD"]),
-      waypoint("X1-A-B2", ["MARKETPLACE"]),
-      waypoint("X1-A-H2", ["MARKETPLACE", "SHIPYARD"]),
-      waypoint("X1-A-A1", ["SHIPYARD"]),
-    ];
-    expect(shipyardsIn(list).map((w) => w.symbol)).toEqual(["X1-A-A1", "X1-A-H2", "X1-A-H10"]);
-    expect(shipyardsIn([waypoint("X1-A-B2", [])])).toEqual([]);
   });
 });
 

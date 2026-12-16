@@ -8,13 +8,13 @@ import { NOT_STORED_NOTE, NotStoredError } from "../../api/client";
 import { automationService, type Knob } from "../../api/automationService";
 import { navigationService, type Shipyard, type Waypoint } from "../../api/navigationService";
 import { queryKeys } from "../../hooks/queryKeys";
-import { autopilotHref, shipyardHref, useRoute } from "../../routing/route";
+import { autopilotHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
-import { ShipyardSection } from "./ShipyardSection";
+import { WaypointPanel } from "../system/WaypointPanel";
 import { UNPRICED_NOTE } from "./yard";
 
-// The Shipyard section with its services spied. The first describe holds the four pins that were written for the
+// The Shipyard tab of the waypoint panel with its services spied. The first describe holds the four pins that were written for the
 // waypoint panel's Buy (the spend path moved here intact): their titles and `expect` lines are unchanged, and the
 // reserve floor is 0 there (the rule off, as it was before the rule existed).
 
@@ -56,43 +56,40 @@ let yardData: Shipyard;
 let alerts: string[];
 let client: QueryClient;
 
-const tree = (can: boolean, isSignedIn: boolean, symbol: string) => (
-  <QueryClientProvider client={client}>
-    <OperatorContext.Provider value={operator(can, isSignedIn)}>
-      <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
-        <ShipyardSection symbol={symbol} />
-      </AlertContext.Provider>
-    </OperatorContext.Provider>
-  </QueryClientProvider>
-);
+const tree = (can: boolean, isSignedIn: boolean, symbol: string) => {
+  const wp = waypoints.find((w) => w.symbol === symbol) ?? waypoint(symbol, ["MARKETPLACE", "SHIPYARD"]);
+  return (
+    <QueryClientProvider client={client}>
+      <OperatorContext.Provider value={operator(can, isSignedIn)}>
+        <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
+          <WaypointPanel
+            systemSymbol={SYSTEM}
+            waypoint={wp}
+            waypoints={waypoints}
+            ships={{ data: [] }}
+            onPickWaypoint={() => undefined}
+            onSend={() => undefined}
+            onDeselect={() => undefined}
+          />
+        </AlertContext.Provider>
+      </OperatorContext.Provider>
+    </QueryClientProvider>
+  );
+};
 
 function mount(can = true, isSignedIn = true, symbol = YARD) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(tree(can, isSignedIn, symbol));
 }
 
-/** Mounts the section the way the frame does: the route decides which yard, so a switch link changes it. */
-function Routed() {
-  const route = useRoute();
-  return route.kind === "shipyard" ? <ShipyardSection symbol={route.symbol} /> : null;
-}
-
-function mountRouted(symbol = YARD) {
-  window.history.replaceState(null, "", shipyardHref(symbol));
-  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <OperatorContext.Provider value={operator(true)}>
-        <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
-          <Routed />
-        </AlertContext.Provider>
-      </OperatorContext.Provider>
-    </QueryClientProvider>,
-  );
-}
-
 const row = (name: RegExp) => screen.findByRole<HTMLButtonElement>("button", { name });
+// A waypoint with a market and a yard has the tab row: the Shipyard tab is opened first. One with a yard alone shows the yard.
+const openTab = () => {
+  const tab = screen.queryByRole("tab", { name: "Shipyard" });
+  if (tab) fireEvent.click(tab);
+};
 const openShipyard = async () => {
+  openTab();
   await row(/Mining drone/);
 };
 const buyButton = (name = "Buy") => {
@@ -206,6 +203,7 @@ describe("ShipyardSection, a yard that lists only its types", () => {
   it("shows every type with — for price and supply, says why, and disables Buy with the reason", async () => {
     yardData = { shipTypes: [{ type: "SHIP_MINING_DRONE" }, { type: "SHIP_PROBE" }] };
     mount();
+    openTab();
     const drone = await row(/Mining drone/);
     const probe = await row(/Probe/);
     // Two dashes in each row: the supply cell and the price cell.
@@ -251,6 +249,7 @@ describe("ShipyardSection, a yard that lists only its types", () => {
   it("shows 'No ship types listed' for a yard with an empty list", async () => {
     yardData = { shipTypes: [] };
     mount();
+    openTab();
     expect(await screen.findByText("No ship types listed")).toBeTruthy();
   });
 });
@@ -376,6 +375,7 @@ describe("ShipyardSection, who may buy", () => {
   it("a yard that is not stored (a miss, 401) says Not stored yet, with no sign-in text, and is not retried", async () => {
     vi.mocked(navigationService.getShipyard).mockRejectedValue(new NotStoredError(401));
     mount(false, false);
+    openTab();
     expect(await screen.findByText(NOT_STORED_NOTE)).toBeTruthy();
     expect(screen.queryByText(/Sign in/)).toBeNull();
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
@@ -392,6 +392,7 @@ describe("ShipyardSection, who may buy", () => {
     cleanup();
 
     mount();
+    openTab();
     await screen.findByText("yard down", undefined, { timeout: 4000 });
     // A failed yard read is only its message: no types, no Buy, no alert, no purchase.
     expect(screen.queryByRole("button", { name: /Mining drone|Probe|Buy|Confirm/ })).toBeNull();
@@ -516,15 +517,14 @@ describe("ShipyardSection, the purchase", () => {
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { release = resolve; });
     vi.mocked(agentService.purchaseShip).mockImplementation(async () => { await held; return {} as never; });
-    mountRouted(YARD);
+    const view = mount();
     await openShipyard();
     await waitFor(() => { expect(buyButton().disabled).toBe(false); });
     fireEvent.click(buyButton());
     fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
     await waitFor(() => { expect(agentService.purchaseShip).toHaveBeenCalledTimes(1); });
 
-    fireEvent.click(screen.getByRole("link", { name: "H2" }));
-    await waitFor(() => { expect(screen.getByText(`Shipyard · ${OTHER_YARD}`)).toBeTruthy(); });
+    view.rerender(tree(true, true, OTHER_YARD));
     await openShipyard();
     await waitFor(() => { expect(buyButton().title).toBe("A purchase is under way"); });
     expect(buyButton().disabled).toBe(true);
@@ -572,10 +572,9 @@ describe("ShipyardSection, what the choice and an open Confirm survive", () => {
 
   it("closes an open Confirm when the yard is switched, and shows the other yard", async () => {
     waypoints = [waypoint(YARD, ["SHIPYARD"]), waypoint(OTHER_YARD, ["SHIPYARD"])];
-    mountRouted(YARD);
+    const view = mount();
     await openConfirm();
-    fireEvent.click(screen.getByRole("link", { name: "H2" }));
-    await waitFor(() => { expect(screen.getByText(`Shipyard · ${OTHER_YARD}`)).toBeTruthy(); });
+    view.rerender(tree(true, true, OTHER_YARD));
     expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
     await waitFor(() => { expect(vi.mocked(navigationService.getShipyard)).toHaveBeenCalledWith(OTHER_YARD, "tok"); });
   });
@@ -611,68 +610,5 @@ describe("ShipyardSection, what the choice and an open Confirm survive", () => {
     await waitFor(() => { expect(screen.getByRole("heading", { name: "Mining drone" })).toBeTruthy(); });
     expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Probe/ })).toBeNull();
-  });
-});
-
-describe("ShipyardSection, the waypoint and the switch", () => {
-  it("says the waypoint is not known, with a link back to the system, and reads no yard", async () => {
-    waypoints = [waypoint(OTHER_YARD, ["SHIPYARD"])];
-    mount();
-    expect(await screen.findByText(`No waypoint ${YARD} known`)).toBeTruthy();
-    expect(screen.getByRole("link", { name: `‹ ${SYSTEM}` }).getAttribute("href")).toBe("#/system/X1-A");
-    expect(navigationService.getShipyard).not.toHaveBeenCalled();
-  });
-
-  it("says a waypoint without the trait has no shipyard, offers the yard of the system, and never reads a yard", async () => {
-    waypoints = [waypoint(YARD, ["MARKETPLACE"]), waypoint(OTHER_YARD, ["SHIPYARD"])];
-    mount();
-    expect(await screen.findByText(`${YARD} has no shipyard`)).toBeTruthy();
-    await settled(queryKeys.systemWaypoints(SYSTEM));
-    expect(screen.getByRole("link", { name: "H2" }).getAttribute("href")).toBe(shipyardHref(OTHER_YARD));
-    expect(screen.getByRole("link", { name: `‹ ${SYSTEM}` })).toBeTruthy();
-    expect(navigationService.getShipyard).not.toHaveBeenCalled();
-  });
-
-  it("says loading, not 'unknown', while the waypoints are on their way", async () => {
-    let release: (r: never) => void = () => undefined;
-    const held = new Promise<never>((resolve) => { release = resolve; });
-    vi.mocked(navigationService.getSystemWaypoints).mockReturnValueOnce(held);
-    mount();
-    expect(screen.getByText("Loading…")).toBeTruthy();
-    expect(screen.queryByText(/known/)).toBeNull();
-    await act(async () => { release({ data: waypoints, total: 1 } as never); await held; });
-    await openShipyard();
-  });
-
-  it("shows the failure of the waypoint read as its message, never 'unknown'", async () => {
-    vi.mocked(navigationService.getSystemWaypoints).mockRejectedValue(new Error("map down"));
-    mount();
-    expect(await screen.findByText("map down", undefined, { timeout: 4000 })).toBeTruthy();
-    expect(screen.queryByText(/known/)).toBeNull();
-  });
-
-  it("two yards make two links by short symbol with encoded hrefs, the current one marked; one yard makes none", async () => {
-    waypoints = [waypoint(OTHER_YARD, ["SHIPYARD"]), waypoint(YARD, ["SHIPYARD"])];
-    mount();
-    await openShipyard();
-    const nav = screen.getByRole("navigation", { name: `Shipyards in ${SYSTEM}` });
-    const links = within(nav).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["H1", "H2"]);
-    expect(links.map((l) => l.getAttribute("href"))).toEqual([shipyardHref(YARD), shipyardHref(OTHER_YARD)]);
-    expect(links.map((l) => l.getAttribute("aria-current"))).toEqual(["page", null]);
-    cleanup();
-
-    waypoints = [waypoint(YARD, ["SHIPYARD"])];
-    mount();
-    await openShipyard();
-    expect(screen.queryByRole("navigation")).toBeNull();
-  });
-
-  it("shows the strip: back to the system, the waypoint and its type in words", async () => {
-    mount();
-    await openShipyard();
-    expect(screen.getByRole("link", { name: `‹ ${SYSTEM}` }).getAttribute("href")).toBe("#/system/X1-A");
-    expect(screen.getByText(`Shipyard · ${YARD}`)).toBeTruthy();
-    expect(screen.getByText("Orbital station")).toBeTruthy();
   });
 });

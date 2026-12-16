@@ -53,7 +53,12 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["ship in orbit", "#/ship/S-2"],
   ["ship Cargo tab", "#/ship/S-1", async () => { await press(/^Cargo/); }],
   ["ship Systems tab", "#/ship/S-3", async () => { await press("Systems"); }],
-  ["shipyard", "#/shipyard/X1-A-C3"],
+  ["system, the Shipyard tab of a waypoint", "#/system/X1-A", async () => {
+    await press(/^Waypoints/);
+    await press(/C3/);
+    fireEvent.click(screen.getByRole("tab", { name: "Shipyard" }));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+  }],
   ["services menu", "#/overview", async () => { await press(/services/); }],
   [
     "Replan dialog, Evaluate",
@@ -70,6 +75,7 @@ const MUST_ASK: Record<string, string> = {
   "Replan dialog, Evaluate": "/planner/evaluation",
   "services menu": "/api/agent/v1/copy?",
   "contracts": "/autopilot/contracts",
+  "system, the Shipyard tab of a waypoint": "/waypoints/X1-A-C3/shipyard",
 };
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const STEP_MS = 5_000;

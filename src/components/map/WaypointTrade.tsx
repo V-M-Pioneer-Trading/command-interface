@@ -4,13 +4,11 @@ import { navigationService } from "../../api/navigationService";
 import type { Market, Waypoint } from "../../api/navigationService";
 import { PillButton } from "../common/PillButton";
 import { useAlerts } from "../../context/AlertContext";
-import { shipyardHref } from "../../routing/route";
 import "./SystemCanvas.css";
 
 /**
  * A waypoint's market, for the System map's waypoint panel: the Market button its traits allow (read on click only,
- * navigation-service may fetch live) and the goods. A waypoint with a shipyard also gets a link to the Shipyard
- * section, which is the one place a ship is bought.
+ * navigation-service may fetch live) and the goods. Buying a ship is the Shipyard tab's, beside it in the waypoint panel.
  */
 export function WaypointTrade({ waypoint }: { waypoint: Waypoint }) {
   const [market, setMarket] = useState<Market | null>(null);
@@ -20,7 +18,6 @@ export function WaypointTrade({ waypoint }: { waypoint: Waypoint }) {
 
   const traitSymbols = waypoint.traits.map((t) => t.symbol);
   const hasMarket = traitSymbols.includes("MARKETPLACE");
-  const hasShipyard = traitSymbols.includes("SHIPYARD");
 
   const loadMarket = async () => {
     setLoading(true);
@@ -43,9 +40,6 @@ export function WaypointTrade({ waypoint }: { waypoint: Waypoint }) {
           <PillButton accent="blue" onClick={() => { void loadMarket(); }} disabled={loading}>
             {loading ? "Loading..." : "Market"}
           </PillButton>
-        )}
-        {hasShipyard && (
-          <a className="lcars-waypoint-trade__link" href={shipyardHref(waypoint.symbol)}>Shipyard ›</a>
         )}
       </div>
       {notStored !== null && <p className="lcars-waypoint-trade__none">{notStored}</p>}

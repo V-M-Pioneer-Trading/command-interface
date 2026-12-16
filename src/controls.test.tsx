@@ -62,6 +62,12 @@ const pickShip = (symbol: string) => async () => {
   await click("Ships");
   await click(new RegExp(`^${symbol}`));
 };
+/** The System map's waypoint panel of X1-A-C3 (a market and a shipyard) on its Shipyard tab. */
+const pickYard = async () => {
+  await click(/^Waypoints/);
+  await click(/C3/);
+  fireEvent.click(await screen.findByRole("tab", { name: "Shipyard" }));
+};
 const pickShipWithCourse = (symbol: string) => async () => {
   await pickShip(symbol)();
   fireEvent.click(await screen.findByRole("button", { name: /X1-A-B2/ }));
@@ -82,7 +88,7 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/agent/v1/contracts/{contractId}/fulfill": [{ hash: "#/contracts", find: () => button("Fulfill") }],
   "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1", find: () => button("Buy") }],
   "POST /api/agent/v1/ships/{shipSymbol}/sell": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Sell") }],
-  "POST /api/agent/v1/ships/purchase": [{ hash: "#/shipyard/X1-A-C3", find: () => button("Buy") }],
+  "POST /api/agent/v1/ships/purchase": [{ hash: "#/system/X1-A", reach: pickYard, find: () => button("Buy") }],
 
   "POST /api/automation/v1/autopilot/arm": [
     menuEntry(DISARMED, "Arm…"),

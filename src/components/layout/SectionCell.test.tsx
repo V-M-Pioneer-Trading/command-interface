@@ -11,9 +11,8 @@ vi.mock("../autopilot/AutopilotSection", () => ({
 }));
 vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
 vi.mock("../fleet/FleetSection", () => ({ FleetSection: ({ waypoint }: { waypoint?: string }) => <div>fleet section {waypoint}</div> }));
-vi.mock("../ship/ShipSection", () => ({ ShipSection: ({ symbol }: { symbol: string }) => <div>ship section {symbol}</div> }));
-vi.mock("../shipyard/ShipyardSection", () => ({
-  ShipyardSection: ({ symbol }: { symbol: string }) => <div>shipyard section {symbol}</div>,
+vi.mock("../ship/ShipSection", () => ({
+  ShipSection: ({ symbol, tab }: { symbol: string; tab?: string }) => <div>ship section {symbol}{tab === undefined ? "" : ` on ${tab}`}</div>,
 }));
 
 const section = (s: Extract<Route, { kind: "section" }>["section"]): Route => ({ kind: "section", section: s });
@@ -46,10 +45,12 @@ describe("SectionCell", () => {
     expect(screen.getByText("fleet section X1-PZ26-A1")).toBeTruthy();
   });
 
-  it("shows the Shipyard section for a shipyard, with its waypoint symbol", () => {
-    render(<SectionCell route={{ kind: "shipyard", symbol: "X1-PZ26-C41" }} />);
-    expect(screen.getByText("shipyard section X1-PZ26-C41")).toBeTruthy();
-    expect(screen.queryByText("overview section")).toBeNull();
+  it("shows the Ship screen for a ship, on the route's tab when it has one", () => {
+    render(<SectionCell route={{ kind: "ship", symbol: "S-1" }} />);
+    expect(screen.getByText("ship section S-1")).toBeTruthy();
+    cleanup();
+    render(<SectionCell route={{ kind: "ship", symbol: "S-1", tab: "systems" }} />);
+    expect(screen.getByText("ship section S-1 on systems")).toBeTruthy();
   });
 
   it.each(["status", "knobs", "model", "log"] as const)("shows the Autopilot section on the %s tab", (tab) => {

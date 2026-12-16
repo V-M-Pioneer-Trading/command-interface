@@ -8,17 +8,20 @@ export type Section = (typeof SECTIONS)[number];
 export const AUTOPILOT_TABS = ["status", "knobs", "model", "log"] as const;
 export type AutopilotTab = (typeof AUTOPILOT_TABS)[number];
 
+/** The ship screen's tabs, in the order of the strip. `#/ship/<symbol>/<tab>` opens one; no tab shows the first. */
+export const SHIP_TABS = ["market", "cargo", "systems"] as const;
+export type ShipTab = (typeof SHIP_TABS)[number];
+
 /**
- * Where the app is. One arm per kind of place: a menu section, one ship, one system's map or one waypoint's shipyard
+ * Where the app is. One arm per kind of place: a menu section, one ship (optionally on one of its tabs) or one system's map
  * (neither has a menu entry), the Fleet section filtered to one waypoint (`#/fleet/<waypoint>`, the System map's crowd
  * list links to it; it lights the Fleet block), or the Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`).
  * A route with a parameter is a new arm, so the compiler finds every `switch` that must learn it.
  */
 export type Route =
   | { kind: "section"; section: Section }
-  | { kind: "ship"; symbol: string }
+  | { kind: "ship"; symbol: string; tab?: ShipTab }
   | { kind: "system"; symbol: string }
-  | { kind: "shipyard"; symbol: string }
   | { kind: "fleet"; waypoint: string }
   | { kind: "autopilot"; tab: AutopilotTab };
 
@@ -40,22 +43,24 @@ const decoded = (param: string | undefined): string => {
 };
 
 /**
- * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/shipyard/<waypoint>[/…]`, `#/fleet/<waypoint>[/…]` or
+ * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/fleet/<waypoint>[/…]` or
  * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
- * symbol, a shipyard symbol that is not a waypoint symbol: at least three non-empty `-` separated parts). An
- * Autopilot hash with no tab or an unknown one shows Status and is never rewritten. Splits on `/` before decoding, so
+ * symbol; a fleet waypoint needs at least three non-empty `-` separated parts). An
+ * Autopilot hash with no tab or an unknown one shows Status, a ship hash with no tab or an unknown one its first tab (the route then has no `tab` key), and neither is rewritten. Splits on `/` before decoding, so
  * an encoded `%2F` stays inside the symbol.
  */
 export function parseHash(hash: string): Route {
   if (!hash.startsWith("#/")) return OVERVIEW;
-  const [name, param] = hash.slice(2).split("/");
-  if (name === "ship" || name === "system") {
+  const [name, param, tabParam] = hash.slice(2).split("/");
+  if (name === "ship") {
     const symbol = decoded(param);
-    return symbol ? { kind: name, symbol } : OVERVIEW;
+    const tab = SHIP_TABS.find((t) => t === tabParam);
+    if (!symbol) return OVERVIEW;
+    return tab === undefined ? { kind: "ship", symbol } : { kind: "ship", symbol, tab };
   }
-  if (name === "shipyard") {
+  if (name === "system") {
     const symbol = decoded(param);
-    return isWaypointSymbol(symbol) ? { kind: "shipyard", symbol } : OVERVIEW;
+    return symbol ? { kind: "system", symbol } : OVERVIEW;
   }
   if (name === "fleet") {
     const waypoint = decoded(param);
@@ -66,7 +71,7 @@ export function parseHash(hash: string): Route {
   return section ? { kind: "section", section } : OVERVIEW;
 }
 
-/** The menu block a route lights: its section, Overview for a system (one map), or none (a ship and a shipyard have no menu entry). Exhaustive, so a new arm must answer. */
+/** The menu block a route lights: its section, Overview for a system (one map), or none (a ship has no menu entry). Exhaustive, so a new arm must answer. */
 export function menuSectionOf(route: Route): Section | null {
   switch (route.kind) {
     case "section":
@@ -78,7 +83,6 @@ export function menuSectionOf(route: Route): Section | null {
     case "system":
       return "overview";
     case "ship":
-    case "shipyard":
       return null;
   }
 }
@@ -91,19 +95,14 @@ export function sectionHref(section: Section): string {
   return `#/${section}`;
 }
 
-/** The link to one ship: `#/ship/<symbol>`. The symbol is encoded, so whoever parses the route must decode it. */
-export function shipHref(symbol: string): string {
-  return `#/ship/${encodeURIComponent(symbol)}`;
+/** The link to one ship: `#/ship/<symbol>`, or `#/ship/<symbol>/<tab>` for one of its tabs. The symbol is encoded, so whoever parses the route must decode it. */
+export function shipHref(symbol: string, tab?: ShipTab): string {
+  return `#/ship/${encodeURIComponent(symbol)}${tab === undefined ? "" : `/${tab}`}`;
 }
 
 /** The link to one system's map: `#/system/<symbol>`, encoded like `shipHref`. */
 export function systemHref(symbol: string): string {
   return `#/system/${encodeURIComponent(symbol)}`;
-}
-
-/** The link to one waypoint's shipyard: `#/shipyard/<waypoint symbol>`, encoded like `systemHref`. */
-export function shipyardHref(symbol: string): string {
-  return `#/shipyard/${encodeURIComponent(symbol)}`;
 }
 
 /** The link to the Fleet section filtered to one waypoint: `#/fleet/<waypoint symbol>`, encoded like `systemHref`. */
@@ -121,11 +120,9 @@ function hrefOf(route: Route): string {
     case "autopilot":
       return autopilotHref(route.tab);
     case "ship":
-      return shipHref(route.symbol);
+      return shipHref(route.symbol, route.tab);
     case "system":
       return systemHref(route.symbol);
-    case "shipyard":
-      return shipyardHref(route.symbol);
     case "fleet":
       return fleetHref(route.waypoint);
     case "section":
