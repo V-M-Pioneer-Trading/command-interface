@@ -836,6 +836,16 @@ describe("OverviewSection ship panel leaving the system (meta#342)", () => {
     expect(panel().queryByRole("button", { name: "Warp…" })).toBeNull();
   });
 
+  it("a docked ship at a gate has Jump… disabled with \"Not in orbit\" on the map panel", async () => {
+    fleet = [{ ...atGate(), nav: { ...atGate().nav, status: "DOCKED" } }];
+    mount();
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-GATE · docked" }));
+    const open = await panel().findByRole<HTMLButtonElement>("button", { name: "Jump…" });
+    expect(open.disabled).toBe(true);
+    expect(open.title).toBe("Not in orbit");
+  });
+
   it("Jump… opens a dialog without any request to the game, and Confirm is one jump call", async () => {
     const jump = vi.spyOn(fleetService, "jump").mockImplementation(() => {
       fleet = []; // the ship is in its new system: the map's pick goes, the panel and the dialog unmount

@@ -45,7 +45,7 @@ function Drawn({ ship, actions }: { ship: Ship; actions: ShipActions }) {
         <JumpDialog
           ship={ship}
           targets={jumpTargets(ship, systems)}
-          blockedReason={blocked ?? undefined}
+          blockedReason={reasonOf("jump")}
           onConfirm={(waypointSymbol) => { act({ kind: "jump", waypointSymbol }); }}
           onClose={close}
         />
@@ -55,7 +55,7 @@ function Drawn({ ship, actions }: { ship: Ship; actions: ShipActions }) {
           ship={ship}
           targets={warpTargets(ship, systems)}
           range={warpRange(ship)}
-          blockedReason={blocked ?? undefined}
+          blockedReason={reasonOf("warp")}
           onConfirm={(waypointSymbol) => { act({ kind: "warp", waypointSymbol }); }}
           onClose={close}
         />

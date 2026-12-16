@@ -42,18 +42,18 @@ export function jumpTargets(ship: Ship, systems: readonly SystemRow[] | undefine
   return (own?.connections ?? []).map((system) => ({ system, gate: bySymbol.get(system)?.gate ?? null }));
 }
 
-/** Charted systems with coordinates, except the ship's own, nearest first (symbol order when the ship's own coordinates are unknown). */
+/** Charted systems except the ship's own, nearest first; one with no coordinates yet (or the ship's own system with none) has no distance and comes last, in symbol order. */
 export function warpTargets(ship: Ship, systems: readonly SystemRow[] | undefined): WarpTarget[] {
   const own = systems?.find((s) => s.symbol === ship.nav.systemSymbol);
   const ox = own?.x ?? null;
   const oy = own?.y ?? null;
   return (systems ?? [])
-    .filter((s) => s.charted && s.symbol !== ship.nav.systemSymbol && s.x != null && s.y != null)
+    .filter((s) => s.charted && s.symbol !== ship.nav.systemSymbol)
     .map((s) => ({
       system: s.symbol,
-      distance: ox === null || oy === null ? null : Math.round(Math.hypot((s.x ?? 0) - ox, (s.y ?? 0) - oy)),
+      distance: ox === null || oy === null || s.x == null || s.y == null ? null : Math.round(Math.hypot(s.x - ox, s.y - oy)),
     }))
-    .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0) || a.system.localeCompare(b.system, "en", { numeric: true }));
+    .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity) || a.system.localeCompare(b.system, "en", { numeric: true }));
 }
 
 /**

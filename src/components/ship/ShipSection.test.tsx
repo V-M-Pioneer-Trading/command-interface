@@ -1624,15 +1624,25 @@ describe("ShipSection leaving the system (meta#342)", () => {
     expect(warp).not.toHaveBeenCalled();
   });
 
-  it("is disabled with its own reason when docked or in transit", async () => {
+  it("is not rendered on the Ship screen when the ship is docked or in transit (not in the ship's state)", async () => {
     fleet = [at({ status: "DOCKED", warp: true })];
     mount();
-    await waitFor(() => { expect(reason("Jump…")).toBe("Not in orbit"); });
-    expect(reason("Warp…")).toBe("Not in orbit");
+    await screen.findByText(/Distances from/);
+    expect(screen.queryByRole("button", { name: "Jump…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Warp…" })).toBeNull();
     cleanup();
     fleet = [at({ status: "IN_TRANSIT", warp: true })];
     mount();
-    await waitFor(() => { expect(reason("Jump…")).toBe("Not in orbit"); });
+    await screen.findByText(/where this ship is bound/);
+    expect(screen.queryByRole("button", { name: "Jump…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Warp…" })).toBeNull();
+  });
+
+  it("the Helm of a ship with neither button has no empty action bar", async () => {
+    fleet = [ship("S-1", "IN_ORBIT")];
+    const { container } = mount();
+    await screen.findByText(/Distances from/);
+    expect(container.querySelector(".lcars-ship__helm .lcars-ship__actions")).toBeNull();
   });
 
   it("a cooling ship cannot jump, but can warp", async () => {

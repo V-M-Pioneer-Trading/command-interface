@@ -45,18 +45,27 @@ describe("targets", () => {
     expect(jumpTargets(ship(), undefined)).toEqual([]);
   });
 
-  it("warp: charted systems with coordinates, not the own, nearest first", () => {
+  it("warp: charted systems, not the own, nearest first; one with no coordinates yet comes last without a distance", () => {
     const systems = [
       sys("X1-A", { x: 0, y: 0 }),
       sys("X1-B", { x: 30, y: 40 }),
       sys("X1-C", { x: 3, y: 4 }),
       sys("X1-D", { charted: false, x: 1, y: 1 }),
       sys("X1-E", { x: null, y: null }),
+      sys("X1-A0", { x: null, y: null }),
     ];
     expect(warpTargets(ship(), systems)).toEqual([
       { system: "X1-C", distance: 5 },
       { system: "X1-B", distance: 50 },
+      { system: "X1-A0", distance: null },
+      { system: "X1-E", distance: null },
     ]);
+  });
+
+  it("warp: a charted system with no coordinates is the one target, so Warp is not disabled by an empty list", () => {
+    const systems = [sys("X1-A"), sys("X1-H", { x: null, y: null })];
+    expect(warpTargets(ship(), systems)).toEqual([{ system: "X1-H", distance: null }]);
+    expect(leaveReason("warp", { ship: ship(), blocked: null, cooling: false, systems })).toBeNull();
   });
 
   it("warp: own coordinates unknown gives symbol order and no distance", () => {
