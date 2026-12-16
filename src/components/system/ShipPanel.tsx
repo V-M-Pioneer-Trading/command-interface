@@ -12,6 +12,7 @@ import { PillButton } from "../common/PillButton";
 import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
 import { TransitTimer } from "../shipDetail/TransitTimer";
 import { ManualControlButton } from "../ship/ManualControlButton";
+import { LeaveButtons } from "../ship/LeaveButtons";
 import { PinMark } from "../ship/PinMark";
 import type { HelmWaypoint } from "../ship/helmRows";
 import type { Course } from "./pick";
@@ -86,6 +87,7 @@ export function ShipPanel({
       <div className="lcars-system__buttons">
         <ManualControlButton symbol={ship.symbol} />
         <PinMark symbol={ship.symbol} />
+        <LeaveButtons ship={ship} actions={actions} />
       </div>
 
       {!transit && (

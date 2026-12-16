@@ -9,6 +9,8 @@ import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
 import { statusWhere } from "../common/statusWords";
 import { DestinationList } from "./DestinationList";
+import { LeaveButtons } from "./LeaveButtons";
+import { jumpDrawn, warpDrawn } from "./leaveSystem";
 import { helmRows, typeCounts, type HelmWaypoint } from "./helmRows";
 
 const ALL = "ALL";
@@ -88,6 +90,12 @@ export function Helm({ ship, actions }: { ship: Ship; actions: ShipActions }) {
         >
           {actions.pending === "navigate" ? "Navigating..." : "Navigate"}
         </PillButton>
+      )}
+      {/* Not in orbit means not rendered here (the Ship screen's rule); the map's ship panel shows the buttons disabled instead. */}
+      {status === "IN_ORBIT" && (jumpDrawn(ship) || warpDrawn(ship)) && (
+        <div className="lcars-ship__actions">
+          <LeaveButtons ship={ship} actions={actions} />
+        </div>
       )}
       {status === "DOCKED" && <p className="lcars-ship__hint">Navigating leaves the dock first.</p>}
       {status === "IN_TRANSIT" && <p className="lcars-ship__hint">{statusWhere("IN_TRANSIT")} {ship.nav.waypointSymbol}.</p>}

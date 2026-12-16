@@ -790,3 +790,82 @@ describe("OverviewSection ship panel manual control (meta#191)", () => {
     expect(take.mock.calls[0]?.[0]).toBe("S-1");
   });
 });
+
+describe("OverviewSection ship panel leaving the system (meta#342)", () => {
+  const protoDialog = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+  const atGate = (): Ship => {
+    const base = ship("S-GATE", "IN_ORBIT", A1);
+    return {
+      ...base,
+      nav: { ...base.nav, route: { ...base.nav.route, destination: { ...base.nav.route.destination, type: "JUMP_GATE" } } },
+      modules: [],
+      cooldown: { shipSymbol: "S-GATE", totalSeconds: 0, remainingSeconds: 0, expiration: "" },
+    };
+  };
+  const pickGateShip = async () => {
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-GATE · in orbit" }));
+  };
+
+  beforeEach(() => {
+    protoDialog.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+    protoDialog.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    };
+    fleet = [atGate()];
+    vi.spyOn(navigationService, "getSystems").mockResolvedValue({
+      data: [
+        { symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: ["X1-FAR"], gate: "X1-PZ26-I54" },
+        { symbol: "X1-FAR", charted: true, x: 30, y: 40, type: "RED_STAR", connections: [], gate: "X1-FAR-I1" },
+      ],
+    } as never);
+  });
+  afterEach(() => {
+    delete protoDialog.showModal;
+    delete protoDialog.close;
+  });
+
+  it("a ship not at a gate gets no Jump or Warp button", async () => {
+    fleet = [ship("S-2", "IN_ORBIT", A1)];
+    mount();
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-2 · in orbit" }));
+    await panel().findByRole("button", { name: "Take manual control" });
+    expect(panel().queryByRole("button", { name: "Jump…" })).toBeNull();
+    expect(panel().queryByRole("button", { name: "Warp…" })).toBeNull();
+  });
+
+  it("a docked ship at a gate has Jump… disabled with \"Not in orbit\" on the map panel", async () => {
+    fleet = [{ ...atGate(), nav: { ...atGate().nav, status: "DOCKED" } }];
+    mount();
+    await ready();
+    fireEvent.click(await screen.findByRole("button", { name: "S-GATE · docked" }));
+    const open = await panel().findByRole<HTMLButtonElement>("button", { name: "Jump…" });
+    expect(open.disabled).toBe(true);
+    expect(open.title).toBe("Not in orbit");
+  });
+
+  it("Jump… opens a dialog without any request to the game, and Confirm is one jump call", async () => {
+    const jump = vi.spyOn(fleetService, "jump").mockImplementation(() => {
+      fleet = []; // the ship is in its new system: the map's pick goes, the panel and the dialog unmount
+      return Promise.resolve({ data: { transaction: { units: 1, pricePerUnit: 300, totalPrice: 300 } } } as never);
+    });
+    mount();
+    await pickGateShip();
+    const open = await panel().findByRole<HTMLButtonElement>("button", { name: "Jump…" });
+    await waitFor(() => { expect(open.disabled).toBe(false); });
+    const requests = fetchCalls.length;
+    fireEvent.click(open);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /X1-FAR/ }));
+    expect(jump).not.toHaveBeenCalled();
+    expect(fetchCalls.length).toBe(requests);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Jump to X1-FAR" }));
+    await waitFor(() => { expect(jump).toHaveBeenCalledTimes(1); });
+    expect(jump).toHaveBeenCalledWith("S-GATE", "X1-FAR-I1", "tok");
+    // The alert comes from the hook, so it shows although the panel is gone.
+    await waitFor(() => { expect(alerts).toEqual(["S-GATE jumped to X1-FAR-I1 · antimatter 1 × 300 = 300 credits"]); });
+    await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
+    expect(screen.queryByRole("complementary", { name: /S-GATE/ })).toBeNull();
+  });
+});

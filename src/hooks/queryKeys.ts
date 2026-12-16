@@ -39,6 +39,8 @@ export const queryKeys = {
   shipyard: (waypointSymbol: SymbolArg) => ["shipyard", waypointSymbol] as const,
   /** The yard as navigation-service has it stored, read with no token (a miss answers 401, never an upstream call): the Systems tab's fee. Not `shipyard`: that read sends the session. */
   storedShipyard: (waypointSymbol: SymbolArg) => ["storedShipyard", waypointSymbol] as const,
+  /** A system's waypoints as navigation-service has them stored, read with no token (a miss answers 401): the Warp dialog's second step. Not `systemWaypoints`: that read sends the session. */
+  storedSystemWaypoints: (systemSymbol: SymbolArg) => ["storedSystemWaypoints", systemSymbol] as const,
   /** The one ship action in flight for a ship (a mutation key, so a remounted screen still sees it). */
   shipAction: (shipSymbol: SymbolArg) => ["shipAction", shipSymbol] as const,
   /** Every ship's action key, for a filter over all ships (the Fleet's set-course dialog names ships with an action running). */
