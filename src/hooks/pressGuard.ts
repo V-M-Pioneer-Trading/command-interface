@@ -37,10 +37,17 @@ export function startRead(): number {
   return ++counter;
 }
 
-/** A read answered with a list: release every settled press that settled before this read started. */
-export function readSucceeded(startedAt: number): void {
+/**
+ * The hold of a hand-negotiated contract (meta#343): one per agent, released by the CONTRACTS read, not the decisions
+ * read. Its id carries this prefix so each read releases only its own holds.
+ */
+export const NEGOTIATE_HOLD = "negotiate";
+
+/** A read answered with a list: release every settled press of its kind that settled before this read started (`negotiate`: the contracts read's; else the decisions read's). */
+export function readSucceeded(startedAt: number, negotiate = false): void {
   let changed = false;
   for (const [id, settledAt] of held) {
+    if (id === NEGOTIATE_HOLD !== negotiate) continue;
     if (settledAt !== null && startedAt > settledAt) {
       held.delete(id);
       changed = true;

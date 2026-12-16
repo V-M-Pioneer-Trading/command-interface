@@ -152,6 +152,7 @@ export function ShipBay({ ship, ships, actions, tab: openOn }: { ship: Ship; shi
           onSell={(tradeSymbol, units) => { act({ kind: "sell", tradeSymbol, units }); }}
           onDeliver={(contractId, tradeSymbol, units) => { act({ kind: "deliver", contractId, tradeSymbol, units }); }}
           onTransfer={(targetShipSymbol, tradeSymbol, units) => { act({ kind: "transfer", targetShipSymbol, tradeSymbol, units }); }}
+          onJettison={(tradeSymbol, units) => { act({ kind: "jettison", tradeSymbol, units }); }}
         />
       )}
       {tab === "systems" && <SystemsTab ship={ship} ships={ships} actions={actions} credits={agent?.credits} shipyard={shipyard} yard={storedYard} />}

@@ -1,5 +1,6 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
+import type { Contract } from "../api/agentService";
 import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetService";
 import { useAlerts } from "../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../context/OperatorContext";
@@ -7,6 +8,7 @@ import { nonEmpty } from "../utils/nonEmpty";
 import { navigateShip } from "./navigateShip";
 import { useShipInBatch } from "./useShipInBatch";
 import { handLocked, ON_AUTOPILOT_REASON } from "./handLock";
+import { holdPress, NEGOTIATE_HOLD, settlePress } from "./pressGuard";
 import { useAutopilotStatusQuery, useShipTaskQuery } from "./queries";
 import { queryKeys } from "./queryKeys";
 
@@ -24,6 +26,8 @@ export type ShipAction =
   | { kind: "sell"; tradeSymbol: string; units: number }
   | { kind: "buy"; tradeSymbol: string; units: number }
   | { kind: "deliver"; contractId: string; tradeSymbol: string; units: number }
+  | { kind: "jettison"; tradeSymbol: string; units: number }
+  | { kind: "negotiate" }
   | { kind: "transfer"; targetShipSymbol: string; tradeSymbol: string; units: number }
   | { kind: "installMount" | "removeMount" | "installModule" | "removeModule"; symbol: string; name?: string };
 
@@ -33,6 +37,8 @@ interface ActionResult {
   /** The fee the game charged for an outfitting action (`transaction.totalPrice`). */
   fee?: number | undefined;
   /** The antimatter a jump bought (`transaction`), for the alert. */
+  /** The offer a negotiate created, for the alert and the contracts copy. */
+  contract?: Contract | undefined;
   jumpCost?: { units?: number | undefined; pricePerUnit?: number | undefined; totalPrice?: number | undefined } | undefined;
 }
 
@@ -41,6 +47,13 @@ const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "bu
 
 /** The fee of an outfitting answer. */
 const feeOf = (res: { data?: { transaction?: { totalPrice?: number } } }): ActionResult => ({ fee: res.data?.transaction?.totalPrice });
+
+/** Boundary: the fleet spec's contract has every field optional; the contracts copy (and `contractGroups`) needs the whole one, else it is not added. */
+function wholeContract(raw: unknown): Contract | undefined {
+  const c = raw as { id?: unknown; deadlineToAccept?: unknown; terms?: { deadline?: unknown; payment?: unknown } } | null | undefined;
+  const whole = typeof c?.id === "string" && typeof c.deadlineToAccept === "string" && typeof c.terms?.deadline === "string" && typeof c.terms.payment === "object";
+  return whole ? (raw as Contract) : undefined;
+}
 
 const FAILURE_TEXT: Partial<Record<ShipAction["kind"], string>> = {
   deliver: "Delivery failed",
@@ -143,6 +156,13 @@ export function useShipActions(symbol: string | null) {
         case "transfer":
           await fleetService.transferCargo(shipSymbol, action.tradeSymbol, action.units, action.targetShipSymbol, token);
           return {};
+        case "jettison":
+          await fleetService.jettison(shipSymbol, action.tradeSymbol, action.units, token);
+          return {};
+        case "negotiate": {
+          const res = await fleetService.negotiateContract(shipSymbol, token);
+          return { contract: wholeContract(res.data?.contract) };
+        }
         case "installMount":
           return feeOf(await fleetService.installMount(shipSymbol, action.symbol, token));
         case "removeMount":
@@ -170,6 +190,21 @@ export function useShipActions(symbol: string | null) {
             ? ""
             : ` · antimatter ${units === undefined ? "" : `${String(units)} × `}${pricePerUnit === undefined ? "" : `${pricePerUnit.toLocaleString()} = `}${totalPrice.toLocaleString()} credits`;
         pushAlert(`${shipSymbol} jumped to ${action.waypointSymbol}${cost}`, { severity: "info", timeoutMs: 8000 });
+      }
+      if (action.kind === "negotiate") {
+        const c = result.contract;
+        pushAlert(
+          c === undefined
+            ? `${shipSymbol} negotiated a new contract`
+            : `${shipSymbol} negotiated contract ${c.id.slice(0, 8)} · ${c.type} · ${c.factionSymbol}`,
+          { severity: "info", timeoutMs: 8000 },
+        );
+        // Hold the button from this settle until a contracts read that started after it has answered (`pressGuard`).
+        holdPress(NEGOTIATE_HOLD);
+        settlePress(NEGOTIATE_HOLD);
+        // The offer shows at once; the stored copy is re-read right after.
+        if (c !== undefined) queryClient.setQueryData<Contract[]>(queryKeys.contracts(), (prev) => (prev === undefined ? prev : [...prev, c]));
+        void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
       }
       if (action.kind === "survey") {
         queryClient.setQueryData<ShipSurvey[]>(queryKeys.surveys(shipSymbol), (prev) => [

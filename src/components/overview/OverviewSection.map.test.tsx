@@ -736,6 +736,15 @@ describe("OverviewSection ship panel manual control (meta#191)", () => {
     }
   });
 
+  it("a locked ship's Negotiate contract is drawn on the map panel, disabled with the lock reason", async () => {
+    live("armed");
+    task = mining(false);
+    mount();
+    await pickDocked();
+    await waitFor(() => { expect(panel().getByRole<HTMLButtonElement>("button", { name: "Negotiate contract" }).title).toBe(LOCK); });
+    expect(panel().getByRole<HTMLButtonElement>("button", { name: "Negotiate contract" }).disabled).toBe(true);
+  });
+
   it("a locked ship's Fly there is disabled with the lock reason", async () => {
     live("armed");
     task = mining(false);

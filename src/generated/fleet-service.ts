@@ -293,6 +293,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fleet/v1/ships/{shipSymbol}/jettison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Jettison cargo into space: the goods are lost. The game decides whether the ship may; nothing is checked here. */
+        post: operations["Jettison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/negotiate/contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Negotiate a new contract with the faction at the ship's waypoint. The game decides whether it may; nothing is checked here. */
+        post: operations["NegotiateContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fleet/v1/contracts/{contractId}/deliver": {
         parameters: {
             query?: never;
@@ -733,6 +767,20 @@ export interface components {
             units: number;
             shipSymbol: string;
         };
+        JettisonResponse: {
+            data?: {
+                cargo?: components["schemas"]["ShipCargo"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        JettisonRequestBody: {
+            symbol: string;
+            /** Format: int32 */
+            units: number;
+        };
         ContractTerms: {
             deadline?: string;
         } & {
@@ -747,6 +795,15 @@ export interface components {
             fulfilled?: boolean;
             expiration?: string;
             deadlineToAccept?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        NegotiateContractResponse: {
+            data?: {
+                contract?: components["schemas"]["Contract"];
+            } & {
+                [key: string]: unknown;
+            };
         } & {
             [key: string]: unknown;
         };
@@ -1486,6 +1543,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransferCargoResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    Jettison: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JettisonRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JettisonResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    NegotiateContract: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NegotiateContractResponse"];
                 };
             };
             /** @description The ship is on autopilot: take manual control first. */

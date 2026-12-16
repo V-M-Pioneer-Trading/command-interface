@@ -65,6 +65,8 @@ const calls: [string, (t: string | null) => Promise<unknown>, string, string, un
     "/ships/SHIP-1/nav",
     { flightMode: "BURN" },
   ],
+  ["jettison", (t) => fleetService.jettison("SHIP-1", "IRON_ORE", 3, t), "POST", "/ships/SHIP-1/jettison", { symbol: "IRON_ORE", units: 3 }],
+  ["negotiateContract", (t) => fleetService.negotiateContract("SHIP-1", t), "POST", "/ships/SHIP-1/negotiate/contract", undefined],
   [
     "transferCargo",
     (t) => fleetService.transferCargo("SHIP-1", "IRON_ORE", 3, "SHIP-2", t),
