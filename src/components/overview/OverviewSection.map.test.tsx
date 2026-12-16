@@ -7,9 +7,9 @@ import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError } from "../../api/client";
 import { fleetService } from "../../api/fleetService";
-import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { navigationService, type Market, type Shipyard, type SystemWaypointsResponse } from "../../api/navigationService";
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
-import { shipyardHref } from "../../routing/route";
+import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
@@ -130,6 +130,14 @@ beforeEach(() => {
   // The list holds the system as charted: a `system` prop that is not listed would run the start rule instead.
   vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
   vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+  vi.spyOn(navigationService, "getShipyard").mockResolvedValue({
+    shipTypes: [{ type: "SHIP_MINING_DRONE" }],
+    ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }],
+  } as unknown as Shipyard);
+  vi.spyOn(agentService, "purchaseShip").mockResolvedValue({} as never);
+  vi.spyOn(automationService, "getKnobs").mockResolvedValue([
+    { name: RESERVE_FLOOR_KNOB, class: "policy", value: 0, default: 0, min: 0, max: 1e6, description: "" },
+  ]);
   // The strip's two reads: not the point of these tests, answered 404 ("not configured").
   vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
@@ -581,24 +589,53 @@ describe("OverviewSection (system) course", () => {
 });
 
 describe("OverviewSection (system) market and shipyard", () => {
-  it("reads the market on click only, and offers the Shipyard link only for a waypoint with the trait", async () => {
+  it("reads the market on click only, and shows no Shipyard link or tab for a waypoint without the trait", async () => {
     mount();
     await ready();
     fireEvent.click(mapButton(`${A1} · PLANET`));
     expect(panel().queryByRole("link", { name: /Shipyard/ })).toBeNull();
+    expect(panel().queryByRole("tablist")).toBeNull();
     expect(navigationService.getMarket).not.toHaveBeenCalled();
     fireEvent.click(panel().getByRole("button", { name: "Market" }));
     expect(await panel().findByText("FOOD — sell 4000 / buy 4708")).toBeTruthy();
     expect(navigationService.getMarket).toHaveBeenCalledWith(A1);
   });
 
-  it("links the waypoint panel of a shipyard to the Shipyard section, and buys nothing from the panel", async () => {
+  it("gives a waypoint with a market and a shipyard the two tabs, Market first and selected, and buys nothing before Confirm", async () => {
     mount();
     await ready();
     fireEvent.click(mapButton(`${A2} · MOON`));
-    expect(panel().getByRole("link", { name: "Shipyard ›" }).getAttribute("href")).toBe(shipyardHref(A2));
+    const [market, yard] = panel().getAllByRole("tab");
+    expect(market?.textContent).toBe("Market");
+    expect(market?.getAttribute("aria-selected")).toBe("true");
+    expect(yard?.textContent).toBe("Shipyard");
+    expect(panel().getAllByRole("button", { name: "Market" })).toHaveLength(1);
     expect(panel().queryByRole("button", { name: /Buy|Confirm/ })).toBeNull();
+    expect(navigationService.getShipyard).not.toHaveBeenCalled();
     expect(fetchCalls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("buys a ship from the Shipyard tab of the map's waypoint panel without ever changing the hash (no pushState, no replaceState)", async () => {
+    window.history.replaceState(null, "", `#/system/${SYSTEM}`);
+    mount();
+    await ready();
+    fireEvent.click(mapButton(`${A2} · MOON`));
+    // The spies go in after the map settled: the start-up replaceRoute would trip them.
+    const hash = window.location.hash;
+    const push = vi.spyOn(window.history, "pushState");
+    const replace = vi.spyOn(window.history, "replaceState");
+    fireEvent.click(panel().getByRole("tab", { name: "Shipyard" }));
+    fireEvent.click(await panel().findByRole("button", { name: /Mining drone/ }));
+    const buy = panel().getByRole<HTMLButtonElement>("button", { name: "Buy" });
+    await waitFor(() => { expect(buy.disabled).toBe(false); });
+    fireEvent.click(buy);
+    fireEvent.click(await panel().findByRole("button", { name: "Confirm (3000cr)" }));
+    await waitFor(() => { expect(agentService.purchaseShip).toHaveBeenCalledWith("SHIP_MINING_DRONE", A2, "tok"); });
+    await waitFor(() => { expect(panel().queryByRole("button", { name: /Confirm/ })).toBeNull(); });
+    expect(window.location.hash).toBe(hash);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    window.history.replaceState(null, "", "#");
   });
 
   it("says 'No prices yet' for a market with no goods", async () => {
