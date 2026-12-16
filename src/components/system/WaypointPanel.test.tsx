@@ -24,7 +24,7 @@ const YARD_ONLY_2 = "X1-A-Y2";
 const NEITHER = "X1-A-N1";
 
 const wp = (symbol: string, traits: string[]): Waypoint =>
-  ({ symbol, type: "ORBITAL_STATION", x: 0, y: 0, traits: traits.map((t) => ({ symbol: t })) }) as Waypoint;
+  ({ symbol, type: "ORBITAL_STATION", x: 0, y: 0, traits: traits.map((t) => ({ symbol: t })) });
 const waypoints = [
   wp(MARKET_ONLY, ["MARKETPLACE"]),
   wp(BOTH, ["MARKETPLACE", "SHIPYARD"]),

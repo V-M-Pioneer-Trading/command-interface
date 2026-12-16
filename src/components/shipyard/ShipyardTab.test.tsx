@@ -14,7 +14,7 @@ import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { WaypointPanel } from "../system/WaypointPanel";
 import { UNPRICED_NOTE } from "./yard";
 
-// The Shipyard section with its services spied. The first describe holds the four pins that were written for the
+// The Shipyard tab of the waypoint panel with its services spied. The first describe holds the four pins that were written for the
 // waypoint panel's Buy (the spend path moved here intact): their titles and `expect` lines are unchanged, and the
 // reserve floor is 0 there (the rule off, as it was before the rule existed).
 

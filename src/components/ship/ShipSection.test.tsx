@@ -8,6 +8,7 @@ import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError, NotStoredError } from "../../api/client";
 import { fleetService, type ShipSurvey } from "../../api/fleetService";
 import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import type { ShipTab } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
 
 const WP = "X1-A-A1";
@@ -86,13 +87,13 @@ let fleet: Ship[];
 let task: ShipTask | null | "fail" | "pending";
 let alerts: string[];
 
-const mount = (symbol = "S-1", op: Operator = operator()) => {
+const mount = (symbol = "S-1", op: Operator = operator(), tab?: ShipTab) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   const tree = (sym: string) => (
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={op}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
-          <ShipSection symbol={sym} />
+          <ShipSection symbol={sym} tab={tab} />
         </AlertContext.Provider>
       </OperatorContext.Provider>
     </QueryClientProvider>
@@ -140,6 +141,17 @@ afterEach(() => {
 });
 
 describe("ShipSection no-data states", () => {
+  it("opens on the route's tab (Fit › from a shipyard waypoint opens Systems), else on Market, and a tab click stays local", async () => {
+    mount("S-1", operator(), "systems");
+    await screen.findByRole("button", { name: "Systems", pressed: true });
+    expect(screen.getByRole("button", { name: "Market", pressed: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Cargo/ }));
+    expect(screen.getByRole("button", { name: /^Cargo/, pressed: true })).toBeTruthy();
+    cleanup();
+    mount("S-1");
+    await screen.findByRole("button", { name: "Market", pressed: true });
+  });
+
   it("says Loading while Clerk is not loaded, and while the ships load", () => {
     mount("S-1", operator({ isLoaded: false }));
     expect(screen.getByText("Loading…")).toBeTruthy();

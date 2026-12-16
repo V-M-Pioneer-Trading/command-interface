@@ -7,7 +7,7 @@ import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError } from "../../api/client";
 import { fleetService } from "../../api/fleetService";
-import { navigationService, type Market, type Shipyard, type SystemWaypointsResponse } from "../../api/navigationService";
+import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
@@ -133,7 +133,7 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getShipyard").mockResolvedValue({
     shipTypes: [{ type: "SHIP_MINING_DRONE" }],
     ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }],
-  } as unknown as Shipyard);
+  });
   vi.spyOn(agentService, "purchaseShip").mockResolvedValue({} as never);
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([
     { name: RESERVE_FLOOR_KNOB, class: "policy", value: 0, default: 0, min: 0, max: 1e6, description: "" },

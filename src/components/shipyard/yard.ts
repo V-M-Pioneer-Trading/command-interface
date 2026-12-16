@@ -1,6 +1,5 @@
-import type { Shipyard, Waypoint } from "../../api/navigationService";
+import type { Shipyard } from "../../api/navigationService";
 import { frameOfType, shipSpriteId } from "../../map/sprites/ships";
-import { collator } from "../fleet/fleetView";
 import { typeWords } from "../system/typeCopy";
 
 /** Under the types of a yard no ship of ours has been to: why there are no prices. */
@@ -115,9 +114,4 @@ export function readYard(shipyard: Shipyard): YardRead {
     ];
   });
   return { ships, unpriced: ships.some((s) => s.price === undefined) };
-}
-
-/** The waypoints with a shipyard, in symbol order (numbers read as numbers: H2 before H10). */
-export function shipyardsIn(waypoints: readonly Waypoint[]): Waypoint[] {
-  return waypoints.filter((w) => w.traits.some((t) => t.symbol === "SHIPYARD")).sort((a, b) => collator.compare(a.symbol, b.symbol));
 }
