@@ -163,6 +163,7 @@ const MODEL = {
 const EVALUATION = {
   shipSymbol: "S-1",
   status: "autopilot",
+  unable: [],
   current: { kind: "mining", target: MARKET_WP, creditsPerHour: 120 },
   options: [{ kind: "mining", target: MARKET_WP, creditsPerHour: 120 }],
 };
