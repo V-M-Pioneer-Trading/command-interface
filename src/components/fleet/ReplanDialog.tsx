@@ -52,6 +52,11 @@ function EvaluationRow({ e }: { e: ShipEvaluation }) {
     <li className="lcars-replan__row" data-ship={e.shipSymbol}>
       <b>{e.shipSymbol}</b>
       {body}
+      {e.unable.map((u) => (
+        <span key={u.kind}>
+          {e.pinnedKind === u.kind ? `Pinned to ${workKindLabel(u.kind).toLowerCase()}, ${u.reason}` : `${workKindLabel(u.kind)}: ${u.reason}`}
+        </span>
+      ))}
     </li>
   );
 }

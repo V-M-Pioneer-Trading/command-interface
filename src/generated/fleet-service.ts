@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fleet/v1/ships/{shipSymbol}/jump": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Jump a ship in orbit at a jump gate to the gate waypoint of a connected system. Buys one antimatter at the market price. */
+        post: operations["Jump"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/warp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Warp a ship in orbit, with a warp drive fitted, to a waypoint in another system. Spends fuel. */
+        post: operations["Warp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fleet/v1/ships/{shipSymbol}/extract": {
         parameters: {
             query?: never;
@@ -378,6 +412,72 @@ export interface components {
         NavigateRequestBody: {
             waypointSymbol: string;
         };
+        Cooldown: {
+            shipSymbol: string;
+            /** Format: double */
+            totalSeconds: number;
+            /** Format: double */
+            remainingSeconds: number;
+            expiration?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        MarketTransaction: {
+            waypointSymbol?: string;
+            shipSymbol?: string;
+            tradeSymbol?: string;
+            type?: string;
+            /** Format: double */
+            units?: number;
+            /** Format: double */
+            pricePerUnit?: number;
+            /** Format: double */
+            totalPrice?: number;
+            timestamp?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        Agent: {
+            accountId?: string;
+            symbol?: string;
+            headquarters?: string;
+            /** Format: double */
+            credits?: number;
+            startingFaction?: string;
+            /** Format: double */
+            shipCount?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        JumpShipResponse: {
+            data?: {
+                agent?: components["schemas"]["Agent"];
+                transaction?: components["schemas"]["MarketTransaction"];
+                cooldown?: components["schemas"]["Cooldown"];
+                nav?: components["schemas"]["ShipNav"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Jump and warp both take the destination waypoint: a gate waypoint, or one in another system. */
+        JumpRequestBody: {
+            waypointSymbol: string;
+        };
+        WarpShipResponse: {
+            data?: {
+                fuel?: components["schemas"]["ShipFuel"];
+                nav?: components["schemas"]["ShipNav"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        WarpRequestBody: {
+            waypointSymbol: string;
+        };
         ExtractionYield: {
             symbol?: string;
             /** Format: double */
@@ -388,16 +488,6 @@ export interface components {
         Extraction: {
             shipSymbol?: string;
             yield?: components["schemas"]["ExtractionYield"];
-        } & {
-            [key: string]: unknown;
-        };
-        Cooldown: {
-            shipSymbol: string;
-            /** Format: double */
-            totalSeconds: number;
-            /** Format: double */
-            remainingSeconds: number;
-            expiration?: string;
         } & {
             [key: string]: unknown;
         };
@@ -487,33 +577,6 @@ export interface components {
             } & {
                 [key: string]: unknown;
             };
-        } & {
-            [key: string]: unknown;
-        };
-        Agent: {
-            accountId?: string;
-            symbol?: string;
-            headquarters?: string;
-            /** Format: double */
-            credits?: number;
-            startingFaction?: string;
-            /** Format: double */
-            shipCount?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        MarketTransaction: {
-            waypointSymbol?: string;
-            shipSymbol?: string;
-            tradeSymbol?: string;
-            type?: string;
-            /** Format: double */
-            units?: number;
-            /** Format: double */
-            pricePerUnit?: number;
-            /** Format: double */
-            totalPrice?: number;
-            timestamp?: string;
         } & {
             [key: string]: unknown;
         };
@@ -820,6 +883,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NavigateShipResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    Jump: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JumpRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JumpShipResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    Warp: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarpRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarpShipResponse"];
                 };
             };
             /** @description The ship is on autopilot: take manual control first. */
