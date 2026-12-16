@@ -236,3 +236,29 @@
 .lcars-system__detail .lcars-waypoint-trade__list {
   margin-top: 0;
 }
+
+/* The waypoint panel's tab row (Market | Shipyard), shown for a waypoint with both. */
+.lcars-system__tabs {
+  display: flex;
+  gap: 3px;
+  margin-top: 0.6rem;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.lcars-system__tab {
+  flex: 1;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  background: var(--lcars-bar-track);
+  color: var(--lcars-text);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lcars-system__tab[aria-selected="true"] {
+  background: var(--lcars-tan);
+  color: var(--lcars-text-on-light);
+}

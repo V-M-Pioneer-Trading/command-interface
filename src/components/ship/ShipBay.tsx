@@ -20,15 +20,14 @@ import { MarketList } from "../shipDetail/MarketList";
 import { SurveyList } from "../shipDetail/SurveyList";
 import { dataOnly } from "./dataOnly";
 import { SystemsTab } from "./SystemsTab";
+import { SHIP_TABS, type ShipTab } from "../../routing/route";
 import "../shipDetail/ShipLists.css";
 
-const TABS = ["market", "cargo", "systems"] as const;
-type Tab = (typeof TABS)[number];
 
 /** The ship at its waypoint: what it can do in this state, and the Market, Cargo and Systems tabs. Controls that cannot apply are not rendered. */
-export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; actions: ShipActions }) {
+export function ShipBay({ ship, ships, actions, tab: openOn }: { ship: Ship; ships: readonly Ship[]; actions: ShipActions; /** The tab to open on (the route's); later clicks stay local. */ tab?: ShipTab | undefined }) {
   const { act, blocked, surveys } = actions;
-  const [tab, setTab] = useState<Tab>("market");
+  const [tab, setTab] = useState<ShipTab>(openOn ?? "market");
 
   // Cargo and cooldown come from the ships copy the screen already polls (meta#199): fleet-service answers a session only.
   const { cargo, cooldown } = ship;
@@ -104,7 +103,7 @@ export function ShipBay({ ship, ships, actions }: { ship: Ship; ships: readonly 
 
       <JoinedButtons
         label="Ship tabs"
-        options={TABS}
+        options={SHIP_TABS}
         value={tab}
         onChange={setTab}
         labelOf={(t) =>

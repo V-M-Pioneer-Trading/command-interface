@@ -1,65 +1,26 @@
 import { useState, type ReactNode } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
-import type { Shipyard, Waypoint } from "../../api/navigationService";
+import type { Shipyard } from "../../api/navigationService";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { useAlerts } from "../../context/AlertContext";
-import { useAgentQuery, useKnobsQuery, useShipsQuery, useShipyardQuery, useSystemWaypointsQuery } from "../../hooks/queries";
+import { useAgentQuery, useKnobsQuery, useShipsQuery, useShipyardQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
-import { autopilotHref, shipyardHref, systemHref, type Route } from "../../routing/route";
+import { autopilotHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
-import { shortSymbol, systemSymbolFromWaypoint } from "../../utils/spaceTraders";
-import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { SpriteDefs } from "../map/SpriteDefs";
 import { dataOnly } from "../ship/dataOnly";
 import { Sprite } from "../system/Sprite";
-import { typeWords } from "../system/typeCopy";
 import { buyGate } from "./buyGate";
-import { UNPRICED_NOTE, readYard, shipyardsIn, type YardShip } from "./yard";
-import "./ShipyardSection.css";
-
-type ShipyardRoute = Extract<Route, { kind: "shipyard" }>;
+import { UNPRICED_NOTE, readYard, type YardShip } from "./yard";
+import "./ShipyardTab.css";
 
 /** The mutation key of a ship purchase, so a purchase in flight at one yard blocks Buy at every yard. */
 const PURCHASE_KEY = ["purchaseShip"] as const;
 
 const credits = (n: number | undefined) => (n === undefined ? "—" : formatNumber(n));
-
-function Strip({
-  system,
-  symbol,
-  type,
-  yards,
-}: {
-  system: string;
-  symbol: string;
-  /** The waypoint's type, once known. */
-  type: string | undefined;
-  /** Every shipyard of the system. */
-  yards: readonly Waypoint[];
-}) {
-  const here = yards.some((y) => y.symbol === symbol);
-  // A switch between two yards or more; a waypoint with no yard of its own still offers the one yard there is.
-  const showSwitch = yards.length >= 2 || (yards.length === 1 && !here);
-  return (
-    <header className="lcars-shipyard__strip">
-      <a className="lcars-shipyard__back" href={systemHref(system)}>‹ {system}</a>
-      <h2 className="lcars-shipyard__title">Shipyard · {symbol}</h2>
-      {type !== undefined && <span className="lcars-shipyard__type">{typeWords(type)}</span>}
-      {showSwitch && (
-        <nav className="lcars-shipyard__switch" aria-label={`Shipyards in ${system}`}>
-          {yards.map((y) => (
-            <a key={y.symbol} href={shipyardHref(y.symbol)} aria-current={y.symbol === symbol ? "page" : undefined}>
-              {shortSymbol(y.symbol, system)}
-            </a>
-          ))}
-        </nav>
-      )}
-    </header>
-  );
-}
 
 function YardRow({ ship, chosen, onPick }: { ship: YardShip; chosen: boolean; onPick: () => void }) {
   return (
@@ -68,10 +29,11 @@ function YardRow({ ship, chosen, onPick }: { ship: YardShip; chosen: boolean; on
         <Sprite id={ship.spriteId} size={48} />
         <span className="lcars-shipyard__row-main">
           <span className="lcars-shipyard__name">{ship.name}</span>
-          {ship.description !== "" && <span className="lcars-shipyard__desc">{ship.description}</span>}
+          <span className="lcars-shipyard__meta">
+            <span className="lcars-shipyard__price">{credits(ship.price)}</span>
+            <span className="lcars-shipyard__supply">{ship.supply}</span>
+          </span>
         </span>
-        <span className="lcars-shipyard__supply">{ship.supply}</span>
-        <span className="lcars-shipyard__price">{credits(ship.price)}</span>
       </button>
     </li>
   );
@@ -87,7 +49,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * The yard's types on the left, the chosen one on the right with its fit, the price, the credits after and the cash
+ * The yard's types, then the chosen one with its fit (one column, the panel is 26rem), the price, the credits after and the cash
  * floor, then Buy and its Confirm. What the buttons may do is `buyGate`'s alone; this draws it. The choice is a type
  * string, so a refetch keeps it while the type is listed and falls back to the first when it is not.
  */
@@ -149,18 +111,20 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
       <svg className="lcars-shipyard__defs" aria-hidden="true">
         <SpriteDefs ids={[...new Set(ships.map((s) => s.spriteId))]} />
       </svg>
-      <Panel title="Ships for sale here" accent="lavender" className="lcars-shipyard__list">
+      <section className="lcars-shipyard__list">
+        <h4 className="lcars-shipyard__sub">Ships for sale here</h4>
         <ul className="lcars-shipyard__rows">
           {ships.map((s) => (
             <YardRow key={s.type} ship={s} chosen={s.type === chosen.type} onPick={() => { choose(s.type); }} />
           ))}
         </ul>
         {unpriced && <p className="lcars-shipyard__note">{UNPRICED_NOTE}</p>}
-      </Panel>
+      </section>
 
-      <Panel title={chosen.name} accent="tan" className="lcars-shipyard__detail">
+      <section className="lcars-shipyard__detail">
+        <h4 className="lcars-shipyard__sub">{chosen.name}</h4>
         <div className="lcars-shipyard__head">
-          <Sprite id={chosen.spriteId} size={96} />
+          <Sprite id={chosen.spriteId} size={48} />
           {chosen.description !== "" && <p className="lcars-shipyard__blurb">{chosen.description}</p>}
         </div>
         <Fact label="Frame">{chosen.frame}</Fact>
@@ -216,52 +180,23 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
         {nobodyHere && (
           <p className="lcars-shipyard__note">Buying needs one of your ships at this waypoint. Nobody is: send one first.</p>
         )}
-      </Panel>
+      </section>
     </div>
   );
 }
 
-/** One yard's read: a list already on screen stays through a failed refetch; a miss (401) is "Not stored yet" (QueryState). */
-function YardScreen({ symbol }: { symbol: string }) {
+/**
+ * The Shipyard tab of the waypoint panel: buying a ship by hand. Mount it only for a waypoint that carries the SHIPYARD
+ * trait (the yard is read on mount, never for another waypoint), keyed by the waypoint so a pick drops the choice and an
+ * open Confirm. A list already on screen stays through a failed refetch; a miss (401) is "Not stored yet" (QueryState).
+ * Nothing is sent before Confirm.
+ */
+export function ShipyardTab({ symbol }: { symbol: string }) {
   const query = useShipyardQuery(symbol);
   const source: QueryStateSource<Shipyard> = dataOnly(query);
   return (
     <QueryState query={source} empty="No ship types known" notConfigured="No ship types known">
       {(yard) => <YardBody symbol={symbol} yard={yard} />}
     </QueryState>
-  );
-}
-
-/**
- * `#/shipyard/<waypoint symbol>`: buying a ship by hand. This part answers for the waypoint (loading, the error, not
- * known, no shipyard) and keeps the strip with the switch between the system's yards; a yard goes to `YardScreen`,
- * keyed by the symbol so a switch drops the choice and an open Confirm. The yard is read only for a waypoint that
- * carries the SHIPYARD trait. Nothing is sent before Confirm.
- */
-export function ShipyardSection({ symbol }: { symbol: ShipyardRoute["symbol"] }) {
-  const system = systemSymbolFromWaypoint(symbol) ?? symbol;
-  const query = useSystemWaypointsQuery(system);
-
-  return (
-    <div className="lcars-shipyard">
-      <QueryState query={dataOnly(query)} empty="No waypoints" notConfigured="No waypoints">
-        {(response) => {
-          const waypoint = response.data.find((w) => w.symbol === symbol);
-          const yards = shipyardsIn(response.data);
-          return (
-            <>
-              <Strip system={system} symbol={symbol} type={waypoint?.type} yards={yards} />
-              {waypoint === undefined ? (
-                <p className="lcars-shipyard__note">No waypoint {symbol} known</p>
-              ) : !yards.some((y) => y.symbol === symbol) ? (
-                <p className="lcars-shipyard__note">{symbol} has no shipyard</p>
-              ) : (
-                <YardScreen key={symbol} symbol={symbol} />
-              )}
-            </>
-          );
-        }}
-      </QueryState>
-    </div>
   );
 }

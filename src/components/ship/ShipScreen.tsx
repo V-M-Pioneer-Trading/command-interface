@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useShipsQuery } from "../../hooks/queries";
 import { useShipActions, type ShipActions } from "../../hooks/useShipActions";
-import { goBack, replaceRoute } from "../../routing/route";
+import { goBack, replaceRoute, type ShipTab } from "../../routing/route";
 import { nonEmpty } from "../../utils/nonEmpty";
 import type { Ship } from "../../api/agentService";
 import { JoinedButtons } from "../common/JoinedButtons";
@@ -79,7 +79,7 @@ function Strip({ ship, ships, actions }: { ship: Ship; ships: readonly Ship[]; a
 }
 
 /** One ship, found: the top strip over Helm, the ship at its waypoint, and the autopilot column. Mount it with `key={symbol}`. */
-export function ShipScreen({ ship }: { ship: Ship }) {
+export function ShipScreen({ ship, tab }: { ship: Ship; tab?: ShipTab | undefined }) {
   const actions = useShipActions(ship.symbol);
   const { data: fleet } = useShipsQuery();
   const ships = useMemo(() => fleet ?? [ship], [fleet, ship]);
@@ -89,7 +89,7 @@ export function ShipScreen({ ship }: { ship: Ship }) {
       <Strip ship={ship} ships={ships} actions={actions} />
       <div className="lcars-ship__columns">
         <Helm ship={ship} actions={actions} />
-        <ShipBay ship={ship} ships={ships} actions={actions} />
+        <ShipBay ship={ship} ships={ships} actions={actions} tab={tab} />
         <ShipRight ship={ship} />
       </div>
     </>

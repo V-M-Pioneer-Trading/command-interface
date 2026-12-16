@@ -207,11 +207,12 @@ export function useMarketQuery(
 
 /**
  * One yard's ship types, and for a yard one of our ships has been to, prices and fit. Public like the market read: a
- * visitor gets navigation-service's cache, a session adds a live fetch on a miss. Read once on page open, no poll (the
- * Shipyard section refetches it after a purchase). A 401 is the answer for a signed-out visitor on a cache miss, so it is
- * not retried; any other failure retries once, as the global default does. The guard that only a waypoint with the
- * SHIPYARD trait is read is the caller's mounting: `ShipyardSection` mounts `YardScreen` (the one caller) for such a
- * waypoint only.
+ * visitor gets navigation-service's cache, a session adds a live fetch on a miss. Read once when the waypoint panel's Shipyard tab
+ * mounts, no poll (the tab refetches it after a purchase; an invalidation beats `staleTime`). A 401 is the answer for a
+ * signed-out visitor on a cache miss, so it is not retried; any other failure retries once, as the global default does, and a failed read stays failed
+ * (`retryOnMount: false`) until the next sign-in change or page load, so a remount never re-asks the game. The guard
+ * that only a waypoint with the SHIPYARD trait is read is the caller's mounting: `WaypointTabs` mounts `ShipyardTab`
+ * (the one caller) for such a waypoint only, on a pick (shipyard alone) or on the tab's first open (with a market).
  */
 export function useShipyardQuery(waypointSymbol: string) {
   const { getToken, isLoaded } = useOperator();
@@ -219,6 +220,9 @@ export function useShipyardQuery(waypointSymbol: string) {
     queryKey: queryKeys.shipyard(waypointSymbol),
     queryFn: async () => navigationService.getShipyard(waypointSymbol, await getToken()),
     enabled: isLoaded,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retryOnMount: false,
     retry: (failureCount, error) => !(error instanceof ApiError && error.status === 401) && failureCount < 1,
   });
 }
