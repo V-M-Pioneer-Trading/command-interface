@@ -44,6 +44,11 @@ export const fleetService = {
         body: { waypointSymbol },
       }),
     ),
+  // Leaving the system: `waypointSymbol` is the destination gate (jump) or a waypoint of another system (warp). One game call each.
+  jump: (shipSymbol: string, waypointSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/jump", { ...shipParams(shipSymbol, authToken), body: { waypointSymbol } })),
+  warp: (shipSymbol: string, waypointSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/warp", { ...shipParams(shipSymbol, authToken), body: { waypointSymbol } })),
   extract: (shipSymbol: string, authToken: AuthToken) =>
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/extract", shipParams(shipSymbol, authToken))),
   // The survey answer (`ShipSurvey`, open) goes back as the request body

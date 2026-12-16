@@ -20,6 +20,7 @@ export type ShipAction =
   | { kind: "extractWithSurvey"; survey: ShipSurvey }
   | { kind: "survey" }
   | { kind: "flightMode"; flightMode: FlightMode }
+  | { kind: "jump" | "warp"; waypointSymbol: string }
   | { kind: "sell"; tradeSymbol: string; units: number }
   | { kind: "buy"; tradeSymbol: string; units: number }
   | { kind: "deliver"; contractId: string; tradeSymbol: string; units: number }
@@ -31,10 +32,12 @@ interface ActionResult {
   surveys?: ShipSurvey[] | undefined;
   /** The fee the game charged for an outfitting action (`transaction.totalPrice`). */
   fee?: number | undefined;
+  /** The antimatter a jump bought (`transaction`), for the alert. */
+  jumpCost?: { units?: number | undefined; pricePerUnit?: number | undefined; totalPrice?: number | undefined } | undefined;
 }
 
 const OUTFITTING: ReadonlySet<ShipAction["kind"]> = new Set(["installMount", "removeMount", "installModule", "removeModule"]);
-const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", ...OUTFITTING]);
+const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", "jump", ...OUTFITTING]);
 
 /** The fee of an outfitting answer. */
 const feeOf = (res: { data?: { transaction?: { totalPrice?: number } } }): ActionResult => ({ fee: res.data?.transaction?.totalPrice });
@@ -108,6 +111,13 @@ export function useShipActions(symbol: string | null) {
           const res = await fleetService.refuel(shipSymbol, token);
           return { refuelUnits: res.data?.transaction?.units };
         }
+        case "jump": {
+          const res = await fleetService.jump(shipSymbol, action.waypointSymbol, token);
+          return { jumpCost: res.data?.transaction };
+        }
+        case "warp":
+          await fleetService.warp(shipSymbol, action.waypointSymbol, token);
+          return {};
         case "extract":
           await fleetService.extract(shipSymbol, token);
           return {};
@@ -151,6 +161,15 @@ export function useShipActions(symbol: string | null) {
         } else if (units !== undefined && units > 0) {
           pushAlert(`Refueled ${String(units)} units`, { severity: "info", timeoutMs: 3000 });
         }
+      }
+      // From here, not the dialog's `onDone`: the copy moves the ship, the map drops the pick and the dialog unmounts.
+      if (action.kind === "jump") {
+        const { units, pricePerUnit, totalPrice } = result.jumpCost ?? {};
+        const cost =
+          totalPrice === undefined
+            ? ""
+            : ` · antimatter ${units === undefined ? "" : `${String(units)} × `}${pricePerUnit === undefined ? "" : `${pricePerUnit.toLocaleString()} = `}${totalPrice.toLocaleString()} credits`;
+        pushAlert(`${shipSymbol} jumped to ${action.waypointSymbol}${cost}`, { severity: "info", timeoutMs: 8000 });
       }
       if (action.kind === "survey") {
         queryClient.setQueryData<ShipSurvey[]>(queryKeys.surveys(shipSymbol), (prev) => [

@@ -243,6 +243,21 @@ export function useStoredShipyardQuery(waypointSymbol: string, { enabled }: { en
   });
 }
 
+/**
+ * One system's waypoints from navigation-service's store only (the Warp dialog's second step): the read carries no token,
+ * so a miss answers 401 and can never reach the game. Any failure means "not stored". No retry, no poll.
+ */
+export function useStoredSystemWaypointsQuery(systemSymbol: string | null) {
+  return useQuery({
+    queryKey: queryKeys.storedSystemWaypoints(systemSymbol),
+    queryFn: () => navigationService.getSystemWaypoints(requireSymbol(systemSymbol)),
+    enabled: systemSymbol !== null,
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+  });
+}
+
 export function useAutopilotStatusQuery() {
   return useQuery({
     queryKey: queryKeys.autopilotStatus(),

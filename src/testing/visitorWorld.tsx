@@ -33,6 +33,9 @@ const ship = (
   status: "DOCKED" | "IN_ORBIT",
   waypoint: string,
   inventory = [{ symbol: "IRON_ORE", name: "Iron ore", description: "ore", units: 5 }],
+  /** The waypoint type the ship's route ends at: a JUMP_GATE draws Jump…. */
+  type = "PLANET",
+  extraModules: ReturnType<typeof moduleOf>[] = [],
 ) => ({
   symbol,
   registration: { name: symbol, role: "EXCAVATOR", factionSymbol: "COSMIC" },
@@ -43,7 +46,7 @@ const ship = (
     flightMode: "CRUISE",
     route: {
       origin: { symbol: waypoint, type: "PLANET", systemSymbol: SYSTEM, x: 0, y: 0 },
-      destination: { symbol: waypoint, type: "PLANET", systemSymbol: SYSTEM, x: 0, y: 0 },
+      destination: { symbol: waypoint, type, systemSymbol: SYSTEM, x: 0, y: 0 },
       departureTime: "2099-01-01T00:00:00.000Z",
       arrival: "2099-01-01T01:00:00.000Z",
     },
@@ -51,7 +54,7 @@ const ship = (
   frame: { symbol: "FRAME_FRIGATE", name: "Frigate", moduleSlots: 4, mountingPoints: 2 },
   reactor: part("REACTOR"),
   engine: part("ENGINE"),
-  modules: [moduleOf("CARGO", 2), moduleOf("CREW", 1)],
+  modules: [moduleOf("CARGO", 2), moduleOf("CREW", 1), ...extraModules],
   mounts: [part("MOUNT_LASER")],
   fuel: { current: 50, capacity: 100 },
   cargo: { units: inventory.reduce((n, i) => n + i.units, 0), capacity: 40, inventory },
@@ -64,7 +67,8 @@ const ship = (
  */
 export const SHIPS = [
   ship("S-1", "DOCKED", MARKET_WP),
-  ship("S-2", "IN_ORBIT", YARD_WP),
+  // S-2 is at a gate and has a warp drive: Jump… and Warp… are drawn (disabled for a visitor).
+  ship("S-2", "IN_ORBIT", YARD_WP, undefined, "JUMP_GATE", [moduleOf("MODULE_WARP_DRIVE_I", 1)]),
   ship("S-3", "DOCKED", YARD_WP, [
     { symbol: "MOUNT_GAS_SIPHON_I", name: "Gas siphon", description: "mount", units: 1 },
     { symbol: "MODULE_CARGO_HOLD_I", name: "Cargo hold", description: "module", units: 1 },
@@ -201,7 +205,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${automation}/planner/evaluation`) return json({ evaluations: [EVALUATION] });
   if (path === `${automation}/metrics/context` || path === `${automation}/anomalies/digest`) return json({ error: "not configured" }, 404);
 
-  if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] });
+  if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: ["X1-FAR"], gate: `${YARD_WP}-G` }, { symbol: "X1-FAR", charted: true, x: 30, y: 40, type: "RED_STAR", connections: [], gate: "X1-FAR-I1" }] });
   if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS });
   if (path === `${navigation}/waypoints/${MARKET_WP}/market`) return options.marketMiss === true ? json({ error: "No cached data" }, 401) : json(MARKET);
   if (path === `${navigation}/waypoints/${YARD_WP}/shipyard`) return json(YARD);

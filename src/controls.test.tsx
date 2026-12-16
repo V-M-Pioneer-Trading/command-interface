@@ -131,6 +131,8 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/system/X1-A", reach: pickShipWithCourse("S-1"), find: () => button("Fly there") },
     { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Set course/) },
   ],
+  "POST /api/fleet/v1/ships/{shipSymbol}/jump": [{ hash: "#/ship/S-2", find: () => button("Jump…") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/warp": [{ hash: "#/ship/S-2", find: () => button("Warp…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2", find: () => lastButton("Extract") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2", find: () => button("Survey") }],
