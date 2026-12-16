@@ -96,6 +96,7 @@ const evaluation = (extra: Partial<ShipEvaluation>): ShipEvaluation => ({
   shipSymbol: "S-1",
   status: "evaluated",
   pinnedKind: null,
+  unable: [],
   current: { kind: "mining", target: "X1-A-B1", creditsPerHour: 120 },
   options: [
     { kind: "mining", target: "X1-A-B1", creditsPerHour: 120, differencePercent: 0 },

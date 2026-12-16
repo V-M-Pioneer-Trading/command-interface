@@ -417,7 +417,11 @@ export interface paths {
          *     assignment on, the planner gives the ship that kind or nothing, and never another. The pin is stored and survives a
          *     restart, a replan, a pause and manual control (it applies again after back to autopilot). It preempts nothing: a task
          *     under way finishes. Pinning a pinned ship replaces the pin; pinning to the same kind changes nothing and logs nothing.
-         *     Operator only, like take. Makes no call to any upstream service.
+         *     Operator only, like take. Refused with 409 when the stored ship cannot do the kind (meta#320: a probe cannot mine, a ship
+         *     with no cargo hold cannot do contracts; scouting is never refused); the reason is the message. The check reads
+         *     agent-service's stored copy of the ship, once, before anything is written, and never calls the game. A ship the copy
+         *     does not hold is a 404, a copy not filled yet a 503, a copy read that failed a 502. Every pin call is checked, including
+         *     a repeat of the same kind.
          */
         post: operations["PinShip"];
         delete?: never;
@@ -605,6 +609,13 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description A kind of work the stored ship cannot do (meta#320), and why, in the words the pin refusal uses. */
+        UnableKind: {
+            kind: components["schemas"]["TaskKind"];
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
         ShipEvaluation: {
             shipSymbol: string;
             /** @description "evaluated"; "manual" (the operator flies it, no options); "unknown-ship" (not in the stored copy); "system-not-charted" (its system's waypoints are not stored, no options). */
@@ -614,6 +625,8 @@ export interface components {
             current: components["schemas"]["EvaluationCurrent"] | null;
             /** @description One per kind of work with something worthwhile, best first, at most three. */
             options: components["schemas"]["EvaluationOption"][];
+            /** @description The kinds the stored ship cannot do, with the reason; their options are left out. Empty for a ship that can do all and for an unknown ship; set for every ship in the copy, whatever the status. */
+            unable: components["schemas"]["UnableKind"][];
         } & {
             [key: string]: unknown;
         };
@@ -1616,6 +1629,42 @@ export interface operations {
             };
             /** @description only an operator may pin or release a ship */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the ship is not in the stored copy */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the ship cannot do that kind of work; the message says why */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the stored copy did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the stored copy does not exist yet */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
