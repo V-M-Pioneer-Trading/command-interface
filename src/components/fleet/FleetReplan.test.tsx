@@ -96,6 +96,7 @@ const evaluation = (extra: Partial<ShipEvaluation>): ShipEvaluation => ({
   shipSymbol: "S-1",
   status: "evaluated",
   pinnedKind: null,
+  unable: [],
   current: { kind: "mining", target: "X1-A-B1", creditsPerHour: 120 },
   options: [
     { kind: "mining", target: "X1-A-B1", creditsPerHour: 120, differencePercent: 0 },
@@ -197,6 +198,20 @@ describe("the dialog", () => {
     expect(dialog.getByText("No map of this system yet")).toBeTruthy();
   });
 
+  it("says why a ship cannot take a kind, pinned or not, manual ships too", async () => {
+    getEvaluation().mockResolvedValue([
+      evaluation({ shipSymbol: "S-1", unable: [{ kind: "contract", reason: "cannot haul: no cargo hold" }] }),
+      evaluation({ shipSymbol: "S-2", pinnedKind: "mining", unable: [{ kind: "mining", reason: "cannot mine: no mining mount" }], options: [], current: null }),
+      evaluation({ shipSymbol: "S-3", status: "manual", options: [], current: null, unable: [{ kind: "scout", reason: "cannot scout: no sensors" }] }),
+    ]);
+    const dialog = await openDialog("S-1", "S-2");
+    fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
+    await dialog.findByText("Contract: cannot haul: no cargo hold");
+    expect(dialog.getByText("Pinned to mining, cannot mine: no mining mount")).toBeTruthy();
+    expect(dialog.getByText("Scout: cannot scout: no sensors")).toBeTruthy();
+    expect(dialog.getAllByRole<HTMLInputElement>("radio").every((r) => !r.disabled)).toBe(true);
+  });
+
   it("shows a failed evaluation as an alert and stays usable", async () => {
     getEvaluation().mockRejectedValue(new Error("down"));
     const dialog = await openDialog("S-1");
@@ -252,6 +267,16 @@ describe("Move to", () => {
     await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("1 done, 1 failed"); });
     expect(pinShip()).toHaveBeenCalledTimes(2);
     expect(pushAlert).toHaveBeenCalledWith("Move to failed: S-1 (nope)", { sticky: true });
+  });
+
+  it("a refused pin (409) names the ship and the reason, and the others still apply", async () => {
+    pinShip().mockImplementation((s) => (s === "S-1" ? Promise.reject(new Error("cannot mine: no mining mount")) : Promise.resolve({} as never)));
+    const dialog = await openDialog("S-1", "S-2");
+    fireEvent.click(dialog.getByRole("radio", { name: "Mining" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Apply (2)" }));
+    await waitFor(() => { expect(screen.getByRole("status").textContent).toBe("1 done, 1 failed"); });
+    expect(pinShip()).toHaveBeenCalledTimes(2);
+    expect(pushAlert).toHaveBeenCalledWith("Move to failed: S-1 (cannot mine: no mining mount)", { sticky: true });
   });
 
   it("Leave it to the autopilot releases only ships with a pin", async () => {
