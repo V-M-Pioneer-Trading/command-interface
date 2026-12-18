@@ -4,7 +4,7 @@ import type { Contract, Ship, ShipCargo } from "../../api/agentService";
 import { contractGroups } from "../contracts/contractView";
 import { useNow } from "../../hooks/useNow";
 
-type RowMode = "sell" | "deliver" | "transfer";
+type RowMode = "sell" | "deliver" | "transfer" | "jettison";
 
 /** Why Sell waits for the waypoint list: still loading says so, a failed read says it failed (never "Checking"). */
 function unansweredReason(hasMarketplace: boolean | "pending" | "failed"): string | undefined {
@@ -23,6 +23,7 @@ export function CargoList({
   onSell,
   onDeliver,
   onTransfer,
+  onJettison,
   busy,
   blockedReason,
   inTransit = false,
@@ -37,6 +38,8 @@ export function CargoList({
   onSell: (symbol: string, units: number) => void;
   onDeliver: (contractId: string, symbol: string, units: number) => void;
   onTransfer: (targetShipSymbol: string, symbol: string, units: number) => void;
+  /** The goods are lost; one game call. */
+  onJettison: (symbol: string, units: number) => void;
   busy: boolean;
   /** Why `busy` is on (no scope, signed out, another action running); it leads every disabled control's `title`. */
   blockedReason?: string | null;
@@ -57,9 +60,10 @@ export function CargoList({
     return <div className="lcars-cargo-list__empty">Cargo hold empty</div>;
   }
 
-  const openRow = (symbol: string, mode: RowMode) => {
+  const openRow = (symbol: string, mode: RowMode, rowUnits: number) => {
     setActiveRow(activeRow?.symbol === symbol && activeRow.mode === mode ? null : { symbol, mode });
-    setUnits(1);
+    // Jettison starts at the whole stack (the goods are gone either way; the operator trims it); the others at 1.
+    setUnits(mode === "jettison" ? rowUnits : 1);
     setContractId("");
     setTargetShip("");
   };
@@ -98,7 +102,7 @@ export function CargoList({
                   disabled={!canSell || busy}
                   // Shown only docked and at a market, or while the waypoint list has not answered (still loading, or failed).
                   title={blockedReason ?? unansweredReason(hasMarketplace)}
-                  onClick={() => { openRow(item.symbol, "sell"); }}
+                  onClick={() => { openRow(item.symbol, "sell", item.units); }}
                 >
                   Sell
                 </PillButton>
@@ -110,7 +114,7 @@ export function CargoList({
                   title={
                     blockedReason ?? (deliverableContracts.length === 0 ? "No contract needs this cargo delivered here" : undefined)
                   }
-                  onClick={() => { openRow(item.symbol, "deliver"); }}
+                  onClick={() => { openRow(item.symbol, "deliver", item.units); }}
                 >
                   Deliver
                 </PillButton>
@@ -120,11 +124,19 @@ export function CargoList({
                   accent="blue"
                   disabled={!hasOtherShips || busy}
                   title={blockedReason ?? (!hasOtherShips ? "No other ship at this waypoint" : undefined)}
-                  onClick={() => { openRow(item.symbol, "transfer"); }}
+                  onClick={() => { openRow(item.symbol, "transfer", item.units); }}
                 >
                   Transfer
                 </PillButton>
               )}
+              <PillButton
+                accent="red"
+                disabled={busy}
+                title={blockedReason ?? "Throw this cargo into space"}
+                onClick={() => { openRow(item.symbol, "jettison", item.units); }}
+              >
+                Jettison
+              </PillButton>
             </div>
             {activeRow?.symbol === item.symbol && (
               <div className="lcars-cargo-list__expand">
@@ -181,14 +193,21 @@ export function CargoList({
                       onSell(item.symbol, units);
                     } else if (activeRow.mode === "deliver") {
                       onDeliver(contractId, item.symbol, units);
+                    } else if (activeRow.mode === "jettison") {
+                      onJettison(item.symbol, units);
                     } else {
                       onTransfer(targetShip, item.symbol, units);
                     }
                     setActiveRow(null);
                   }}
                 >
-                  Confirm
+                  {activeRow.mode === "jettison" ? `Jettison ${String(units)} ${item.symbol} — lost for good` : "Confirm"}
                 </PillButton>
+                {activeRow.mode === "jettison" && (
+                  <PillButton accent="tan" onClick={() => { setActiveRow(null); }}>
+                    Cancel
+                  </PillButton>
+                )}
               </div>
             )}
           </li>

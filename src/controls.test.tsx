@@ -136,6 +136,11 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2", find: () => lastButton("Extract") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2", find: () => button("Survey") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/jettison": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Jettison") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/negotiate/contract": [
+    { hash: "#/ship/S-1", find: () => button("Negotiate contract") },
+    { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Negotiate contract") },
+  ],
   "POST /api/fleet/v1/ships/{shipSymbol}/refuel": [{ hash: "#/ship/S-1", find: () => button("Refuel") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/mounts/install": [
     { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Mounting points", 1); }, find: () => button("Install") },

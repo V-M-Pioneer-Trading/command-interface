@@ -52,7 +52,7 @@ on screen is polled and thrown away.
 | --- | --- | --- |
 | **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
 | **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
-| **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
+| **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, jettison, negotiate contract, flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
 | **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest, contract decisions, Evaluate and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
 | **auth-service** `:8082` | Nothing directly — health probe only. Every authenticated request to the services above is verified through it | Health probe is public |
 | **st-gateway** `:3002` | Nothing directly — health probe only. It is the rate-limited chokepoint the four services above share | Health probe is public |

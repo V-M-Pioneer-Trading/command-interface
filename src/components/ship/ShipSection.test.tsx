@@ -1638,11 +1638,13 @@ describe("ShipSection leaving the system (meta#342)", () => {
     expect(screen.queryByRole("button", { name: "Warp…" })).toBeNull();
   });
 
-  it("the Helm of a ship with neither button has no empty action bar", async () => {
+  it("the Helm of a ship with neither leave button has no bar of those, only Negotiate contract", async () => {
     fleet = [ship("S-1", "IN_ORBIT")];
     const { container } = mount();
     await screen.findByText(/Distances from/);
-    expect(container.querySelector(".lcars-ship__helm .lcars-ship__actions")).toBeNull();
+    const bars = container.querySelectorAll(".lcars-ship__helm .lcars-ship__actions");
+    expect(bars).toHaveLength(1);
+    expect([...bars[0]?.querySelectorAll("button") ?? []].map((b) => b.textContent)).toEqual(["Negotiate contract"]);
   });
 
   it("a cooling ship cannot jump, but can warp", async () => {
@@ -1666,5 +1668,152 @@ describe("ShipSection leaving the system (meta#342)", () => {
     fleet = [at()];
     mount("S-1", operator({ can: () => false }));
     await waitFor(() => { expect(reason("Jump…")).toBe(NO_CONTROL_SCOPE_REASON); });
+  });
+});
+
+describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
+  const LOCK = "On autopilot. Take manual control first";
+  const withHold = (units: number) => ship("S-1", "DOCKED", WP, { cargo: { units, capacity: 40, inventory: [{ symbol: "IRON_ORE", units }] } as Ship["cargo"] });
+  const openJettison = async () => {
+    await ready("Orbit");
+    tab(/Cargo/);
+    await ready("Jettison");
+    fireEvent.click(btn("Jettison"));
+  };
+  const unitsField = () => screen.getByRole<HTMLInputElement>("spinbutton");
+
+  it("jettison opens with ALL the units, a Confirm that says the goods are lost, and sends one call with the units chosen", async () => {
+    const jettison = vi.spyOn(fleetService, "jettison").mockResolvedValue({});
+    mount();
+    await openJettison();
+    expect(unitsField().value).toBe("5");
+    fireEvent.change(unitsField(), { target: { value: "2" } });
+    fireEvent.click(btn("Jettison 2 IRON_ORE — lost for good"));
+    await waitFor(() => { expect(jettison).toHaveBeenCalledWith("S-1", "IRON_ORE", 2, "tok"); });
+    expect(jettison).toHaveBeenCalledTimes(1);
+  });
+
+  it("is drawn on every row in every nav status, and Cancel sends nothing", async () => {
+    const jettison = vi.spyOn(fleetService, "jettison").mockResolvedValue({});
+    fleet = [ship("S-1", "IN_TRANSIT")];
+    mount();
+    await screen.findByRole("button", { name: /^Cargo/ });
+    tab(/Cargo/);
+    fireEvent.click(await screen.findByRole("button", { name: "Jettison" }));
+    fireEvent.click(btn("Cancel"));
+    expect(screen.queryByRole("button", { name: /lost for good/ })).toBeNull();
+    expect(jettison).not.toHaveBeenCalled();
+  });
+
+  it("a partial jettison shows the rest from the re-read ships copy, with no game read; jettisoning all removes the row", async () => {
+    vi.spyOn(fleetService, "jettison").mockImplementation(() => {
+      fleet = [withHold(3)];
+      return Promise.resolve({});
+    });
+    const market = vi.spyOn(navigationService, "getMarket");
+    mount();
+    await openJettison();
+    market.mockClear();
+    fireEvent.change(unitsField(), { target: { value: "2" } });
+    fireEvent.click(btn("Jettison 2 IRON_ORE — lost for good"));
+    await waitFor(() => { expect(screen.getByRole("button", { name: /^Cargo 3\/40/ })).toBeTruthy(); });
+    expect(closest("IRON_ORE", "li").textContent).toContain("3");
+    expect(market).not.toHaveBeenCalled();
+    vi.mocked(fleetService.jettison).mockImplementation(() => {
+      fleet = [ship("S-1", "DOCKED", WP, { cargo: { units: 0, capacity: 40, inventory: [] } as unknown as Ship["cargo"] })];
+      return Promise.resolve({});
+    });
+    fireEvent.click(btn("Jettison"));
+    expect(unitsField().value).toBe("3");
+    fireEvent.click(btn("Jettison 3 IRON_ORE — lost for good"));
+    await screen.findByText("Cargo hold empty");
+  });
+
+  it("refuses 0 and more than the hold", async () => {
+    mount();
+    await openJettison();
+    fireEvent.change(unitsField(), { target: { value: "9" } });
+    expect((btn(/^Jettison 9/) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(unitsField(), { target: { value: "0" } });
+    expect((btn(/^Jettison 0/) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("on autopilot (live, armed) Jettison and Negotiate are disabled with the autopilot reason", async () => {
+    vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "armed", mode: "live" });
+    task = { taskKind: "mining", phase: "EXTRACT", manual: false, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
+    mount();
+    await waitFor(() => { expect(off("Refuel")).toBe(true); });
+    expect(btn("Negotiate contract").title).toBe(LOCK);
+    expect(off("Negotiate contract")).toBe(true);
+    tab(/Cargo/);
+    expect(btn("Jettison").title).toBe(LOCK);
+    expect(off("Jettison")).toBe(true);
+  });
+
+  describe("negotiate", () => {
+    const faction = (extra: object = {}) => ({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [], faction: { symbol: "COSMIC" }, ...extra }] }) as unknown as SystemWaypointsResponse;
+    const offer = { id: "offer-12345678", type: "PROCUREMENT", factionSymbol: "COSMIC", accepted: false, fulfilled: false, deadlineToAccept: "2099-01-01T00:00:00.000Z", terms: { deadline: "2099-02-01T00:00:00.000Z", payment: { onAccepted: 1, onFulfilled: 2 } } };
+    const reason = () => btn("Negotiate contract").title;
+    const enabled = async () => { await waitFor(() => { expect(off("Negotiate contract")).toBe(false); }); };
+    beforeEach(() => {
+      fleet = [ship("S-1", "IN_ORBIT")];
+      vi.spyOn(agentService, "getContracts").mockResolvedValue([]);
+      vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(faction());
+    });
+    // The Helm on the Ship screen draws it; the waypoint list read lands after the first paint.
+    const mountHelm = async () => { mount(); await screen.findByRole("button", { name: "Negotiate contract" }); };
+
+    it("one call per press; the alert names the offer and Contracts gets it; the button stays held until a read after the press answers", async () => {
+      const negotiate = vi.spyOn(fleetService, "negotiateContract").mockResolvedValue({ data: { contract: offer } });
+      await mountHelm();
+      await enabled();
+      vi.mocked(agentService.getContracts).mockResolvedValue([offer as unknown as Contract]);
+      fireEvent.click(btn("Negotiate contract"));
+      await waitFor(() => { expect(alerts).toContain("S-1 negotiated contract offer-12 · PROCUREMENT · COSMIC"); });
+      expect(negotiate).toHaveBeenCalledTimes(1);
+      expect(negotiate).toHaveBeenCalledWith("S-1", "tok");
+      // Disabled at once (before any refetch), and the offer is in the copy the Contracts screen reads.
+      expect(off("Negotiate contract")).toBe(true);
+      await waitFor(() => { expect(agentService.getContracts).toHaveBeenCalledTimes(2); });
+      expect(client.getQueryData(["contracts"])).toEqual([offer]);
+      fireEvent.click(btn("Negotiate contract"));
+      expect(negotiate).toHaveBeenCalledTimes(1);
+      expect(reason()).toBe("A contract is already ongoing or offered (the game allows 1)");
+    });
+
+    it("reasons, first match wins: in transit, a contract already open, no faction", async () => {
+      fleet = [ship("S-1", "IN_TRANSIT")];
+      await mountHelm();
+      await waitFor(() => { expect(reason()).toBe("Ship is in transit: it must be at a waypoint"); });
+      cleanup();
+      fleet = [ship("S-1", "IN_ORBIT")];
+      vi.mocked(agentService.getContracts).mockResolvedValue([running]);
+      await mountHelm();
+      await waitFor(() => { expect(reason()).toBe("A contract is already ongoing or offered (the game allows 1)"); });
+      cleanup();
+      vi.mocked(agentService.getContracts).mockResolvedValue([{ ...offer, deadlineToAccept: "2000-01-01T00:00:00.000Z" } as unknown as Contract]);
+      vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue(faction({ faction: undefined }));
+      await mountHelm();
+      await waitFor(() => { expect(reason()).toBe("No faction is present at this waypoint"); });
+    });
+
+    it("cannot tell means enabled: contracts or waypoints unanswered, waypoint missing, or uncharted", async () => {
+      vi.mocked(agentService.getContracts).mockReturnValue(new Promise(() => undefined));
+      vi.mocked(navigationService.getSystemWaypoints).mockRejectedValue(new ApiError(401, "not stored"));
+      await mountHelm();
+      await enabled();
+      expect(reason()).toBe("");
+      cleanup();
+      vi.mocked(agentService.getContracts).mockResolvedValue([]);
+      vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
+      await mountHelm();
+      await waitFor(() => { expect(agentService.getContracts).toHaveBeenCalled(); });
+      await enabled();
+      cleanup();
+      vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue(faction({ faction: undefined, traits: [{ symbol: "UNCHARTED" }] }));
+      await mountHelm();
+      await enabled();
+      expect(reason()).toBe("");
+    });
   });
 });

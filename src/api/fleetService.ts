@@ -77,6 +77,12 @@ export const fleetService = {
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/modules/install", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
   removeModule: (shipSymbol: string, symbol: string, authToken: AuthToken) =>
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/modules/remove", { ...shipParams(shipSymbol, authToken), body: { symbol } })),
+  // Jettison: the goods are lost; one game call. The spec's body field is `symbol`.
+  jettison: (shipSymbol: string, symbol: string, units: number, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/jettison", { ...shipParams(shipSymbol, authToken), body: { symbol, units } })),
+  // Negotiate a new contract with the faction at the ship's waypoint; one game call.
+  negotiateContract: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/negotiate/contract", shipParams(shipSymbol, authToken))),
   deliverContract: (
     contractId: string,
     shipSymbol: string,

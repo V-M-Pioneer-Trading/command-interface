@@ -68,7 +68,13 @@ export function useShipsQuery() {
 export function useContractsQuery() {
   return useQuery({
     queryKey: queryKeys.contracts(),
-    queryFn: () => agentService.getContracts(),
+    queryFn: async ({ signal }) => {
+      // A read that started after a hand negotiate settled and answers releases its hold (`pressGuard`), unless cancelled.
+      const startedAt = startRead();
+      const contracts = await agentService.getContracts();
+      if (!signal.aborted) readSucceeded(startedAt, true);
+      return contracts;
+    },
     refetchInterval: CONTRACTS_POLL_MS,
     retry: retryOnce,
   });
