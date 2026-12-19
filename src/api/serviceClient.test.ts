@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "./client";
-import { bearer, serviceClient, unwrap, unwrapOrNull } from "./serviceClient";
+import { ApiError, WriteTimeoutError } from "./client";
+import { WRITE_TIMEOUT_MS, bearer, serviceClient, unwrap, unwrapOrNull } from "./serviceClient";
 import type { paths } from "../generated/agent-service";
 
 const PROD_URL = "https://spacetraders.radomskyi.com/api/agent/v1";
@@ -122,5 +122,61 @@ describe("unwrapOrNull", () => {
     await expect(unwrapOrNull(call(), 404)).rejects.toMatchObject({ status: 500, message: "nested" });
     stubFetch(() => jsonResponse({ error: "flat" }, 401));
     await expect(unwrapOrNull(call(), 404)).rejects.toMatchObject({ status: 401, message: "flat" });
+  });
+});
+
+describe("write timeout (meta#345 item 3)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("a read gets fetch with no second argument and no timer", async () => {
+    const args: unknown[][] = [];
+    vi.stubGlobal("fetch", (...a: unknown[]) => {
+      args.push(a);
+      return Promise.resolve(jsonResponse([]));
+    });
+    await serviceClient<paths>(PROD_URL).GET("/api/agent/v1/ships");
+    expect(args[0]).toHaveLength(1);
+  });
+
+  it("a write gets a signal as the second fetch argument", async () => {
+    const args: unknown[][] = [];
+    vi.stubGlobal("fetch", (...a: unknown[]) => {
+      args.push(a);
+      return Promise.resolve(jsonResponse({}));
+    });
+    await serviceClient<paths>(PROD_URL).POST("/api/agent/v1/copy/reconcile");
+    expect((args[0]?.[1] as { signal?: unknown } | undefined)?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("a hung write rejects with WriteTimeoutError after WRITE_TIMEOUT_MS, calls fetch once and aborts it", async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", (_req: Request, init?: { signal?: AbortSignal }) => {
+      calls += 1;
+      signal = init?.signal;
+      return new Promise<Response>(() => undefined);
+    });
+    const outcome = serviceClient<paths>(PROD_URL)
+      .POST("/api/agent/v1/copy/reconcile")
+      .then(
+        () => "resolved",
+        (err: unknown) => err,
+      );
+    await vi.advanceTimersByTimeAsync(WRITE_TIMEOUT_MS - 1);
+    expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const err = await outcome;
+    expect(err).toBeInstanceOf(WriteTimeoutError);
+    expect((err as Error).message).toBe("no answer; the action may still have gone through");
+    expect(signal?.aborted).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  it("a write that answers in time clears its timer", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => Promise.resolve(jsonResponse({})));
+    await serviceClient<paths>(PROD_URL).POST("/api/agent/v1/copy/reconcile");
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

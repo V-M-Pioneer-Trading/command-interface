@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { WriteTimeoutError } from "../../api/client";
 import { automationService } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
@@ -24,7 +25,11 @@ export function PinMark({ symbol }: { symbol: string }) {
   const mutation = useMutation({
     mutationFn: async () => automationService.unpinShip(symbol, await getToken()),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() }),
-    onError: (err) => { pushAlert(nonEmpty(err.message) ?? "Releasing the ship failed"); },
+    onError: (err) => {
+      // A timed-out release may have landed: re-read the tasks, no success alert.
+      if (err instanceof WriteTimeoutError) void queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() });
+      pushAlert(nonEmpty(err.message) ?? "Releasing the ship failed");
+    },
   });
   if (!task?.pinnedKind) return null;
   const reason = gateReason(operator, SCOPE_FLEET_CONTROL) ?? (mutation.isPending || inBatch ? "Another action is running" : undefined);

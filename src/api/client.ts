@@ -8,6 +8,16 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A write that got no answer within `WRITE_TIMEOUT_MS` (meta#345). The request may still have landed, so the message
+ * says so and every mutation site refreshes its reads, never its success alerts.
+ */
+export class WriteTimeoutError extends Error {
+  constructor() {
+    super("no answer; the action may still have gone through");
+  }
+}
+
 /** The one neutral note for a read of our own store that has no row yet (meta#199): not an error, the same for operator and visitor. */
 export const NOT_STORED_NOTE = "Not stored yet";
 

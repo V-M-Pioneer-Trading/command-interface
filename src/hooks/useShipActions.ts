@@ -1,6 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
 import type { Contract } from "../api/agentService";
+import { WriteTimeoutError } from "../api/client";
 import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetService";
 import { useAlerts } from "../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../context/OperatorContext";
@@ -106,6 +107,25 @@ export function useShipActions(symbol: string | null) {
   };
   const invalidateAgent = () => void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
 
+  /**
+   * What a finished call re-reads, shared by success and by a timed-out write (meta#345: it may have landed). Negotiate holds
+   * its button from the settle until a contracts read that started after it has answered (`pressGuard`).
+   */
+  const refreshAfter = (kind: ShipAction["kind"]) => {
+    if (kind === "negotiate") {
+      holdPress(NEGOTIATE_HOLD);
+      settlePress(NEGOTIATE_HOLD);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
+    }
+    if (OUTFITTING.has(kind)) {
+      invalidateOutfit();
+    } else {
+      invalidateShip();
+      if (SPENDING.has(kind)) invalidateAgent();
+    }
+    if (kind === "deliver") void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
+  };
+
   const mutation = useMutation({
     mutationKey: queryKeys.shipAction(symbol),
     mutationFn: async ({ symbol: shipSymbol, action }: { symbol: string; action: ShipAction }): Promise<ActionResult> => {
@@ -199,12 +219,8 @@ export function useShipActions(symbol: string | null) {
             : `${shipSymbol} negotiated contract ${c.id.slice(0, 8)} · ${c.type} · ${c.factionSymbol}`,
           { severity: "info", timeoutMs: 8000 },
         );
-        // Hold the button from this settle until a contracts read that started after it has answered (`pressGuard`).
-        holdPress(NEGOTIATE_HOLD);
-        settlePress(NEGOTIATE_HOLD);
         // The offer shows at once; the stored copy is re-read right after.
         if (c !== undefined) queryClient.setQueryData<Contract[]>(queryKeys.contracts(), (prev) => (prev === undefined ? prev : [...prev, c]));
-        void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
       }
       if (action.kind === "survey") {
         queryClient.setQueryData<ShipSurvey[]>(queryKeys.surveys(shipSymbol), (prev) => [
@@ -217,19 +233,15 @@ export function useShipActions(symbol: string | null) {
         const verb = action.kind.startsWith("install") ? "Installed" : "Removed";
         pushAlert(`${verb} ${action.name ?? action.symbol}${fee}`, { severity: "info", timeoutMs: 5000 });
       }
-      if (OUTFITTING.has(action.kind)) {
-        invalidateOutfit();
-      } else {
-        invalidateShip();
-        if (SPENDING.has(action.kind)) invalidateAgent();
-      }
-      if (action.kind === "deliver") void queryClient.invalidateQueries({ queryKey: queryKeys.contracts() });
+      refreshAfter(action.kind);
     },
     onError: (err, { action }) => {
       // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
       if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip();
       // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
       if (OUTFITTING.has(action.kind)) invalidateOutfit();
+      // A timed-out write may have landed: run the success refresh, never the success alerts.
+      if (err instanceof WriteTimeoutError) refreshAfter(action.kind);
       pushAlert(nonEmpty(err.message) ?? FAILURE_TEXT[action.kind] ?? "Action failed");
     },
   });

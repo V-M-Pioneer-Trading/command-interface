@@ -340,6 +340,28 @@ describe("gating", () => {
   });
 });
 
+describe("manual control key (meta#345 item 4)", () => {
+  it("a Fleet batch sends no second take or back for a ship whose hand press is in flight, and still handles the others", async () => {
+    let release: () => void = () => undefined;
+    // The hand press for S-1 is the button's own mutation: here a real ManualControlButton whose call hangs.
+    take().mockImplementation((s) =>
+      s === "S-1" ? new Promise((resolve) => { release = () => { resolve({} as never); }; }) : Promise.resolve({} as never),
+    );
+    mount(operator(), <ManualControlButton symbol="S-1" />);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Take manual control" }));
+    await waitFor(() => { expect(take()).toHaveBeenCalledTimes(1); });
+    tick("S-1");
+    tick("S-2");
+    fireEvent.click(btn(/^Take manual control \(2\)/));
+    await screen.findByText("1 done, 1 failed");
+    expect(take().mock.calls.filter(([s]) => s === "S-1")).toHaveLength(1);
+    expect(take().mock.calls.filter(([s]) => s === "S-2")).toHaveLength(1);
+    expect(pushAlert).toHaveBeenCalledWith(expect.stringContaining(`S-1 (${BUSY})`), { sticky: true });
+    await act(async () => { release(); await Promise.resolve(); });
+  });
+});
+
 describe("set course", () => {
   const wp = (symbol: string, traits: string[] = []) => ({ symbol, type: "PLANET", x: 0, y: 0, traits: traits.map((t) => ({ symbol: t })) });
   const waypointsOf = () => vi.spyOn(navigationService, "getSystemWaypoints");
@@ -374,7 +396,8 @@ describe("set course", () => {
     expect(orbit()).not.toHaveBeenCalled();
     expect(navigate()).not.toHaveBeenCalled();
     expect(waypointsOf()).toHaveBeenCalledTimes(1);
-    expect(waypointsOf()).toHaveBeenCalledWith("X1-A", "t");
+    // Store only: no token, so a miss is a 401 and never reaches the game.
+    expect(waypointsOf()).toHaveBeenCalledWith("X1-A");
   });
 
   it("reads no waypoints on tick, untick or a filter change", async () => {
