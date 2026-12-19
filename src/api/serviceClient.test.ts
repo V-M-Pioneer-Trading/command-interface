@@ -24,27 +24,27 @@ afterEach(() => vi.unstubAllGlobals());
 describe("serviceClient", () => {
   it("keeps the mount exactly once: origin of the service URL plus the spec's absolute path", async () => {
     const seen = stubFetch(() => jsonResponse([]));
-    await serviceClient<paths>(PROD_URL).GET("/api/agent/v1/ships");
-    expect(seen[0]?.url).toBe("https://spacetraders.radomskyi.com/api/agent/v1/ships");
+    await serviceClient<paths>(PROD_URL).GET("/api/agent/v1/copy/ships");
+    expect(seen[0]?.url).toBe("https://spacetraders.radomskyi.com/api/agent/v1/copy/ships");
   });
 
   it("resolves a relative service URL against the page instead of throwing", async () => {
     const seen = stubFetch(() => jsonResponse([]));
     expect(() => serviceClient<paths>("/api/agent/v1")).not.toThrow();
-    await serviceClient<paths>("/api/agent/v1").GET("/api/agent/v1/ships");
-    expect(seen[0]?.url).toBe(`${globalThis.location.origin}/api/agent/v1/ships`);
+    await serviceClient<paths>("/api/agent/v1").GET("/api/agent/v1/copy/ships");
+    expect(seen[0]?.url).toBe(`${globalThis.location.origin}/api/agent/v1/copy/ships`);
   });
 
   it("calls the fetch that is current at call time", async () => {
     const client = serviceClient<paths>(PROD_URL);
     const seen = stubFetch(() => jsonResponse([]));
-    await client.GET("/api/agent/v1/ships");
+    await client.GET("/api/agent/v1/copy/ships");
     expect(seen).toHaveLength(1);
   });
 
   it("sends no Authorization unless the call adds one", async () => {
     const seen = stubFetch(() => jsonResponse([]));
-    await serviceClient<paths>(PROD_URL).GET("/api/agent/v1/ships");
+    await serviceClient<paths>(PROD_URL).GET("/api/agent/v1/copy/ships");
     expect(seen[0]?.headers.has("Authorization")).toBe(false);
   });
 });
@@ -59,15 +59,15 @@ describe("bearer", () => {
   it("carries the token for that call only", async () => {
     const seen = stubFetch(() => jsonResponse([]));
     const client = serviceClient<paths>(PROD_URL);
-    await client.GET("/api/agent/v1/ships", bearer("tok-1"));
-    await client.GET("/api/agent/v1/ships", bearer(null));
+    await client.GET("/api/agent/v1/copy/ships", bearer("tok-1"));
+    await client.GET("/api/agent/v1/copy/ships", bearer(null));
     expect(seen[0]?.headers.get("Authorization")).toBe("Bearer tok-1");
     expect(seen[1]?.headers.has("Authorization")).toBe(false);
   });
 });
 
 describe("unwrap", () => {
-  const call = () => serviceClient<paths>(PROD_URL).GET("/api/agent/v1/ships");
+  const call = () => serviceClient<paths>(PROD_URL).GET("/api/agent/v1/copy/ships");
 
   it("returns the body", async () => {
     stubFetch(() => jsonResponse([{ symbol: "S-1" }]));
@@ -98,7 +98,7 @@ describe("unwrap", () => {
 });
 
 describe("unwrapOrNull", () => {
-  const call = () => serviceClient<paths>(PROD_URL).GET("/api/agent/v1/ships");
+  const call = () => serviceClient<paths>(PROD_URL).GET("/api/agent/v1/copy/ships");
 
   it("returns the body on 2xx", async () => {
     stubFetch(() => jsonResponse([{ symbol: "S-1" }]));
