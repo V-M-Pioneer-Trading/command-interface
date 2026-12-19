@@ -134,7 +134,7 @@ describe("write timeout (meta#345 item 3)", () => {
       args.push(a);
       return Promise.resolve(jsonResponse([]));
     });
-    await serviceClient<paths>(PROD_URL).GET("/api/agent/v1/ships");
+    await serviceClient<paths>(PROD_URL).GET("/api/agent/v1/copy/ships");
     expect(args[0]).toHaveLength(1);
   });
 
