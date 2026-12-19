@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
-import { NOT_STORED_NOTE, NotStoredError, WriteTimeoutError } from "../../api/client";
+import { NOT_STORED_NOTE, NotStoredError, refreshIfTimedOut } from "../../api/client";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { useCopyStatusQuery } from "../../hooks/queries";
@@ -40,8 +40,7 @@ export function CopyReconcile() {
     mutationFn: async () => agentService.reconcile(await getToken()),
     onSuccess: refresh,
     onError: (err: Error) => {
-      // A timed-out reconcile may still have run: re-read what it moves, no success path.
-      if (err instanceof WriteTimeoutError) void refresh();
+      refreshIfTimedOut(err, refresh);
       pushAlert(err.message || "Reconcile failed");
     },
   });

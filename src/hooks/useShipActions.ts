@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
 import type { Contract } from "../api/agentService";
-import { WriteTimeoutError } from "../api/client";
+import { WriteTimeoutError, refreshIfTimedOut } from "../api/client";
 import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetService";
 import { useAlerts } from "../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../context/OperatorContext";
@@ -236,12 +236,14 @@ export function useShipActions(symbol: string | null) {
       refreshAfter(action.kind);
     },
     onError: (err, { action }) => {
-      // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
-      if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip();
-      // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
-      if (OUTFITTING.has(action.kind)) invalidateOutfit();
-      // A timed-out write may have landed: run the success refresh, never the success alerts.
-      if (err instanceof WriteTimeoutError) refreshAfter(action.kind);
+      // A timed-out write may have landed: the kind's success refresh, once, never the success alerts.
+      refreshIfTimedOut(err, () => { refreshAfter(action.kind); });
+      if (!(err instanceof WriteTimeoutError)) {
+        // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
+        if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip();
+        // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
+        if (OUTFITTING.has(action.kind)) invalidateOutfit();
+      }
       pushAlert(nonEmpty(err.message) ?? FAILURE_TEXT[action.kind] ?? "Action failed");
     },
   });

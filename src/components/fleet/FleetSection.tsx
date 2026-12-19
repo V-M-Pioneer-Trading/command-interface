@@ -19,13 +19,21 @@ import { ALL, collator, countOf, fleetView, pinnedKindOf, pinWords, workKindLabe
 import "./FleetSection.css";
 
 /**
- * The systems the set-course dialog offers: those of the ticked ships that may be acted on by hand, the system with the
- * most ships first, ties by symbol. Decided once, at the press.
+ * The systems the set-course dialog offers: those of the ticked ships that may be acted on by hand. Most ships that can
+ * fly (not in transit) first, then most ships of any state, then by symbol, so the dialog opens on a system whose ships
+ * can go and one with all ships in transit comes last (meta#295). Decided once, at the press.
  */
 function courseSystemsOf(candidates: readonly Ship[]): string[] {
-  const counts = new Map<string, number>();
-  for (const s of candidates) counts.set(s.nav.systemSymbol, (counts.get(s.nav.systemSymbol) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([system]) => system);
+  const counts = new Map<string, { flying: number; all: number }>();
+  for (const s of candidates) {
+    const c = counts.get(s.nav.systemSymbol) ?? { flying: 0, all: 0 };
+    c.all += 1;
+    if (s.nav.status !== "IN_TRANSIT") c.flying += 1;
+    counts.set(s.nav.systemSymbol, c);
+  }
+  return [...counts]
+    .sort((a, b) => b[1].flying - a[1].flying || b[1].all - a[1].all || collator.compare(a[0], b[0]))
+    .map(([system]) => system);
 }
 
 function GaugeCell({ gauge, name }: { gauge: Gauge; name: "fuel" | "cargo" }) {
@@ -195,8 +203,10 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                         accent="blue"
                         disabled={blockedReason !== undefined}
                         title={blockedReason}
-                        onClick={() => { const systems = courseSystemsOf(courseCandidates);
-                          if (systems.length > 0) setCourseSystems(systems); }}
+                        onClick={() => {
+                          const systems = courseSystemsOf(courseCandidates);
+                          if (systems.length > 0) setCourseSystems(systems);
+                        }}
                       >
                         Set course… ({courseShips.length})
                       </PillButton>
@@ -265,7 +275,9 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {view.rows.map((row) => (
+                      {view.rows.map((row) => {
+                        const pause = pauseWords(snapshot, tasks.get(row.symbol));
+                        return (
                         <tr key={row.symbol}>
                           <td className="lcars-fleet__tick">
                             <input
@@ -284,9 +296,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                             <KindDot kind={row.kind} />
                             {workKindLabel(row.kind)}
                             <span className="lcars-fleet__phase">· {row.phase ?? "—"}</span>
-                            {pauseWords(snapshot, tasks.get(row.symbol)) !== null && (
-                              <span className="lcars-fleet__pause">{pauseWords(snapshot, tasks.get(row.symbol))}</span>
-                            )}
+                            {pause !== null && <span className="lcars-fleet__pause">{pause}</span>}
                             {row.pinnedKind !== null && (
                               <span className="lcars-fleet__pin">{pinWords(row.pinnedKind, row.kind === "manual")}</span>
                             )}
@@ -294,7 +304,8 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                           <td><GaugeCell gauge={row.fuel} name="fuel" /></td>
                           <td><GaugeCell gauge={row.cargo} name="cargo" /></td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 )}

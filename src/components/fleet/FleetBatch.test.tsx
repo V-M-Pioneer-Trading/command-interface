@@ -389,6 +389,18 @@ describe("set course", () => {
   };
   const choose = async (name: RegExp) => { fireEvent.click(await dialog().findByRole("button", { name })); };
 
+  it("offers the systems with the most ships that can fly first, then the most ships, then by symbol", async () => {
+    fleet = [
+      ship("A-1", "X1-A", "IN_TRANSIT"), ship("A-2", "X1-A", "IN_TRANSIT"), ship("A-3", "X1-A", "IN_TRANSIT"),
+      ship("B-1", "X1-B", "DOCKED", "X1-B-A1"), ship("B-2", "X1-B", "IN_ORBIT", "X1-B-A1"),
+      ship("D-1", "X1-D", "DOCKED", "X1-D-A1"), ship("C-1", "X1-C", "DOCKED", "X1-C-A1"),
+    ];
+    await openDialog("A-1", "A-2", "A-3", "B-1", "B-2", "C-1", "D-1");
+    const systems = dialog().getByRole("group", { name: "System" });
+    expect(within(systems).getAllByRole("button").map((b) => b.textContent)).toEqual(["X1-B 2", "X1-C 1", "X1-D 1", "X1-A 3"]);
+    expect(dialog().getByRole("heading", { name: "Set course in X1-B" })).toBeTruthy();
+  });
+
   it("sends nothing on opening the dialog or choosing a destination, and reads the waypoints once per system", async () => {
     await openDialog("S-1", "S-2");
     await choose(/^A2/);
@@ -522,7 +534,7 @@ describe("set course", () => {
     await act(() => client.invalidateQueries({ queryKey: queryKeys.ships() }));
     await waitFor(() => { expect(dialog().getByText(/S-1.*in another system/)).toBeTruthy(); });
     expect(waypointsOf()).toHaveBeenCalledTimes(1);
-    expect(waypointsOf()).not.toHaveBeenCalledWith("X1-B", expect.anything());
+    expect(waypointsOf()).not.toHaveBeenCalledWith("X1-B");
   });
 
   it("a ship whose cached position changed while the batch worked on an earlier ship gets no write", async () => {

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { WriteTimeoutError } from "../../api/client";
+import { refreshIfTimedOut } from "../../api/client";
 import { automationService } from "../../api/automationService";
 import type { AutopilotMode } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
@@ -28,9 +28,8 @@ function useAutopilotControls() {
   const { getToken } = useOperator();
   const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.autopilotStatus() });
 
-  // A timed-out call may have landed: re-read the status, no success path.
   const onFail = (err: Error, fallback: string) => {
-    if (err instanceof WriteTimeoutError) void invalidate();
+    refreshIfTimedOut(err, invalidate);
     pushAlert(err.message || fallback);
   };
 

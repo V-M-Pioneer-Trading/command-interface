@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { WriteTimeoutError } from "../../api/client";
+import { refreshIfTimedOut } from "../../api/client";
 import { automationService, type Knob, type KnobClass } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_PLANNER_ADVISE, gateReason, useOperator } from "../../context/OperatorContext";
@@ -132,8 +132,7 @@ export function KnobsTab() {
       automationService.setKnob(name, value, await getToken()),
     onSuccess: invalidateAfterSave,
     onError: (err: Error) => {
-      // A timed-out save may have landed: re-read what a save moves, no success path.
-      if (err instanceof WriteTimeoutError) invalidateAfterSave();
+      refreshIfTimedOut(err, invalidateAfterSave);
       pushAlert(err.message || "Failed to update knob");
     },
   });

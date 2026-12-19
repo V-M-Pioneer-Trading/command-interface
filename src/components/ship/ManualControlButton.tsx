@@ -1,5 +1,5 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
-import { WriteTimeoutError } from "../../api/client";
+import { refreshIfTimedOut } from "../../api/client";
 import { automationService } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
@@ -26,16 +26,16 @@ export function ManualControlButton({ symbol }: { symbol: string }) {
   const { data: task } = useShipTaskQuery(symbol);
   const manual = task?.manual === true;
 
+  const refreshTasks = () => queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() });
   const mutation = useMutation({
     mutationKey: queryKeys.manualControl(symbol),
     mutationFn: async (take: boolean) => {
       const token = await getToken();
       return take ? automationService.takeManualControl(symbol, token) : automationService.returnToAutopilot(symbol, token);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() }),
+    onSuccess: refreshTasks,
     onError: (err, take) => {
-      // A timed-out press may have landed: re-read the tasks, no success alert.
-      if (err instanceof WriteTimeoutError) void queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() });
+      refreshIfTimedOut(err, refreshTasks);
       pushAlert(nonEmpty(err.message) ?? (take ? "Taking manual control failed" : "Handing back to autopilot failed"));
     },
   });

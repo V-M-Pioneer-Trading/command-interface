@@ -37,8 +37,8 @@ export function CourseDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [selected, setSelected] = useState(() => systems[0] ?? "");
-  const system = selected;
+  // The caller opens the dialog only with at least one system; the fallback is for `noUncheckedIndexedAccess` alone.
+  const [system, setSystem] = useState(() => systems[0] ?? "");
   const query = useStoredSystemWaypointsQuery(system);
   const [destination, setDestination] = useState<string | null>(null);
   const rows = useMemo(() => helmRows(query.data?.data ?? NO_WAYPOINTS, "", false), [query.data]);
@@ -46,20 +46,17 @@ export function CourseDialog({
   const chosen = rows.find((r) => r.symbol === destination)?.symbol ?? null;
 
   const actingShips = useMutationState({
-      filters: { mutationKey: queryKeys.anyShipAction(), status: "pending" },
-      // Boundary: the cache holds the variables `act` was given, typed unknown.
-      select: (m) => (m.state.variables as { symbol: string }).symbol,
+    filters: { mutationKey: queryKeys.anyShipAction(), status: "pending" },
+    // Boundary: the cache holds the variables `act` was given, typed unknown.
+    select: (m) => (m.state.variables as { symbol: string }).symbol,
   });
   // A hand take or back in flight (the button's own mutation) is an action too: the batch skips that ship.
   const actingHand = useMutationState({
     filters: { mutationKey: queryKeys.anyManualControl(), status: "pending" },
     // Boundary: the key is `["manualControl", symbol]`.
-    select: (m) => {
-      const symbol = m.options.mutationKey?.[1];
-      return typeof symbol === "string" ? symbol : "";
-    },
+    select: (m) => m.options.mutationKey?.[1],
   });
-  const acting = new Set([...actingShips, ...actingHand]);
+  const acting = new Set<string>([...actingShips, ...actingHand.filter((symbol) => typeof symbol === "string")]);
   const classified = ships.map((ship) => ({ ship, reason: leftOutReason(ship, system, chosen, acting) }));
   const sent = classified.filter((c) => c.reason === null).map((c) => c.ship.symbol);
   const leftOut = classified.filter((c) => c.reason !== null);
@@ -91,7 +88,7 @@ export function CourseDialog({
         options={systems}
         value={system}
         onChange={(next) => {
-          setSelected(next);
+          setSystem(next);
           setDestination(null);
         }}
         labelOf={(s) => `${s} ${String(ships.filter((ship) => ship.nav.systemSymbol === s).length)}`}
