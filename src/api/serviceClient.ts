@@ -1,5 +1,36 @@
 import createClient from "openapi-fetch";
-import { ApiError, errorMessage } from "./client";
+import { ApiError, WriteTimeoutError, errorMessage } from "./client";
+
+/** One fixed timeout for every write (meta#345): above every bounded backend deadline, no knob, no retry. */
+export const WRITE_TIMEOUT_MS = 60_000;
+
+/**
+ * `fetch` for one request. A GET or HEAD is called exactly as before. A write gets a signal and a timer: when the timer
+ * fires the call rejects with `WriteTimeoutError` at once (it never waits for fetch to reject) and the request is aborted.
+ * The signal goes as `fetch(req, { signal })`, never into a new `Request`: under jsdom the controller is jsdom's and
+ * `Request` is undici's, which rejects a foreign signal.
+ * shortcut: the timer stops when the headers arrive, so a body that stalls after them is not covered.
+ */
+function fetchWithWriteTimeout(req: Request): Promise<Response> {
+  if (req.method === "GET" || req.method === "HEAD") return globalThis.fetch(req);
+  const controller = new AbortController();
+  return new Promise<Response>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new WriteTimeoutError());
+      controller.abort();
+    }, WRITE_TIMEOUT_MS);
+    globalThis.fetch(req, { signal: controller.signal }).then(
+      (res) => {
+        clearTimeout(timer);
+        resolve(res);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
+}
 
 /**
  * Typed client for one backend service, built from its generated `paths`.
@@ -16,7 +47,7 @@ import { ApiError, errorMessage } from "./client";
 export function serviceClient<P extends object>(serviceUrl: string) {
   return createClient<P>({
     baseUrl: new URL(serviceUrl, globalThis.location.href).origin,
-    fetch: (req) => globalThis.fetch(req),
+    fetch: fetchWithWriteTimeout,
   });
 }
 

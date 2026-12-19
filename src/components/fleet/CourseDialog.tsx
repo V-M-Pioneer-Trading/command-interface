@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutationState } from "@tanstack/react-query";
 import type { Ship } from "../../api/agentService";
-import { useSystemWaypointsQuery } from "../../hooks/queries";
+import { useStoredSystemWaypointsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
+import { JoinedButtons } from "../common/JoinedButtons";
 import { QueryState } from "../common/QueryState";
 import { DestinationList } from "../ship/DestinationList";
 import { leftOutReason } from "./courseRules";
@@ -13,19 +14,21 @@ import "./CourseDialog.css";
 const NO_WAYPOINTS: HelmWaypoint[] = [];
 
 /**
- * The Fleet's set-course dialog (meta#295): the destinations of ONE system, `system`, frozen by the caller when the
- * operator pressed "Set course…" (live data afterwards only drops ships, it never moves the batch to another system).
- * `ships` are the ticked ships that may be acted on by hand, live: each is either sent or named as left out.
- * Native `<dialog>`, mounted only while open; its one read is the system's waypoints. Nothing is sent before Confirm.
+ * The Fleet's set-course dialog (meta#295, meta#345): the destinations of ONE system at a time. `systems` is frozen by the
+ * caller when the operator pressed "Set course…" (the systems of the ticked ships that may be acted on by hand, most ships
+ * first; live data afterwards only drops ships, it never adds a system). A joined "System" group switches between them; the
+ * first is selected. `ships` are the ticked hand-actable ships, live: each is either sent or named as left out of the selected system.
+ * Native `<dialog>`, mounted only while open; its one read is the selected system's STORED waypoints (never the game).
+ * Switching drops the chosen destination and sends nothing.
  */
 export function CourseDialog({
-  system,
+  systems,
   ships,
   blockedReason,
   onConfirm,
   onClose,
 }: {
-  system: string;
+  systems: readonly string[];
   ships: readonly Ship[];
   /** Why Confirm is disabled apart from the choice (no scope, a batch running), or undefined. */
   blockedReason: string | undefined;
@@ -34,19 +37,26 @@ export function CourseDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const query = useSystemWaypointsQuery(system);
+  // The caller opens the dialog only with at least one system; the fallback is for `noUncheckedIndexedAccess` alone.
+  const [system, setSystem] = useState(() => systems[0] ?? "");
+  const query = useStoredSystemWaypointsQuery(system);
   const [destination, setDestination] = useState<string | null>(null);
   const rows = useMemo(() => helmRows(query.data?.data ?? NO_WAYPOINTS, "", false), [query.data]);
   // A destination the (live) list no longer holds is dropped.
   const chosen = rows.find((r) => r.symbol === destination)?.symbol ?? null;
 
-  const acting = new Set(
-    useMutationState({
-      filters: { mutationKey: queryKeys.anyShipAction(), status: "pending" },
-      // Boundary: the cache holds the variables `act` was given, typed unknown.
-      select: (m) => (m.state.variables as { symbol: string }).symbol,
-    }),
-  );
+  const actingShips = useMutationState({
+    filters: { mutationKey: queryKeys.anyShipAction(), status: "pending" },
+    // Boundary: the cache holds the variables `act` was given, typed unknown.
+    select: (m) => (m.state.variables as { symbol: string }).symbol,
+  });
+  // A hand take or back in flight (the button's own mutation) is an action too: the batch skips that ship.
+  const actingHand = useMutationState({
+    filters: { mutationKey: queryKeys.anyManualControl(), status: "pending" },
+    // Boundary: the key is `["manualControl", symbol]`.
+    select: (m) => m.options.mutationKey?.[1],
+  });
+  const acting = new Set<string>([...actingShips, ...actingHand.filter((symbol) => typeof symbol === "string")]);
   const classified = ships.map((ship) => ({ ship, reason: leftOutReason(ship, system, chosen, acting) }));
   const sent = classified.filter((c) => c.reason === null).map((c) => c.ship.symbol);
   const leftOut = classified.filter((c) => c.reason !== null);
@@ -72,6 +82,17 @@ export function CourseDialog({
       }}
     >
       <h2 id={titleId} className="lcars-arm-dialog__title">Set course in {system}</h2>
+      <JoinedButtons
+        label="System"
+        accent="lavender"
+        options={systems}
+        value={system}
+        onChange={(next) => {
+          setSystem(next);
+          setDestination(null);
+        }}
+        labelOf={(s) => `${s} ${String(ships.filter((ship) => ship.nav.systemSymbol === s).length)}`}
+      />
       <p className="lcars-course-dialog__hint">A docked ship leaves the dock first.</p>
       <QueryState query={query} empty="No waypoints">
         {() => <DestinationList rows={rows} prefix={`${system}-`} chosen={chosen} onChoose={setDestination} trailing={() => null} />}

@@ -10,6 +10,8 @@ import { Panel } from "../common/Panel";
 import { statusWhere } from "../common/statusWords";
 import { PillButton } from "../common/PillButton";
 import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
+import { pauseWords } from "../fleet/pauseWords";
+import { useAutopilotStatusQuery } from "../../hooks/queries";
 import { TransitTimer } from "../shipDetail/TransitTimer";
 import { ManualControlButton } from "../ship/ManualControlButton";
 import { LeaveButtons } from "../ship/LeaveButtons";
@@ -56,6 +58,8 @@ export function ShipPanel({
   const switchValue = SWITCH.find((s) => s === status);
 
   const phase = phaseOf(read);
+  const { data: snapshot } = useAutopilotStatusQuery();
+  const paused = pauseWords(snapshot, read);
   const there = transit ? ship.nav.route.destination.symbol : ship.nav.waypointSymbol;
   const where = `${statusWhere(status)} ${shortSymbol(there, system)}`;
 
@@ -73,6 +77,7 @@ export function ShipPanel({
           <span className={`lcars-system__kind lcars-system__kind--${kind}`}>
             {workKindLabel(kind)}
             {phase ? ` · ${phase}` : ""}
+            {paused !== null && ` · ${paused}`}
           </span>
         </div>
       </div>

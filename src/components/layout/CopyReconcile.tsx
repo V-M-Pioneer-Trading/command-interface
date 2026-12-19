@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../../api/agentService";
-import { NOT_STORED_NOTE, NotStoredError } from "../../api/client";
+import { NOT_STORED_NOTE, NotStoredError, refreshIfTimedOut } from "../../api/client";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { useCopyStatusQuery } from "../../hooks/queries";
@@ -24,20 +24,25 @@ export function CopyReconcile() {
   const status = useCopyStatusQuery();
   const running = useIsMutating({ mutationKey: queryKeys.reconcile() }) > 0;
 
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.copyStatus() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.agent() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.ships() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.contracts() }),
+    ]);
+
   const reconcile = useMutation({
     mutationKey: queryKeys.reconcile(),
     retry: false,
     // An offline pause must not send the call later.
     networkMode: "always",
     mutationFn: async () => agentService.reconcile(await getToken()),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.copyStatus() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.agent() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.ships() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.contracts() }),
-      ]),
-    onError: (err: Error) => { pushAlert(err.message || "Reconcile failed"); },
+    onSuccess: refresh,
+    onError: (err: Error) => {
+      refreshIfTimedOut(err, refresh);
+      pushAlert(err.message || "Reconcile failed");
+    },
   });
 
   const busy = running;

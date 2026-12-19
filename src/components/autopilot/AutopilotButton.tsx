@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { refreshIfTimedOut } from "../../api/client";
 import { automationService } from "../../api/automationService";
 import type { AutopilotMode } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
@@ -27,20 +28,25 @@ function useAutopilotControls() {
   const { getToken } = useOperator();
   const invalidate = () => queryClient.invalidateQueries({ queryKey: queryKeys.autopilotStatus() });
 
+  const onFail = (err: Error, fallback: string) => {
+    refreshIfTimedOut(err, invalidate);
+    pushAlert(err.message || fallback);
+  };
+
   const armMutation = useMutation({
     mutationFn: async (mode: AutopilotMode) => automationService.arm(mode, await getToken()),
     onSuccess: invalidate,
-    onError: (err: Error) => pushAlert(err.message || ARM_FAILED),
+    onError: (err: Error) => { onFail(err, ARM_FAILED); },
   });
   const pauseMutation = useMutation({
     mutationFn: async () => automationService.pause(await getToken()),
     onSuccess: invalidate,
-    onError: (err: Error) => pushAlert(err.message || "Failed to pause autopilot"),
+    onError: (err: Error) => { onFail(err, "Failed to pause autopilot"); },
   });
   const abortMutation = useMutation({
     mutationFn: async () => automationService.abort(await getToken()),
     onSuccess: invalidate,
-    onError: (err: Error) => pushAlert(err.message || "Failed to abort autopilot"),
+    onError: (err: Error) => { onFail(err, "Failed to abort autopilot"); },
   });
 
   return {

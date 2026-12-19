@@ -226,6 +226,7 @@
 }
 
 .lcars-fleet__pin,
+.lcars-fleet__pause,
 .lcars-pin__mark {
   margin-left: 0.5rem;
   padding: 0 0.4rem;

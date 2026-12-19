@@ -45,6 +45,10 @@ export const queryKeys = {
   shipAction: (shipSymbol: SymbolArg) => ["shipAction", shipSymbol] as const,
   /** Every ship's action key, for a filter over all ships (the Fleet's set-course dialog names ships with an action running). */
   anyShipAction: () => ["shipAction"] as const,
+  /** One ship's manual-control press in flight (a mutation key, so a remounted button is still busy and a Fleet batch skips the ship). */
+  manualControl: (shipSymbol: SymbolArg) => ["manualControl", shipSymbol] as const,
+  /** Every ship's manual-control key, for a filter over all ships (the Fleet's set-course dialog). */
+  anyManualControl: () => ["manualControl"] as const,
   /** The one Fleet group batch in flight (a mutation key, so a remounted Fleet section still sees it). */
   fleetBatch: () => ["fleetBatch"] as const,
   /** Surveys one ship took in this browser: written by `useShipActions`, never fetched (the API has no read for them). */

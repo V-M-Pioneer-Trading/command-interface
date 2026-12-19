@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { agentService, type Contract } from "../../api/agentService";
+import { refreshIfTimedOut } from "../../api/client";
 import { automationService, type ContractDecision } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
@@ -387,12 +388,18 @@ export function ContractsSection() {
   const acceptMutation = useMutation({
     mutationFn: async (contractId: string) => agentService.acceptContract(contractId, await getToken()),
     onSuccess: invalidate,
-    onError: (err: Error) => { pushAlert(err.message || "Failed to accept contract"); },
+    onError: (err: Error) => {
+      refreshIfTimedOut(err, invalidate);
+      pushAlert(err.message || "Failed to accept contract");
+    },
   });
   const fulfillMutation = useMutation({
     mutationFn: async (contractId: string) => agentService.fulfillContract(contractId, await getToken()),
     onSuccess: invalidate,
-    onError: (err: Error) => { pushAlert(err.message || "Failed to fulfill contract"); },
+    onError: (err: Error) => {
+      refreshIfTimedOut(err, invalidate);
+      pushAlert(err.message || "Failed to fulfill contract");
+    },
   });
 
   const actions: Actions = {

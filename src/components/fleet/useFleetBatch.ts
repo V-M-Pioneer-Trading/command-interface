@@ -73,6 +73,11 @@ export function useFleetBatch() {
             for (const rest of job.ships.slice(index)) failed.push({ symbol: rest.symbol, message: SIGNED_OUT });
             break;
           }
+          // A hand take or back for this ship is in flight (the button's own mutation): a second call would race it.
+          if (queryClient.isMutating({ mutationKey: queryKeys.manualControl(symbol) }) > 0) {
+            failed.push({ symbol, message: BUSY_REASON });
+            continue;
+          }
           if (job.kind === "course") {
             const waypoint = job.waypoint ?? "";
             const current = queryClient.getQueryData<Ship[]>(queryKeys.ships())?.find((s) => s.symbol === symbol);

@@ -1,4 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
+import { refreshIfTimedOut } from "../../api/client";
 import { automationService } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
@@ -25,18 +26,25 @@ export function ManualControlButton({ symbol }: { symbol: string }) {
   const { data: task } = useShipTaskQuery(symbol);
   const manual = task?.manual === true;
 
+  const refreshTasks = () => queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() });
   const mutation = useMutation({
+    mutationKey: queryKeys.manualControl(symbol),
     mutationFn: async (take: boolean) => {
       const token = await getToken();
       return take ? automationService.takeManualControl(symbol, token) : automationService.returnToAutopilot(symbol, token);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() }),
-    onError: (err, take) => { pushAlert(nonEmpty(err.message) ?? (take ? "Taking manual control failed" : "Handing back to autopilot failed")); },
+    onSuccess: refreshTasks,
+    onError: (err, take) => {
+      refreshIfTimedOut(err, refreshTasks);
+      pushAlert(nonEmpty(err.message) ?? (take ? "Taking manual control failed" : "Handing back to autopilot failed"));
+    },
   });
 
   // A ship in a running Fleet batch (meta#295) is busy: the batch is about to write to it.
   const inBatch = useShipInBatch(symbol);
-  const reason = gateReason(operator, SCOPE_FLEET_CONTROL) ?? (mutation.isPending || inBatch ? "Another action is running" : undefined);
+  // Read from the mutation cache by key, not `mutation.isPending`: a remounted button (ship switch) is still busy.
+  const pressing = useIsMutating({ mutationKey: queryKeys.manualControl(symbol) }) > 0;
+  const reason = gateReason(operator, SCOPE_FLEET_CONTROL) ?? (pressing || inBatch ? "Another action is running" : undefined);
   return (
     <PillButton
       accent="tan"

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { refreshIfTimedOut } from "../../api/client";
 import { automationService, type Knob, type KnobClass } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_PLANNER_ADVISE, gateReason, useOperator } from "../../context/OperatorContext";
@@ -118,17 +119,22 @@ export function KnobsTab() {
   const { getToken } = operator;
   const gate = gateReason(operator, SCOPE_PLANNER_ADVISE);
 
+  const invalidateAfterSave = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.knobs() });
+    // A successful edit is logged as a knob_changed event server-side: refresh the Log tab's read. A model prior
+    // edit also changes what the planner believes, so the Model tab's read is refreshed too.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.plannerModel() });
+  };
+
   const setMutation = useMutation({
     mutationFn: async ({ name, value }: { name: string; value: number }) =>
       automationService.setKnob(name, value, await getToken()),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.knobs() });
-      // A successful edit is logged as a knob_changed event server-side: refresh the Log tab's read. A model prior
-      // edit also changes what the planner believes, so the Model tab's read is refreshed too.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.autopilotEvents() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.plannerModel() });
+    onSuccess: invalidateAfterSave,
+    onError: (err: Error) => {
+      refreshIfTimedOut(err, invalidateAfterSave);
+      pushAlert(err.message || "Failed to update knob");
     },
-    onError: (err: Error) => { pushAlert(err.message || "Failed to update knob"); },
   });
 
   const editing: Editing = {

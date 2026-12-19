@@ -340,6 +340,28 @@ describe("gating", () => {
   });
 });
 
+describe("manual control key (meta#345 item 4)", () => {
+  it("a Fleet batch sends no second take or back for a ship whose hand press is in flight, and still handles the others", async () => {
+    let release: () => void = () => undefined;
+    // The hand press for S-1 is the button's own mutation: here a real ManualControlButton whose call hangs.
+    take().mockImplementation((s) =>
+      s === "S-1" ? new Promise((resolve) => { release = () => { resolve({} as never); }; }) : Promise.resolve({} as never),
+    );
+    mount(operator(), <ManualControlButton symbol="S-1" />);
+    await ready();
+    fireEvent.click(screen.getByRole("button", { name: "Take manual control" }));
+    await waitFor(() => { expect(take()).toHaveBeenCalledTimes(1); });
+    tick("S-1");
+    tick("S-2");
+    fireEvent.click(btn(/^Take manual control \(2\)/));
+    await screen.findByText("1 done, 1 failed");
+    expect(take().mock.calls.filter(([s]) => s === "S-1")).toHaveLength(1);
+    expect(take().mock.calls.filter(([s]) => s === "S-2")).toHaveLength(1);
+    expect(pushAlert).toHaveBeenCalledWith(expect.stringContaining(`S-1 (${BUSY})`), { sticky: true });
+    await act(async () => { release(); await Promise.resolve(); });
+  });
+});
+
 describe("set course", () => {
   const wp = (symbol: string, traits: string[] = []) => ({ symbol, type: "PLANET", x: 0, y: 0, traits: traits.map((t) => ({ symbol: t })) });
   const waypointsOf = () => vi.spyOn(navigationService, "getSystemWaypoints");
@@ -367,6 +389,18 @@ describe("set course", () => {
   };
   const choose = async (name: RegExp) => { fireEvent.click(await dialog().findByRole("button", { name })); };
 
+  it("offers the systems with the most ships that can fly first, then the most ships, then by symbol", async () => {
+    fleet = [
+      ship("A-1", "X1-A", "IN_TRANSIT"), ship("A-2", "X1-A", "IN_TRANSIT"), ship("A-3", "X1-A", "IN_TRANSIT"),
+      ship("B-1", "X1-B", "DOCKED", "X1-B-A1"), ship("B-2", "X1-B", "IN_ORBIT", "X1-B-A1"),
+      ship("D-1", "X1-D", "DOCKED", "X1-D-A1"), ship("C-1", "X1-C", "DOCKED", "X1-C-A1"),
+    ];
+    await openDialog("A-1", "A-2", "A-3", "B-1", "B-2", "C-1", "D-1");
+    const systems = dialog().getByRole("group", { name: "System" });
+    expect(within(systems).getAllByRole("button").map((b) => b.textContent)).toEqual(["X1-B 2", "X1-C 1", "X1-D 1", "X1-A 3"]);
+    expect(dialog().getByRole("heading", { name: "Set course in X1-B" })).toBeTruthy();
+  });
+
   it("sends nothing on opening the dialog or choosing a destination, and reads the waypoints once per system", async () => {
     await openDialog("S-1", "S-2");
     await choose(/^A2/);
@@ -374,7 +408,8 @@ describe("set course", () => {
     expect(orbit()).not.toHaveBeenCalled();
     expect(navigate()).not.toHaveBeenCalled();
     expect(waypointsOf()).toHaveBeenCalledTimes(1);
-    expect(waypointsOf()).toHaveBeenCalledWith("X1-A", "t");
+    // Store only: no token, so a miss is a 401 and never reaches the game.
+    expect(waypointsOf()).toHaveBeenCalledWith("X1-A");
   });
 
   it("reads no waypoints on tick, untick or a filter change", async () => {
@@ -499,7 +534,7 @@ describe("set course", () => {
     await act(() => client.invalidateQueries({ queryKey: queryKeys.ships() }));
     await waitFor(() => { expect(dialog().getByText(/S-1.*in another system/)).toBeTruthy(); });
     expect(waypointsOf()).toHaveBeenCalledTimes(1);
-    expect(waypointsOf()).not.toHaveBeenCalledWith("X1-B", expect.anything());
+    expect(waypointsOf()).not.toHaveBeenCalledWith("X1-B");
   });
 
   it("a ship whose cached position changed while the batch worked on an earlier ship gets no write", async () => {
