@@ -40,7 +40,7 @@ Verified against 562e1303 2026-10-29.
 - Controls render disabled, not hidden (`src/components/autopilot/AutopilotButton.tsx:88,137`).
 
 ## Calls (all from `src/api/`)
-- agent-service: GET `/current-agent`, `/agent`, `/ships`, `/ships/:s`, `/contracts`, `/contracts/:id`; POST `/contracts/:id/{accept,fulfill}`, `/ships/:s/{purchase,sell}`, `/ships/purchase` (`src/api/agentService.ts:17-49`).
+- agent-service: GET `/copy`, `/copy/agent`, `/copy/ships`, `/copy/contracts` (stored copy, no header); POST `/copy/reconcile`, `/contracts/:id/{accept,fulfill}`, `/ships/:s/{purchase,sell}`, `/ships/purchase` (`src/api/agentService.ts:20-63`). The live reads (`/agent`, `/ships`, `/contracts`, `/current-agent`) were retired in meta#306; `agentService.test.ts` pins their absence.
 - navigation-service: GET `/systems` (the known systems, store only, no token and no headers), `/waypoints/:sym`, `/systems/:id/waypoints`, `/waypoints/:sym/{market,shipyard}`; generated client since meta#173; token optional, an anonymous call sends no headers (`src/api/navigationService.ts:24-26,32-59`).
 - fleet-service: POST `/ships/:s/{orbit,dock,navigate,jump,warp,extract,extract/survey,survey,refuel,transfer,jettison,negotiate/contract}`, `/contracts/:id/deliver`; PATCH `/ships/:s/nav`; GET `/ships/:s/{cooldown,cargo}` (`src/api/fleetService.ts:21-92`).
 - automation-service: GET `/autopilot/status`, `/autopilot/ships` (404 = no fleet scheduler, no task for any ship), `/metrics/context`, `/anomalies/digest` (404 = not enabled), `/planner/knobs`, `/planner/model`, `/autopilot/events` (`limit`, 200 asked); POST `/autopilot/{arm,pause,abort}`, `/planner/replan` (404 = no fleet scheduler); PUT `/planner/knobs/:name` (`src/api/automationService.ts:63-150`).

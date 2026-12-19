@@ -363,9 +363,9 @@ SpaceTraders shape passed through, except automation-service's:
 
 | Route | Shape read |
 | --- | --- |
-| `GET /agent` | `{ symbol, credits, startingFaction, shipCount, headquarters }` — flat, not `{ data }` |
-| `GET /ships` | a bare array of ships |
-| `GET /contracts` | a bare array |
+| `GET /copy/agent` | `{ symbol, credits, startingFaction, shipCount, headquarters }` — flat, not `{ data }` |
+| `GET /copy/ships` | a bare array of ships |
+| `GET /copy/contracts` | a bare array |
 | `GET /systems/:id/waypoints` | `{ data: [...] }` |
 | `POST /ships/:s/survey` | `{ data: { surveys: [...] } }` |
 | `POST /ships/:s/refuel` | `{ data: { transaction: { units } } }` |
