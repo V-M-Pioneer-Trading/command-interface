@@ -7,9 +7,13 @@ type Schemas = components["schemas"];
 export type Cooldown = Schemas["Cooldown"];
 export type ShipSurvey = Schemas["ShipSurvey"];
 export type FlightMode = Schemas["PatchNavRequestBody"]["flightMode"];
+export type RefineProduct = Schemas["RefineRequestBody"]["produce"];
 
 // Display order. Every value must be a spec flight mode; a mode the spec adds is not shown until listed here.
 export const FLIGHT_MODES = ["DRIFT", "STEALTH", "CRUISE", "BURN"] as const satisfies readonly FlightMode[];
+
+// The refine products in display order. Every value must be a spec product; one the spec adds is not offered until listed here.
+export const REFINE_PRODUCTS = ["IRON", "COPPER", "SILVER", "GOLD", "ALUMINUM", "PLATINUM", "URANITE", "MERITIUM", "FUEL"] as const satisfies readonly RefineProduct[];
 
 const client = serviceClient<paths>(config.fleetServiceUrl);
 
@@ -83,6 +87,28 @@ export const fleetService = {
   // Negotiate a new contract with the faction at the ship's waypoint; one game call.
   negotiateContract: (shipSymbol: string, authToken: AuthToken) =>
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/negotiate/contract", shipParams(shipSymbol, authToken))),
+  // Second batch of hand actions (meta#344): each is one game call; the game decides, nothing is checked here.
+  siphon: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/siphon", shipParams(shipSymbol, authToken))),
+  refine: (shipSymbol: string, produce: RefineProduct, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/refine", { ...shipParams(shipSymbol, authToken), body: { produce } })),
+  scanSystems: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/scan/systems", shipParams(shipSymbol, authToken))),
+  scanWaypoints: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/scan/waypoints", shipParams(shipSymbol, authToken))),
+  scanShips: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/scan/ships", shipParams(shipSymbol, authToken))),
+  chart: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/chart", shipParams(shipSymbol, authToken))),
+  repair: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/repair", shipParams(shipSymbol, authToken))),
+  scrap: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/scrap", shipParams(shipSymbol, authToken))),
+  // The price reads are game reads that need fleet:control: only the Repair… / Scrap… Confirm sends them, once per open.
+  repairPrice: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.GET("/api/fleet/v1/ships/{shipSymbol}/repair", shipParams(shipSymbol, authToken))),
+  scrapPrice: (shipSymbol: string, authToken: AuthToken) =>
+    unwrap(client.GET("/api/fleet/v1/ships/{shipSymbol}/scrap", shipParams(shipSymbol, authToken))),
   deliverContract: (
     contractId: string,
     shipSymbol: string,

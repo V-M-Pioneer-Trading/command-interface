@@ -10,7 +10,7 @@ import "../fleet/CourseDialog.css";
 const NO_WAYPOINTS: HelmWaypoint[] = [];
 
 /** The shell both dialogs share: a native `<dialog>` mounted only while open, Escape and Cancel close it and send nothing. */
-function LeaveDialog({
+export function LeaveDialog({
   title,
   confirmLabel,
   confirmReason,

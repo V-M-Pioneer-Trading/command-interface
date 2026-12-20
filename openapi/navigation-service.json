@@ -24,6 +24,10 @@
       "name": "Systems"
     },
     {
+      "description": "Universe data handed over by a caller",
+      "name": "Universe"
+    },
+    {
       "description": "Waypoint lookup and cache management",
       "name": "Waypoints"
     }
@@ -119,6 +123,9 @@
           "404": {
             "description": "System not found"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -127,9 +134,6 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "List waypoints by system",
@@ -173,6 +177,9 @@
           "403": {
             "description": "A verified session without the universe:refresh scope"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -181,14 +188,47 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "Refresh all waypoints for a system",
         "tags": [
           "Waypoints"
+        ]
+      }
+    },
+    "/api/navigation/v1/universe/observations": {
+      "post": {
+        "description": "Body: `{kind: scan-systems | scan-waypoints | chart, data: the game answer's data, verbatim, receivedAt: ISO-8601}`. For fleet-service, right after a scan or chart game call, with the operator's own token. Stores the answer in the universe data and makes no game call: `scan-systems` adds systems not yet known; `scan-waypoints` overlays waypoints already stored (an absent waypoint is not inserted, and a stored `UNCHARTED` trait stays unless the scan carries a `chart`); `chart` upserts the full waypoint. Any bad element rejects the whole answer with 400; an answer received before the stored universe's reset is dropped, still 204. Never marks a system as walked.",
+        "operationId": "observe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "data",
+                  "kind",
+                  "receivedAt"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Stored, or dropped as older than the reset"
+          },
+          "400": {
+            "description": "Unknown kind or an answer that is not what the game sends"
+          },
+          "413": {
+            "description": "Body over 1 MiB"
+          }
+        },
+        "summary": "Store what a scan or chart call answered",
+        "tags": [
+          "Universe"
         ]
       }
     },
@@ -237,6 +277,9 @@
           "404": {
             "description": "Waypoint not found in SpaceTraders"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -245,9 +288,6 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "Get waypoint by symbol",
@@ -301,6 +341,9 @@
           "404": {
             "description": "Waypoint has no marketplace"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -309,9 +352,6 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "Get market data for a waypoint",
@@ -358,6 +398,9 @@
           "404": {
             "description": "Waypoint has no marketplace"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -366,9 +409,6 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "Refresh market data for a waypoint",
@@ -415,6 +455,9 @@
           "404": {
             "description": "Waypoint not found"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -423,9 +466,6 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "Refresh a single waypoint",
@@ -479,6 +519,9 @@
           "404": {
             "description": "Waypoint has no shipyard"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -487,9 +530,6 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "Get shipyard data for a waypoint",
@@ -536,6 +576,9 @@
           "404": {
             "description": "Waypoint has no shipyard"
           },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
+          },
           "502": {
             "description": "st-gateway answered with something unreadable"
           },
@@ -544,9 +587,6 @@
           },
           "504": {
             "description": "st-gateway did not answer"
-          },
-          "4XX": {
-            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected"
           }
         },
         "summary": "Refresh shipyard data for a waypoint",

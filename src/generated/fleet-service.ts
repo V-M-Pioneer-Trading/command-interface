@@ -327,6 +327,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fleet/v1/ships/{shipSymbol}/siphon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Siphon gas at a gas giant: needs a siphon mount and a gas processor. The game decides; nothing is checked here. */
+        post: operations["Siphon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/refine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Refine cargo into the chosen product: needs a refinery module. The game decides whether the hold has what it takes. */
+        post: operations["Refine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/scan/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Scan for systems: needs a sensor array. The answer also goes into the stored universe data. */
+        post: operations["ScanSystems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/scan/waypoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Scan for waypoints: needs a sensor array. The answer also goes into the stored universe data. */
+        post: operations["ScanWaypoints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/scan/ships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Scan for ships: needs a sensor array. */
+        post: operations["ScanShips"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Chart the waypoint the ship is at. The answer also goes into the stored universe data. */
+        post: operations["Chart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What repairing this ship would cost now. A read of the game, so it needs `fleet:control` like a mutation; no hand-control gate. */
+        get: operations["RepairPrice"];
+        put?: never;
+        /** @description Repair the ship at a shipyard; costs credits. The game decides; nothing is checked here. */
+        post: operations["Repair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/scrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What scrapping this ship would pay now. A read of the game, so it needs `fleet:control` like a mutation; no hand-control gate. */
+        get: operations["ScrapPrice"];
+        put?: never;
+        /** @description Scrap the ship at a shipyard: it is gone for good and the game pays out its value. The game decides; nothing is checked here. */
+        post: operations["Scrap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fleet/v1/contracts/{contractId}/deliver": {
         parameters: {
             query?: never;
@@ -806,6 +944,164 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        SiphonResponse: {
+            data?: {
+                events?: components["schemas"]["ShipConditionEvent"][];
+                cargo?: components["schemas"]["ShipCargo"];
+                cooldown?: components["schemas"]["Cooldown"];
+                siphon?: {
+                    yield?: components["schemas"]["ExtractionYield"];
+                    shipSymbol?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        RefineResponse: {
+            data?: {
+                consumed?: ({
+                    /** Format: double */
+                    units?: number;
+                    tradeSymbol?: string;
+                } & {
+                    [key: string]: unknown;
+                })[];
+                produced?: ({
+                    /** Format: double */
+                    units?: number;
+                    tradeSymbol?: string;
+                } & {
+                    [key: string]: unknown;
+                })[];
+                cooldown?: components["schemas"]["Cooldown"];
+                cargo?: components["schemas"]["ShipCargo"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        RefineRequestBody: {
+            /** @enum {string} */
+            produce: "IRON" | "COPPER" | "SILVER" | "GOLD" | "ALUMINUM" | "PLATINUM" | "URANITE" | "MERITIUM" | "FUEL";
+        };
+        ScannedSystem: {
+            symbol?: string;
+            type?: string;
+            /** Format: double */
+            x?: number;
+            /** Format: double */
+            y?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ScanSystemsResponse: {
+            data?: {
+                systems?: components["schemas"]["ScannedSystem"][];
+                cooldown?: components["schemas"]["Cooldown"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ScannedWaypoint: {
+            symbol?: string;
+            type?: string;
+            systemSymbol?: string;
+            /** Format: double */
+            x?: number;
+            /** Format: double */
+            y?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ScanWaypointsResponse: {
+            data?: {
+                waypoints?: components["schemas"]["ScannedWaypoint"][];
+                cooldown?: components["schemas"]["Cooldown"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ScannedShip: {
+            symbol?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ScanShipsResponse: {
+            data?: {
+                ships?: components["schemas"]["ScannedShip"][];
+                cooldown?: components["schemas"]["Cooldown"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ChartResponse: {
+            data?: {
+                agent?: components["schemas"]["Agent"];
+                transaction?: components["schemas"]["MarketTransaction"];
+                waypoint?: components["schemas"]["ScannedWaypoint"];
+                chart?: {
+                    waypointSymbol?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        RepairResponse: {
+            data?: {
+                transaction?: components["schemas"]["MarketTransaction"];
+                ship?: {
+                    symbol?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+                agent?: components["schemas"]["Agent"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ScrapResponse: {
+            data?: {
+                transaction?: components["schemas"]["MarketTransaction"];
+                agent?: components["schemas"]["Agent"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What the game would charge (repair) or pay (scrap) now. A read of the game, so the route needs `fleet:control`. */
+        ShipPriceResponse: {
+            data?: {
+                transaction?: components["schemas"]["MarketTransaction"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description The refusal of a game read that needs `fleet:control` and was asked without it (403). */
+        ScopeErrorBody: {
+            error: {
+                message: string;
+            };
         };
         DeliverContractResponse: {
             data?: {
@@ -1631,6 +1927,412 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NegotiateContractResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    Siphon: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiphonResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    Refine: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefineRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefineResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    ScanSystems: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanSystemsResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    ScanWaypoints: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanWaypointsResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    ScanShips: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanShipsResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    Chart: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    RepairPrice: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipPriceResponse"];
+                };
+            };
+            /** @description The session does not carry fleet:control. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeErrorBody"];
+                };
+            };
+        };
+    };
+    Repair: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    ScrapPrice: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipPriceResponse"];
+                };
+            };
+            /** @description The session does not carry fleet:control. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeErrorBody"];
+                };
+            };
+        };
+    };
+    Scrap: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScrapResponse"];
                 };
             };
             /** @description The ship is on autopilot: take manual control first. */

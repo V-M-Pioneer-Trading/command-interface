@@ -292,3 +292,110 @@ describe("useShipActions: the autopilot lock (meta#191)", () => {
     await waitFor(() => { expect(result.current.blocked).toBe(LOCK); });
   });
 });
+
+describe("useShipActions: the second batch of hand actions (meta#344)", () => {
+  const ONE_CALL = [
+    ["siphon", () => vi.spyOn(fleetService, "siphon"), { kind: "siphon" }, ["S-1", "tok"]],
+    ["refine", () => vi.spyOn(fleetService, "refine"), { kind: "refine", produce: "COPPER" }, ["S-1", "COPPER", "tok"]],
+    ["scanSystems", () => vi.spyOn(fleetService, "scanSystems"), { kind: "scanSystems" }, ["S-1", "tok"]],
+    ["scanWaypoints", () => vi.spyOn(fleetService, "scanWaypoints"), { kind: "scanWaypoints" }, ["S-1", "tok"]],
+    ["scanShips", () => vi.spyOn(fleetService, "scanShips"), { kind: "scanShips" }, ["S-1", "tok"]],
+    ["chart", () => vi.spyOn(fleetService, "chart"), { kind: "chart" }, ["S-1", "tok"]],
+    ["repair", () => vi.spyOn(fleetService, "repair"), { kind: "repair" }, ["S-1", "tok"]],
+    ["scrap", () => vi.spyOn(fleetService, "scrap"), { kind: "scrap" }, ["S-1", "tok"]],
+  ] as const;
+
+  it.each(ONE_CALL)("%s: exactly one service call with the expected arguments, and nothing else is called", async (_n, spy, action, args) => {
+    const service = spy().mockResolvedValue({});
+    const price = vi.spyOn(fleetService, "repairPrice");
+    const { result } = setup("S-1");
+    act(() => { result.current.act(action); });
+    await waitFor(() => { expect(result.current.pending).toBeNull(); expect(service).toHaveBeenCalledTimes(1); });
+    expect(service).toHaveBeenCalledWith(...(args as unknown as [never]));
+    expect(price).not.toHaveBeenCalled();
+  });
+
+  it.each(ONE_CALL)("%s: obeys the hand-control gate (signed out, no scope: no call)", (_n, spy, action) => {
+    const service = spy().mockResolvedValue({});
+    for (const op of [operator({ isSignedIn: false, can: () => false }), operator({ can: () => false })]) {
+      const { result } = setup("S-1", op);
+      act(() => { result.current.act(action); });
+    }
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("siphon, refine and the ship scans re-read only the ships copy; the systems scan also the known-systems list", async () => {
+    vi.spyOn(fleetService, "siphon").mockResolvedValue({});
+    vi.spyOn(fleetService, "scanSystems").mockResolvedValue({ data: { systems: [{ symbol: "X1-A" }, { symbol: "X1-B" }] } });
+    const { result } = setup("S-1");
+    const spy = vi.spyOn(client, "invalidateQueries");
+    act(() => { result.current.act({ kind: "siphon" }); });
+    await waitFor(() => { expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships()]); });
+    await waitFor(() => { expect(result.current.pending).toBeNull(); });
+    spy.mockClear();
+    act(() => { result.current.act({ kind: "scanSystems" }); });
+    await waitFor(() => { expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.knownSystems(), queryKeys.ships()]); });
+    expect(pushAlert).toHaveBeenCalledWith("S-1 scan found 2 systems: X1-A, X1-B", expect.anything());
+  });
+
+  it("chart and repair also re-read the agent copy; the chart alert names the reward", async () => {
+    vi.spyOn(fleetService, "chart").mockResolvedValue({ data: { transaction: { totalPrice: 1500 }, chart: { waypointSymbol: "X1-A-B2" } } });
+    vi.spyOn(fleetService, "repair").mockResolvedValue({ data: { transaction: { totalPrice: 40 } } });
+    const { result } = setup("S-1");
+    const spy = vi.spyOn(client, "invalidateQueries");
+    act(() => { result.current.act({ kind: "chart" }); });
+    await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith(`S-1 charted X1-A-B2 · reward ${(1500).toLocaleString()} credits`, expect.anything()); });
+    expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.agent()]);
+    await waitFor(() => { expect(result.current.pending).toBeNull(); });
+    spy.mockClear();
+    act(() => { result.current.act({ kind: "repair" }); });
+    await waitFor(() => { expect(spy.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.ships(), queryKeys.agent()]); });
+  });
+
+  it("chart and a waypoint scan re-read the system's stored waypoints only when the known-systems list holds it charted", async () => {
+    vi.spyOn(fleetService, "chart").mockResolvedValue({});
+    vi.spyOn(fleetService, "scanWaypoints").mockResolvedValue({ data: { waypoints: [{ symbol: "W1" }] } });
+    const { result } = setup("S-1");
+    client.setQueryData(queryKeys.ships(), [{ symbol: "S-1", nav: { systemSymbol: "X1-A" } }]);
+    const spy = vi.spyOn(client, "invalidateQueries");
+    const roots = () => spy.mock.calls.map(([f]) => f?.queryKey?.[0]);
+    client.setQueryData(queryKeys.knownSystems(), { data: [{ symbol: "X1-A", charted: false }], total: 1 });
+    act(() => { result.current.act({ kind: "chart" }); });
+    await waitFor(() => { expect(result.current.pending).toBeNull(); });
+    expect(roots()).not.toContain("systemWaypoints");
+    client.setQueryData(queryKeys.knownSystems(), { data: [{ symbol: "X1-A", charted: true }], total: 1 });
+    act(() => { result.current.act({ kind: "scanWaypoints" }); });
+    await waitFor(() => { expect(roots()).toContain("systemWaypoints"); });
+    expect(spy.mock.calls.find(([f]) => f?.queryKey?.[0] === "systemWaypoints")?.[0]?.queryKey).toEqual(queryKeys.systemWaypoints("X1-A"));
+  });
+
+  it("scrap removes the ship from the ships cache and goes to Fleet, with no ships read; the agent copy is re-read", async () => {
+    vi.spyOn(fleetService, "scrap").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+    const { result } = setup("S-1");
+    const read = vi.fn(() => new Promise<unknown[]>(() => undefined));
+    client.setQueryData(queryKeys.ships(), [{ symbol: "S-1" }, { symbol: "S-2" }]);
+    // A ships poll in flight: cancelled, never resurrecting the ship.
+    void client.fetchQuery({ queryKey: queryKeys.ships(), queryFn: read, staleTime: 0 }).catch(() => undefined);
+    expect(read).toHaveBeenCalledTimes(1);
+    read.mockClear();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    window.location.hash = "#/ship/S-1";
+    act(() => { result.current.act({ kind: "scrap" }); });
+    await waitFor(() => { expect(window.location.hash).toBe("#/fleet"); });
+    expect(client.getQueryData(queryKeys.ships())).toEqual([{ symbol: "S-2" }]);
+    expect(invalidate.mock.calls.map(([f]) => f?.queryKey)).toEqual([queryKeys.agent()]);
+    expect(read).not.toHaveBeenCalled();
+    expect(pushAlert).toHaveBeenCalledWith(`S-1 scrapped · paid ${(900).toLocaleString()} credits`, expect.anything());
+  });
+
+  it("a failed scrap keeps the ship, shows the game's message and does not leave", async () => {
+    vi.spyOn(fleetService, "scrap").mockRejectedValue(new Error("Ship is not at a shipyard"));
+    const { result } = setup("S-1");
+    client.setQueryData(queryKeys.ships(), [{ symbol: "S-1" }]);
+    window.location.hash = "#/ship/S-1";
+    act(() => { result.current.act({ kind: "scrap" }); });
+    await waitFor(() => { expect(pushAlert).toHaveBeenCalledWith("Ship is not at a shipyard"); });
+    expect(client.getQueryData(queryKeys.ships())).toEqual([{ symbol: "S-1" }]);
+    expect(window.location.hash).toBe("#/ship/S-1");
+  });
+});

@@ -142,6 +142,15 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Negotiate contract") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/refuel": [{ hash: "#/ship/S-1", find: () => button("Refuel") }],
+  // The second batch of hand actions (meta#344). S-2 carries the siphon, the sensor array and the refinery.
+  "POST /api/fleet/v1/ships/{shipSymbol}/siphon": [{ hash: "#/ship/S-2", find: () => button("Siphon") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/refine": [{ hash: "#/ship/S-2", reach: shipTab(/^Cargo/), find: () => button("Refine") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/systems": [{ hash: "#/ship/S-2", find: () => button("Scan systems") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/waypoints": [{ hash: "#/ship/S-2", find: () => button("Scan waypoints") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/ships": [{ hash: "#/ship/S-2", find: () => button("Scan ships") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/chart": [{ hash: "#/ship/S-1", find: () => button("Chart") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/repair": [{ hash: "#/ship/S-3", find: () => button("Repair…") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scrap": [{ hash: "#/ship/S-3", find: () => button("Scrap…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/mounts/install": [
     { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Mounting points", 1); }, find: () => button("Install") },
   ],

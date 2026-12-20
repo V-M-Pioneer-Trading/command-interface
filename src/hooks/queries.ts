@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService, type Ship } from "../api/agentService";
+import { fleetService } from "../api/fleetService";
 import { navigationService } from "../api/navigationService";
 import { ApiError } from "../api/client";
 import { retryOnce } from "../api/retry";
@@ -354,5 +355,31 @@ export function usePlannerModelQuery() {
     queryKey: queryKeys.plannerModel(),
     queryFn: () => automationService.getPlannerModel(),
     refetchInterval: PLANNER_MODEL_POLL_MS,
+  });
+}
+
+/**
+ * The game's price for repairing or scrapping one ship, for the Confirm that is open (meta#344). A game read, so it
+ * needs the session and `fleet:control`, and it is sent once per open: `staleTime` Infinity, `gcTime` 0 (a reopen is a
+ * new read), no retry and no refetch on mount, focus or reconnect, no poll. `enabled` is the dialog being open and the
+ * control not blocked; a signed-out visitor never reads it.
+ */
+export function useShipPriceQuery(kind: "repair" | "scrap", shipSymbol: string, enabled: boolean) {
+  const { getToken } = useOperator();
+  return useQuery({
+    queryKey: queryKeys.shipPrice(kind, shipSymbol),
+    queryFn: async () => {
+      const token = await getToken();
+      const res = kind === "repair" ? await fleetService.repairPrice(shipSymbol, token) : await fleetService.scrapPrice(shipSymbol, token);
+      return res.data?.transaction?.totalPrice ?? null;
+    },
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    retryOnMount: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
