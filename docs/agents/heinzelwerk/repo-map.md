@@ -81,9 +81,9 @@ Verified against 562e1303 2026-10-29.
 - Shared lint config from release tarball eslint-config v1.2.0 (`package.json:31`, `eslint.config.mjs:1-6`).
 
 ## Traps
-- Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md` "Invariants").
-- Never `setPointerCapture` in `pointerdown` (`CLAUDE.md` "Invariants").
-- Sprite grid writes need integer indices (`CLAUDE.md` "Invariants").
+- Map positions resolve by symbol through the layout index, never route x/y (`CLAUDE.md:172`).
+- Never `setPointerCapture` in `pointerdown` (`CLAUDE.md:197`).
+- Sprite grid writes need integer indices (`CLAUDE.md:159`).
 - automation-service GETs stay CORS-simple: no headers at all when unauthenticated (`src/api/automationService.ts:29-60`).
 - `getToken()` per request, never cached (`src/api/automationService.ts:25-27`).
 - 404 on ship task / metrics / anomalies is normal (`src/api/automationService.ts:74-90`).
