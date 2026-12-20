@@ -1,8 +1,10 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
-import type { Contract } from "../api/agentService";
+import type { Contract, Ship } from "../api/agentService";
 import { WriteTimeoutError, refreshIfTimedOut } from "../api/client";
-import { fleetService, type FlightMode, type ShipSurvey } from "../api/fleetService";
+import { fleetService, type FlightMode, type RefineProduct, type ShipSurvey } from "../api/fleetService";
+import type { KnownSystemsResponse } from "../api/navigationService";
+import { navigate } from "../routing/route";
 import { useAlerts } from "../context/AlertContext";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../context/OperatorContext";
 import { nonEmpty } from "../utils/nonEmpty";
@@ -29,6 +31,8 @@ export type ShipAction =
   | { kind: "deliver"; contractId: string; tradeSymbol: string; units: number }
   | { kind: "jettison"; tradeSymbol: string; units: number }
   | { kind: "negotiate" }
+  | { kind: "siphon" | "scanSystems" | "scanWaypoints" | "scanShips" | "chart" | "repair" | "scrap" }
+  | { kind: "refine"; produce: RefineProduct }
   | { kind: "transfer"; targetShipSymbol: string; tradeSymbol: string; units: number }
   | { kind: "installMount" | "removeMount" | "installModule" | "removeModule"; symbol: string; name?: string };
 
@@ -41,10 +45,26 @@ interface ActionResult {
   /** The offer a negotiate created, for the alert and the contracts copy. */
   contract?: Contract | undefined;
   jumpCost?: { units?: number | undefined; pricePerUnit?: number | undefined; totalPrice?: number | undefined } | undefined;
+  /** The symbols a scan returned (systems, waypoints or ships), for the alert. */
+  found?: string[] | undefined;
+  /** The credits a chart paid (`transaction.totalPrice`) and the waypoint it charted. */
+  chartReward?: number | undefined;
+  chartedWaypoint?: string | undefined;
+  /** The credits a repair cost or a scrap paid (`transaction.totalPrice`). */
+  paid?: number | undefined;
+  /** What a refine produced, for the alert. */
+  produced?: string | undefined;
 }
 
 const OUTFITTING: ReadonlySet<ShipAction["kind"]> = new Set(["installMount", "removeMount", "installModule", "removeModule"]);
-const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", "jump", ...OUTFITTING]);
+// Chart pays credits, repair costs them, scrap pays them: the agent copy is re-read after each.
+const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", "jump", "chart", "repair", "scrap", ...OUTFITTING]);
+
+/** How many symbols an alert names before it says "and more". */
+const ALERT_SYMBOLS = 8;
+const listed = (symbols: readonly string[]): string =>
+  symbols.length === 0 ? "nothing" : symbols.slice(0, ALERT_SYMBOLS).join(", ") + (symbols.length > ALERT_SYMBOLS ? ` and ${String(symbols.length - ALERT_SYMBOLS)} more` : "");
+const symbolsOf = (list: readonly { symbol?: string | undefined }[] | undefined): string[] => (list ?? []).flatMap((x) => (x.symbol === undefined ? [] : [x.symbol]));
 
 /** The fee of an outfitting answer. */
 const feeOf = (res: { data?: { transaction?: { totalPrice?: number } } }): ActionResult => ({ fee: res.data?.transaction?.totalPrice });
@@ -106,6 +126,14 @@ export function useShipActions(symbol: string | null) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
   };
   const invalidateAgent = () => void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
+  /** A chart or waypoint scan changed the stored waypoints of the ship's system. Re-read them only when that system is charted (a store hit): otherwise the read would start a game walk. */
+  const invalidateWaypointsOfChartedSystem = (shipSymbol: string) => {
+    const systemSymbol = queryClient.getQueryData<Ship[]>(queryKeys.ships())?.find((s) => s.symbol === shipSymbol)?.nav.systemSymbol;
+    if (systemSymbol === undefined) return;
+    const known = queryClient.getQueryData<KnownSystemsResponse>(queryKeys.knownSystems())?.data;
+    if (known?.find((s) => s.symbol === systemSymbol)?.charted !== true) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.systemWaypoints(systemSymbol) });
+  };
 
   /**
    * What a finished call re-reads, shared by success and by a timed-out write (meta#345: it may have landed). Negotiate holds
@@ -119,6 +147,9 @@ export function useShipActions(symbol: string | null) {
     }
     if (OUTFITTING.has(kind)) {
       invalidateOutfit();
+    } else if (kind === "scrap") {
+      // The ship is gone: the success path removes it from the ships cache itself, with no ships read.
+      invalidateAgent();
     } else {
       invalidateShip();
       if (SPENDING.has(kind)) invalidateAgent();
@@ -183,6 +214,31 @@ export function useShipActions(symbol: string | null) {
           const res = await fleetService.negotiateContract(shipSymbol, token);
           return { contract: wholeContract(res.data?.contract) };
         }
+        case "siphon":
+          await fleetService.siphon(shipSymbol, token);
+          return {};
+        case "refine": {
+          const res = await fleetService.refine(shipSymbol, action.produce, token);
+          const made = (res.data?.produced ?? []).map((p) => `${String(p.units ?? 0)} ${p.tradeSymbol ?? "?"}`);
+          return { produced: made.length === 0 ? undefined : made.join(", ") };
+        }
+        case "scanSystems":
+          return { found: symbolsOf((await fleetService.scanSystems(shipSymbol, token)).data?.systems) };
+        case "scanWaypoints":
+          return { found: symbolsOf((await fleetService.scanWaypoints(shipSymbol, token)).data?.waypoints) };
+        case "scanShips":
+          return { found: symbolsOf((await fleetService.scanShips(shipSymbol, token)).data?.ships) };
+        case "chart": {
+          const res = await fleetService.chart(shipSymbol, token);
+          return {
+            chartReward: res.data?.transaction?.totalPrice,
+            chartedWaypoint: res.data?.chart?.waypointSymbol ?? res.data?.waypoint?.symbol,
+          };
+        }
+        case "repair":
+          return { paid: (await fleetService.repair(shipSymbol, token)).data?.transaction?.totalPrice };
+        case "scrap":
+          return { paid: (await fleetService.scrap(shipSymbol, token)).data?.transaction?.totalPrice };
         case "installMount":
           return feeOf(await fleetService.installMount(shipSymbol, action.symbol, token));
         case "removeMount":
@@ -193,7 +249,7 @@ export function useShipActions(symbol: string | null) {
           return feeOf(await fleetService.removeModule(shipSymbol, action.symbol, token));
       }
     },
-    onSuccess: (result, { symbol: shipSymbol, action }) => {
+    onSuccess: async (result, { symbol: shipSymbol, action }) => {
       if (action.kind === "refuel") {
         const units = result.refuelUnits;
         if (units === 0) {
@@ -232,6 +288,33 @@ export function useShipActions(symbol: string | null) {
         const fee = result.fee === undefined ? "" : ` · fee ${result.fee.toLocaleString()} credits`;
         const verb = action.kind.startsWith("install") ? "Installed" : "Removed";
         pushAlert(`${verb} ${action.name ?? action.symbol}${fee}`, { severity: "info", timeoutMs: 5000 });
+      }
+      if (action.kind === "refine") {
+        pushAlert(`${shipSymbol} refined ${result.produced ?? "nothing"}`, { severity: "info", timeoutMs: 5000 });
+      }
+      if (action.kind === "scanSystems" || action.kind === "scanWaypoints" || action.kind === "scanShips") {
+        const found = result.found ?? [];
+        const what = action.kind === "scanSystems" ? "system" : action.kind === "scanWaypoints" ? "waypoint" : "ship";
+        pushAlert(`${shipSymbol} scan found ${String(found.length)} ${what}${found.length === 1 ? "" : "s"}: ${listed(found)}`, { severity: "info", timeoutMs: 8000 });
+        // The answer is stored (meta#201): the known-systems list is a store read, never a game read.
+        if (action.kind === "scanSystems") void queryClient.invalidateQueries({ queryKey: queryKeys.knownSystems() });
+      }
+      if (action.kind === "scanWaypoints" || action.kind === "chart") invalidateWaypointsOfChartedSystem(shipSymbol);
+      if (action.kind === "chart") {
+        const reward = result.chartReward === undefined ? "" : ` · reward ${result.chartReward.toLocaleString()} credits`;
+        pushAlert(`${shipSymbol} charted ${result.chartedWaypoint ?? "the waypoint"}${reward}`, { severity: "info", timeoutMs: 8000 });
+      }
+      if (action.kind === "repair") {
+        const cost = result.paid === undefined ? "" : ` · ${result.paid.toLocaleString()} credits`;
+        pushAlert(`${shipSymbol} repaired${cost}`, { severity: "info", timeoutMs: 5000 });
+      }
+      if (action.kind === "scrap") {
+        const value = result.paid === undefined ? "" : ` · paid ${result.paid.toLocaleString()} credits`;
+        pushAlert(`${shipSymbol} scrapped${value}`, { severity: "info", timeoutMs: 8000 });
+        // A ships poll in flight would put the ship back: stop it, then drop the ship. No ships read.
+        await queryClient.cancelQueries({ queryKey: queryKeys.ships() });
+        queryClient.setQueryData<Ship[]>(queryKeys.ships(), (prev) => prev?.filter((s) => s.symbol !== shipSymbol));
+        navigate("fleet");
       }
       refreshAfter(action.kind);
     },

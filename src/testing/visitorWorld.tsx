@@ -36,6 +36,7 @@ const ship = (
   /** The waypoint type the ship's route ends at: a JUMP_GATE draws Jump…. */
   type = "PLANET",
   extraModules: ReturnType<typeof moduleOf>[] = [],
+  extraMounts: ReturnType<typeof part>[] = [],
 ) => ({
   symbol,
   registration: { name: symbol, role: "EXCAVATOR", factionSymbol: "COSMIC" },
@@ -55,7 +56,7 @@ const ship = (
   reactor: part("REACTOR"),
   engine: part("ENGINE"),
   modules: [moduleOf("CARGO", 2), moduleOf("CREW", 1), ...extraModules],
-  mounts: [part("MOUNT_LASER")],
+  mounts: [part("MOUNT_LASER"), ...extraMounts],
   fuel: { current: 50, capacity: 100 },
   cargo: { units: inventory.reduce((n, i) => n + i.units, 0), capacity: 40, inventory },
   cooldown: { shipSymbol: symbol, totalSeconds: 0, remainingSeconds: 0, expiration: "" },
@@ -68,7 +69,16 @@ const ship = (
 export const SHIPS = [
   ship("S-1", "DOCKED", MARKET_WP),
   // S-2 is at a gate and has a warp drive: Jump… and Warp… are drawn (disabled for a visitor).
-  ship("S-2", "IN_ORBIT", YARD_WP, undefined, "JUMP_GATE", [moduleOf("MODULE_WARP_DRIVE_I", 1)]),
+  // It also carries a gas siphon, a sensor array, a gas processor and a refinery (meta#344): Siphon, the three scans and Refine are drawn.
+  ship(
+    "S-2",
+    "IN_ORBIT",
+    YARD_WP,
+    undefined,
+    "JUMP_GATE",
+    [moduleOf("MODULE_WARP_DRIVE_I", 1), moduleOf("MODULE_GAS_PROCESSOR_I", 1), moduleOf("MODULE_ORE_REFINERY_I", 1)],
+    [part("MOUNT_GAS_SIPHON_I"), part("MOUNT_SENSOR_ARRAY_I")],
+  ),
   ship("S-3", "DOCKED", YARD_WP, [
     { symbol: "MOUNT_GAS_SIPHON_I", name: "Gas siphon", description: "mount", units: 1 },
     { symbol: "MODULE_CARGO_HOLD_I", name: "Cargo hold", description: "module", units: 1 },

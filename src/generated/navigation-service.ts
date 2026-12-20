@@ -80,6 +80,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/navigation/v1/universe/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store what a scan or chart call answered
+         * @description Body: `{kind: scan-systems | scan-waypoints | chart, data: the game answer's data, verbatim, receivedAt: ISO-8601}`. For fleet-service, right after a scan or chart game call, with the operator's own token. Stores the answer in the universe data and makes no game call: `scan-systems` adds systems not yet known; `scan-waypoints` overlays waypoints already stored (an absent waypoint is not inserted, and a stored `UNCHARTED` trait stays unless the scan carries a `chart`); `chart` upserts the full waypoint. Any bad element rejects the whole answer with 400; an answer received before the stored universe's reset is dropped, still 204. Never marks a system as walked.
+         */
+        post: operations["observe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/navigation/v1/waypoints/{symbol}": {
         parameters: {
             query?: never;
@@ -531,6 +551,42 @@ export interface operations {
             };
             /** @description Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected */
             "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    observe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Stored, or dropped as older than the reset */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown kind or an answer that is not what the game sends */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Body over 1 MiB */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

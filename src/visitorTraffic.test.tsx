@@ -52,6 +52,7 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["ship", "#/ship/S-1"],
   ["ship in orbit", "#/ship/S-2"],
   ["ship Cargo tab", "#/ship/S-1", async () => { await press(/^Cargo/); }],
+  ["ship in orbit Cargo tab (Refine)", "#/ship/S-2", async () => { await press(/^Cargo/); }],
   ["ship Systems tab", "#/ship/S-3", async () => { await press("Systems"); }],
   ["system, the Shipyard tab of a waypoint", "#/system/X1-A", async () => {
     await press(/^Waypoints/);

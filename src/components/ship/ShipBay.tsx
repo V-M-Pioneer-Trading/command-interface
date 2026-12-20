@@ -15,10 +15,12 @@ import { PillButton } from "../common/PillButton";
 import { QueryState } from "../common/QueryState";
 import { statusWhere } from "../common/statusWords";
 import { CargoList } from "../shipDetail/CargoList";
-import { CooldownTimer } from "../shipDetail/CooldownTimer";
+import { RefineBar } from "../shipDetail/RefineBar";
 import { MarketList } from "../shipDetail/MarketList";
 import { SurveyList } from "../shipDetail/SurveyList";
 import { dataOnly } from "./dataOnly";
+import { HAND_COOLING_REASON, handDrawn, handReason } from "./handActions";
+import { ShipControls } from "./ShipControls";
 import { SystemsTab } from "./SystemsTab";
 import { SHIP_TABS, type ShipTab } from "../../routing/route";
 import "../shipDetail/ShipLists.css";
@@ -62,7 +64,7 @@ export function ShipBay({ ship, ships, actions, tab: openOn }: { ship: Ship; shi
 
   const off = blocked !== null;
   const noFuelTank = ship.fuel.capacity === 0;
-  const coolingReason = cooling ? "The ship is cooling down" : undefined;
+  const coolingReason = cooling ? HAND_COOLING_REASON : undefined;
 
   return (
     <Panel title={inTransit ? `Bound for ${ship.nav.waypointSymbol}` : `At ${ship.nav.waypointSymbol}`} accent="orange" className="lcars-ship__bay">
@@ -89,7 +91,6 @@ export function ShipBay({ ship, ships, actions, tab: openOn }: { ship: Ship; shi
             <PillButton accent="violet" disabled={off || cooling} title={blocked ?? coolingReason} onClick={() => { act({ kind: "extract" }); }}>
               Extract
             </PillButton>
-            <CooldownTimer cooldown={cooldown} />
           </div>
           <SurveyList
             surveys={surveys}
@@ -99,6 +100,7 @@ export function ShipBay({ ship, ships, actions, tab: openOn }: { ship: Ship; shi
           />
         </>
       )}
+      <ShipControls ship={ship} actions={actions} here={here} />
       {inTransit && <p className="lcars-ship__hint">{statusWhere("IN_TRANSIT")} {ship.nav.waypointSymbol}. Nothing to do here until it arrives.</p>}
 
       <JoinedButtons
@@ -138,6 +140,12 @@ export function ShipBay({ ship, ships, actions, tab: openOn }: { ship: Ship; shi
         ) : (
           <p className="lcars-ship__hint">Dock at a market to trade</p>
         ))}
+      {tab === "cargo" && handDrawn("refine", ship) && (
+        <RefineBar
+          reason={handReason("refine", { blocked, ship, cooling, here })}
+          onRefine={(produce) => { act({ kind: "refine", produce }); }}
+        />
+      )}
       {tab === "cargo" && (
         <CargoList
           cargo={cargo}

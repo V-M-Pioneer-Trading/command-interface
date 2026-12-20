@@ -1817,3 +1817,190 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     });
   });
 });
+
+describe("ShipSection hand actions: the second batch (meta#344)", () => {
+  const LOCK = "On autopilot. Take manual control first";
+  const dialog = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+  const original = { showModal: dialog.showModal, close: dialog.close };
+  const equipped = (status: Status = "IN_ORBIT", extra: Partial<Ship> = {}) =>
+    ship("S-1", status, WP, {
+      mounts: [part("MOUNT_GAS_SIPHON_I"), part("MOUNT_SENSOR_ARRAY_I")],
+      modules: [module_("MODULE_GAS_PROCESSOR_I", 1), module_("MODULE_ORE_REFINERY_I", 1)],
+      ...extra,
+    } as Partial<Ship>);
+  const title = (name: string | RegExp) => btn(name).title;
+  const SHIPYARD_WAYPOINTS = { data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [{ symbol: "SHIPYARD" }] }] } as unknown as SystemWaypointsResponse;
+
+  beforeEach(() => {
+    dialog.showModal = function (this: HTMLDialogElement) { this.open = true; };
+    dialog.close = function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
+  });
+  afterEach(() => {
+    dialog.showModal = original.showModal;
+    dialog.close = original.close;
+  });
+
+  it("a ship with no siphon, sensor array or refinery draws only Chart, Repair… and Scrap…", async () => {
+    mount();
+    await screen.findByRole("button", { name: "Chart" });
+    expect(screen.getByRole("button", { name: "Repair…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Scrap…" })).toBeTruthy();
+    for (const n of ["Siphon", "Scan systems", "Scan waypoints", "Scan ships"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
+    tab(/Cargo/);
+    expect(screen.queryByRole("button", { name: "Refine" })).toBeNull();
+  });
+
+  it.each([
+    ["Siphon", "siphon", ["S-1", "tok"]],
+    ["Scan systems", "scanSystems", ["S-1", "tok"]],
+    ["Scan waypoints", "scanWaypoints", ["S-1", "tok"]],
+    ["Scan ships", "scanShips", ["S-1", "tok"]],
+    ["Chart", "chart", ["S-1", "tok"]],
+  ] as const)("%s sends exactly one %s call", async (label, method, args) => {
+    fleet = [equipped()];
+    const call = vi.spyOn(fleetService, method).mockResolvedValue({});
+    mount();
+    await ready(label);
+    fireEvent.click(btn(label));
+    await waitFor(() => { expect(call).toHaveBeenCalledWith(...args); });
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("Refine on the Cargo tab sends the chosen product once, and waits for a pick", async () => {
+    fleet = [equipped()];
+    const refine = vi.spyOn(fleetService, "refine").mockResolvedValue({ data: { produced: [{ tradeSymbol: "IRON", units: 2 }] } });
+    mount();
+    await ready("Orbit");
+    tab(/Cargo/);
+    expect(title("Refine")).toBe("Pick a product");
+    expect(off("Refine")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Product to refine"), { target: { value: "IRON" } });
+    fireEvent.click(btn("Refine"));
+    await waitFor(() => { expect(refine).toHaveBeenCalledWith("S-1", "IRON", "tok"); });
+    expect(refine).toHaveBeenCalledTimes(1);
+    await waitFor(() => { expect(alerts).toContain("S-1 refined 2 IRON"); });
+  });
+
+  it("every control is disabled with the autopilot reason on a locked ship", async () => {
+    vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "armed", mode: "live" });
+    task = { taskKind: "mining", phase: "EXTRACT", manual: false, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
+    fleet = [equipped()];
+    mount();
+    await waitFor(() => { expect(title("Siphon")).toBe(LOCK); });
+    for (const n of ["Scan systems", "Scan waypoints", "Scan ships", "Chart", "Repair…", "Scrap…"]) {
+      expect(title(n)).toBe(LOCK);
+      expect(off(n)).toBe(true);
+    }
+    tab(/Cargo/);
+    expect(title("Refine")).toBe(LOCK);
+  });
+
+  it("disabled reasons from stored data, and enabled when the data cannot tell", async () => {
+    fleet = [ship("S-1", "DOCKED", WP, { mounts: [part("MOUNT_GAS_SIPHON_I")] } as Partial<Ship>)];
+    vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [{ symbol: "MARKETPLACE" }] }] } as unknown as SystemWaypointsResponse);
+    mount();
+    await waitFor(() => { expect(title("Siphon")).toBe("Orbit to siphon"); });
+    await waitFor(() => { expect(title("Repair…")).toBe("No shipyard here"); });
+    expect(title("Scrap…")).toBe("No shipyard here");
+    cleanup();
+    vi.mocked(navigationService.getSystemWaypoints).mockRejectedValue(new ApiError(401, "not stored"));
+    mount();
+    await ready("Repair…");
+    expect(title("Scrap…")).toBe("");
+    expect(title("Chart")).toBe("");
+  });
+
+  it("Chart is disabled with Already charted only from a chart object on the stored row", async () => {
+    vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [], chart: { waypointSymbol: WP } }] } as unknown as SystemWaypointsResponse);
+    mount();
+    await waitFor(() => { expect(title("Chart")).toBe("Already charted"); });
+  });
+
+  describe("Repair… and Scrap… Confirm", () => {
+    beforeEach(() => {
+      fleet = [ship("S-1", "DOCKED", WP)];
+      vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue(SHIPYARD_WAYPOINTS);
+    });
+
+    it("rendering and loading the page makes no price read; opening a Confirm makes exactly one, and the price shows before Confirm", async () => {
+      const repairPrice = vi.spyOn(fleetService, "repairPrice").mockResolvedValue({ data: { transaction: { totalPrice: 1200 } } });
+      const scrapPrice = vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+      mount();
+      await ready("Repair…");
+      expect(repairPrice).not.toHaveBeenCalled();
+      expect(scrapPrice).not.toHaveBeenCalled();
+      fireEvent.click(btn("Repair…"));
+      await screen.findByText(`Costs ${(1200).toLocaleString()} credits`);
+      expect(repairPrice).toHaveBeenCalledTimes(1);
+      expect(repairPrice).toHaveBeenCalledWith("S-1", "tok");
+      expect(scrapPrice).not.toHaveBeenCalled();
+    });
+
+    it("Cancel sends nothing beyond the one price read; Confirm sends one repair call", async () => {
+      vi.spyOn(fleetService, "repairPrice").mockResolvedValue({ data: { transaction: { totalPrice: 1200 } } });
+      const repair = vi.spyOn(fleetService, "repair").mockResolvedValue({});
+      mount();
+      await ready("Repair…");
+      fireEvent.click(btn("Repair…"));
+      await screen.findByText(/Costs/);
+      fireEvent.click(btn("Cancel"));
+      expect(repair).not.toHaveBeenCalled();
+      // `gcTime: 0` collects the closed Confirm's read on the next tick: a reopen is a new read.
+      await act(() => new Promise((r) => setTimeout(r, 10)));
+      fireEvent.click(btn("Repair…"));
+      await screen.findByText(/Costs/);
+      expect(fleetService.repairPrice).toHaveBeenCalledTimes(2);
+      fireEvent.click(btn("Repair"));
+      await waitFor(() => { expect(repair).toHaveBeenCalledWith("S-1", "tok"); });
+      expect(repair).toHaveBeenCalledTimes(1);
+    });
+
+    it("a failed price read says Price unavailable and Confirm stays enabled", async () => {
+      vi.spyOn(fleetService, "scrapPrice").mockRejectedValue(new ApiError(500, "boom"));
+      const scrap = vi.spyOn(fleetService, "scrap").mockResolvedValue({});
+      mount();
+      await ready("Scrap…");
+      fireEvent.click(btn("Scrap…"));
+      await screen.findByText("Price unavailable");
+      expect(off("Scrap S-1")).toBe(false);
+      fireEvent.click(btn("Scrap S-1"));
+      await waitFor(() => { expect(scrap).toHaveBeenCalledTimes(1); });
+      expect(fleetService.scrapPrice).toHaveBeenCalledTimes(1);
+    });
+
+    it("Scrap's Confirm names the ship, says it cannot be undone, and warns when the autopilot has a task for it", async () => {
+      vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+      task = { taskKind: "mining", phase: "EXTRACT", manual: true, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
+      mount();
+      await ready("Scrap…");
+      fireEvent.click(btn("Scrap…"));
+      await screen.findByText(`Pays ${(900).toLocaleString()} credits`);
+      expect(screen.getByText(/S-1 will be gone for good.*cannot be undone/)).toBeTruthy();
+      await screen.findByText(/The autopilot has a task for S-1/);
+    });
+
+    it("no autopilot task, no warning line", async () => {
+      vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+      mount();
+      await ready("Scrap…");
+      fireEvent.click(btn("Scrap…"));
+      await screen.findByText(/Pays/);
+      expect(screen.queryByText(/The autopilot has a task/)).toBeNull();
+    });
+
+    it("a scrap removes the ship from the Fleet list with no ships read after the call", async () => {
+      vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+      vi.spyOn(fleetService, "scrap").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+      fleet = [ship("S-1", "DOCKED", WP), ship("S-2", "DOCKED", WP)];
+      const getShips = vi.mocked(agentService.getShips);
+      mount();
+      await ready("Scrap…");
+      fireEvent.click(btn("Scrap…"));
+      await screen.findByText(/Pays/);
+      getShips.mockClear();
+      fireEvent.click(btn("Scrap S-1"));
+      await waitFor(() => { expect(client.getQueryData<Ship[]>(["ships"])?.map((s) => s.symbol)).toEqual(["S-2"]); });
+      expect(getShips).not.toHaveBeenCalled();
+    });
+  });
+});
