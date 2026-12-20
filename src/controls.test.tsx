@@ -132,6 +132,8 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Set course/) },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/jump": [{ hash: "#/ship/S-2", find: () => button("Jump…") }],
+  // The re-read sits inside the Jump dialog, which a visitor cannot open: Jump… itself is the control (disabled, log-in text).
+  "POST /api/navigation/v1/systems/{systemSymbol}/gate/refresh": [{ hash: "#/ship/S-2", find: () => button("Jump…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/warp": [{ hash: "#/ship/S-2", find: () => button("Warp…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2", find: () => lastButton("Extract") }],

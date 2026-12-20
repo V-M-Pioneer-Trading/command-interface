@@ -13,6 +13,7 @@ export type SystemWaypointsResponse = Schemas["SystemWaypointsResponse"];
 export type Market = Schemas["Market"];
 export type MarketTradeGood = Schemas["MarketTradeGood"];
 export type Shipyard = Schemas["Shipyard"];
+export type GateRefreshResponse = Schemas["GateRefreshResponse"];
 
 const client = serviceClient<paths>(config.navigationServiceUrl);
 
@@ -30,8 +31,9 @@ const client = serviceClient<paths>(config.navigationServiceUrl);
 //
 // A 401 on a read is a miss with no session to fetch live: `NotStoredError`, a neutral note, never a sign-in prompt.
 //
-// The four POST .../refresh routes additionally require the `universe:refresh`
-// scope (decision 20) and are not called from this UI; nor is `forceRefresh`.
+// The POST .../refresh routes additionally require the `universe:refresh` scope (decision 20). Exactly one is called
+// from this UI: `rereadGate`, on a press of "Re-read gate" in the Jump dialog (meta#351, at most 2 game calls). The
+// three that re-walk are not; nor is `forceRefresh`.
 export const navigationService = {
   // The known-systems list (meta#201): answered from navigation-service's store alone, for any caller, never from the
   // game. It takes no token and sends no headers (a CORS-simple request), even for a signed-in operator.
@@ -70,5 +72,13 @@ export const navigationService = {
         }),
       ),
       401,
+    ),
+  // One press of "Re-read gate" (meta#351): the token goes through `bearer` on this call only, never cached.
+  rereadGate: (systemSymbol: string, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/navigation/v1/systems/{systemSymbol}/gate/refresh", {
+        params: { path: { systemSymbol } },
+        ...bearer(authToken),
+      }),
     ),
 };

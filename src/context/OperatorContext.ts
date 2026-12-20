@@ -25,12 +25,16 @@ import { createContext, useContext } from "react";
 
 export const SCOPE_FLEET_CONTROL = "fleet:control";
 export const SCOPE_PLANNER_ADVISE = "planner:advise";
+export const SCOPE_UNIVERSE_REFRESH = "universe:refresh";
 
 /** What a signed-in account without `fleet:control` is told, wherever its controls are disabled or explained. */
 export const NO_CONTROL_SCOPE_REASON = "This account has no fleet:control scope. Controls are read-only.";
 
 /** The same for `planner:advise`, which gates knob edits and "Replan now" (the Autopilot section). */
 export const NO_ADVISE_SCOPE_REASON = "This account has no planner:advise scope. Knobs and Replan are read-only.";
+
+/** The same for `universe:refresh`, which gates "Re-read gate" in the Jump dialog (it spends game calls, moves no ship). */
+export const NO_REFRESH_SCOPE_REASON = "This account has no universe:refresh scope. Re-reading a gate is not allowed.";
 
 /**
  * The one reason every control that changes something carries while nobody is logged in (meta#199): drawn, disabled,
@@ -64,11 +68,12 @@ export const OperatorContext = createContext<Operator>(ANONYMOUS_OPERATOR);
  */
 export function gateReason(
   { isSignedIn, can }: Pick<Operator, "isSignedIn" | "can">,
-  scope: typeof SCOPE_FLEET_CONTROL | typeof SCOPE_PLANNER_ADVISE,
+  scope: typeof SCOPE_FLEET_CONTROL | typeof SCOPE_PLANNER_ADVISE | typeof SCOPE_UNIVERSE_REFRESH,
 ): string | undefined {
   if (!isSignedIn) return LOG_IN_REASON;
   if (can(scope)) return undefined;
-  return scope === SCOPE_PLANNER_ADVISE ? NO_ADVISE_SCOPE_REASON : NO_CONTROL_SCOPE_REASON;
+  if (scope === SCOPE_PLANNER_ADVISE) return NO_ADVISE_SCOPE_REASON;
+  return scope === SCOPE_UNIVERSE_REFRESH ? NO_REFRESH_SCOPE_REASON : NO_CONTROL_SCOPE_REASON;
 }
 
 export function scopesFromToken(token: string | null | undefined): string[] {

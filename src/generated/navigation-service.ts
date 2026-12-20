@@ -40,6 +40,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/navigation/v1/systems/{systemSymbol}/gate/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-read a system's jump gate
+         * @description Operator path for a jump list that stays empty until a refresh (meta#351). Reads the system's stored gate waypoint from SpaceTraders and, when it is charted and finished, the gate itself, then replaces the system's stored connections. At most two game calls: 2 when the gate is charted and finished, 1 when it is uncharted or under construction, 0 when no gate is stored (a request to this service; st-gateway may retry a 429 itself). Never walks the system, never reads a system record. Concurrent clicks on one system share one read. The connections are not in the body: read them again from `GET /systems`.
+         */
+        post: operations["refreshGate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/navigation/v1/systems/{systemSymbol}/waypoints": {
         parameters: {
             query?: never;
@@ -240,6 +260,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        GateRefreshResponse: {
+            /**
+             * @description The gate waypoint symbol the re-read concerned. Null for NO_GATE.
+             * @example X1-FQ86-I1
+             */
+            gate?: string | null;
+            /**
+             * @description READ: the gate was read and its connections replaced. UNCHARTED or UNDER_CONSTRUCTION: the gate cannot be read yet, nothing changed. NO_GATE: no jump gate is stored for the system, or the game no longer lists the stored waypoint as one. UNREADABLE: the game refused the gate read (400 or 404), nothing changed.
+             * @enum {string}
+             */
+            outcome: "READ" | "UNCHARTED" | "UNDER_CONSTRUCTION" | "NO_GATE" | "UNREADABLE";
+        } & {
+            [key: string]: unknown;
+        };
         KnownSystem: {
             /** @description True when this service holds the system's full waypoint walk; nothing else makes a system charted. */
             charted: boolean;
@@ -408,6 +442,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["KnownSystemsResponse"];
                 };
+            };
+        };
+    };
+    refreshGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description System symbol, e.g. X1-FQ86 */
+                systemSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the re-read found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateRefreshResponse"];
+                };
+            };
+            /** @description Malformed system symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No bearer token, or auth-service says the presented one is not active */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A verified session without the universe:refresh scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The game universe was reset while the gate was read; nothing was stored, click again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description st-gateway answered with something unreadable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description auth-service could not verify a presented token (`the authentication service could not process this request`), or relayed from st-gateway: no SpaceTraders credential configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description st-gateway did not answer */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

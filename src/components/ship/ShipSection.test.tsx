@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
+import { NO_CONTROL_SCOPE_REASON, NO_REFRESH_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Contract, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError, NotStoredError } from "../../api/client";
 import { fleetService, type ShipSurvey } from "../../api/fleetService";
-import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { navigationService, type GateRefreshResponse, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import type { ShipTab } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
 
@@ -1656,18 +1656,118 @@ describe("ShipSection leaving the system (meta#342)", () => {
     expect(reason("Warp…")).toBe("");
   });
 
-  it("a gate with no connections known says why", async () => {
+  it("a gate with no connections known still opens the dialog: it says why and offers the re-read (meta#351)", async () => {
     vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [system("X1-A")] } as never);
     fleet = [at({ warp: true })];
     mount();
-    await waitFor(() => { expect(reason("Jump…")).toMatch(/^No connections known: this system's gate was not read yet/); });
+    await ready("Jump…");
+    expect(reason("Jump…")).toBe("");
     expect(reason("Warp…")).toBe("No charted system to warp to");
+    fireEvent.click(btn("Jump…"));
+    expect(dialog().getByText(/^No connections known: this system's gate was not read yet/)).toBeTruthy();
+    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Jump" }).disabled).toBe(true);
+    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Jump" }).title).toBe("Choose a system");
+    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(false);
   });
 
   it("is disabled without fleet:control, with the scope reason", async () => {
     fleet = [at()];
     mount("S-1", operator({ can: () => false }));
     await waitFor(() => { expect(reason("Jump…")).toBe(NO_CONTROL_SCOPE_REASON); });
+  });
+
+  describe("Re-read gate (meta#351)", () => {
+    const answer = (outcome: GateRefreshResponse["outcome"], gate: string | null = null): GateRefreshResponse => ({ outcome, gate });
+    const reread = (r: Promise<GateRefreshResponse> = Promise.resolve(answer("UNCHARTED", "X1-A-I1"))) => vi.spyOn(navigationService, "rereadGate").mockReturnValue(r);
+    const openJump = async (op: Operator = operator()) => {
+      fleet = [at()];
+      mount("S-1", op);
+      await ready("Jump…");
+      fireEvent.click(btn("Jump…"));
+    };
+    const press = () => { fireEvent.click(dialog().getByRole("button", { name: "Re-read gate" })); };
+
+    it("opening the dialog, and every read, send nothing to the route", async () => {
+      const spy = reread();
+      await openJump();
+      expect(dialog().getByRole("button", { name: "Re-read gate" })).toBeTruthy();
+      await waitFor(() => { expect(navigationService.getSystems).toHaveBeenCalled(); });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("one press is one call for the ship's system with the session token; a second click while it runs is refused", async () => {
+      let settle: (a: GateRefreshResponse) => void = () => undefined;
+      const spy = reread(new Promise((resolve) => { settle = resolve; }));
+      await openJump();
+      press();
+      await waitFor(() => { expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(true); });
+      press();
+      press();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).toHaveBeenCalledWith("X1-A", "tok");
+      settle(answer("UNCHARTED", "X1-A-I1"));
+      await waitFor(() => { expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(false); });
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it("READ: the list shows the new connections without a reload, and only the known-systems list is read again", async () => {
+      let read = false;
+      vi.spyOn(navigationService, "getSystems").mockImplementation(() =>
+        Promise.resolve({ data: read ? galaxy : [system("X1-A")] } as never),
+      );
+      const spy = vi.spyOn(navigationService, "rereadGate").mockImplementation(() => { read = true; return Promise.resolve(answer("READ", "X1-A-I1")); });
+      await openJump();
+      expect(dialog().queryByText("X1-B-I1")).toBeNull();
+      const waypointReads = vi.mocked(navigationService.getSystemWaypoints).mock.calls.length;
+      press();
+      await waitFor(() => { expect(dialog().getByText("X1-B-I1")).toBeTruthy(); });
+      expect(dialog().getByText(/^Gate read/)).toBeTruthy();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(navigationService.getSystemWaypoints).mock.calls.length).toBe(waypointReads);
+    });
+
+    it.each([
+      ["UNCHARTED", /^Gate still uncharted$/],
+      ["UNDER_CONSTRUCTION", /^Gate still under construction$/],
+      ["NO_GATE", /^No known gate for this system.*reload the page/],
+      ["UNREADABLE", /cannot be read/],
+    ] as const)("%s says its own sentence", async (outcome, words) => {
+      reread(Promise.resolve(answer(outcome)));
+      await openJump();
+      press();
+      expect(await dialog().findByText(words)).toBeTruthy();
+      expect(alerts).toEqual([]);
+    });
+
+    it("an error shows its text, leaves the list as it was, and is not retried", async () => {
+      const spy = vi.spyOn(navigationService, "rereadGate").mockRejectedValue(new ApiError(409, "The universe was reset, click again"));
+      await openJump();
+      press();
+      expect(await dialog().findByText("The universe was reset, click again")).toBeTruthy();
+      expect(dialog().getByText("X1-B-I1")).toBeTruthy();
+      await waitFor(() => { expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(false); });
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it("is shown while any target has no stored gate, hidden when every target has one", async () => {
+      await openJump();
+      expect(dialog().getByRole("button", { name: "Re-read gate" })).toBeTruthy();
+      cleanup();
+      vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [system("X1-A", { connections: ["X1-B"] }), system("X1-B", { gate: "X1-B-I1" })] } as never);
+      await openJump();
+      await waitFor(() => { expect(dialog().getByText("X1-B-I1")).toBeTruthy(); });
+      expect(dialog().queryByRole("button", { name: "Re-read gate" })).toBeNull();
+    });
+
+    it("without universe:refresh it is drawn disabled with the reason, and sends nothing", async () => {
+      const spy = reread();
+      await openJump(operator({ can: (s) => s === "fleet:control" }));
+      const button = dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" });
+      expect(button.disabled).toBe(true);
+      expect(button.title).toBe(NO_REFRESH_SCOPE_REASON);
+      fireEvent.click(button);
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 });
 
