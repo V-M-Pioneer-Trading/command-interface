@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, screen, within } from "@testing-library/react";
 import { LOG_IN_REASON } from "./context/OperatorContext";
 import { queryKeys } from "./hooks/queryKeys";
 import { installMapSize, uninstallMapSize } from "./testing/mapSize";
@@ -10,6 +10,12 @@ vi.mock("@clerk/clerk-react", () => ({
   useSignUp: () => ({ isLoaded: true, signUp: {}, setActive: () => undefined }),
   useUser: () => ({ user: null }),
 }));
+
+// Each test mounts the whole app and finds its control with findBy*, whose default wait is 1000 ms of real time. On a loaded
+// machine one mount takes over a second (measured: 1.2-3.2 s with 24 CPU burners, 0.3 s idle), so the find gave up first
+// (meta#335). The wait is a fixed 5 s and the per-test limit a fixed 15 s: the work is honestly that long under load.
+configure({ asyncUtilTimeout: 5000 });
+const TEST_TIMEOUT_MS = 15_000;
 
 // Every call that changes something is a write call site in src/api/*.ts (POST, PUT, PATCH, DELETE on the generated
 // client). A signed-out visitor sees each one's control drawn and disabled with "Log in to do this", and a click sends
@@ -212,5 +218,6 @@ describe("every write call site has a control a visitor sees disabled (meta#199)
       expect(seen.slice(before).filter((r) => r.method !== "GET")).toEqual([]);
       expect(seen.filter((r) => r.method !== "GET")).toEqual([]);
     },
+    TEST_TIMEOUT_MS,
   );
 });
