@@ -1,5 +1,5 @@
 import type { Ship } from "../../api/agentService";
-import type { KnownSystem } from "../../api/navigationService";
+import type { GateRefreshResponse, KnownSystem } from "../../api/navigationService";
 
 /** The slice of a known system the rules read. */
 type SystemRow = Pick<KnownSystem, "symbol" | "charted" | "connections" | "gate" | "x" | "y">;
@@ -19,7 +19,8 @@ export interface WarpTarget {
 const WARP_DRIVE = "MODULE_WARP_DRIVE_";
 const NOT_IN_ORBIT = "Not in orbit";
 export const COOLING_REASON = "Cooling down";
-export const NO_JUMP_TARGETS = "No connections known: this system's gate was not read yet (uncharted or under construction when first walked)";
+/** The Jump dialog's copy for an empty connection list (it no longer disables Jump…: the dialog offers the re-read, meta#351). */
+export const NO_CONNECTIONS_KNOWN = "No connections known: this system's gate was not read yet (uncharted or under construction when first walked)";
 export const NO_WARP_TARGETS = "No charted system to warp to";
 export const SYSTEMS_NOT_LOADED = "Known systems not loaded yet";
 
@@ -56,10 +57,29 @@ export function warpTargets(ship: Ship, systems: readonly SystemRow[] | undefine
     .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity) || a.system.localeCompare(b.system, "en", { numeric: true }));
 }
 
+/** "Re-read gate" is offered when the list is empty or any target has no stored gate: the cases a re-read can change. */
+export const rereadShown = (targets: readonly JumpTarget[]): boolean => targets.length === 0 || targets.some((t) => t.gate === null);
+
+/** What a re-read found, in words: each outcome has its own sentence, none is a generic error. */
+export function rereadWords({ outcome }: Pick<GateRefreshResponse, "outcome" | "gate">): string {
+  switch (outcome) {
+    case "READ":
+      return "Gate read: the connections are up to date";
+    case "UNCHARTED":
+      return "Gate still uncharted";
+    case "UNDER_CONSTRUCTION":
+      return "Gate still under construction";
+    case "NO_GATE":
+      return "No known gate for this system. The system's first walk did not store one: reload the page to run it again";
+    case "UNREADABLE":
+      return "The game says this gate cannot be read";
+  }
+}
+
 /**
  * Why a drawn Jump / Warp button is disabled, or null. First match wins: the action gate (`blocked`: scope, autopilot,
  * busy), not in orbit, jump only cooling down (the reactor cooldown is shared with extract and survey; warp has none),
- * then an empty list.
+ * then an empty list (warp only: an empty Jump list still opens the dialog, which offers the gate re-read).
  */
 export function leaveReason(
   kind: "jump" | "warp",
@@ -69,6 +89,6 @@ export function leaveReason(
   if (ship.nav.status !== "IN_ORBIT") return NOT_IN_ORBIT;
   if (kind === "jump" && cooling) return COOLING_REASON;
   if (systems === undefined) return SYSTEMS_NOT_LOADED;
-  if (kind === "jump") return jumpTargets(ship, systems).length === 0 ? NO_JUMP_TARGETS : null;
+  if (kind === "jump") return null;
   return warpTargets(ship, systems).length === 0 ? NO_WARP_TARGETS : null;
 }

@@ -32,6 +32,8 @@ export const queryKeys = {
   contracts: () => ["contracts"] as const,
   /** The known-systems list (the galaxy level): store-only, no token, one key. */
   knownSystems: () => ["knownSystems"] as const,
+  /** The one gate re-read in flight (a mutation key, so a remounted dialog still sees it): at most 2 game calls per press (meta#351). */
+  rereadGate: () => ["rereadGate"] as const,
   /** The roots of the three reads that send the session when there is one (a miss for a visitor is cached for good): reset when the operator signs in or out. */
   navigationReads: () => [["systemWaypoints"], ["market"], ["shipyard"]] as const,
   systemWaypoints: (systemSymbol: SymbolArg) => ["systemWaypoints", systemSymbol] as const,

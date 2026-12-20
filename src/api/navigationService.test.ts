@@ -127,3 +127,25 @@ describe("navigationService misses (meta#199)", () => {
     expect(err).not.toBeInstanceOf(NotStoredError);
   });
 });
+
+describe("navigationService.rereadGate (meta#351)", () => {
+  it("is one POST to the spec path with exactly one Bearer header, no body, no game credential", async () => {
+    const seen = capture(() => json({ outcome: "READ", gate: "X1-A-I1" }));
+    const answer = await navigationService.rereadGate("X1-A", "clerk-jwt");
+    expect(answer).toEqual({ outcome: "READ", gate: "X1-A-I1" });
+    expect(seen).toHaveLength(1);
+    expect(only(seen).method).toBe("POST");
+    expect(new URL(only(seen).url).pathname).toBe("/api/navigation/v1/systems/X1-A/gate/refresh");
+    expect(new URL(only(seen).url).search).toBe("");
+    expect([...only(seen).headers].filter(([k]) => k !== "content-type")).toEqual([["authorization", "Bearer clerk-jwt"]]);
+    expect(only(seen).headers.has("x-spacetraders-token")).toBe(false);
+    expect(only(seen).headers.has("x-priority")).toBe(false);
+  });
+
+  it("a 409 raises ApiError with the status", async () => {
+    capture(() => new Response(null, { status: 409, statusText: "Conflict" }));
+    const err = await navigationService.rereadGate("X1-A", "t").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(409);
+  });
+});

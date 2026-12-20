@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Ship } from "../../api/agentService";
+import { SCOPE_UNIVERSE_REFRESH, gateReason, useOperator } from "../../context/OperatorContext";
 import { useStoredSystemWaypointsQuery } from "../../hooks/queries";
+import { useRereadGate } from "../../hooks/useRereadGate";
 import { DestinationList } from "./DestinationList";
 import { helmRows, type HelmWaypoint } from "./helmRows";
-import type { JumpTarget, WarpTarget } from "./leaveSystem";
+import { NO_CONNECTIONS_KNOWN, rereadShown, rereadWords, type JumpTarget, type WarpTarget } from "./leaveSystem";
 import "../autopilot/ArmDialog.css";
 import "../fleet/CourseDialog.css";
 
@@ -67,8 +69,32 @@ export function ConfirmDialog({
 }
 
 /**
+ * "Re-read gate" (meta#351): one press re-reads this system's gate from the game, at most 2 calls, never automatic. It is a
+ * plain button, not the dialog's Confirm (which closes the dialog). Drawn disabled with the reason without `universe:refresh`,
+ * and while a re-read runs; the answer, or the error, is written under it.
+ */
+function RereadGate({ system }: { system: string }) {
+  const operator = useOperator();
+  const { press, running, answer, error } = useRereadGate(system);
+  const reason = gateReason(operator, SCOPE_UNIVERSE_REFRESH);
+  return (
+    <div className="lcars-course-dialog__ships">
+      <button type="button" className="lcars-arm-dialog__cancel" disabled={reason !== undefined || running} title={reason} onClick={press}>
+        Re-read gate
+      </button>
+      {error ? (
+        <p className="lcars-course-dialog__hint" role="alert">{error.message}</p>
+      ) : answer ? (
+        <p className="lcars-course-dialog__hint" role="status">{rereadWords(answer)}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * Jump: the connections of the gate the ship is at, from stored data (the list is the caller's). No cost is shown before
- * the call (the game prices the antimatter in its answer). Nothing is sent before Confirm.
+ * the call (the game prices the antimatter in its answer). Nothing is sent before Confirm. An empty list, or a target with
+ * no stored gate, offers the gate re-read (the only call this dialog makes before Confirm, and only on its own press).
  */
 export function JumpDialog({
   ship,
@@ -95,6 +121,7 @@ export function JumpDialog({
       onClose={onClose}
     >
       <p className="lcars-course-dialog__hint">Connections of this system's gate. A jump buys antimatter at the market price; the game states the price in its answer.</p>
+      {targets.length === 0 && <p className="lcars-course-dialog__hint">{NO_CONNECTIONS_KNOWN}</p>}
       <ul className="lcars-ship__helm-list">
         {targets.map((t) => (
           <li key={t.system}>
@@ -112,6 +139,7 @@ export function JumpDialog({
           </li>
         ))}
       </ul>
+      {rereadShown(targets) && <RereadGate system={ship.nav.systemSymbol} />}
     </ConfirmDialog>
   );
 }

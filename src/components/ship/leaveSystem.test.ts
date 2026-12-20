@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ship } from "../../api/agentService";
-import { jumpDrawn, jumpTargets, leaveReason, warpDrawn, warpRange, warpTargets } from "./leaveSystem";
+import type { GateRefreshResponse } from "../../api/navigationService";
+import { jumpDrawn, jumpTargets, leaveReason, rereadShown, rereadWords, warpDrawn, warpRange, warpTargets } from "./leaveSystem";
 
 const ship = (over: { type?: string; status?: string; system?: string; modules?: { symbol: string; range?: number }[] | null } = {}) =>
   ({
@@ -92,12 +93,33 @@ describe("leaveReason, first match wins", () => {
     expect(leaveReason("jump", { ...base, cooling: true })).toBe("Cooling down");
     expect(leaveReason("warp", { ...base, cooling: true })).toBeNull();
   });
-  it("empty lists", () => {
-    expect(leaveReason("jump", { ...base, systems: [sys("X1-A")] })).toMatch(/^No connections known/);
+  it("an empty connection list no longer blocks Jump (the dialog opens to re-read the gate, meta#351); an empty warp list still does", () => {
+    expect(leaveReason("jump", { ...base, systems: [sys("X1-A")] })).toBeNull();
     expect(leaveReason("warp", { ...base, systems: [sys("X1-A")] })).toBe("No charted system to warp to");
   });
   it("applies when nothing stands in the way", () => {
     expect(leaveReason("jump", base)).toBeNull();
     expect(leaveReason("warp", base)).toBeNull();
+  });
+});
+
+describe("rereadShown (meta#351)", () => {
+  it("shown for an empty list or any target without a stored gate, hidden otherwise", () => {
+    expect(rereadShown([])).toBe(true);
+    expect(rereadShown([{ system: "X1-B", gate: "X1-B-I1" }, { system: "X1-C", gate: null }])).toBe(true);
+    expect(rereadShown([{ system: "X1-B", gate: "X1-B-I1" }])).toBe(false);
+  });
+});
+
+describe("rereadWords (meta#351)", () => {
+  it("names each outcome, never a generic error", () => {
+    const words = (outcome: GateRefreshResponse["outcome"]) => rereadWords({ outcome, gate: null });
+    expect(words("READ")).toMatch(/read/i);
+    expect(words("UNCHARTED")).toBe("Gate still uncharted");
+    expect(words("UNDER_CONSTRUCTION")).toBe("Gate still under construction");
+    expect(words("NO_GATE")).toMatch(/^No known gate for this system/);
+    expect(words("NO_GATE")).toMatch(/reload/i);
+    expect(words("UNREADABLE")).toMatch(/cannot be read/);
+    for (const o of ["READ", "UNCHARTED", "UNDER_CONSTRUCTION", "NO_GATE", "UNREADABLE"] as const) expect(words(o)).not.toMatch(/error|failed/i);
   });
 });
