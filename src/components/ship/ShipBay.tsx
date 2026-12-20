@@ -19,7 +19,7 @@ import { RefineBar } from "../shipDetail/RefineBar";
 import { MarketList } from "../shipDetail/MarketList";
 import { SurveyList } from "../shipDetail/SurveyList";
 import { dataOnly } from "./dataOnly";
-import { handDrawn, handReason } from "./handActions";
+import { HAND_COOLING_REASON, handDrawn, handReason } from "./handActions";
 import { ShipControls } from "./ShipControls";
 import { SystemsTab } from "./SystemsTab";
 import { SHIP_TABS, type ShipTab } from "../../routing/route";
@@ -64,7 +64,7 @@ export function ShipBay({ ship, ships, actions, tab: openOn }: { ship: Ship; shi
 
   const off = blocked !== null;
   const noFuelTank = ship.fuel.capacity === 0;
-  const coolingReason = cooling ? "The ship is cooling down" : undefined;
+  const coolingReason = cooling ? HAND_COOLING_REASON : undefined;
 
   return (
     <Panel title={inTransit ? `Bound for ${ship.nav.waypointSymbol}` : `At ${ship.nav.waypointSymbol}`} accent="orange" className="lcars-ship__bay">

@@ -127,7 +127,7 @@ export function useShipActions(symbol: string | null) {
   };
   const invalidateAgent = () => void queryClient.invalidateQueries({ queryKey: queryKeys.agent() });
   /** A chart or waypoint scan changed the stored waypoints of the ship's system. Re-read them only when that system is charted (a store hit): otherwise the read would start a game walk. */
-  const invalidateStoredWaypoints = (shipSymbol: string) => {
+  const invalidateWaypointsOfChartedSystem = (shipSymbol: string) => {
     const systemSymbol = queryClient.getQueryData<Ship[]>(queryKeys.ships())?.find((s) => s.symbol === shipSymbol)?.nav.systemSymbol;
     if (systemSymbol === undefined) return;
     const known = queryClient.getQueryData<KnownSystemsResponse>(queryKeys.knownSystems())?.data;
@@ -299,7 +299,7 @@ export function useShipActions(symbol: string | null) {
         // The answer is stored (meta#201): the known-systems list is a store read, never a game read.
         if (action.kind === "scanSystems") void queryClient.invalidateQueries({ queryKey: queryKeys.knownSystems() });
       }
-      if (action.kind === "scanWaypoints" || action.kind === "chart") invalidateStoredWaypoints(shipSymbol);
+      if (action.kind === "scanWaypoints" || action.kind === "chart") invalidateWaypointsOfChartedSystem(shipSymbol);
       if (action.kind === "chart") {
         const reward = result.chartReward === undefined ? "" : ` · reward ${result.chartReward.toLocaleString()} credits`;
         pushAlert(`${shipSymbol} charted ${result.chartedWaypoint ?? "the waypoint"}${reward}`, { severity: "info", timeoutMs: 8000 });

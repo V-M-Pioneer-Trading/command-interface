@@ -10,7 +10,7 @@ import "../fleet/CourseDialog.css";
 const NO_WAYPOINTS: HelmWaypoint[] = [];
 
 /** The shell both dialogs share: a native `<dialog>` mounted only while open, Escape and Cancel close it and send nothing. */
-export function LeaveDialog({
+export function ConfirmDialog({
   title,
   confirmLabel,
   confirmReason,
@@ -87,7 +87,7 @@ export function JumpDialog({
   const chosen = targets.find((t) => t.system === picked && t.gate !== null) ?? null;
   const reason = blockedReason ?? (chosen === null ? "Choose a system" : undefined);
   return (
-    <LeaveDialog
+    <ConfirmDialog
       title={`Jump ${ship.symbol} from ${ship.nav.systemSymbol}`}
       confirmLabel={chosen ? `Jump to ${chosen.system}` : "Jump"}
       confirmReason={reason}
@@ -112,7 +112,7 @@ export function JumpDialog({
           </li>
         ))}
       </ul>
-    </LeaveDialog>
+    </ConfirmDialog>
   );
 }
 
@@ -146,7 +146,7 @@ export function WarpDialog({
   const reason = blockedReason ?? (system === null ? "Choose a system" : chosen === null ? "Choose a waypoint" : undefined);
 
   return (
-    <LeaveDialog
+    <ConfirmDialog
       title={`Warp ${ship.symbol} from ${ship.nav.systemSymbol}`}
       confirmLabel={chosen ? `Warp to ${chosen}` : "Warp"}
       confirmReason={reason}
@@ -184,6 +184,6 @@ export function WarpDialog({
           )}
         </>
       )}
-    </LeaveDialog>
+    </ConfirmDialog>
   );
 }

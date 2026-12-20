@@ -1,6 +1,7 @@
+import { useState } from "react";
 import type { Ship } from "../../api/agentService";
 import { useShipPriceQuery, useShipTaskQuery } from "../../hooks/queries";
-import { LeaveDialog } from "./LeaveDialogs";
+import { ConfirmDialog } from "./LeaveDialogs";
 
 const PRICE_UNAVAILABLE = "Price unavailable";
 
@@ -24,7 +25,9 @@ export function ShipPriceDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
-  const price = useShipPriceQuery(kind, ship.symbol, blockedReason === null);
+  // Latched at mount: a block that lifts and returns must not re-send a failed read (one game read per open).
+  const [readAllowed] = useState(blockedReason === null);
+  const price = useShipPriceQuery(kind, ship.symbol, readAllowed);
   const task = useShipTaskQuery(ship.symbol);
   const scrap = kind === "scrap";
   const label = price.isError
@@ -35,7 +38,7 @@ export function ShipPriceDialog({
         ? PRICE_UNAVAILABLE
         : `${scrap ? "Pays" : "Costs"} ${price.data.toLocaleString()} credits`;
   return (
-    <LeaveDialog
+    <ConfirmDialog
       title={`${scrap ? "Scrap" : "Repair"} ${ship.symbol}`}
       confirmLabel={scrap ? `Scrap ${ship.symbol}` : "Repair"}
       confirmReason={blockedReason ?? undefined}
@@ -51,6 +54,6 @@ export function ShipPriceDialog({
       {scrap && task.status === "success" && task.data !== null && (
         <p className="lcars-course-dialog__hint">The autopilot has a task for {ship.symbol}; scrapping it leaves that task failing.</p>
       )}
-    </LeaveDialog>
+    </ConfirmDialog>
   );
 }

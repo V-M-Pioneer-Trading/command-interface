@@ -4,7 +4,7 @@ import type { Waypoint } from "../../api/navigationService";
 /** The eight hand actions of the second batch (meta#344). */
 export type HandKind = "siphon" | "refine" | "scanSystems" | "scanWaypoints" | "scanShips" | "chart" | "repair" | "scrap";
 
-export const COOLING_REASON = "The ship is cooling down";
+export const HAND_COOLING_REASON = "The ship is cooling down";
 export const NOT_IN_ORBIT_TO_SIPHON = "Orbit to siphon";
 export const NO_GAS_PROCESSOR = "Needs a gas processor";
 export const EMPTY_HOLD_TO_REFINE = "Nothing in the hold to refine";
@@ -13,7 +13,7 @@ export const ALREADY_CHARTED = "Already charted";
 export const NOT_DOCKED_AT_YARD = "Dock at a shipyard";
 export const NO_SHIPYARD_HERE = "No shipyard here";
 
-// Prefix matches (the game names variants `_I`, `_II`): the Windows case trap (learnings #205) is why this is not `handActions` beside a component.
+// Mount and module symbols as the game names them: the mounts have variants (`_I`, `_II`), matched by prefix; the gas processor is the exact `_I`.
 const GAS_SIPHON = "MOUNT_GAS_SIPHON_";
 const SENSOR_ARRAY = "MOUNT_SENSOR_ARRAY_";
 const GAS_PROCESSOR = "MODULE_GAS_PROCESSOR_I";
@@ -55,17 +55,17 @@ export function handReason(
   switch (kind) {
     case "siphon":
       if (status !== "IN_ORBIT") return NOT_IN_ORBIT_TO_SIPHON;
-      if (cooling) return COOLING_REASON;
+      if (cooling) return HAND_COOLING_REASON;
       if (!(ship.modules ?? []).some((m) => m.symbol === GAS_PROCESSOR)) return NO_GAS_PROCESSOR;
       return undefined;
     case "refine":
-      if (cooling) return COOLING_REASON;
+      if (cooling) return HAND_COOLING_REASON;
       if (ship.cargo.units === 0) return EMPTY_HOLD_TO_REFINE;
       return undefined;
     case "scanSystems":
     case "scanWaypoints":
     case "scanShips":
-      return cooling ? COOLING_REASON : undefined;
+      return cooling ? HAND_COOLING_REASON : undefined;
     case "chart":
       if (status === "IN_TRANSIT") return IN_TRANSIT_TO_CHART;
       // Only the `chart` object counts, never the absence of a trait (a scan row has no chart and may still be charted).

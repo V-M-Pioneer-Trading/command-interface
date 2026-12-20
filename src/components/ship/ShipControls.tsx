@@ -3,12 +3,13 @@ import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { useCountdown } from "../../hooks/useCountdown";
 import type { ShipActions } from "../../hooks/useShipActions";
+import type { Accent } from "../common/accent";
 import { PillButton } from "../common/PillButton";
 import { CooldownTimer } from "../shipDetail/CooldownTimer";
 import { handDrawn, handReason, type HandKind } from "./handActions";
 import { ShipPriceDialog } from "./ShipPriceDialog";
 
-const BUTTONS: { kind: Exclude<HandKind, "refine">; label: string; accent: "violet" | "tan" | "blue" | "green" | "red" | "orange" }[] = [
+const BUTTONS: { kind: Exclude<HandKind, "refine">; label: string; accent: Accent }[] = [
   { kind: "siphon", label: "Siphon", accent: "violet" },
   { kind: "scanSystems", label: "Scan systems", accent: "blue" },
   { kind: "scanWaypoints", label: "Scan waypoints", accent: "blue" },

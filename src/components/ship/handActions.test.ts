@@ -3,7 +3,7 @@ import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import {
   ALREADY_CHARTED,
-  COOLING_REASON,
+  HAND_COOLING_REASON,
   EMPTY_HOLD_TO_REFINE,
   IN_TRANSIT_TO_CHART,
   NOT_DOCKED_AT_YARD,
@@ -49,7 +49,7 @@ describe("handReason: first match wins, stored data only", () => {
   it("siphon: not in orbit, then cooling, then no gas processor", () => {
     const withProc = ship({ modules: ["MODULE_GAS_PROCESSOR_I"] });
     expect(reason("siphon", ship({ status: "DOCKED", modules: ["MODULE_GAS_PROCESSOR_I"] }), { cooling: true })).toBe(NOT_IN_ORBIT_TO_SIPHON);
-    expect(reason("siphon", withProc, { cooling: true })).toBe(COOLING_REASON);
+    expect(reason("siphon", withProc, { cooling: true })).toBe(HAND_COOLING_REASON);
     expect(reason("siphon", ship())).toBe(NO_GAS_PROCESSOR);
     expect(reason("siphon", withProc)).toBeUndefined();
     // No waypoint-type rule: the game decides.
@@ -57,14 +57,14 @@ describe("handReason: first match wins, stored data only", () => {
   });
 
   it("refine: cooling, then an empty hold; anything else is enabled", () => {
-    expect(reason("refine", ship(), { cooling: true })).toBe(COOLING_REASON);
+    expect(reason("refine", ship(), { cooling: true })).toBe(HAND_COOLING_REASON);
     expect(reason("refine", ship({ units: 0 }))).toBe(EMPTY_HOLD_TO_REFINE);
     expect(reason("refine", ship({ units: 1 }))).toBeUndefined();
   });
 
   it("scans: cooling only", () => {
     for (const k of ["scanSystems", "scanWaypoints", "scanShips"] as const) {
-      expect(reason(k, ship({ status: "DOCKED" }), { cooling: true })).toBe(COOLING_REASON);
+      expect(reason(k, ship({ status: "DOCKED" }), { cooling: true })).toBe(HAND_COOLING_REASON);
       expect(reason(k, ship({ status: "IN_TRANSIT" }))).toBeUndefined();
     }
   });
