@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, type QueryFunction, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService, type Ship } from "../api/agentService";
 import { fleetService } from "../api/fleetService";
 import { navigationService } from "../api/navigationService";
@@ -14,7 +14,7 @@ import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../a
 
 const SYSTEM_HEALTH_POLL_MS = 10_000;
 const SHIPS_POLL_MS = 12_000;
-export const AGENT_POLL_MS = 20_000;
+const AGENT_POLL_MS = 20_000;
 const CONTRACTS_POLL_MS = 30_000;
 const MARKET_POLL_MS = 30_000;
 const AUTOPILOT_STATUS_POLL_MS = 5_000;
@@ -117,6 +117,21 @@ export function useCopyStatusQuery() {
     queryFn: () => agentService.getCopyStatus(),
     retry: false,
     refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * The purchase hold's release read (meta#238): the stored copy's status every 20 s, only while held. The key carries the
+ * failure time, so a copy status cached before the hold is never used; `queryFn` holds the release logic (purchaseHold.ts).
+ */
+export function usePurchaseHoldCopyQuery(heldAt: number | null, queryFn: QueryFunction) {
+  return useQuery({
+    queryKey: queryKeys.purchaseHoldCopyStatus(heldAt),
+    enabled: heldAt !== null,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchInterval: AGENT_POLL_MS,
+    queryFn,
   });
 }
 

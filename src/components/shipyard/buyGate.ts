@@ -35,7 +35,7 @@ export interface BuyGate {
 }
 
 /** Why Buy and Confirm are shut after a purchase with no clear answer. Promises no time and no Reconcile press. */
-export const HELD_REASON = "The last purchase got no clear answer. Buy comes back after the next copy check, in a few minutes.";
+export const HELD_REASON = "The last purchase got no clear answer. Buy comes back after our copy of the game is next reconciled.";
 
 /** How many credits the purchase is short of leaving the floor in hand. A floor of 0 means the rule is off. */
 export function floorShortfall({ credits, price, floor }: { credits: number; price: number; floor: number }): number {

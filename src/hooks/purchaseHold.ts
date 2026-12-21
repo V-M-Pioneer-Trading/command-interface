@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
-import { queryKeys } from "./queryKeys";
-import { AGENT_POLL_MS } from "./queries";
+import { usePurchaseHoldCopyQuery } from "./queries";
 
 /**
  * Buy stays shut after a ship purchase that got no clear answer (meta#238). A 5xx, a timeout or a thrown fetch error
@@ -97,25 +95,18 @@ export function usePurchaseHold(): number | null {
  * is never used.
  */
 export function usePurchaseHoldRelease(heldAt: number | null, reread: () => Promise<unknown>): void {
-  useQuery({
-    queryKey: [...queryKeys.copyStatus(), "purchaseHold", heldAt],
-    enabled: heldAt !== null,
-    retry: false,
-    refetchOnWindowFocus: false,
-    refetchInterval: AGENT_POLL_MS,
-    queryFn: async ({ signal }) => {
-      if (heldAt === null || Date.now() < heldAt + HOLD_MARGIN_MS) return null;
-      const status = await agentService.getCopyStatus();
-      if (signal.aborted || failedAt !== heldAt) return status;
-      const at = status.lastReconciledAt ?? null;
-      if (at === null) return status;
-      if (baseline === undefined) {
-        baseline = at;
-      } else if (at !== baseline) {
-        await reread();
-        if (failedAt === heldAt) set(null);
-      }
-      return status;
-    },
+  usePurchaseHoldCopyQuery(heldAt, async ({ signal }) => {
+    if (heldAt === null || Date.now() < heldAt + HOLD_MARGIN_MS) return null;
+    const status = await agentService.getCopyStatus();
+    if (signal.aborted || failedAt !== heldAt) return status;
+    const at = status.lastReconciledAt ?? null;
+    if (at === null) return status;
+    if (baseline === undefined) {
+      baseline = at;
+    } else if (at !== baseline) {
+      await reread();
+      if (failedAt === heldAt) set(null);
+    }
+    return status;
   });
 }
