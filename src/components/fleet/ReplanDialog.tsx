@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { automationService, type PinKind, type ShipEvaluation } from "../../api/automationService";
 import { formatNumber } from "../../utils/formatNumber";
 import { nonEmpty } from "../../utils/nonEmpty";
-import { workKindLabel } from "./fleetView";
+import { pinWords, workKindLabel } from "./fleetView";
 import { MAX_EVALUATED, PIN_KINDS } from "./replanRules";
 import "../autopilot/ArmDialog.css";
 import "./CourseDialog.css";
@@ -54,7 +54,7 @@ function EvaluationRow({ e }: { e: ShipEvaluation }) {
       {body}
       {e.unable.map((u) => (
         <span key={u.kind}>
-          {e.pinnedKind === u.kind ? `Pinned to ${workKindLabel(u.kind).toLowerCase()}, ${u.reason}` : `${workKindLabel(u.kind)}: ${u.reason}`}
+          {e.pinnedKind === u.kind ? pinWords(u.kind, false, [u]) : `${workKindLabel(u.kind)}: ${u.reason}`}
         </span>
       ))}
     </li>

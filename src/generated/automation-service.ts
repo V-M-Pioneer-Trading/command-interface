@@ -821,6 +821,7 @@ export interface components {
              */
             pinnedKind: components["schemas"]["TaskKind"] | null;
             pauseState?: components["schemas"]["PauseState"] | null;
+            unable: components["schemas"]["UnableKind"][];
         } & {
             [key: string]: unknown;
         };
@@ -831,6 +832,86 @@ export interface components {
         };
         ShipTaskAnswer: {
             task: components["schemas"]["ShipTask"];
+        } & {
+            [key: string]: unknown;
+        };
+        ShipTaskChange: {
+            shipSymbol: string;
+            taskKind: components["schemas"]["TaskKind"];
+            phase: components["schemas"]["TaskPhase"];
+            /** Format: date-time */
+            waitingUntil: string | null;
+            survey: components["schemas"]["SurveyData"] | null;
+            /** @description Mining: the extracted good. Contract: the deliverable good. */
+            tradeSymbol: string | null;
+            /** @description Mining: the sell market. Contract: the procurement market. */
+            marketWaypoint: string | null;
+            /**
+             * @description Where the planner sent the ship: an asteroid field to mine, or a market to
+             *     scout. Null whenever the ship needs a fresh assignment — a brand new task,
+             *     or the moment its last one completed. See `isIdle`.
+             */
+            asteroidWaypoint: string | null;
+            /**
+             * Format: double
+             * @description Consecutive failures that are evidence about the current target — the game
+             *     refusing the action, a request it would not accept, our own code throwing.
+             *     Resets on any successful tick.
+             */
+            failureCount: number;
+            /**
+             * Format: double
+             * @description Consecutive failures that are evidence about the fleet's plumbing instead:
+             *     an unreachable upstream, a rejected credential. Kept apart from
+             *     `failureCount` because it is spent against a budget a hundred times longer
+             *     (see `UNRELATED_FAILURE_RETRY_MULTIPLIER`), and one number cannot be spent
+             *     against two budgets. Resets on any successful tick.
+             */
+            unrelatedFailureCount: number;
+            /** @description Contract loop: the contract this task is working, and its delivery destination/progress. */
+            contractId: string | null;
+            destinationWaypoint: string | null;
+            /** Format: double */
+            unitsDelivered: number;
+            /**
+             * Format: date-time
+             * @description Running tallies for the cycle in progress. A cycle spans many ticks and can
+             *     survive a restart, so what it earned and how long it took can only be known
+             *     by accumulating here and reading it back when the cycle completes — at
+             *     which point it becomes one row in `mining_observation` and the planner
+             *     learns something. See observations.ts.
+             */
+            cycleStartedAt: string | null;
+            /** Format: double */
+            cycleRevenue: number;
+            /** Format: double */
+            cycleTravelDistance: number;
+            /** Format: double */
+            cycleUnitsExtracted: number;
+            /**
+             * Format: date-time
+             * @description Last time this task's row changed — drives the ship-idle anomaly check.
+             */
+            updatedAt: string;
+            /**
+             * @description The operator has taken manual control of this ship (meta#191). Written
+             *     only by `takeManualControl`/`returnToAutopilot`: `save()` and
+             *     `recordFailure()` never list the column, so no tick can clear it.
+             */
+            manual: boolean;
+            /**
+             * @description The operator pinned this ship to one kind of work (meta#192): the planner
+             *     assigns it that kind or nothing. Written only by the pin/unpin routes
+             *     (`setPin`): `save()` and `recordFailure()` never list the column, and
+             *     `idleTask` spreads the row, so it survives every assignment and completion.
+             */
+            pinnedKind: components["schemas"]["TaskKind"] | null;
+            pauseState?: components["schemas"]["PauseState"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        ShipTaskChangeAnswer: {
+            task: components["schemas"]["ShipTaskChange"];
         } & {
             [key: string]: unknown;
         };
@@ -1297,7 +1378,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                    "application/json": components["schemas"]["ShipTaskChangeAnswer"];
                 };
             };
             /** @description shipSymbol is not a ship symbol */
@@ -1337,7 +1418,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                    "application/json": components["schemas"]["ShipTaskChangeAnswer"];
                 };
             };
             /** @description shipSymbol is not a ship symbol */
@@ -1386,7 +1467,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                    "application/json": components["schemas"]["ShipTaskChangeAnswer"];
                 };
             };
             /** @description shipSymbol is not a ship symbol */
@@ -1617,7 +1698,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShipTaskAnswer"];
+                    "application/json": components["schemas"]["ShipTaskChangeAnswer"];
                 };
             };
             /** @description shipSymbol is not a ship symbol; kind must be mining, contract or scout */

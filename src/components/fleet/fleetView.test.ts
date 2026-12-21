@@ -6,7 +6,7 @@ import activityCss from "../overview/ActivityTab.css?raw";
 import panelsCss from "../system/SystemPanels.css?raw";
 import type { Ship } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
-import { ALL, WORK_KINDS, fleetView, whereOf, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
+import { ALL, WORK_KINDS, fleetView, pinWords, whereOf, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
 
 const ship = (
   symbol: string,
@@ -270,5 +270,25 @@ describe("fleetView row fields", () => {
     const [probe] = fleetView([ship("P-1", "X1-A", { fuel: [0, 0], cargo: [0, 0] })], new Map(), all).rows;
     expect(probe?.fuel.fraction).toBeNull();
     expect(probe?.cargo.fraction).toBeNull();
+  });
+});
+
+describe("pinWords (meta#355)", () => {
+  const noMount = [{ kind: "mining", reason: "cannot mine: no mining mount" }] as const;
+  it("is today's text with no unable entry for the pinned kind", () => {
+    expect(pinWords("mining", false, [])).toBe("Pinned to Mining");
+    expect(pinWords("mining", true, [])).toBe("Pinned to Mining (applies after back to autopilot)");
+    expect(pinWords("mining", false, [{ kind: "scout", reason: "cannot scout: no sensors" }])).toBe("Pinned to Mining");
+  });
+  it("names why the ship cannot do the pinned kind, in the Evaluate row's words", () => {
+    expect(pinWords("mining", false, noMount)).toBe("Pinned to mining, cannot mine: no mining mount");
+    expect(pinWords("mining", true, noMount)).toBe("Pinned to mining, cannot mine: no mining mount (applies after back to autopilot)");
+  });
+  it("carries unable from a pinned task read onto the row, and nothing for an unpinned one", () => {
+    const pinned = { ...task("mining"), pinnedKind: "mining", unable: noMount } as unknown as ShipTask;
+    const free = { ...task("mining"), pinnedKind: null, unable: noMount } as unknown as ShipTask;
+    const rows = fleetView([ship("A-1", "X1-A"), ship("A-2", "X1-A")], new Map<string, TaskRead>([["A-1", pinned], ["A-2", free]]), all).rows;
+    expect(rows.find((r) => r.symbol === "A-1")?.unable).toEqual(noMount);
+    expect(rows.find((r) => r.symbol === "A-2")?.unable).toEqual([]);
   });
 });

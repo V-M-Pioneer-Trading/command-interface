@@ -35,7 +35,7 @@ export function PinMark({ symbol }: { symbol: string }) {
   const reason = gateReason(operator, SCOPE_FLEET_CONTROL) ?? (mutation.isPending || inBatch ? "Another action is running" : undefined);
   return (
     <span className="lcars-pin">
-      <span className="lcars-pin__mark">{pinWords(task.pinnedKind, task.manual)}</span>
+      <span className="lcars-pin__mark">{pinWords(task.pinnedKind, task.manual, task.unable)}</span>
       <PillButton accent="tan" disabled={reason !== undefined} title={reason} onClick={() => { mutation.mutate(); }}>
         Release
       </PillButton>
