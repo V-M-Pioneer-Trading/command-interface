@@ -1,5 +1,5 @@
 import type { Ship } from "../../api/agentService";
-import type { ShipTask } from "../../api/automationService";
+import type { ShipTask, UnableKind } from "../../api/automationService";
 import type { TaskRead } from "../../hooks/queries";
 import { parkedWaypoint } from "../../map/shipCrowds";
 
@@ -49,6 +49,8 @@ export interface FleetRow {
   kind: WorkKind;
   /** The kind of work the operator pinned the ship to (meta#192), or null; kept in manual control too. */
   pinnedKind: TaskKind | null;
+  /** What the ship cannot do (meta#355); read only for a pinned ship, else empty. */
+  unable: readonly UnableKind[];
   /** Lower case words ("travel to asteroid"), `null` without a task. */
   phase: string | null;
   fuel: Gauge;
@@ -99,9 +101,16 @@ export function kindOf(read: TaskRead): WorkKind {
 /** The pin of a task read, null without a read or a row. */
 export const pinnedKindOf = (read: TaskRead): TaskKind | null => read?.pinnedKind ?? null;
 
-/** The words of a pin mark; a manual ship says the pin waits for the way back. */
-export const pinWords = (kind: TaskKind, manual: boolean): string =>
-  `Pinned to ${workKindLabel(kind)}${manual ? " (applies after back to autopilot)" : ""}`;
+/**
+ * The words of a pin mark, the one phrase of the Fleet row, the ship panel's and Ship screen's PinMark and the Replan
+ * dialog's Evaluate row (meta#355). A pinned kind the ship cannot do says why, in the Evaluate row's words; a manual ship
+ * says the pin waits for the way back.
+ */
+export const pinWords = (kind: TaskKind, manual: boolean, unable: readonly UnableKind[]): string => {
+  const why = unable.find((u) => u.kind === kind);
+  const head = why === undefined ? `Pinned to ${workKindLabel(kind)}` : `Pinned to ${workKindLabel(kind).toLowerCase()}, ${why.reason}`;
+  return `${head}${manual ? " (applies after back to autopilot)" : ""}`;
+};
 
 function gauge(current: number, capacity: number): Gauge {
   return { current, capacity, fraction: capacity > 0 ? Math.min(1, Math.max(0, current / capacity)) : null };
@@ -119,6 +128,7 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
     status: ship.nav.status,
     kind: kindOf(read),
     pinnedKind: pinnedKindOf(read),
+    unable: read?.pinnedKind ? read.unable : [],
     phase: phaseOf(read),
     fuel: gauge(ship.fuel.current, ship.fuel.capacity),
     cargo: gauge(ship.cargo.units, ship.cargo.capacity),

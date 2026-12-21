@@ -8,6 +8,7 @@ export type AutopilotSnapshot = Schemas["AutopilotSnapshot"];
 export type AutopilotStatus = Schemas["AutopilotStatus"];
 export type AutopilotMode = Schemas["AutopilotMode"];
 export type ShipTask = Schemas["ShipTask"];
+export type UnableKind = Schemas["UnableKind"];
 export type Knob = Schemas["Knob"];
 export type KnobClass = Schemas["KnobClass"];
 export type EventLogEntry = Schemas["EventLogEntry"];
@@ -75,7 +76,8 @@ export const automationService = {
   abort: (authToken: AuthToken) => unwrap(client.POST("/api/automation/v1/autopilot/abort", bearer(authToken))),
   // The task of every ship that has one, in one request. A ship missing from the list has no task. The route exists
   // only when the service has a fleet scheduler (mining configured); without one it 404s, the "no task for any ship"
-  // state, not an error worth surfacing. The spec does not declare that 404.
+  // state, not an error worth surfacing. The spec does not declare that 404. Each task carries `unable` (meta#355), read
+  // from the stored ship copy on the server, never the game; the writes answer a task change without it.
   getShipTasks: async () => {
     const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/ships"), 404);
     return body ? body.tasks : null;
@@ -97,7 +99,7 @@ export const automationService = {
       }),
     ),
   // Pin a ship to one kind of work, and release it (meta#192). Operator only: `fleet:control` and a Clerk operator
-  // token. Both answer the ship's task. No upstream call on the server either.
+  // token. Both answer the ship's task change. Pin reads the stored ship copy (never the game); unpin reads nothing.
   pinShip: (shipSymbol: string, kind: PinKind, authToken: AuthToken) =>
     unwrap(
       client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/pin", {

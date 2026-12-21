@@ -207,6 +207,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
         // S-4 is hand-controlled (Back to autopilot), S-2 is pinned (Release).
         manual: s.symbol === "S-4",
         pinnedKind: s.symbol === "S-2" ? "mining" : null,
+        unable: s.symbol === "S-2" ? [{ kind: "mining", reason: "cannot mine: no mining mount" }] : [],
       })),
     });
   if (path === `${automation}/autopilot/contracts`) return json({ contracts: decisions(options.acceptedRow === true) });

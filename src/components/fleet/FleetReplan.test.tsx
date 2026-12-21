@@ -26,8 +26,8 @@ const ship = (symbol: string) =>
     cargo: { units: 0, capacity: 40 },
   }) as Ship;
 
-const row = (manual: boolean, pinnedKind: ShipTask["pinnedKind"] = null) =>
-  ({ taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-A-B1", contractId: null, manual, pinnedKind }) as Partial<ShipTask>;
+const row = (manual: boolean, pinnedKind: ShipTask["pinnedKind"] = null, unable: ShipTask["unable"] = []) =>
+  ({ taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-A-B1", contractId: null, manual, pinnedKind, unable }) as Partial<ShipTask>;
 
 let tasks: Record<string, Partial<ShipTask>>;
 const pushAlert = vi.fn(() => 1);
@@ -334,6 +334,24 @@ describe("the pin mark", () => {
     mount();
     await ready();
     await screen.findByText("Pinned to Contract (applies after back to autopilot)");
+  });
+
+  it("says why a pinned ship cannot do its kind, on the Fleet row and the ship panel, manual ships too (meta#355)", async () => {
+    const noMount = [{ kind: "mining", reason: "cannot mine: no mining mount" }] as const;
+    tasks["S-1"] = row(false, "mining", [...noMount]);
+    tasks["S-3"] = row(true, "mining", [...noMount]);
+    mount();
+    await ready();
+    await waitFor(() => { expect(screen.getAllByText("Pinned to mining, cannot mine: no mining mount")).toHaveLength(2); });
+    await screen.findByText("Pinned to mining, cannot mine: no mining mount (applies after back to autopilot)");
+    expect(screen.queryByText("Pinned to Mining")).toBeNull();
+  });
+
+  it("an unable entry for another kind keeps today's text (meta#355)", async () => {
+    tasks["S-1"] = row(false, "mining", [{ kind: "scout", reason: "cannot scout: no sensors" }]);
+    mount();
+    await ready();
+    expect((await screen.findAllByText("Pinned to Mining")).length).toBe(2);
   });
 
   it("Release sends one unpin, re-reads only the task read and is disabled without scope", async () => {

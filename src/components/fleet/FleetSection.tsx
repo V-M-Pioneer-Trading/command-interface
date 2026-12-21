@@ -298,7 +298,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                             <span className="lcars-fleet__phase">· {row.phase ?? "—"}</span>
                             {pause !== null && <span className="lcars-fleet__pause">{pause}</span>}
                             {row.pinnedKind !== null && (
-                              <span className="lcars-fleet__pin">{pinWords(row.pinnedKind, row.kind === "manual")}</span>
+                              <span className="lcars-fleet__pin">{pinWords(row.pinnedKind, row.kind === "manual", row.unable)}</span>
                             )}
                           </td>
                           <td><GaugeCell gauge={row.fuel} name="fuel" /></td>
