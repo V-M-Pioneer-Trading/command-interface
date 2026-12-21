@@ -16,7 +16,7 @@ export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
   { value: "contract", label: "Contract" },
   { value: "scout", label: "Scout" },
   { value: "manual", label: "Manual" },
-  { value: "none", label: "No task" },
+  { value: "none", label: "Idle pool" },
   { value: "unknown", label: "Task unknown" },
 ];
 
@@ -85,9 +85,9 @@ export function phaseOf(read: TaskRead): string | null {
 }
 
 /**
- * What a ship's task read says it is doing. A read that did not answer is "unknown", never "none" (no task). A manual
+ * What a ship's task read says it is doing. A read that did not answer is "unknown", never "none" (idle pool). A manual
  * ship is "manual" whatever its row holds (the row is the one a take upserted, or the one it had). An idle row (no
- * asteroid, no contract: automation-service keeps rows and never deletes them) is "none", the GLOSSARY's "no task".
+ * asteroid, no contract: automation-service keeps rows and never deletes them) is "none", the idle pool.
  */
 export function kindOf(read: TaskRead): WorkKind {
   if (read === undefined) return "unknown";

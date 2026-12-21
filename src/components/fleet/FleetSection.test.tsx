@@ -161,18 +161,45 @@ describe("FleetSection Manual kind (meta#191)", () => {
   });
 });
 
-describe("FleetSection rows", () => {
-  it("shows a task, and No task for a ship missing from the answer, no-task ships first", async () => {
+describe("FleetSection idle pool (meta#198)", () => {
+  it("counts mining 2, contract 1, scout 1, manual 1 and the two ships with no task as Idle pool 2, read-only", async () => {
+    const fleet = ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7"].map((s) => ship(s, "X1-A"));
+    vi.spyOn(agentService, "getShips").mockResolvedValue(fleet);
+    tasks = {
+      "S-1": task("mining"),
+      "S-2": task("mining"),
+      "S-3": { ...task("contract"), contractId: "C-1", asteroidWaypoint: null },
+      "S-4": task("scout", "TRAVEL"),
+      "S-5": { ...task("mining"), manual: true, asteroidWaypoint: "X1-A-F1", contractId: null },
+      "S-6": { ...task("mining"), asteroidWaypoint: null, contractId: null }, // an idle row
+      "S-7": null, // no row at all
+    };
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(screen.queryAllByText("No task").length).toBeGreaterThan(0); });
+    await waitFor(() => { expect(block(/^Idle pool 2$/)).toBeTruthy(); });
+    for (const name of [/^Mining 2$/, /^Contract 1$/, /^Scout 1$/, /^Manual 1$/]) expect(block(name)).toBeTruthy();
+    const legend = document.querySelector(".lcars-fleet__legend")?.textContent ?? "";
+    expect(legend).toContain("Idle pool 2");
+    expect(legend).not.toMatch(/No task/);
+    fireEvent.click(block(/^Idle pool 2$/));
+    expect(rowsOf().map((r) => r.textContent)).toEqual([expect.stringContaining("S-6"), expect.stringContaining("S-7")]);
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+});
+
+describe("FleetSection rows", () => {
+  it("shows a task, and Idle pool for a ship missing from the answer, no-task ships first", async () => {
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(screen.queryAllByText("Idle pool").length).toBeGreaterThan(0); });
     const text = rowsOf().map((r) => r.textContent);
     expect(text).toHaveLength(5);
     expect(text[0]).toContain("S-4");
-    expect(text[0]).toContain("No task");
+    expect(text[0]).toContain("Idle pool");
     expect(text.find((t) => t.includes("S-1"))).toMatch(/Mining.*extract/);
     expect(text.find((t) => t.includes("S-3"))).toMatch(/Scout.*travel/);
-    expect(text.find((t) => t.includes("S-5"))).toContain("No task");
+    expect(text.find((t) => t.includes("S-5"))).toContain("Idle pool");
     expect(screen.getByText("Fleet · 5 ships")).toBeTruthy();
   });
 
@@ -211,7 +238,7 @@ describe("FleetSection filters", () => {
   it("lists each kind and system with its count, All first", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/Idle pool/)).toBeTruthy(); });
     expect(block(/^All 5$/)).toBeTruthy();
     expect(block(/^Mining 2$/)).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Kind of work" })).queryByRole("button", { name: /^Contract/ })).toBeNull();
@@ -220,16 +247,16 @@ describe("FleetSection filters", () => {
   it("choosing a block makes the rows equal its count", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/Idle pool/)).toBeTruthy(); });
     const groups = screen.getAllByRole("group");
     expect(groups.length).toBeGreaterThanOrEqual(2);
-    for (const name of [/^Mining 2$/, /^Scout 1$/, /^No task 2$/]) {
+    for (const name of [/^Mining 2$/, /^Scout 1$/, /^Idle pool 2$/]) {
       fireEvent.click(block(name));
       const n = Number(/(\d+)$/.exec(block(name).textContent)?.[1]);
       expect(rowsOf()).toHaveLength(n);
     }
     fireEvent.click(systemBlock(/^X1-A 2$/));
-    expect(block(/No task 2/).getAttribute("aria-pressed")).toBe("true");
+    expect(block(/Idle pool 2/).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("No ships match")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
     // the filters still work from the empty answer
@@ -240,7 +267,7 @@ describe("FleetSection filters", () => {
   it("shows All when the last ship of the chosen kind goes, and the choice again when it returns", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/Idle pool/)).toBeTruthy(); });
     fireEvent.click(block(/^Scout 1$/));
     expect(rowsOf()).toHaveLength(1);
 
@@ -257,7 +284,7 @@ describe("FleetSection filters", () => {
   it("clears a hidden kind choice when the operator clicks the shown All, and keeps All when its ships return", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/Idle pool/)).toBeTruthy(); });
     fireEvent.click(block(/^Mining 2$/));
     expect(rowsOf()).toHaveLength(2);
 
@@ -283,7 +310,7 @@ describe("FleetSection filters", () => {
     tasks["S-3"] = task("contract", "DELIVER");
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/Idle pool/)).toBeTruthy(); });
     fireEvent.click(systemBlock(/^X1-B 2$/));
     expect(rowsOf()).toHaveLength(2);
 
@@ -304,7 +331,7 @@ describe("FleetSection filters", () => {
   it("clears a hidden system choice when the operator clicks the shown All systems, and keeps it when its ships return", async () => {
     mount();
     await screen.findByRole("table");
-    await waitFor(() => { expect(block(/No task/)).toBeTruthy(); });
+    await waitFor(() => { expect(block(/Idle pool/)).toBeTruthy(); });
     fireEvent.click(systemBlock(/^X1-B 2$/));
     expect(rowsOf()).toHaveLength(2);
 

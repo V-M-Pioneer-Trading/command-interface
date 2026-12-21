@@ -3,7 +3,7 @@ import { collator, kindOf, phaseOf, type TaskRead, type WorkKind } from "../flee
 
 export interface PlanRow {
   symbol: string;
-  /** "unknown" for a task read that did not answer: never "none" (no task), which only a 404 says. */
+  /** "unknown" for a task read that did not answer: never "none" (idle pool), which only a 404 says. */
   kind: WorkKind;
   /** Lower case words ("travel to asteroid"), `null` without a task. */
   phase: string | null;

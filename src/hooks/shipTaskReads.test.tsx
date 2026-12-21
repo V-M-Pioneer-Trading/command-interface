@@ -142,23 +142,23 @@ describe("what the one read says about each ship", () => {
   });
   const rowOf = (symbol: string) => rowsOf().find((r) => r.textContent.includes(symbol))?.textContent ?? "";
 
-  it("shows the task of a ship in the answer and No task for a ship missing from it", async () => {
+  it("shows the task of a ship in the answer and Idle pool for a ship missing from it", async () => {
     bulk = () => json({ tasks: [task("S-1"), task("S-3")] });
     mount(<FleetSection />);
     await waitFor(() => { expect(bulkCalls()).toBe(1); }, SLOW);
     await answered();
-    await waitFor(() => { expect(rowOf("S-2")).toContain("No task"); }, SLOW);
+    await waitFor(() => { expect(rowOf("S-2")).toContain("Idle pool"); }, SLOW);
     expect(rowOf("S-1")).toMatch(/Mining/);
     expect(rowOf("S-3")).toMatch(/Mining/);
   });
 
-  it("shows No task for every ship when the route answers 404 (no fleet scheduler)", async () => {
+  it("shows Idle pool for every ship when the route answers 404 (no fleet scheduler)", async () => {
     bulk = () => json({ error: { message: "not found" } }, 404);
     mount(<FleetSection />);
     await waitFor(() => { expect(bulkCalls()).toBe(1); }, SLOW);
     await answered();
-    await waitFor(() => { expect(rowOf("S-1")).toContain("No task"); }, SLOW);
-    for (const symbol of symbols(3)) expect(rowOf(symbol)).toContain("No task");
+    await waitFor(() => { expect(rowOf("S-1")).toContain("Idle pool"); }, SLOW);
+    for (const symbol of symbols(3)) expect(rowOf(symbol)).toContain("Idle pool");
   });
 
   it("shows Task unknown for every ship when the read fails", async () => {

@@ -194,7 +194,7 @@ describe("the dialog", () => {
     const dialog = await openDialog("S-1", "S-2");
     fireEvent.click(dialog.getByRole("button", { name: "Evaluate" }));
     await dialog.findByText("Not in the stored copy");
-    expect(dialog.getByText("Now: no task")).toBeTruthy();
+    expect(dialog.getByText("Now: idle pool")).toBeTruthy();
     expect(dialog.getByText("No map of this system yet")).toBeTruthy();
   });
 
