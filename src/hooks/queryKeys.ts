@@ -27,6 +27,8 @@ export const queryKeys = {
   ships: () => ["ships"] as const,
   /** When the stored copy was last reconciled (the services menu). */
   copyStatus: () => ["copyStatus"] as const,
+  /** The purchase hold's copy-status read, one per hold; under `copyStatus()` so a Reconcile press refetches it. */
+  purchaseHoldCopyStatus: (heldAt: number | null) => ["copyStatus", "purchaseHold", heldAt] as const,
   /** The one reconcile in flight (a mutation key: a remounted menu still sees it). */
   reconcile: () => ["reconcile"] as const,
   contracts: () => ["contracts"] as const,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Knob } from "../../api/automationService";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { LOG_IN_REASON, NO_CONTROL_SCOPE_REASON } from "../../context/OperatorContext";
-import { buyGate, floorShortfall, type BuyGateInput } from "./buyGate";
+import { HELD_REASON, buyGate, floorShortfall, type BuyGateInput } from "./buyGate";
 
 const knob = (name: string, value: number): Knob =>
   ({ name, class: "policy", value, default: 0, min: 0, max: 1e6, description: "" });
@@ -17,6 +17,7 @@ const ok: BuyGateInput = {
   knobs: { status: "success", data: [knob(RESERVE_FLOOR_KNOB, FLOOR)] },
   controlReason: undefined,
   purchasing: false,
+  held: false,
 };
 
 const withCredits = (credits: number): BuyGateInput => ({ ...ok, agent: { status: "success", data: { credits } } });
@@ -122,19 +123,21 @@ describe("buyGate", () => {
   });
 
   // First match wins: no price, no scope, a purchase under way, then the reads, then the floor.
-  it("title order: no price comes before no scope, no scope before a purchase under way, that before the reads", () => {
+  it("title order: no price comes before no scope, no scope before a purchase under way, that before the hold, the hold before the reads", () => {
     const worst: BuyGateInput = {
       price: undefined,
       agent: { status: "pending", data: undefined },
       knobs: { status: "pending", data: undefined },
       controlReason: NO_CONTROL_SCOPE_REASON,
       purchasing: true,
+      held: true,
     };
     expect(buyGate(worst).buy.title).toBe("Dock a ship here to see price & buy");
     expect(buyGate({ ...worst, price: PRICE }).buy.title).toBe(NO_CONTROL_SCOPE_REASON);
     expect(buyGate({ ...worst, price: PRICE, controlReason: undefined }).buy.title).toBe("A purchase is under way");
-    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined, purchasing: false }).buy.title).toBe("Checking the reserve floor…");
-    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined, purchasing: false, knobs: ok.knobs }).buy.title).toBe(
+    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined, purchasing: false }).buy.title).toBe(HELD_REASON);
+    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined, purchasing: false, held: false }).buy.title).toBe("Checking the reserve floor…");
+    expect(buyGate({ ...worst, price: PRICE, controlReason: undefined, purchasing: false, held: false, knobs: ok.knobs }).buy.title).toBe(
       "Checking your credits…",
     );
   });
@@ -157,6 +160,14 @@ describe("buyGate", () => {
   it("logged out, Buy says to log in, even for a type with no price; Confirm says it too", () => {
     expect(buyGate({ ...ok, price: undefined, controlReason: LOG_IN_REASON }).buy.title).toBe(LOG_IN_REASON);
     expect(buyGate({ ...ok, controlReason: LOG_IN_REASON }).confirm).toEqual({ disabled: true, title: LOG_IN_REASON });
+  });
+
+  it("a hold disables Buy and Confirm with its reason, before the floor and credits reasons, and keeps the label when short", () => {
+    const gate = buyGate({ ...withCredits(FLOOR + PRICE - 1), held: true });
+    expect(gate.buy).toEqual({ disabled: true, label: "Below the cash floor", title: HELD_REASON });
+    expect(gate.confirm).toEqual({ disabled: true, title: HELD_REASON });
+    expect(buyGate({ ...ok, held: true, controlReason: NO_CONTROL_SCOPE_REASON }).buy.title).toBe(NO_CONTROL_SCOPE_REASON);
+    expect(buyGate({ ...ok, held: true, purchasing: true }).buy.title).toBe("A purchase is under way");
   });
 
   it("while a purchase is under way Buy and Confirm are both disabled with that reason", () => {

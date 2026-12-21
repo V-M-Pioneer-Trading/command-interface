@@ -4,6 +4,8 @@ import { agentService } from "../../api/agentService";
 import type { Shipyard } from "../../api/navigationService";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { useAlerts } from "../../context/AlertContext";
+import { ApiError } from "../../api/client";
+import { holdPurchase, usePurchaseHold, usePurchaseHoldRelease } from "../../hooks/purchaseHold";
 import { useAgentQuery, useKnobsQuery, useShipsQuery, useShipyardQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref } from "../../routing/route";
@@ -67,7 +69,7 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
   const fleet = useShipsQuery();
 
   // Awaited by both callbacks, so the mutation stays pending until the agent read is refetched: no Buy on the balance
-  // from before the purchase, also when the purchase landed but its reply failed (5xx, timeout).
+  // from before the purchase. A failure with no clear answer also sets the hold, which stays until a copy check clears it.
   const reread = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.ships() }),
@@ -81,13 +83,21 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
       await reread();
       setConfirming(null);
     },
-    // The alert first, so the failure shows at once; Confirm stays open and is gated again on the re-read balance.
+    // Hook level, so it fires after an unmount. The hold is set first: only a 4xx proves the game never ran the request,
+    // so anything else (5xx, timeout, a thrown fetch error) may hide a purchase that lands after the re-read below, and
+    // a Confirm left open would turn live by itself when the hold lifts. A 4xx keeps Confirm open, gated on the re-read balance.
     onError: async (err: Error) => {
+      if (!(err instanceof ApiError && err.status < 500)) {
+        holdPurchase();
+        setConfirming(null);
+      }
       pushAlert(err.message || "Purchase failed");
       await reread();
     },
   });
   const purchasing = useIsMutating({ mutationKey: PURCHASE_KEY }) > 0;
+  const heldAt = usePurchaseHold();
+  usePurchaseHoldRelease(heldAt, reread);
 
   const chosen = ships.find((s) => s.type === pick) ?? ships[0];
   // Settled while rendering: a Confirm open for a type that is no longer the chosen one is closed for good.
@@ -95,7 +105,7 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
 
   if (chosen === undefined) return <p className="lcars-shipyard__note">No ship types listed</p>;
 
-  const gate = buyGate({ price: chosen.price, agent, knobs, controlReason: gateReason(operator, SCOPE_FLEET_CONTROL), purchasing });
+  const gate = buyGate({ price: chosen.price, agent, knobs, controlReason: gateReason(operator, SCOPE_FLEET_CONTROL), purchasing, held: heldAt !== null });
   const floorText = typeof gate.floor === "number" ? formatNumber(gate.floor) : gate.floor;
   // Only when the ships read answered: an unanswered read says nothing about where our ships are.
   const nobodyHere =

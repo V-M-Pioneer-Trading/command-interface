@@ -18,6 +18,8 @@ export interface BuyGateInput {
   controlReason: string | undefined;
   /** Any ship purchase is in flight, at this yard or another. */
   purchasing: boolean;
+  /** The last purchase got no clear answer and no copy check has cleared it yet (`usePurchaseHold`). */
+  held: boolean;
 }
 
 export interface BuyGate {
@@ -32,6 +34,9 @@ export interface BuyGate {
   short: number;
 }
 
+/** Why Buy and Confirm are shut after a purchase with no clear answer. Promises no time and no Reconcile press. */
+export const HELD_REASON = "The last purchase got no clear answer. Buy comes back after our copy of the game is next reconciled.";
+
 /** How many credits the purchase is short of leaving the floor in hand. A floor of 0 means the rule is off. */
 export function floorShortfall({ credits, price, floor }: { credits: number; price: number; floor: number }): number {
   return floor > 0 ? Math.max(0, floor - (credits - price)) : 0;
@@ -43,11 +48,11 @@ export function floorShortfall({ credits, price, floor }: { credits: number; pri
  * a failed refetch that still holds old data is a failed read, and a disabled read is a pending one. So a
  * read nobody could make never lets a purchase through as if the floor were 0.
  *
- * Buy's title is the first of: signed out (`LOG_IN_REASON`, before even the price), no price, no `fleet:control`, a purchase under way, the floor unread, the credits
+ * Buy's title is the first of: signed out (`LOG_IN_REASON`, before even the price), no price, no `fleet:control`, a purchase under way, a purchase with no clear answer (the hold), the floor unread, the credits
  * unread, below the floor. No price comes before the scope on purpose: it is what the waypoint panel always said.
  * Confirm takes the same list without the price, then "Not enough credits" (reachable only with the floor at 0).
  */
-export function buyGate({ price, agent, knobs, controlReason, purchasing }: BuyGateInput): BuyGate {
+export function buyGate({ price, agent, knobs, controlReason, purchasing, held }: BuyGateInput): BuyGate {
   const floorKnob = knobs.status === "success" ? knobs.data?.find((k) => k.name === RESERVE_FLOOR_KNOB) : undefined;
   const floor: BuyGate["floor"] =
     knobs.status === "pending" ? "Checking…" : floorKnob === undefined ? "Could not read" : floorKnob.value;
@@ -63,6 +68,7 @@ export function buyGate({ price, agent, knobs, controlReason, purchasing }: BuyG
   const reason = (): string | undefined => {
     if (controlReason !== undefined) return controlReason;
     if (purchasing) return "A purchase is under way";
+    if (held) return HELD_REASON;
     if (floor === "Checking…") return "Checking the reserve floor…";
     if (floor === "Could not read") return "Could not read the reserve floor";
     if (credits === undefined) return agent.status === "pending" ? "Checking your credits…" : "Could not read your credits";
