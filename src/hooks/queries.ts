@@ -14,7 +14,7 @@ import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../a
 
 const SYSTEM_HEALTH_POLL_MS = 10_000;
 const SHIPS_POLL_MS = 12_000;
-const AGENT_POLL_MS = 20_000;
+export const AGENT_POLL_MS = 20_000;
 const CONTRACTS_POLL_MS = 30_000;
 const MARKET_POLL_MS = 30_000;
 const AUTOPILOT_STATUS_POLL_MS = 5_000;

@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { LOG_IN_REASON, NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService } from "../../api/agentService";
-import { NOT_STORED_NOTE, NotStoredError } from "../../api/client";
+import { ApiError, NOT_STORED_NOTE, NotStoredError, WriteTimeoutError } from "../../api/client";
+import { resetPurchaseHold } from "../../hooks/purchaseHold";
 import { automationService, type Knob } from "../../api/automationService";
 import { navigationService, type Shipyard, type Waypoint } from "../../api/navigationService";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -12,6 +13,7 @@ import { autopilotHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { WaypointPanel } from "../system/WaypointPanel";
+import { HELD_REASON } from "./buyGate";
 import { UNPRICED_NOTE } from "./yard";
 
 // The Shipyard tab of the waypoint panel with its services spied. The first describe holds the four pins that were written for the
@@ -114,12 +116,15 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getShipyard").mockImplementation(() => Promise.resolve(yardData));
   vi.spyOn(agentService, "getAgent").mockImplementation(() => Promise.resolve({ credits } as never));
   vi.spyOn(agentService, "getShips").mockResolvedValue([]);
+  vi.spyOn(agentService, "getCopyStatus").mockResolvedValue({ lastReconciledAt: "T0" } as never);
   vi.spyOn(agentService, "purchaseShip").mockResolvedValue({} as never);
   vi.spyOn(automationService, "getKnobs").mockImplementation(() => Promise.resolve([knob(floor)]));
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  resetPurchaseHold();
   window.history.replaceState(null, "", "#");
 });
 
@@ -463,7 +468,7 @@ describe("ShipyardSection, the purchase", () => {
   });
 
   it("alerts with the error and keeps the confirmation open when the purchase fails", async () => {
-    vi.mocked(agentService.purchaseShip).mockRejectedValue(new Error("no funds"));
+    vi.mocked(agentService.purchaseShip).mockRejectedValue(new ApiError(400, "no funds"));
     mount();
     await openShipyard();
     await waitFor(() => { expect(buyButton().disabled).toBe(false); });
@@ -474,11 +479,11 @@ describe("ShipyardSection, the purchase", () => {
     expect(await screen.findByRole("button", { name: "Confirm (3000cr)" })).toBeTruthy();
   });
 
-  // The reply of a purchase that landed upstream can fail (gateway 5xx, timeout): the balance in the cache is then from
-  // before it. The failed purchase must stay pending until the agent was read again, as a successful one does.
+  // A refused purchase (4xx: the game never ran it) stays pending until the agent was read again, as a successful one does,
+  // and then gates Confirm on the new balance. A reply with no clear answer holds Buy instead: see the hold describe below.
   const failedReplyKeepsBuyShut = async (reserveFloor: number, creditsAfterReply: number) => {
     floor = reserveFloor;
-    vi.mocked(agentService.purchaseShip).mockRejectedValue(new Error("gateway timeout"));
+    vi.mocked(agentService.purchaseShip).mockRejectedValue(new ApiError(409, "gateway timeout"));
     mount();
     await openShipyard();
     await waitFor(() => { expect(buyButton().disabled).toBe(false); });
@@ -500,13 +505,13 @@ describe("ShipyardSection, the purchase", () => {
     return await screen.findByRole<HTMLButtonElement>("button", { name: "Confirm (3000cr)" });
   };
 
-  it("keeps Buy disabled after a failed purchase reply until the agent has been read again, then gates Confirm on the new balance", async () => {
+  it("keeps Buy disabled after a refused purchase (4xx) until the agent has been read again, then gates Confirm on the new balance", async () => {
     const confirm = await failedReplyKeepsBuyShut(0, 1000);
     expect(confirm.disabled).toBe(true);
     expect(confirm.title).toBe("Not enough credits");
   });
 
-  it("keeps Buy disabled after a failed purchase reply, then labels it below the cash floor on the new balance", async () => {
+  it("keeps Buy disabled after a refused purchase (4xx), then labels it below the cash floor on the new balance", async () => {
     await failedReplyKeepsBuyShut(2000, 4000);
     expect(buyButton("Below the cash floor").disabled).toBe(true);
     expect(buyButton("Below the cash floor").title).toBe("Below the reserve floor");
@@ -610,5 +615,155 @@ describe("ShipyardSection, what the choice and an open Confirm survive", () => {
     await waitFor(() => { expect(screen.getByRole("heading", { name: "Mining drone" })).toBeTruthy(); });
     expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Probe/ })).toBeNull();
+  });
+});
+
+describe("ShipyardSection, the hold after a purchase with no clear answer", () => {
+  type CopyStatus = Awaited<ReturnType<typeof agentService.getCopyStatus>>;
+  const T0 = new Date("2026-12-21T12:00:00Z");
+  const MARGIN = 135_000;
+  const SEC = 1000;
+  beforeEach(() => {
+    yardData = pricedYard;
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(T0);
+  });
+
+  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const copyReads = () => vi.mocked(agentService.getCopyStatus).mock.calls.length;
+  const status = (lastReconciledAt: string | null) => ({ lastReconciledAt }) as unknown as CopyStatus;
+  const startPurchase = async () => {
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().disabled).toBe(false); });
+    fireEvent.click(buyButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
+  };
+  /** A purchase that fails with `err`, ending in the held state. */
+  const failWith = async (err: Error) => {
+    vi.mocked(agentService.purchaseShip).mockRejectedValue(err);
+    const view = mount();
+    await startPurchase();
+    await waitFor(() => { expect(buyButton().title).toBe(HELD_REASON); });
+    return view;
+  };
+
+  it.each<[string, Error]>([
+    ["a 504", new ApiError(504, "gateway timeout")],
+    ["a 500", new ApiError(500, "boom")],
+    ["a write timeout", new WriteTimeoutError()],
+    ["a thrown fetch error", new TypeError("Failed to fetch")],
+  ])("%s holds Buy and closes Confirm, at this yard and at another", async (_name, err) => {
+    waypoints = [waypoint(YARD, ["SHIPYARD"]), waypoint(OTHER_YARD, ["SHIPYARD"])];
+    const view = await failWith(err);
+    expect(buyButton().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /Confirm|Purchasing/ })).toBeNull();
+    expect(alerts).toHaveLength(1);
+
+    view.rerender(tree(true, true, OTHER_YARD));
+    await openShipyard();
+    expect(buyButton().title).toBe(HELD_REASON);
+    expect(buyButton().disabled).toBe(true);
+  });
+
+  it("a 4xx and a success set no hold", async () => {
+    vi.mocked(agentService.purchaseShip).mockRejectedValueOnce(new ApiError(400, "no funds"));
+    mount();
+    await startPurchase();
+    // No DOM change to wake waitFor (its interval is faked here): let the timers run.
+    await advance(SEC);
+    expect(alerts).toEqual(["no funds"]);
+    expect(buyButton().title).toBeFalsy();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
+    await advance(SEC);
+    expect(agentService.purchaseShip).toHaveBeenCalledTimes(2);
+    await waitFor(() => { expect(screen.queryByRole("button", { name: /Confirm|Purchasing/ })).toBeNull(); });
+    expect(buyButton().title).toBeFalsy();
+    expect(buyButton().disabled).toBe(false);
+  });
+
+  it("a failure after the panel was closed still holds Buy when it is opened again", async () => {
+    let fail: (e: Error) => void = () => undefined;
+    vi.mocked(agentService.purchaseShip).mockImplementation(() => new Promise((_, reject) => { fail = reject; }));
+    const view = mount();
+    await startPurchase();
+    await waitFor(() => { expect(agentService.purchaseShip).toHaveBeenCalledTimes(1); });
+    view.unmount();
+    await act(async () => { fail(new ApiError(502, "bad gateway")); await Promise.resolve(); });
+    render(tree(true, true, YARD));
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().title).toBe(HELD_REASON); });
+  });
+
+  it("a hold in sessionStorage from before a reload keeps Buy shut", async () => {
+    window.sessionStorage.setItem("purchaseHoldFailedAt", String(Date.now()));
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().title).toBe(HELD_REASON); });
+    expect(buyButton().disabled).toBe(true);
+  });
+
+  it("reads the copy status never without a failure, and never before failure + margin", async () => {
+    mount();
+    await openShipyard();
+    await advance(10 * 60 * SEC);
+    expect(copyReads()).toBe(0);
+    resetPurchaseHold();
+
+    cleanup();
+    await failWith(new ApiError(503, "down"));
+    await advance(MARGIN - 5 * SEC);
+    expect(copyReads()).toBe(0);
+    expect(buyButton().title).toBe(HELD_REASON);
+  });
+
+  it("releases only after a changed reconcile time and an agent read that started after it, then stops reading", async () => {
+    floor = 2000;
+    credits = 9000;
+    await failWith(new ApiError(504, "gateway timeout"));
+    await advance(MARGIN + 25 * SEC);
+    expect(copyReads()).toBeGreaterThanOrEqual(1);
+    // The same time again: a reconcile that settled before the margin proves nothing.
+    await advance(60 * SEC);
+    expect(buyButton().title).toBe(HELD_REASON);
+
+    // A reconcile settles after the margin, and the purchase has landed: the next agent read is the new balance.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.mocked(agentService.getCopyStatus).mockImplementation(() => {
+      credits = 4000;
+      vi.mocked(agentService.getAgent).mockImplementation(async () => { await gate; return { credits } as never; });
+      return Promise.resolve(status("T1"));
+    });
+    await advance(20 * SEC);
+    expect(buyButton().title).toBe(HELD_REASON);
+    expect(fact("Credits after")).toBe(formatNumber(9000 - DRONE_PRICE));
+
+    await act(async () => { release(); await gate; });
+    await waitFor(() => { expect(buyButton("Below the cash floor").title).toBe("Below the reserve floor"); });
+    expect(fact("Credits after")).toBe(formatNumber(4000 - DRONE_PRICE));
+
+    const after = copyReads();
+    await advance(60 * SEC);
+    expect(copyReads()).toBe(after);
+  });
+
+  it("stays held through a copy status cached before the failure, a failed read and a null reconcile time", async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    client.setQueryData(queryKeys.copyStatus(), status("OLD"));
+    vi.mocked(agentService.purchaseShip).mockRejectedValue(new ApiError(504, "gateway timeout"));
+    render(tree(true, true, YARD));
+    await startPurchase();
+    await waitFor(() => { expect(buyButton().title).toBe(HELD_REASON); });
+
+    const script = [new Error("down"), status(null), status("A"), new Error("down"), status(null), status("A")];
+    vi.mocked(agentService.getCopyStatus).mockImplementation(() => {
+      const next = script.shift();
+      if (next instanceof Error) return Promise.reject(next);
+      return Promise.resolve(next ?? status("A"));
+    });
+    await advance(MARGIN + 25 * SEC);
+    for (let i = 0; i < 6; i++) await advance(20 * SEC);
+    expect(copyReads()).toBeGreaterThanOrEqual(6);
+    expect(buyButton().title).toBe(HELD_REASON);
   });
 });
