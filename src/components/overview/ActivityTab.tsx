@@ -13,7 +13,7 @@ function reasonText(reason: LookReason): string {
     case "failures":
       return `Failed ${String(reason.count)}× in a row`;
     case "no-task":
-      return "No task";
+      return "Idle pool";
     case "in-transit":
       return `In transit since ${formatEventTime(reason.since)}`;
   }

@@ -934,11 +934,11 @@ describe("OverviewSection Activity", () => {
     expect(rows.map((r) => r.querySelector(".lcars-overview-activity__ship")?.textContent)).toEqual(["S-1", "S-2", "S-3"]);
     expect(rows[0]?.textContent).toContain("Failed 2× in a row");
     expect(rows[0]?.textContent).toContain("X1-A-C3");
-    expect(rows[1]?.textContent).toContain("No task");
+    expect(rows[1]?.textContent).toContain("Idle pool");
     expect(rows[2]?.textContent).toContain("→ X1-A-C3");
     expect(screen.getByText(/3 of 3/)).toBeTruthy();
     const legend = [...document.querySelectorAll(".lcars-overview-activity__legend-item")].map((e) => e.textContent);
-    expect(legend).toEqual(["1Mining", "1Scout", "1No task"]);
+    expect(legend).toEqual(["1Mining", "1Scout", "1Idle pool"]);
     expect(screen.getByRole("link", { name: "Open the full fleet list ›" }).getAttribute("href")).toBe("#/fleet");
   });
 
@@ -968,12 +968,12 @@ describe("OverviewSection Activity", () => {
     expect(await screen.findByText("Click a ship or a place")).toBeTruthy();
   });
 
-  it("never calls a task read that did not answer 'No task'", async () => {
+  it("never calls a task read that did not answer 'Idle pool'", async () => {
     world.tasks = { "S-1": "fail" };
     mount();
     await waitFor(() => { expect(automationService.getShipTasks).toHaveBeenCalled(); });
     expect(await screen.findByText(/No ship stands out; 1 task read has not answered/)).toBeTruthy();
-    expect(screen.queryByText("No task")).toBeNull();
+    expect(screen.queryByText("Idle pool")).toBeNull();
     expect(document.querySelector(".lcars-overview-activity__legend")?.textContent).toBe("1Task unknown");
   });
 

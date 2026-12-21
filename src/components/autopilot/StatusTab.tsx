@@ -71,7 +71,7 @@ function Problems() {
   );
 }
 
-/** What each ship is on. A task read that has not answered is "Task unknown", never "No task" (only a 404 says that). */
+/** What each ship is on. A task read that has not answered is "Task unknown", never "Idle pool" (only a 404 says that). */
 function Plan() {
   const shipsQuery = useShipsQuery();
   const tasks = useShipTaskReads(shipsQuery.data);

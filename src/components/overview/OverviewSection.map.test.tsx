@@ -220,13 +220,13 @@ describe("OverviewSection (system) panel states", () => {
     expect(within(rows[0] ?? document.body).getByText("Market")).toBeTruthy();
   });
 
-  it("says the kind of work per ship, and 'Task unknown' for a read that failed, never 'No task'", async () => {
+  it("says the kind of work per ship, and 'Task unknown' for a read that failed, never 'Idle pool'", async () => {
     task = "fail";
     mount();
     await ready();
     const row = await panel().findByRole("button", { name: /^S-1 / });
     await waitFor(() => { expect(row.textContent).toContain("Task unknown"); });
-    expect(row.textContent).not.toContain("No task");
+    expect(row.textContent).not.toContain("Idle pool");
   });
 
   it("picks a ship from a row exactly as from the map", async () => {

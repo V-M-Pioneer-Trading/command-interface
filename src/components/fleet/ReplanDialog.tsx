@@ -28,7 +28,7 @@ function EvaluationRow({ e }: { e: ShipEvaluation }) {
         <span>
           Now:{" "}
           {e.current === null
-            ? "no task"
+            ? "idle pool"
             : `${workKindLabel(e.current.kind)}, ${e.current.creditsPerHour === null ? "not scored" : perHour(e.current.creditsPerHour)}`}
         </span>
         {best === undefined ? (
