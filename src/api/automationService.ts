@@ -99,7 +99,7 @@ export const automationService = {
       }),
     ),
   // Pin a ship to one kind of work, and release it (meta#192). Operator only: `fleet:control` and a Clerk operator
-  // token. Both answer the ship's task change. No upstream call on the server either.
+  // token. Both answer the ship's task change. Pin reads the stored ship copy (never the game); unpin reads nothing.
   pinShip: (shipSymbol: string, kind: PinKind, authToken: AuthToken) =>
     unwrap(
       client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/pin", {
