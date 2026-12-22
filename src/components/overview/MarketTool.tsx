@@ -28,11 +28,10 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
 
   if (read === undefined || read.isPending) return <p className="lcars-place-tool__note">Reading the stored market…</p>;
   if (read.isError) {
-    return read.error instanceof NotStoredError ? (
-      <p className="lcars-place-tool__note">This market was never read. No price is known.</p>
-    ) : (
-      <div className="lcars-place-tool__note">
-        <p>{read.error.message}</p>
+    const notStored = read.error instanceof NotStoredError;
+    return (
+      <div className={notStored ? "lcars-place-tool__note" : "lcars-query-state lcars-query-state--error"}>
+        <p>{notStored ? "This market was never read. No price is known." : read.error.message}</p>
         <PillButton accent="blue" disabled={read.isFetching} onClick={() => { void read.refetch(); }}>Read again</PillButton>
       </div>
     );

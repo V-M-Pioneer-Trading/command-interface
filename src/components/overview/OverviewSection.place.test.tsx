@@ -199,8 +199,19 @@ describe("the Market tool", () => {
     markets = {};
     const region = await open(M1);
     expect(await within(region).findByText(/never read/)).toBeTruthy();
-    expect(within(region).queryByRole("button")).toBeNull();
     expect(panel().getAllByText("No stored prices")).toHaveLength(2);
+  });
+
+  it("a market that was never read can be asked again: one more read per press, and it shows its goods once stored", async () => {
+    markets = {};
+    const region = await open(M1);
+    expect(await within(region).findByText(/never read/)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
+    markets = { [M1]: food(5, 4) };
+    fireEvent.click(within(region).getByRole("button", { name: "Read again" }));
+    await waitFor(() => { expect(navigationService.getMarket).toHaveBeenCalledTimes(2); });
+    expect(await within(region).findByRole("button", { name: /^Food/ })).toBeTruthy();
   });
 
   it("lists goods with no prices and says prices need a ship docked here", async () => {
@@ -214,7 +225,8 @@ describe("the Market tool", () => {
   it("a failed read shows its message and Read again sends one read per press, never an automatic one", async () => {
     markets = { [M1]: new ApiError(500, "market down") };
     const region = await open(M1);
-    expect(await within(region).findByText("market down")).toBeTruthy();
+    const message = await within(region).findByText("market down");
+    expect(message.closest(".lcars-query-state--error")).not.toBeNull();
     await new Promise((r) => setTimeout(r, 100));
     expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
     markets = { [M1]: food(5, 4) };
