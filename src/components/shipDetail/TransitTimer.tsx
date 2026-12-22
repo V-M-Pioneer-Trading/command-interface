@@ -1,3 +1,4 @@
+import "./ShipLists.css";
 import { useCountdown } from "../../hooks/useCountdown";
 import { formatCountdown } from "../../utils/spaceTraders";
 import type { ShipNav } from "../../api/agentService";

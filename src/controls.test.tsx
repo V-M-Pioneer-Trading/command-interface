@@ -51,7 +51,13 @@ const menuEntry = (autopilot: Autopilot, name: string | RegExp): Control => ({
   reach: () => click(AUTOPILOT_MENU),
   find: () => button(name),
 });
-const shipTab = (tab: string | RegExp) => () => click(tab);
+/** The Cargo tool's ticket opens on a picked good: the hold's ore, a row of the one list. */
+const pickGood = async () => {
+  const row = (await screen.findByText("IRON_ORE")).closest("button");
+  if (row === null) throw new Error("the ore is not a row of the cargo list");
+  fireEvent.click(row);
+};
+const cargoTicket = async () => { await click(/^Cargo/); await pickGood(); };
 const survey = {
   signature: "sig",
   symbol: "S-2-survey",
@@ -90,8 +96,8 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/contracts", world: { acceptedRow: true }, find: () => button("Accept") },
   ],
   "POST /api/agent/v1/contracts/{contractId}/fulfill": [{ hash: "#/contracts", find: () => button("Fulfill") }],
-  "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1/cargo", find: () => button("Buy") }],
-  "POST /api/agent/v1/ships/{shipSymbol}/sell": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Sell") }],
+  "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1/cargo", reach: pickGood, find: () => button("Buy") }],
+  "POST /api/agent/v1/ships/{shipSymbol}/sell": [{ hash: "#/ship/S-1", reach: cargoTicket, find: async () => [...(await button("Sell")), ...(await button(/^Sell 1 IRON_ORE/))] }],
   "POST /api/agent/v1/ships/purchase": [{ hash: "#/system/X1-A", reach: pickYard, find: () => button("Buy") }],
 
   "POST /api/automation/v1/autopilot/arm": [
@@ -142,7 +148,7 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2/work", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2/work", find: () => lastButton("Extract") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Survey/), find: () => button("Survey") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/jettison": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Jettison") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/jettison": [{ hash: "#/ship/S-1", reach: cargoTicket, find: () => button("Jettison") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/negotiate/contract": [
     { hash: "#/ship/S-1/work", reach: pickJob(/^Negotiate/), find: () => button("Negotiate contract") },
     { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Negotiate contract") },
@@ -169,9 +175,9 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/fleet/v1/ships/{shipSymbol}/modules/remove": [
     { hash: "#/ship/S-3/parts", reach: async () => { await clickIn("Installed modules", 0); }, find: () => button("Remove to hold") },
   ],
-  "POST /api/fleet/v1/contracts/{contractId}/deliver": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Deliver") }],
+  "POST /api/fleet/v1/contracts/{contractId}/deliver": [{ hash: "#/ship/S-1", reach: cargoTicket, find: () => button("Deliver") }],
   "PATCH /api/fleet/v1/ships/{shipSymbol}/nav": [{ hash: "#/ship/S-1", reach: pickOnFlyMap, find: () => button("Burn") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/transfer": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Transfer") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/transfer": [{ hash: "#/ship/S-1", reach: cargoTicket, find: () => button("Transfer") }],
 };
 
 let seen: Seen[];

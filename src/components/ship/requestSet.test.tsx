@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
@@ -55,10 +55,13 @@ const ship = (symbol: string, status: Status, waypoint: string, extra: Partial<S
     ...extra,
   }) as unknown as Ship;
 
+const OTHER_MARKET = "X1-A-M2";
 const waypoints = {
   data: [
     { symbol: WP, type: "PLANET", x: 0, y: 0, traits: [{ symbol: "MARKETPLACE" }, { symbol: "SHIPYARD" }] },
     { symbol: "X1-A-B2", type: "JUMP_GATE", x: 3, y: 4, traits: [] },
+    // A second market: what the Cargo tool's "elsewhere" line reads, after a pick and never on open.
+    { symbol: OTHER_MARKET, type: "MOON", x: 5, y: 5, traits: [{ symbol: "MARKETPLACE" }] },
   ],
 } as unknown as SystemWaypointsResponse;
 
@@ -95,7 +98,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function openRequests(hash: string, s: Ship): Promise<string[]> {
+async function openRequests(hash: string, s: Ship, afterOpen?: () => Promise<void>): Promise<string[]> {
   vi.spyOn(agentService, "getShips").mockImplementation(() => { calls.push("agentService.getShips([])"); return Promise.resolve([s]); });
   vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((...a: unknown[]) => {
     calls.push(`navigationService.getSystemWaypoints(${JSON.stringify(a)})`);
@@ -119,8 +122,15 @@ async function openRequests(hash: string, s: Ship): Promise<string[]> {
   );
   await screen.findByRole("heading", { name: /S-1 · Frigate/ });
   // Let every read settle, and a second beat for anything a late answer would start.
-  for (let i = 0; i < 4; i++) await act(() => new Promise((r) => setTimeout(r, 20)));
-  return [...new Set(calls)].sort();
+  const settle = async () => { for (let i = 0; i < 4; i++) await act(() => new Promise((r) => setTimeout(r, 20))); };
+  await settle();
+  if (afterOpen) {
+    calls.length = 0;
+    await afterOpen();
+    await settle();
+  }
+  // The open is a set (as before meta#397: an open may ask twice for what it asks for); what a pick adds is counted raw, so a read sent twice shows.
+  return afterOpen ? [...calls].sort() : [...new Set(calls)].sort();
 }
 
 describe("the Ship screen's request set on open (meta#396, criterion 5)", () => {
@@ -136,5 +146,25 @@ describe("the Ship screen's request set on open (meta#396, criterion 5)", () => 
       expect(set.filter((c) => c.startsWith("fleetService.") || /\.(?:get|is)\w*\(/.exec(c) === null)).toEqual([]);
     }
     expect(sets[0]).toMatchSnapshot();
+  });
+});
+
+describe("the Cargo tool's elsewhere line (meta#397, criterion 5)", () => {
+  const docked = ship("S-1", "DOCKED", WP);
+
+  it("a pick reads each other market once, from the store: one argument, no token, no refresh", async () => {
+    const afterPick = await openRequests("#/ship/S-1/cargo", docked, async () => {
+      fireEvent.click((await screen.findByText("IRON_ORE")).closest("button") as HTMLElement);
+    });
+    expect(afterPick).toEqual([`navigationService.getMarket(["${OTHER_MARKET}"])`]);
+  });
+
+  it("with no pick the market of the other waypoint is never read, on any hash", async () => {
+    for (const hash of HASHES) {
+      const set = await openRequests(hash, docked);
+      cleanup();
+      calls = [];
+      expect(set.filter((c) => c.includes(OTHER_MARKET) && c.startsWith("navigationService.getMarket"))).toEqual([]);
+    }
   });
 });

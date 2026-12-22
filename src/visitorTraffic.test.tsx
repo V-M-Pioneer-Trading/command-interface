@@ -52,6 +52,14 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["ship", "#/ship/S-1"],
   ["ship in orbit", "#/ship/S-2"],
   ["ship Cargo tab", "#/ship/S-1", async () => { await press(/^Cargo/); }],
+  // The pick starts the one read this tool causes itself: the other market (the yard's), stored only, no token.
+  ["ship Cargo, good picked", "#/ship/S-1", async () => {
+    await press(/^Cargo/);
+    const row = screen.getByText("IRON_ORE").closest("button");
+    if (row === null) throw new Error("the ore is not a row of the cargo list");
+    fireEvent.click(row);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+  }],
   ["ship in orbit Work tool (Refine)", "#/ship/S-2", async () => { await press(/^Work/); }],
   ["ship Parts tool", "#/ship/S-3", async () => { await press(/^Parts/); }],
   ["system, the Shipyard tab of a waypoint", "#/system/X1-A", async () => {
@@ -76,6 +84,7 @@ const MUST_ASK: Record<string, string> = {
   "Replan dialog, Evaluate": "/planner/evaluation",
   "services menu": "/api/agent/v1/copy?",
   "contracts": "/autopilot/contracts",
+  "ship Cargo, good picked": "/waypoints/X1-A-C3/market",
   "system, the Shipyard tab of a waypoint": "/waypoints/X1-A-C3/shipyard",
 };
 const TEN_MINUTES_MS = 10 * 60 * 1000;

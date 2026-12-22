@@ -16,7 +16,8 @@ import { jumpDrawn, warpDrawn } from "../leaveSystem";
 /**
  * What the tools of the Ship screen know about the ship, read ONCE for the screen: every per-ship read lives in
  * `useShipFacts`, whichever tool shows, so opening or switching a tool never changes the set of requests. `ShipFacts`
- * only grows: a later part adds a field, it does not move one.
+ * only grows: a later part adds a field, it does not move one. The one exception is the Cargo tool's "elsewhere" line:
+ * a read that only a pick inside that tool causes (stored markets, no token), so it cannot change the set on open.
  */
 export interface ShipFacts {
   ship: Ship;
