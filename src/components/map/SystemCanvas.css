@@ -361,3 +361,66 @@
   font-size: 0.75rem;
   color: var(--lcars-text-dim);
 }
+
+/* A place's card (`card` prop): HTML over the canvas, beside its place. It takes no pointer events, so a click goes to the map under it. */
+.lcars-map__card {
+  position: absolute;
+  width: 260px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lcars-place-card {
+  padding: 0.5rem 0.7rem;
+  background: rgba(10, 10, 14, 0.95);
+  border: 1px solid var(--lcars-row-selected);
+  border-left: 3px solid var(--lcars-blue);
+  color: var(--lcars-text);
+  font-size: 0.8rem;
+}
+
+.lcars-place-card__head {
+  margin: 0 0 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+
+.lcars-place-card__head strong {
+  font-size: 1rem;
+}
+
+.lcars-place-card__head span {
+  color: var(--lcars-text-dim);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.lcars-place-card__tags {
+  list-style: none;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.lcars-place-card__tag {
+  padding: 0.1rem 0.45rem;
+  background: var(--lcars-orange-dark, #3a2a10);
+  color: var(--lcars-orange);
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lcars-place-card__tag.is-lack {
+  background: var(--lcars-row);
+  color: var(--lcars-text-dim);
+}
+
+.lcars-place-card__know {
+  margin: 0;
+  color: var(--lcars-text-dim);
+}

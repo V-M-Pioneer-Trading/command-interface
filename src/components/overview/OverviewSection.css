@@ -26,7 +26,7 @@
   position: relative;
 }
 
-/* The bar under the map: nine type blocks wrap inside the outline, as in the Helm. */
+/* The bar under the map: nine type blocks wrap inside the outline, as in the Fly tool's list of places. */
 .lcars-overview__map .lcars-joined {
   flex-wrap: wrap;
   max-width: 100%;

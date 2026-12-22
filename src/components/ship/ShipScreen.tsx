@@ -61,7 +61,11 @@ export function ShipScreen({ ship, tool: openOn }: { ship: Ship; tool?: ShipTool
   const actions = useShipActions(ship.symbol);
   const { data: fleet } = useShipsQuery();
   const ships = useMemo(() => fleet ?? [ship], [fleet, ship]);
-  const facts = useShipFacts(ship, ships);
+  // The course: where the Fly map's pick would send the ship. Drawn state only; nothing is sent before "Fly there". It ends when the ship is under way.
+  const [pickedDestination, setDestination] = useState<string | null>(null);
+  if (ship.nav.status === "IN_TRANSIT" && pickedDestination !== null) setDestination(null);
+  const destination = ship.nav.status === "IN_TRANSIT" ? null : pickedDestination;
+  const facts = useShipFacts(ship, ships, destination);
   // The route's tool opens it (even a dim one); later clicks stay local, and a ship that departs keeps its tool open.
   const [tool, setTool] = useState<ShipTool>(openOn ?? "fly");
   const { Middle } = toolOf(tool);
@@ -71,7 +75,7 @@ export function ShipScreen({ ship, tool: openOn }: { ship: Ship; tool?: ShipTool
       <Strip ship={ship} ships={ships} />
       <div className="lcars-ship__columns">
         <div className="lcars-ship__middle">
-          <Middle facts={facts} actions={actions} />
+          <Middle facts={facts} actions={actions} course={{ destination, setDestination, openTool: setTool }} />
         </div>
         <ShipRight facts={facts} actions={actions} tool={tool} onTool={setTool} />
       </div>

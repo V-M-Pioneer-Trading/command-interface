@@ -7,7 +7,7 @@ import { PillButton } from "../common/PillButton";
 import { negotiateReason } from "./negotiate";
 
 /**
- * "Negotiate contract" for one ship, on the map's ship panel and the Helm: one game call per press. Drawn for every ship;
+ * "Negotiate contract" for one ship, on the map's ship panel and the Ship screen's Work tool: one game call per press. Drawn for every ship;
  * disabled with the reason from stored data only (`negotiate.ts`). It reads the contracts copy and the stored waypoint
  * list (no token: a miss never reaches the game).
  */

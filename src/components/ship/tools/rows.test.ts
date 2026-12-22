@@ -13,7 +13,7 @@ const ship = (status: Status, { scanner = false, refinery = false } = {}) =>
     modules: refinery ? [part("MODULE_ORE_REFINERY_I")] : [part("MODULE_CREW_QUARTERS_I")],
     mounts: scanner ? [part("MOUNT_SENSOR_ARRAY_I")] : [part("MOUNT_MINING_LASER_I")],
   }) as unknown as Ship;
-const facts = (s: Ship, atMarket = false) => ({ ship: s, atMarket }) as unknown as ShipFacts;
+const facts = (s: Ship, atMarket = false) => ({ ship: s, atMarket, destination: null }) as unknown as ShipFacts;
 const rowOf = (tool: string, f: ShipFacts) => {
   const t = toolList.find((x) => x.tool === tool);
   if (!t) throw new Error(`no tool ${tool}`);

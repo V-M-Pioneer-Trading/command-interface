@@ -4,8 +4,8 @@ import "./ShipSection.css";
 
 /**
  * The destination rows of a system: symbol (without the system `prefix`), type, Market and Shipyard marks and a
- * trailing text. The Helm and the Fleet's set-course dialog render the same list. A `here` row cannot be chosen.
- * The default trailing text is the Helm's (HERE or the distance); a caller without distances passes its own.
+ * trailing text. The Fly tool and the Fleet's set-course dialog render the same list. A `here` row cannot be chosen.
+ * The default trailing text is HERE or the distance; a caller without distances passes its own.
  */
 export function DestinationList({
   rows,

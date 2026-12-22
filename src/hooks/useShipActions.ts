@@ -15,16 +15,15 @@ import { holdPress, NEGOTIATE_HOLD, settlePress } from "./pressGuard";
 import { useAutopilotStatusQuery, useShipTaskQuery } from "./queries";
 import { queryKeys } from "./queryKeys";
 
-/** Everything the ship panels can do to one ship. Each kind is one service call (a `navigate` with `orbitFirst` is orbit, then navigate); the ones that spend credits are `sell`, `buy` and the four outfitting kinds (the game's modification fee; `name` is only for the alert). */
+/** Everything the ship panels can do to one ship. Each kind is one service call (a `navigate` with `orbitFirst` is orbit, then navigate; with a `flightMode` the mode is set between the two); the ones that spend credits are `sell`, `buy` and the four outfitting kinds (the game's modification fee; `name` is only for the alert). */
 export type ShipAction =
   | { kind: "orbit" }
   | { kind: "dock" }
-  | { kind: "navigate"; waypointSymbol: string; orbitFirst?: boolean }
+  | { kind: "navigate"; waypointSymbol: string; orbitFirst?: boolean; flightMode?: FlightMode }
   | { kind: "refuel" }
   | { kind: "extract" }
   | { kind: "extractWithSurvey"; survey: ShipSurvey }
   | { kind: "survey" }
-  | { kind: "flightMode"; flightMode: FlightMode }
   | { kind: "jump" | "warp"; waypointSymbol: string }
   | { kind: "sell"; tradeSymbol: string; units: number }
   | { kind: "buy"; tradeSymbol: string; units: number }
@@ -169,7 +168,7 @@ export function useShipActions(symbol: string | null) {
           await fleetService.dock(shipSymbol, token);
           return {};
         case "navigate":
-          await navigateShip(shipSymbol, action.waypointSymbol, action.orbitFirst === true, token);
+          await navigateShip(shipSymbol, action.waypointSymbol, action.orbitFirst === true, token, action.flightMode);
           return {};
         case "refuel": {
           const res = await fleetService.refuel(shipSymbol, token);
@@ -192,9 +191,6 @@ export function useShipActions(symbol: string | null) {
           const res = await fleetService.survey(shipSymbol, token);
           return { surveys: res.data?.surveys ?? [] };
         }
-        case "flightMode":
-          await fleetService.setFlightMode(shipSymbol, action.flightMode, token);
-          return {};
         case "sell":
           await agentService.sell(shipSymbol, action.tradeSymbol, action.units, token);
           return {};
@@ -322,8 +318,8 @@ export function useShipActions(symbol: string | null) {
       // A timed-out write may have landed: the kind's success refresh, once, never the success alerts.
       refreshIfTimedOut(err, () => { refreshAfter(action.kind); });
       if (!(err instanceof WriteTimeoutError)) {
-        // The orbit of an orbit-first navigate may have landed before the navigate failed: re-read the ship.
-        if (action.kind === "navigate" && action.orbitFirst === true) invalidateShip();
+        // The orbit, or the flight mode, of a navigate may have landed before the navigate failed: re-read the ship.
+        if (action.kind === "navigate" && (action.orbitFirst === true || action.flightMode !== undefined)) invalidateShip();
         // An outfitting call that failed may still have gone through (a timeout after the game charged): re-read what it changes. Never retried.
         if (OUTFITTING.has(action.kind)) invalidateOutfit();
       }
