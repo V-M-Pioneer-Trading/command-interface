@@ -22,20 +22,17 @@ import "./ShipyardTab.css";
 /** The mutation key of a ship purchase, so a purchase in flight at one yard blocks Buy at every yard. */
 const PURCHASE_KEY = ["purchaseShip"] as const;
 
+/** buyGate's reason for a purchase below the floor: the amount sentence tells it, so no second line repeats it. */
+const FLOOR_REASON = "Below the reserve floor";
+
 const credits = (n: number | undefined) => (n === undefined ? "—" : formatNumber(n));
 
 function YardRow({ ship, chosen, onPick }: { ship: YardShip; chosen: boolean; onPick: () => void }) {
   return (
     <li>
       <button type="button" className="lcars-shipyard__row" aria-pressed={chosen} onClick={onPick}>
-        <Sprite id={ship.spriteId} size={48} />
-        <span className="lcars-shipyard__row-main">
-          <span className="lcars-shipyard__name">{ship.name}</span>
-          <span className="lcars-shipyard__meta">
-            <span className="lcars-shipyard__price">{credits(ship.price)}</span>
-            <span className="lcars-shipyard__supply">{ship.supply}</span>
-          </span>
-        </span>
+        <span className="lcars-shipyard__name">{ship.name}</span>
+        <span className="lcars-shipyard__price">{credits(ship.price)}</span>
       </button>
     </li>
   );
@@ -51,8 +48,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * The yard's types, then the chosen one with its fit (one column, the panel is 26rem), the price, the credits after and the cash
- * floor, then Buy and its Confirm. What the buttons may do is `buyGate`'s alone; this draws it. The choice is a type
+ * The yard's types as a list only as wide as its content, beside it the card of the chosen one: its fit, the price, the credits
+ * after and the cash floor, then Buy and its Confirm, then why a control is shut. What the buttons may do is `buyGate`'s alone; this draws it. The choice is a type
  * string, so a refetch keeps it while the type is listed and falls back to the first when it is not.
  */
 function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
@@ -106,6 +103,8 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
   if (chosen === undefined) return <p className="lcars-shipyard__note">No ship types listed</p>;
 
   const gate = buyGate({ price: chosen.price, agent, knobs, controlReason: gateReason(operator, SCOPE_FLEET_CONTROL), purchasing, held: heldAt !== null });
+  // Why the control on screen is shut, as a line: Buy's reason, else the open Confirm's. The floor's reason is the amount sentence instead.
+  const shut = gate.buy.title ?? (confirming === chosen.type ? gate.confirm.title : undefined);
   const floorText = typeof gate.floor === "number" ? formatNumber(gate.floor) : gate.floor;
   // Only when the ships read answered: an unanswered read says nothing about where our ships are.
   const nobodyHere =
@@ -121,17 +120,16 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
       <svg className="lcars-shipyard__defs" aria-hidden="true">
         <SpriteDefs ids={[...new Set(ships.map((s) => s.spriteId))]} />
       </svg>
-      <section className="lcars-shipyard__list">
-        <h4 className="lcars-shipyard__sub">Ships for sale here</h4>
+      <section className="lcars-shipyard__list" aria-label="Ship types">
         <ul className="lcars-shipyard__rows">
           {ships.map((s) => (
             <YardRow key={s.type} ship={s} chosen={s.type === chosen.type} onPick={() => { choose(s.type); }} />
           ))}
         </ul>
-        {unpriced && <p className="lcars-shipyard__note">{UNPRICED_NOTE}</p>}
+        <p className="lcars-shipyard__legend">Columns: ship · price</p>
       </section>
 
-      <section className="lcars-shipyard__detail">
+      <section className="lcars-shipyard__detail" aria-label={`${chosen.name} card`}>
         <h4 className="lcars-shipyard__sub">{chosen.name}</h4>
         <div className="lcars-shipyard__head">
           <Sprite id={chosen.spriteId} size={48} />
@@ -143,27 +141,13 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
         <Fact label="Modules">{chosen.modules}</Fact>
         <Fact label="Mounts">{chosen.mounts}</Fact>
         <Fact label="Cargo · Fuel · Crew">{chosen.capacity}</Fact>
+        <Fact label="Supply">{chosen.supply}</Fact>
 
         <div className="lcars-shipyard__pay">
           <Fact label="Price">{credits(chosen.price)}</Fact>
           <Fact label="Credits after">{credits(gate.creditsAfter ?? undefined)}</Fact>
           <Fact label="Reserve floor · credit.reserveFloor">{floorText}</Fact>
         </div>
-        {gate.short > 0 && chosen.price !== undefined && (
-          <p className="lcars-shipyard__short" role="status">
-            {gate.creditsAfter !== null && gate.creditsAfter >= 0 ? (
-              <>
-                It would leave {formatNumber(gate.creditsAfter)} credits, under the floor of {floorText}. Earn{" "}
-                {formatNumber(gate.short)} more, or lower the floor in <a href={autopilotHref("knobs")}>Knobs</a>.
-              </>
-            ) : (
-              <>
-                It costs {formatNumber(chosen.price)}, more than the {credits(gate.credits ?? undefined)} credits you have. The floor of{" "}
-                {floorText} needs {formatNumber(gate.short)} more.
-              </>
-            )}
-          </p>
-        )}
 
         <p className="lcars-shipyard__pool">The new ship joins the idle pool. The autopilot takes it from there when it needs one.</p>
 
@@ -187,6 +171,23 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
             </PillButton>
           )}
         </div>
+        {gate.short > 0 && chosen.price !== undefined && (
+          <p className="lcars-shipyard__short" role="status">
+            {gate.creditsAfter !== null && gate.creditsAfter >= 0 ? (
+              <>
+                It would leave {formatNumber(gate.creditsAfter)} credits, under the floor of {floorText}. Earn{" "}
+                {formatNumber(gate.short)} more, or lower the floor in <a href={autopilotHref("knobs")}>Knobs</a>.
+              </>
+            ) : (
+              <>
+                It costs {formatNumber(chosen.price)}, more than the {credits(gate.credits ?? undefined)} credits you have. The floor of{" "}
+                {floorText} needs {formatNumber(gate.short)} more.
+              </>
+            )}
+          </p>
+        )}
+        {shut !== undefined && shut !== FLOOR_REASON && <p className="lcars-shipyard__reason">{shut}</p>}
+        {unpriced && <p className="lcars-shipyard__note">{UNPRICED_NOTE}</p>}
         {nobodyHere && (
           <p className="lcars-shipyard__note">Buying needs one of your ships at this waypoint. Nobody is: send one first.</p>
         )}

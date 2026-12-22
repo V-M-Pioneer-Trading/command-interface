@@ -169,18 +169,34 @@ describe("WaypointPanel, when the market and the yard are read", () => {
   });
 
   it("keeps the chosen type and an open Confirm through a switch to Market and back, and reads the market once", async () => {
+    vi.mocked(navigationService.getShipyard).mockResolvedValue({
+      shipTypes: [{ type: "SHIP_MINING_DRONE" }, { type: "SHIP_PROBE" }],
+      ships: [
+        { type: "SHIP_MINING_DRONE", purchasePrice: 3000 },
+        { type: "SHIP_PROBE", purchasePrice: 800 },
+      ],
+    });
     mount(BOTH);
     fireEvent.click(row("Market"));
     expect(await screen.findByText("Food")).toBeTruthy();
     fireEvent.click(row("Shipyard"));
     await screen.findByRole("button", { name: /Mining drone/ });
+    fireEvent.click(screen.getByRole("button", { name: /Probe/ }));
     await waitFor(() => { expect(buy().disabled).toBe(false); });
     fireEvent.click(buy());
-    expect(screen.getByRole("button", { name: "Confirm (3000cr)" })).toBeTruthy();
+    const confirm = screen.getByRole("button", { name: "Confirm (800cr)" });
+    const reads = () =>
+      [agentService.getAgent, automationService.getKnobs, agentService.getShips, navigationService.getShipyard].map((f) => vi.mocked(f).mock.calls.length);
+    const before = reads();
+    fireEvent.click(row("Map"));
     fireEvent.click(row("Market"));
     expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull(); // hidden, not unmounted
     fireEvent.click(row("Shipyard"));
-    expect(screen.getByRole("button", { name: "Confirm (3000cr)" })).toBeTruthy();
+    // The same node: the tool was never remounted. A remount could also be silent in the call counts (cached reads), so both are pinned.
+    expect(screen.getByRole("button", { name: "Confirm (800cr)" })).toBe(confirm);
+    expect(screen.getByRole("button", { name: /Probe/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /Mining drone/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(reads()).toEqual(before);
     expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
   });
