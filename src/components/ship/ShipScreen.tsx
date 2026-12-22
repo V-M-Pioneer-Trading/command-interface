@@ -11,6 +11,7 @@ import { ManualControlButton } from "./ManualControlButton";
 import { PinMark } from "./PinMark";
 import { toolOf } from "./tools";
 import { useShipFacts } from "./tools/facts";
+import { useWork } from "./tools/useWork";
 import { ShipRight } from "./ShipRight";
 
 /** Up to this many ships the strip shows them as a joined group (which never wraps; the strip wraps its other items); more are a select. */
@@ -69,15 +70,18 @@ export function ShipScreen({ ship, tool: openOn }: { ship: Ship; tool?: ShipTool
   // The route's tool opens it (even a dim one); later clicks stay local, and a ship that departs keeps its tool open.
   const [tool, setTool] = useState<ShipTool>(openOn ?? "fly");
   const { Middle } = toolOf(tool);
+  const course = { destination, setDestination, openTool: setTool };
+  // Built once: the Work card and the Work row read the same jobs and cannot disagree.
+  const work = useWork(facts, actions, course);
 
   return (
     <>
       <Strip ship={ship} ships={ships} />
       <div className="lcars-ship__columns">
         <div className="lcars-ship__middle">
-          <Middle facts={facts} actions={actions} course={{ destination, setDestination, openTool: setTool }} />
+          <Middle facts={facts} actions={actions} course={course} work={work} />
         </div>
-        <ShipRight facts={facts} actions={actions} tool={tool} onTool={setTool} />
+        <ShipRight facts={facts} actions={actions} work={work} tool={tool} onTool={setTool} />
       </div>
     </>
   );

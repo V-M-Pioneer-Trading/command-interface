@@ -70,7 +70,7 @@ const STATES: [string, Ship][] = [
   ],
   ["in transit", ship("S-1", "IN_TRANSIT", "X1-A-B2")],
 ];
-const HASHES = ["#/ship/S-1", "#/ship/S-1/market", "#/ship/S-1/cargo", "#/ship/S-1/systems"];
+const HASHES = ["#/ship/S-1", "#/ship/S-1/work", "#/ship/S-1/market", "#/ship/S-1/cargo", "#/ship/S-1/systems"];
 
 const SERVICES = { agentService, automationService, fleetService, navigationService };
 

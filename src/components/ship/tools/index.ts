@@ -6,10 +6,11 @@ import * as parts from "./parts";
 import * as work from "./work";
 import type { ToolProps, ToolRow } from "./types";
 import type { ShipFacts } from "./facts";
+import type { Work } from "./useWork";
 
 export type { ToolProps, ToolRow } from "./types";
 
-const TOOLS: Record<ShipTool, { label: string; row: (facts: ShipFacts) => ToolRow; Middle: ComponentType<ToolProps> }> = {
+const TOOLS: Record<ShipTool, { label: string; row: (facts: ShipFacts, work: Work) => ToolRow; Middle: ComponentType<ToolProps> }> = {
   fly: { label: "Fly", ...fly },
   work: { label: "Work", ...work },
   cargo: { label: "Cargo", ...cargo },

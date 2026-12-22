@@ -652,3 +652,121 @@
   border-radius: 0.3rem;
   padding: 0.2rem 0.4rem;
 }
+
+/* The Work tool: the list of jobs and the card of the picked one (meta#398) */
+.lcars-work {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) 2fr;
+  gap: 0.8rem;
+  align-items: start;
+}
+
+.lcars-work__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-work__job {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  padding: 0.4rem 0.8rem;
+  text-align: left;
+}
+
+.lcars-work__job:hover {
+  filter: brightness(1.4);
+}
+
+.lcars-work__job.is-chosen {
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
+}
+
+.lcars-work__job-name {
+  font-weight: 700;
+}
+
+.lcars-work__status {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-work__status.is-ready {
+  color: var(--lcars-green);
+}
+
+.lcars-work__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  background: var(--lcars-row);
+  padding: 0.6rem 0.8rem;
+}
+
+.lcars-work__card-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.lcars-work__card p {
+  margin: 0;
+}
+
+.lcars-work__conditions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.lcars-work__conditions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lcars-work__conditions .is-met .lcars-work__mark {
+  color: var(--lcars-green);
+}
+
+.lcars-work__conditions .is-unmet {
+  color: var(--lcars-orange);
+}
+
+.lcars-work__none {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-work__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.lcars-work__result {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-work__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

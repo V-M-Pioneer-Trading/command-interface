@@ -126,6 +126,9 @@ const pickPlace = (symbol: string) => { fireEvent.click(screen.getByRole("button
 /** Click a row of the right panel's tool list: /^Fly/, /^Work/, /^Cargo/ or /^Parts/. */
 const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("list", { name: "Ship tools" })).getByRole("button", { name })); };
 
+/** Pick a job in the Work tool's list: /^Mine/, /^Survey/, /^Siphon/, /^Refine/, /^Scan/, /^Chart/ or /^Negotiate/ (the card opens on Mine). */
+const job = async (name: RegExp) => { fireEvent.click(within(await screen.findByRole("list", { name: "Jobs" })).getByRole("button", { name })); };
+
 beforeEach(() => {
   installMapSize();
   fleet = [ship("S-1")];
@@ -380,9 +383,12 @@ describe("ShipSection in orbit", () => {
     const surveyCall = vi.spyOn(fleetService, "survey").mockResolvedValue({ data: { surveys: [survey] } });
     const extractWithSurvey = vi.spyOn(fleetService, "extractWithSurvey").mockResolvedValue({});
     mount("S-1", operator(), "work");
+    await job(/^Survey/);
     await ready("Survey");
     fireEvent.click(btn("Survey"));
     await waitFor(() => { expect(surveyCall).toHaveBeenCalledWith("S-1", "tok"); });
+    // The surveys held for this ship and place are offered in the Mine card.
+    await job(/^Mine/);
     await waitFor(() => { expect(document.querySelector(".lcars-survey-card")).toBeTruthy(); });
     const card = document.querySelector<HTMLElement>(".lcars-survey-card");
     if (!card) throw new Error("no survey card");
@@ -404,8 +410,11 @@ describe("ShipSection in orbit", () => {
   it("a cooldown disables survey and extract with the reason", async () => {
     fleet = [ship("S-1", "IN_ORBIT", WP, { cooldown: { shipSymbol: "S-1", totalSeconds: 60, remainingSeconds: 60, expiration: "2099-01-01T00:00:00.000Z" } })];
     mount("S-1", operator(), "work");
-    await waitFor(() => { expect(off("Survey")).toBe(true); });
+    await waitFor(() => { expect(off("Extract")).toBe(true); });
     expect((btn("Extract") as HTMLButtonElement).title).toBe("The ship is cooling down");
+    await job(/^Survey/);
+    expect(off("Survey")).toBe(true);
+    expect((btn("Survey") as HTMLButtonElement).title).toBe("The ship is cooling down");
   });
 });
 
@@ -432,13 +441,14 @@ describe("ShipSection in transit", () => {
       expect(screen.queryByRole("button", { name }), name).toBeNull();
     }
     expect(screen.queryByRole("group", { name: "Flight mode" })).toBeNull();
-    // Survey and Extract live in the Work tool, which is dim for this ship: the route's tool opens it anyway.
+    // Survey and Extract live in the Work tool, which lists them for every ship (meta#398): under way they are off, with their reason.
     cleanup();
     mount("S-1", operator(), "work");
     await screen.findByText(/ETA/);
-    for (const name of ["Survey", "Extract"]) {
-      expect(screen.queryByRole("button", { name }), name).toBeNull();
-    }
+    expect(off("Extract")).toBe(true);
+    expect((btn("Extract") as HTMLButtonElement).title).toBe("Orbit to extract");
+    await job(/^Survey/);
+    expect(off("Survey")).toBe(true);
     tab(/^Cargo/);
     await screen.findByText("IRON_ORE");
     expect(screen.queryByRole("button", { name: "Transfer" })).toBeNull();
@@ -479,7 +489,8 @@ describe("ShipSection scope and sign-in gating", () => {
     mount("S-1", operator({ can: () => false }));
     await screen.findByRole("heading", { name: /S-1 · Frigate/ });
     tab(/^Work/);
-    for (const name of ["Survey", "Extract"]) {
+    for (const name of ["Extract", "Survey"]) {
+      if (name === "Survey") await job(/^Survey/);
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
       expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
@@ -1484,6 +1495,7 @@ describe("ShipSection leaving the system (meta#342)", () => {
     expect(within(bar).queryByRole("button", { name: "Warp…" })).toBeNull();
     expect(bar.querySelectorAll(".lcars-ship__actions")).toHaveLength(0);
     tab(/^Work/);
+    await job(/^Negotiate/);
     expect(btn("Negotiate contract")).toBeTruthy();
   });
 
@@ -1685,6 +1697,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     mount();
     await waitFor(() => { expect(off("Refuel")).toBe(true); });
     tab(/^Work/);
+    await job(/^Negotiate/);
     expect(btn("Negotiate contract").title).toBe(LOCK);
     expect(off("Negotiate contract")).toBe(true);
     tab(/^Cargo/);
@@ -1703,7 +1716,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
       vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(faction());
     });
     // The Work tool draws it (the route's tool opens it even when dim); the waypoint list read lands after the first paint.
-    const mountHelm = async () => { mount("S-1", operator(), "work"); await screen.findByRole("button", { name: "Negotiate contract" }); };
+    const mountHelm = async () => { mount("S-1", operator(), "work"); await job(/^Negotiate/); await screen.findByRole("button", { name: "Negotiate contract" }); };
 
     it("one call per press; the alert names the offer and Contracts gets it; the button stays held until a read after the press answers", async () => {
       const negotiate = vi.spyOn(fleetService, "negotiateContract").mockResolvedValue({ data: { contract: offer } });
@@ -1782,10 +1795,16 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     dialog.close = original.close;
   });
 
-  it("a ship with no siphon, sensor array or refinery draws only Chart, Repair… and Scrap…", async () => {
+  it("a ship with no siphon, sensor array or refinery still lists those jobs, off, with the missing part as the reason and Open Parts beside it (meta#398)", async () => {
     mount("S-1", operator(), "work");
+    await job(/^Chart/);
     await screen.findByRole("button", { name: "Chart" });
-    for (const n of ["Siphon", "Scan systems", "Scan waypoints", "Scan ships", "Refine"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
+    for (const [pick, button, reason] of [[/^Siphon/, "Siphon", "Needs a gas siphon"], [/^Scan/, "Scan systems", "Needs a sensor array"], [/^Refine/, "Refine", "Needs a refinery"]] as const) {
+      await job(pick);
+      expect(off(button), button).toBe(true);
+      expect(title(button), button).toBe(reason);
+      expect(screen.getAllByRole("button", { name: "Open Parts" }).length).toBeGreaterThan(0);
+    }
     tab(/^Parts/);
     expect(screen.getByRole("button", { name: "Repair…" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Scrap…" })).toBeTruthy();
@@ -1801,6 +1820,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     fleet = [equipped()];
     const call = vi.spyOn(fleetService, method).mockResolvedValue({});
     mount("S-1", operator(), "work");
+    await job(label.startsWith("Scan") ? /^Scan/ : new RegExp(`^${label}`));
     await ready(label);
     fireEvent.click(btn(label));
     await waitFor(() => { expect(call).toHaveBeenCalledWith(...args); });
@@ -1813,6 +1833,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     mount();
     await ready("Dock");
     tab(/^Work/);
+    await job(/^Refine/);
     expect(title("Refine")).toBe("Pick a product");
     expect(off("Refine")).toBe(true);
     fireEvent.change(screen.getByLabelText("Product to refine"), { target: { value: "IRON" } });
@@ -1827,11 +1848,16 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     task = { taskKind: "mining", phase: "EXTRACT", manual: false, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
     fleet = [equipped()];
     mount("S-1", operator(), "work");
+    await job(/^Siphon/);
     await waitFor(() => { expect(title("Siphon")).toBe(LOCK); });
-    for (const n of ["Scan systems", "Scan waypoints", "Scan ships", "Chart"]) {
-      expect(title(n)).toBe(LOCK);
-      expect(off(n)).toBe(true);
+    for (const [pick, names] of [[/^Scan/, ["Scan systems", "Scan waypoints", "Scan ships"]], [/^Chart/, ["Chart"]]] as const) {
+      await job(pick);
+      for (const n of names) {
+        expect(title(n)).toBe(LOCK);
+        expect(off(n)).toBe(true);
+      }
     }
+    await job(/^Refine/);
     expect(title("Refine")).toBe(LOCK);
     tab(/^Parts/);
     for (const n of ["Repair…", "Scrap…"]) {
@@ -1844,6 +1870,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     fleet = [ship("S-1", "DOCKED", WP, { mounts: [part("MOUNT_GAS_SIPHON_I")] } as Partial<Ship>)];
     vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [{ symbol: "MARKETPLACE" }] }] } as unknown as SystemWaypointsResponse);
     mount("S-1", operator(), "work");
+    await job(/^Siphon/);
     await waitFor(() => { expect(title("Siphon")).toBe("Orbit to siphon"); });
     tab(/^Parts/);
     await waitFor(() => { expect(title("Repair…")).toBe("No shipyard here"); });
@@ -1854,12 +1881,14 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     await ready("Repair…");
     expect(title("Scrap…")).toBe("");
     tab(/^Work/);
+    await job(/^Chart/);
     expect(title("Chart")).toBe("");
   });
 
   it("Chart is disabled with Already charted only from a chart object on the stored row", async () => {
     vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [], chart: { waypointSymbol: WP } }] } as unknown as SystemWaypointsResponse);
     mount("S-1", operator(), "work");
+    await job(/^Chart/);
     await waitFor(() => { expect(title("Chart")).toBe("Already charted"); });
   });
 
@@ -1957,38 +1986,39 @@ describe("ShipSection tool rows and the open tool (meta#396)", () => {
   const row = (name: RegExp) => rows().getByRole("button", { name });
   const underWay = () => ship("S-1", "IN_TRANSIT", OTHER);
 
-  it("an under-way ship with neither scanner nor refinery has its Work row disabled with the reason, a click opens nothing, and the other three stay clickable", async () => {
+  it("an under-way ship with neither scanner nor refinery has its Work row enabled (never dim, meta#398), and a click opens it", async () => {
     fleet = [underWay()];
     mount("S-1");
     await screen.findByRole("heading", { name: /S-1/ });
     const work = row(/^Work/) as HTMLButtonElement;
-    expect(work.disabled).toBe(true);
-    expect(work.title).toBe("Under way: needs a scanner or a refinery");
+    expect(work.disabled).toBe(false);
     fireEvent.click(work);
-    expect(row(/^Fly/).getAttribute("aria-pressed")).toBe("true");
-    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("false");
+    expect(row(/^Fly/).getAttribute("aria-pressed")).toBe("false");
+    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("true");
     for (const name of [/^Fly/, /^Cargo/, /^Parts/]) expect((row(name) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(row(/^Cargo/));
     expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("a ship that departs keeps its open tool on screen even when that tool's row becomes dim", async () => {
+  it("a ship that departs keeps its open tool on screen, and the Work row stays enabled", async () => {
     fleet = [ship("S-1", "DOCKED")];
     mount("S-1", operator(), "work");
+    await job(/^Negotiate/);
     await screen.findByRole("button", { name: "Negotiate contract" });
     fleet = [underWay()];
     await act(async () => { await client.refetchQueries({ queryKey: ["ships"] }); });
-    await waitFor(() => { expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(true); });
+    await waitFor(() => { expect(row(/^Work/).textContent).toContain("none possible here"); });
+    expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(false);
     expect(row(/^Work/).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "Negotiate contract" })).toBeTruthy();
   });
 
-  it("the hash opens a dim tool", async () => {
+  it("the hash opens the Work tool of an under-way ship", async () => {
     fleet = [underWay()];
     mount("S-1", operator(), "work");
     await screen.findByRole("heading", { name: /S-1/ });
     expect(row(/^Work/).getAttribute("aria-pressed")).toBe("true");
-    expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(true);
+    expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("another ship starts on Fly again, whatever tool was open", async () => {
