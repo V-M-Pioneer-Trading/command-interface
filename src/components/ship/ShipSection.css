@@ -96,12 +96,28 @@
   flex-direction: column;
 }
 
+/* Two rows, always: a pick swaps what is in them, never how tall the bar is (meta#259 holds on the pick) */
 .lcars-fly__bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
+}
+
+.lcars-fly__row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.6rem;
-  flex: 1;
+  min-height: 2.2rem;
+}
+
+.lcars-fly__course,
+.lcars-fly__row > .lcars-fly__note:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lcars-fly__course {
