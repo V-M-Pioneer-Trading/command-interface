@@ -13,6 +13,7 @@ exports[`the Contracts section's request set on open (meta#403, criterion 6) > N
   "agentService.getContracts([])",
   "automationService.getContractDecisions([])",
   "automationService.getKnobs([])",
+  "automationService.getShipTasks([])",
 ]
 `;
 

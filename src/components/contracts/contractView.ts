@@ -1,4 +1,5 @@
 import type { Contract } from "../../api/agentService";
+import type { ContractDecision } from "../../api/automationService";
 
 /** One finished contract: how it ended and what it paid. */
 export interface HistoryRow {
@@ -61,4 +62,57 @@ export function contractGroups(contracts: readonly Contract[], now: number): Con
 export function formatWhen(iso: string): string {
   const t = Date.parse(iso);
   return Number.isNaN(t) ? iso : new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** What the autopilot decided, by contract id; `undefined` while the read has no answer (a row is never invented). */
+export type DecisionsById = ReadonlyMap<string, ContractDecision> | undefined;
+
+/** The state of a row of the list as a word. `ships` is the running contract's ships, `undefined` when the task read is not answered. */
+export function rowWord(kind: "running", ships: readonly string[] | undefined, decision: undefined): "Delivering" | "Waiting" | "Running";
+export function rowWord(kind: "offered", ships: undefined, decision: ContractDecision | undefined): "Passed over" | "Offered";
+export function rowWord(kind: "running" | "offered", ships: readonly string[] | undefined, decision: ContractDecision | undefined): string {
+  if (kind === "offered") return decision?.status === "declined" ? "Passed over" : "Offered";
+  if (ships === undefined) return "Running";
+  return ships.length > 0 ? "Delivering" : "Waiting";
+}
+
+const NOT_EVALUATED = "not evaluated yet";
+const NO_VALUE = "—";
+
+export interface Money {
+  onAccepted: number;
+  onFulfilled: number;
+  /** A number the autopilot stored, or words: never 0 for a value nobody read. */
+  expectedCost: number | string;
+  expectedProfit: number | string;
+}
+
+/** The money of a contract: the terms' payments, and the autopilot's expected cost and profit where it stored them. */
+export function moneyOf(contract: Contract, decisions: DecisionsById): Money {
+  const { onAccepted, onFulfilled } = contract.terms.payment;
+  if (decisions === undefined) return { onAccepted, onFulfilled, expectedCost: NO_VALUE, expectedProfit: NO_VALUE };
+  const row = decisions.get(contract.id);
+  if (row === undefined) return { onAccepted, onFulfilled, expectedCost: NOT_EVALUATED, expectedProfit: NOT_EVALUATED };
+  return {
+    onAccepted,
+    onFulfilled,
+    expectedCost: row.expectedCost ?? NO_VALUE,
+    expectedProfit: row.expectedProfit ?? (row.status === "declined" ? "can't be worked" : NO_VALUE),
+  };
+}
+
+export interface HistoryFacts {
+  paid: number;
+  delivered: { tradeSymbol: string; destinationSymbol: string; unitsFulfilled: number; unitsRequired: number }[];
+  expectedProfit: number | string;
+}
+
+/** What a finished contract paid and delivered, and the expected profit only where a row stores one (nothing stores a real profit). */
+export function historyFacts({ contract, paid }: HistoryRow, decisions: DecisionsById): HistoryFacts {
+  const profit = decisions?.get(contract.id)?.expectedProfit;
+  return {
+    paid,
+    delivered: (contract.terms.deliver ?? []).map(({ tradeSymbol, destinationSymbol, unitsFulfilled, unitsRequired }) => ({ tradeSymbol, destinationSymbol, unitsFulfilled, unitsRequired })),
+    expectedProfit: profit ?? NO_VALUE,
+  };
 }

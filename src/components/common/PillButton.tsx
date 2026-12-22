@@ -8,6 +8,7 @@ export function PillButton({
   title,
   ariaLabel,
   expanded,
+  describedBy,
   onClick,
   type = "button",
   children,
@@ -19,6 +20,8 @@ export function PillButton({
   ariaLabel?: string;
   /** For a button that opens or folds something: sets `aria-expanded`. */
   expanded?: boolean | undefined;
+  /** The id of the element that says why the button is disabled. */
+  describedBy?: string | undefined;
   onClick?: () => void;
   type?: "button" | "submit";
   children: ReactNode;
@@ -31,6 +34,7 @@ export function PillButton({
       title={title}
       aria-label={ariaLabel}
       aria-expanded={expanded}
+      aria-describedby={describedBy}
       onClick={onClick}
     >
       {children}

@@ -44,6 +44,11 @@ const clickIn = async (list: string, index: number) => {
 };
 /** Pick a job in the Work tool's list (the card opens on Mine). */
 const pickJob = (name: RegExp) => async () => { fireEvent.click(within(await screen.findByRole("list", { name: "Jobs" })).getByRole("button", { name })); };
+/** The Contracts list: each contract of the world is a row, and its controls are on the card of the picked one. */
+const pickContract = (id: string) => async () => {
+  const list = await screen.findByRole("list", { name: "Contracts now" });
+  fireEvent.click(within(list).getByRole("button", { name: new RegExp(id) }));
+};
 const AUTOPILOT_MENU = /^Autopilot ·/;
 const menuEntry = (autopilot: Autopilot, name: string | RegExp): Control => ({
   hash: "#/overview",
@@ -101,13 +106,13 @@ const FLEET_PICK = async () => { fireEvent.click(await screen.findByLabelText("S
 const CONTROLS: Record<string, Control[]> = {
   "POST /api/agent/v1/copy/reconcile": [{ hash: "#/overview", reach: () => click(/services/), find: () => button("Reconcile with the game") }],
   "POST /api/agent/v1/contracts/{contractId}/accept": [
-    { hash: "#/contracts", find: () => button("Accept") },
+    { hash: "#/contracts", reach: pickContract("OFF00001"), find: () => button("Accept") },
     // An offer whose decision is `accepted` (the press landed, the list is refreshing): a visitor still reads the log-in text.
-    { hash: "#/contracts", world: { acceptedRow: true }, find: () => button("Accept") },
+    { hash: "#/contracts", world: { acceptedRow: true }, reach: pickContract("OFF00001"), find: () => button("Accept") },
   ],
-  "POST /api/agent/v1/contracts/{contractId}/fulfill": [{ hash: "#/contracts", find: () => button("Fulfill") }],
   "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1/cargo", reach: pickGood, find: () => button("Buy") }],
   "POST /api/agent/v1/ships/{shipSymbol}/sell": [{ hash: "#/ship/S-1", reach: cargoTicket, find: async () => [...(await button("Sell")), ...(await button(/^Sell 1 IRON_ORE/))] }],
+  "POST /api/agent/v1/contracts/{contractId}/fulfill": [{ hash: "#/contracts", reach: pickContract("RUN00001"), find: () => button("Fulfill") }],
   "POST /api/agent/v1/ships/purchase": [{ hash: "#/system/X1-A", reach: pickYard, find: () => button("Buy") }],
 
   "POST /api/automation/v1/autopilot/arm": [
@@ -133,7 +138,7 @@ const CONTROLS: Record<string, Control[]> = {
     },
   ],
   "POST /api/automation/v1/autopilot/ships/{shipSymbol}/unpin": [{ hash: "#/ship/S-2", find: () => button("Release") }],
-  "POST /api/automation/v1/autopilot/contracts/{contractId}/accept": [{ hash: "#/contracts", find: () => button("Accept anyway") }],
+  "POST /api/automation/v1/autopilot/contracts/{contractId}/accept": [{ hash: "#/contracts", reach: pickContract("OFF00002"), find: () => button("Accept anyway") }],
   "POST /api/automation/v1/planner/replan": [{ hash: "#/autopilot/status", find: () => button("Replan now") }],
   "PUT /api/automation/v1/planner/knobs/{name}": [{ hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] }],
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Contract } from "../../api/agentService";
-import { contractGroups, formatWhen } from "./contractView";
+import type { ContractDecision } from "../../api/automationService";
+import { contractGroups, formatWhen, historyFacts, moneyOf, rowWord } from "./contractView";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const PAST = "2026-12-01T00:00:00Z";
@@ -124,5 +125,56 @@ describe("formatWhen", () => {
   });
   it("words a date that parses", () => {
     expect(formatWhen("2026-12-10T12:00:00Z")).toMatch(/2026/);
+  });
+});
+
+const row = (id: string, over: Partial<ContractDecision> = {}): ContractDecision =>
+  ({ contractId: id, status: "declined", payment: 1000, expectedCost: 1200, expectedProfit: -200, reason: "below-threshold", acceptBy: null, acceptable: true, notAcceptableReason: null, operatorAccepted: false, waiting: null, tradeSymbol: "X", destinationWaypoint: "Y", units: 1, ...over });
+
+describe("rowWord", () => {
+  it("running: Delivering with a ship, Waiting with none, Running when the read is not answered", () => {
+    expect(rowWord("running", ["S-1"], undefined)).toBe("Delivering");
+    expect(rowWord("running", [], undefined)).toBe("Waiting");
+    expect(rowWord("running", undefined, undefined)).toBe("Running");
+  });
+  it("offered: Passed over only for a declined row", () => {
+    expect(rowWord("offered", undefined, row("a"))).toBe("Passed over");
+    expect(rowWord("offered", undefined, row("a", { status: "accepted" }))).toBe("Offered");
+    expect(rowWord("offered", undefined, undefined)).toBe("Offered");
+  });
+});
+
+describe("moneyOf", () => {
+  const c = contract("a");
+  it("payments come from the terms; cost and profit from a row", () => {
+    expect(moneyOf(c, new Map([["a", row("a")]]))).toEqual({ onAccepted: 100, onFulfilled: 900, expectedCost: 1200, expectedProfit: -200 });
+  });
+  it("a row with null fields: cost dash, profit null on a declined row is can't be worked", () => {
+    expect(moneyOf(c, new Map([["a", row("a", { expectedCost: null, expectedProfit: null })]]))).toMatchObject({ expectedCost: "—", expectedProfit: "can't be worked" });
+    expect(moneyOf(c, new Map([["a", row("a", { status: "accepted", expectedCost: null, expectedProfit: null })]]))).toMatchObject({ expectedCost: "—", expectedProfit: "—" });
+  });
+  it("read answered with no row: not evaluated yet", () => {
+    expect(moneyOf(c, new Map())).toMatchObject({ expectedCost: "not evaluated yet", expectedProfit: "not evaluated yet" });
+  });
+  it("read not answered: a dash, never 0 and never not evaluated", () => {
+    expect(moneyOf(c, undefined)).toMatchObject({ expectedCost: "—", expectedProfit: "—" });
+  });
+});
+
+describe("historyFacts", () => {
+  const h = contractGroups([contract("a", { accepted: true, fulfilled: true })], NOW).history[0];
+  if (!h) throw new Error("no history row");
+  it("paid, and the profit only where a row stores one", () => {
+    expect(historyFacts(h, new Map([["a", row("a", { expectedProfit: 300 })]])).expectedProfit).toBe(300);
+    expect(historyFacts(h, new Map([["a", row("a", { expectedProfit: null })]])).expectedProfit).toBe("—");
+    expect(historyFacts(h, new Map()).expectedProfit).toBe("—");
+    expect(historyFacts(h, undefined).expectedProfit).toBe("—");
+    expect(historyFacts(h, undefined).paid).toBe(1000);
+  });
+  it("delivered is units fulfilled of required, per term", () => {
+    const c = contract("b", { accepted: true, fulfilled: true });
+    c.terms.deliver = [{ tradeSymbol: "IRON_ORE", destinationSymbol: "X1", unitsRequired: 10, unitsFulfilled: 7 }];
+    const [t] = historyFacts({ contract: c, outcome: "expired", paid: 100 }, undefined).delivered;
+    expect(t).toEqual({ tradeSymbol: "IRON_ORE", destinationSymbol: "X1", unitsFulfilled: 7, unitsRequired: 10 });
   });
 });
