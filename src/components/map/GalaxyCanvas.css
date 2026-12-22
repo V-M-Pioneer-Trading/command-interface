@@ -72,3 +72,15 @@
 .lcars-galaxy__ship rect {
   stroke: var(--kind-color, var(--lcars-text-dim));
 }
+
+.lcars-galaxy__own {
+  fill: none;
+  stroke: var(--lcars-orange);
+  stroke-width: var(--galaxy-ring-width);
+}
+
+.lcars-galaxy__picked {
+  fill: none;
+  stroke: var(--lcars-text);
+  stroke-width: var(--galaxy-ring-width);
+}

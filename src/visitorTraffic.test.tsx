@@ -62,6 +62,11 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   }],
   ["ship in orbit Work tool (Refine)", "#/ship/S-2", async () => { await press(/^Work/); }],
   ["ship Parts tool", "#/ship/S-3", async () => { await press(/^Parts/); }],
+  // Fly, Other systems, a pick (meta#399): the pick adds the one stored waypoint read of that system and nothing that spends.
+  ["ship in orbit Fly, Other systems, a system picked", "#/ship/S-2", async () => {
+    await press("Other systems");
+    await press(/^X1-FAR, /);
+  }],
   ["system, the Shipyard tab of a waypoint", "#/system/X1-A", async () => {
     await press(/^Waypoints/);
     await press(/C3/);
@@ -86,6 +91,7 @@ const MUST_ASK: Record<string, string> = {
   "contracts": "/autopilot/contracts",
   "ship Cargo, good picked": "/waypoints/X1-A-C3/market",
   "system, the Shipyard tab of a waypoint": "/waypoints/X1-A-C3/shipyard",
+  "ship in orbit Fly, Other systems, a system picked": "/systems/X1-FAR/waypoints",
 };
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const STEP_MS = 5_000;

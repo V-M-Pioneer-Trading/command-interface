@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
-import { NO_CONTROL_SCOPE_REASON, NO_REFRESH_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
+import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Contract, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError, NotStoredError, WriteTimeoutError } from "../../api/client";
 import { fleetService, type ShipSurvey } from "../../api/fleetService";
-import { navigationService, type GateRefreshResponse, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import type { ShipTool } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
@@ -1369,8 +1369,7 @@ describe("ShipSection manual control (meta#191)", () => {
   });
 });
 
-describe("ShipSection leaving the system (meta#342)", () => {
-  const protoDialog = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
+describe("ShipSection leaving the system (meta#342, meta#399)", () => {
   const LOCK = "On autopilot. Take manual control first";
   const warpDrive = module_("MODULE_WARP_DRIVE_I", 1);
   const system = (symbol: string, over: Record<string, unknown> = {}) => ({ symbol, charted: true, connections: [], gate: null, x: 0, y: 0, type: "ORANGE_STAR", ...over });
@@ -1379,6 +1378,7 @@ describe("ShipSection leaving the system (meta#342)", () => {
     system("X1-B", { gate: "X1-B-I1", x: 30, y: 40 }),
     system("X1-C", { gate: null, x: 3, y: 4 }),
     system("X1-D", { charted: false, x: 1, y: 1 }),
+    system("X1-E", { gate: "X1-E-I1", x: 60, y: 10 }),
   ];
   /** A ship in orbit at a gate, optionally with a warp drive. */
   const at = (over: { status?: Status; warp?: boolean; gate?: boolean; cooldown?: string } = {}) => {
@@ -1392,23 +1392,25 @@ describe("ShipSection leaving the system (meta#342)", () => {
   };
   const jumpSpy = () => vi.spyOn(fleetService, "jump").mockResolvedValue({ data: { transaction: { units: 1, pricePerUnit: 250, totalPrice: 250 } } });
   const warpSpy = () => vi.spyOn(fleetService, "warp").mockResolvedValue({});
-  const dialog = () => within(screen.getByRole("dialog"));
-  const reason = (name: string) => (btn(name) as HTMLButtonElement).title;
+  /** Fly's switch to Other systems, then a click on a system of the galaxy map. */
+  const pickSystem = async (symbol: string) => {
+    fireEvent.click(await screen.findByRole("button", { name: "Other systems" }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${symbol}, `) }));
+  };
+  /** The go button is the last button of its name: the way chooser's block comes before it. */
+  const goButton = (name: string): HTMLButtonElement => {
+    const found = screen.getAllByRole<HTMLButtonElement>("button", { name }).at(-1);
+    if (!found) throw new Error(`no ${name}`);
+    return found;
+  };
+  const way = (name: "Jump" | "Warp") => within(screen.getByRole("group", { name: "Way" })).getByRole<HTMLButtonElement>("button", { name });
+  const noteOf = () => found(".lcars-fly__bar").textContent;
 
   beforeEach(() => {
-    protoDialog.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
-    protoDialog.close = function close(this: HTMLDialogElement) {
-      this.removeAttribute("open");
-      this.dispatchEvent(new Event("close"));
-    };
     vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: galaxy } as never);
   });
-  afterEach(() => {
-    delete protoDialog.showModal;
-    delete protoDialog.close;
-  });
 
-  it("is hidden for a ship that is not at a gate and has no warp drive", async () => {
+  it("the Fly bar has no Jump… or Warp… buttons, and no known-systems read happens for a ship that cannot leave", async () => {
     fleet = [ship("S-1", "IN_ORBIT")];
     mount();
     await flyBar();
@@ -1417,243 +1419,218 @@ describe("ShipSection leaving the system (meta#342)", () => {
     expect(navigationService.getSystems).not.toHaveBeenCalled();
   });
 
-  it("Jump: opening the dialog sends nothing and shows no price; Confirm is one jump call to the far gate, then an alert with the cost", async () => {
+  it("Other systems draws the known systems; a pick opens its card and the bar, and sends nothing", async () => {
     fleet = [at()];
     const jump = jumpSpy();
     mount();
-    expect(screen.queryByRole("button", { name: "Warp…" })).toBeNull();
-    await ready("Jump…");
-    fireEvent.click(btn("Jump…"));
-    const d = dialog();
+    await flyBar();
+    await pickSystem("X1-B");
+    await screen.findByRole("status", { name: "System X1-B" });
+    expect(way("Jump").disabled).toBe(false);
+    expect(way("Warp").title).toBe("No warp drive fitted");
+    expect(way("Warp").disabled).toBe(true);
+    expect(noteOf()).toContain("To X1-B");
     expect(jump).not.toHaveBeenCalled();
-    expect(d.getByText("X1-B-I1")).toBeTruthy();
-    // A far system whose gate is not stored is listed, disabled, never guessed.
-    const c = d.getByRole<HTMLButtonElement>("button", { name: /X1-C/ });
-    expect(c.disabled).toBe(true);
-    expect(c.textContent).toContain("gate not read yet");
-    expect(d.getByRole<HTMLButtonElement>("button", { name: "Jump" }).disabled).toBe(true);
-    fireEvent.click(d.getByRole("button", { name: /X1-B/ }));
-    fireEvent.click(d.getByRole("button", { name: "Jump to X1-B" }));
+  });
+
+  it("Jump: one press is one jump call to the FAR gate, then an alert with the cost, and the pick is cleared", async () => {
+    fleet = [at()];
+    const jump = jumpSpy();
+    mount();
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Jump").disabled).toBe(false); });
+    fireEvent.click(goButton("Jump"));
     await waitFor(() => { expect(jump).toHaveBeenCalledTimes(1); });
     expect(jump).toHaveBeenCalledWith("S-1", "X1-B-I1", "tok");
     await waitFor(() => { expect(alerts).toEqual(["S-1 jumped to X1-B-I1 · antimatter 1 × 250 = 250 credits"]); });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => { expect(screen.queryByRole("status", { name: "System X1-B" })).toBeNull(); });
   });
 
-  it("Jump: Cancel sends nothing", async () => {
+  it("Jump: a double click sends one jump (the guard is the mutation cache, not the render's `blocked`)", async () => {
+    fleet = [at()];
+    let settle: () => void = () => undefined;
+    const jump = vi.spyOn(fleetService, "jump").mockImplementation(() => new Promise((resolve) => { settle = () => { resolve({}); }; }));
+    mount();
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Jump").disabled).toBe(false); });
+    const go = goButton("Jump");
+    // Both clicks inside one act: React renders after the second, so the button is still enabled for it.
+    act(() => { go.click(); go.click(); });
+    await waitFor(() => { expect(jump).toHaveBeenCalledTimes(1); });
+    settle();
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(jump).toHaveBeenCalledTimes(1);
+  });
+
+  it("Jump: a connected system whose gate is not stored is picked, says so, is disabled, and points to the map's ship panel", async () => {
     fleet = [at()];
     const jump = jumpSpy();
     mount();
-    await ready("Jump…");
-    fireEvent.click(btn("Jump…"));
-    fireEvent.click(dialog().getByRole("button", { name: /X1-B/ }));
-    fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await flyBar();
+    await pickSystem("X1-C");
+    await waitFor(() => { expect(goButton("Jump").title).toBe("Gate not read yet"); });
+    expect(goButton("Jump").disabled).toBe(true);
+    expect(noteOf()).toContain("map's ship panel");
+    fireEvent.click(goButton("Jump"));
     expect(jump).not.toHaveBeenCalled();
   });
 
-  it("Warp: nearest charted system first with its distance, the fuel and drive range as a hint; the waypoints are read with no token; Confirm is one warp call", async () => {
+  it("Cancel clears the pick and sends nothing", async () => {
+    fleet = [at()];
+    const jump = jumpSpy();
+    mount();
+    await flyBar();
+    await pickSystem("X1-B");
+    fireEvent.click(btn("Cancel"));
+    expect(screen.queryByRole("status", { name: "System X1-B" })).toBeNull();
+    expect(jump).not.toHaveBeenCalled();
+  });
+
+  it("a ship elsewhere in the system gets Fly to the gate: no jump is sent, the course to the OWN gate is drawn on This system", async () => {
+    fleet = [at({ gate: false })];
+    vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({
+      data: [...waypoints.data, { symbol: "X1-A-G1", type: "JUMP_GATE", x: 20, y: 20, traits: [] }],
+    } as unknown as SystemWaypointsResponse);
+    const jump = jumpSpy();
+    const navigate = vi.spyOn(fleetService, "navigate").mockResolvedValue({});
+    mount();
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Fly to the gate G1").disabled).toBe(false); });
+    expect(way("Jump").disabled).toBe(false);
+    fireEvent.click(goButton("Fly to the gate G1"));
+    expect(jump).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    // Back on This system: the course to the gate, drawn and not sent.
+    await waitFor(() => { expect(found(".lcars-fly__bar").textContent).toContain("To G1"); });
+    expect(off("Fly there")).toBe(false);
+    expect(jump).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("a system that no way reaches says why and has no enabled button", async () => {
+    fleet = [at()];
+    const jump = jumpSpy();
+    const warp = warpSpy();
+    mount();
+    await flyBar();
+    await pickSystem("X1-E");
+    expect(way("Jump").disabled).toBe(true);
+    expect(way("Jump").title).toBe("Not connected to this system by a gate");
+    expect(way("Warp").disabled).toBe(true);
+    expect(noteOf()).toContain("Not connected to this system by a gate; no warp drive fitted");
+    for (const b of within(found(".lcars-fly__bar")).queryAllByRole<HTMLButtonElement>("button", { name: /^(Jump|Warp)$/ })) expect(b.disabled).toBe(true);
+    expect(jump).not.toHaveBeenCalled();
+    expect(warp).not.toHaveBeenCalled();
+  });
+
+  it("Warp: Arrive at lists the stored waypoints and defaults to the gate; one warp call to the chosen one; the read is stored-only and once", async () => {
     fleet = [at({ gate: false, warp: true })];
     const warp = warpSpy();
     const stored = vi.mocked(navigationService.getSystemWaypoints);
+    stored.mockImplementation((symbol: string) =>
+      Promise.resolve(symbol === "X1-B" ? ({ data: [{ symbol: "X1-B-Z9", type: "PLANET", x: 1, y: 1, traits: [] }, { symbol: "X1-B-I1", type: "JUMP_GATE", x: 0, y: 0, traits: [] }] } as never) : waypoints),
+    );
     mount();
-    await ready("Warp…");
-    expect(screen.queryByRole("button", { name: "Jump…" })).toBeNull();
-    const before = stored.mock.calls.length;
-    fireEvent.click(btn("Warp…"));
-    const d = dialog();
-    expect(stored.mock.calls.length).toBe(before);
+    await flyBar();
+    await pickSystem("X1-B");
+    // Not at a gate and the way chooser defaults to Jump (a gate connects it): choose Warp.
+    fireEvent.click(way("Warp"));
+    const arrive = await screen.findByLabelText<HTMLSelectElement>("Arrive at");
+    await waitFor(() => { expect(arrive.value).toBe("X1-B-I1"); });
+    expect([...arrive.options].map((o) => o.value)).toEqual(["", "X1-B-Z9", "X1-B-I1"]);
     expect(warp).not.toHaveBeenCalled();
-    expect(d.getByText(/Fuel 50\/100 · drive range 0/)).toBeTruthy();
-    const systems = d.getByRole("list", { name: "Charted systems" });
-    expect(within(systems).getAllByRole("button").map((b) => b.textContent)).toEqual(["X1-C5 units", "X1-B50 units"]);
-    stored.mockResolvedValueOnce({ data: [{ symbol: "X1-B-Z9", type: "PLANET", x: 1, y: 1, traits: [] }] } as never);
-    fireEvent.click(within(systems).getByRole("button", { name: /X1-B/ }));
-    await d.findByText("Z9");
-    expect(stored.mock.calls.slice(before)).toEqual([["X1-B"]]);
-    expect(warp).not.toHaveBeenCalled();
-    fireEvent.click(d.getByRole("button", { name: /Z9/ }));
-    fireEvent.click(d.getByRole("button", { name: "Warp to X1-B-Z9" }));
+    fireEvent.change(arrive, { target: { value: "X1-B-Z9" } });
+    fireEvent.click(goButton("Warp"));
     await waitFor(() => { expect(warp).toHaveBeenCalledTimes(1); });
     expect(warp).toHaveBeenCalledWith("S-1", "X1-B-Z9", "tok");
+    // The pick read the picked system once, with no token.
+    expect(stored.mock.calls.filter((c) => c[0] === "X1-B")).toEqual([["X1-B"]]);
   });
 
-  it("Warp: a system whose waypoints are not stored says so and cannot be confirmed", async () => {
+  it("Warp: a system whose waypoints are not stored says so and cannot be sent", async () => {
     fleet = [at({ gate: false, warp: true })];
     const warp = warpSpy();
+    vi.mocked(navigationService.getSystemWaypoints).mockImplementation((symbol: string) =>
+      symbol === "X1-E" ? Promise.reject(new NotStoredError(401)) : Promise.resolve(waypoints),
+    );
     mount();
-    await ready("Warp…");
-    fireEvent.click(btn("Warp…"));
-    vi.mocked(navigationService.getSystemWaypoints).mockRejectedValueOnce(new NotStoredError(401));
-    fireEvent.click(dialog().getByRole("button", { name: /X1-B/ }));
-    await dialog().findByText("Waypoints of this system are not stored");
-    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Warp" }).disabled).toBe(true);
+    await flyBar();
+    await pickSystem("X1-E");
+    await waitFor(() => { expect(noteOf()).toContain("Waypoints of this system are not stored"); });
+    expect(goButton("Warp").disabled).toBe(true);
+    expect(goButton("Warp").title).toBe("Choose a waypoint");
+    fireEvent.click(goButton("Warp"));
     expect(warp).not.toHaveBeenCalled();
   });
 
-  it("a ship on autopilot has both buttons disabled with the lock reason, and nothing is sent", async () => {
+  it("a pick reads exactly one stored waypoint list and no market, yard or refresh", async () => {
+    fleet = [at()];
+    const stored = vi.mocked(navigationService.getSystemWaypoints);
+    mount();
+    await flyBar();
+    await waitFor(() => { expect(navigationService.getSystems).toHaveBeenCalled(); });
+    const before = {
+      waypoints: stored.mock.calls.length,
+      market: vi.mocked(navigationService.getMarket).mock.calls.length,
+      yard: vi.mocked(navigationService.getShipyard).mock.calls.length,
+    };
+    await pickSystem("X1-B");
+    await screen.findByRole("status", { name: "System X1-B" });
+    await waitFor(() => { expect(stored.mock.calls.length).toBe(before.waypoints + 1); });
+    expect(stored.mock.calls.at(-1)).toEqual(["X1-B"]);
+    expect(vi.mocked(navigationService.getMarket).mock.calls.length).toBe(before.market);
+    expect(vi.mocked(navigationService.getShipyard).mock.calls.length).toBe(before.yard);
+  });
+
+  it("a ship on autopilot has Jump and Warp disabled with the lock reason, and nothing is sent", async () => {
     vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "armed", mode: "live" });
     task = { taskKind: "mining", phase: "EXTRACT", manual: false, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
     fleet = [at({ warp: true })];
     const jump = jumpSpy();
     const warp = warpSpy();
     mount();
-    await waitFor(() => { expect(reason("Jump…")).toBe(LOCK); });
-    expect(reason("Warp…")).toBe(LOCK);
-    fireEvent.click(btn("Jump…"));
-    fireEvent.click(btn("Warp…"));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Jump").title).toBe(LOCK); });
+    expect(goButton("Jump").disabled).toBe(true);
+    fireEvent.click(goButton("Jump"));
+    fireEvent.click(way("Warp"));
+    await waitFor(() => { expect(goButton("Warp").title).toBe(LOCK); });
+    fireEvent.click(goButton("Warp"));
     expect(jump).not.toHaveBeenCalled();
     expect(warp).not.toHaveBeenCalled();
   });
 
-  it("is not rendered on the Ship screen when the ship is docked or in transit (not in the ship's state)", async () => {
+  it("a docked or under-way ship cannot send: the button says Not in orbit", async () => {
     fleet = [at({ status: "DOCKED", warp: true })];
     mount();
     await flyBar();
-    expect(screen.queryByRole("button", { name: "Jump…" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Warp…" })).toBeNull();
-    cleanup();
-    fleet = [at({ status: "IN_TRANSIT", warp: true })];
-    mount();
-    await flyBar();
-    expect(screen.queryByRole("button", { name: "Jump…" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Warp…" })).toBeNull();
-  });
-
-  it("the Fly bar of a ship with neither leave button has none of those (Negotiate contract moved to Work)", async () => {
-    fleet = [ship("S-1", "IN_ORBIT")];
-    mount();
-    const bar = await flyBar();
-    expect(within(bar).queryByRole("button", { name: "Jump…" })).toBeNull();
-    expect(within(bar).queryByRole("button", { name: "Warp…" })).toBeNull();
-    expect(bar.querySelectorAll(".lcars-ship__actions")).toHaveLength(0);
-    tab(/^Work/);
-    await job(/^Negotiate/);
-    expect(btn("Negotiate contract")).toBeTruthy();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Jump").title).toBe("Not in orbit"); });
+    expect(goButton("Jump").disabled).toBe(true);
   });
 
   it("a cooling ship cannot jump, but can warp", async () => {
     fleet = [at({ warp: true, cooldown: "2099-01-01T00:00:00.000Z" })];
     mount();
-    await waitFor(() => { expect(reason("Jump…")).toBe("Cooling down"); });
-    expect(off("Jump…")).toBe(true);
-    await ready("Warp…");
-    expect(reason("Warp…")).toBe("");
-  });
-
-  it("a gate with no connections known still opens the dialog: it says why and offers the re-read (meta#351)", async () => {
-    vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [system("X1-A")] } as never);
-    fleet = [at({ warp: true })];
-    mount();
-    await ready("Jump…");
-    expect(reason("Jump…")).toBe("");
-    expect(reason("Warp…")).toBe("No charted system to warp to");
-    fireEvent.click(btn("Jump…"));
-    expect(dialog().getByText(/^No connections known: this system's gate was not read yet/)).toBeTruthy();
-    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Jump" }).disabled).toBe(true);
-    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Jump" }).title).toBe("Choose a system");
-    expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(false);
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Jump").title).toBe("Cooling down"); });
+    expect(goButton("Jump").disabled).toBe(true);
+    fireEvent.click(way("Warp"));
+    await screen.findByLabelText("Arrive at");
+    expect(goButton("Warp").title).not.toBe("Cooling down");
   });
 
   it("is disabled without fleet:control, with the scope reason", async () => {
     fleet = [at()];
     mount("S-1", operator({ can: () => false }));
-    await waitFor(() => { expect(reason("Jump…")).toBe(NO_CONTROL_SCOPE_REASON); });
-  });
-
-  describe("Re-read gate (meta#351)", () => {
-    const answer = (outcome: GateRefreshResponse["outcome"], gate: string | null = null): GateRefreshResponse => ({ outcome, gate });
-    const reread = (r: Promise<GateRefreshResponse> = Promise.resolve(answer("UNCHARTED", "X1-A-I1"))) => vi.spyOn(navigationService, "rereadGate").mockReturnValue(r);
-    const openJump = async (op: Operator = operator()) => {
-      fleet = [at()];
-      mount("S-1", op);
-      await ready("Jump…");
-      fireEvent.click(btn("Jump…"));
-    };
-    const press = () => { fireEvent.click(dialog().getByRole("button", { name: "Re-read gate" })); };
-
-    it("opening the dialog, and every read, send nothing to the route", async () => {
-      const spy = reread();
-      await openJump();
-      expect(dialog().getByRole("button", { name: "Re-read gate" })).toBeTruthy();
-      await waitFor(() => { expect(navigationService.getSystems).toHaveBeenCalled(); });
-      expect(spy).not.toHaveBeenCalled();
-    });
-
-    it("one press is one call for the ship's system with the session token; a second click while it runs is refused", async () => {
-      let settle: (a: GateRefreshResponse) => void = () => undefined;
-      const spy = reread(new Promise((resolve) => { settle = resolve; }));
-      await openJump();
-      press();
-      await waitFor(() => { expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(true); });
-      press();
-      press();
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(spy).toHaveBeenCalledWith("X1-A", "tok");
-      settle(answer("UNCHARTED", "X1-A-I1"));
-      await waitFor(() => { expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(false); });
-      expect(spy).toHaveBeenCalledTimes(1);
-    });
-
-    it("READ: the list shows the new connections without a reload, and only the known-systems list is read again", async () => {
-      let read = false;
-      vi.spyOn(navigationService, "getSystems").mockImplementation(() =>
-        Promise.resolve({ data: read ? galaxy : [system("X1-A")] } as never),
-      );
-      const spy = vi.spyOn(navigationService, "rereadGate").mockImplementation(() => { read = true; return Promise.resolve(answer("READ", "X1-A-I1")); });
-      await openJump();
-      expect(dialog().queryByText("X1-B-I1")).toBeNull();
-      const waypointReads = vi.mocked(navigationService.getSystemWaypoints).mock.calls.length;
-      press();
-      await waitFor(() => { expect(dialog().getByText("X1-B-I1")).toBeTruthy(); });
-      expect(dialog().getByText(/^Gate read/)).toBeTruthy();
-      expect(spy).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(navigationService.getSystemWaypoints).mock.calls.length).toBe(waypointReads);
-    });
-
-    it.each([
-      ["UNCHARTED", /^Gate still uncharted$/],
-      ["UNDER_CONSTRUCTION", /^Gate still under construction$/],
-      ["NO_GATE", /^No known gate for this system.*reload the page/],
-      ["UNREADABLE", /cannot be read/],
-    ] as const)("%s says its own sentence", async (outcome, words) => {
-      reread(Promise.resolve(answer(outcome)));
-      await openJump();
-      press();
-      expect(await dialog().findByText(words)).toBeTruthy();
-      expect(alerts).toEqual([]);
-    });
-
-    it("an error shows its text, leaves the list as it was, and is not retried", async () => {
-      const spy = vi.spyOn(navigationService, "rereadGate").mockRejectedValue(new ApiError(409, "The universe was reset, click again"));
-      await openJump();
-      press();
-      expect(await dialog().findByText("The universe was reset, click again")).toBeTruthy();
-      expect(dialog().getByText("X1-B-I1")).toBeTruthy();
-      await waitFor(() => { expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" }).disabled).toBe(false); });
-      expect(spy).toHaveBeenCalledTimes(1);
-    });
-
-    it("is shown while any target has no stored gate, hidden when every target has one", async () => {
-      await openJump();
-      expect(dialog().getByRole("button", { name: "Re-read gate" })).toBeTruthy();
-      cleanup();
-      vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [system("X1-A", { connections: ["X1-B"] }), system("X1-B", { gate: "X1-B-I1" })] } as never);
-      await openJump();
-      await waitFor(() => { expect(dialog().getByText("X1-B-I1")).toBeTruthy(); });
-      expect(dialog().queryByRole("button", { name: "Re-read gate" })).toBeNull();
-    });
-
-    it("without universe:refresh it is drawn disabled with the reason, and sends nothing", async () => {
-      const spy = reread();
-      await openJump(operator({ can: (s) => s === "fleet:control" }));
-      const button = dialog().getByRole<HTMLButtonElement>("button", { name: "Re-read gate" });
-      expect(button.disabled).toBe(true);
-      expect(button.title).toBe(NO_REFRESH_SCOPE_REASON);
-      fireEvent.click(button);
-      expect(spy).not.toHaveBeenCalled();
-    });
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Jump").title).toBe(NO_CONTROL_SCOPE_REASON); });
   });
 });
 
@@ -1845,7 +1822,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     }
     tab(/^Parts/);
     expect(screen.getByRole("button", { name: "Repair…" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Scrap…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Scrap ship…" })).toBeTruthy();
   });
 
   it.each([
@@ -1898,7 +1875,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     await job(/^Refine/);
     expect(title("Refine")).toBe(LOCK);
     tab(/^Parts/);
-    for (const n of ["Repair…", "Scrap…"]) {
+    for (const n of ["Repair…", "Scrap ship…"]) {
       expect(title(n)).toBe(LOCK);
       expect(off(n)).toBe(true);
     }
@@ -1912,12 +1889,12 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     await waitFor(() => { expect(title("Siphon")).toBe("Orbit to siphon"); });
     tab(/^Parts/);
     await waitFor(() => { expect(title("Repair…")).toBe("No shipyard here"); });
-    expect(title("Scrap…")).toBe("No shipyard here");
+    expect(title("Scrap ship…")).toBe("No shipyard here");
     cleanup();
     vi.mocked(navigationService.getSystemWaypoints).mockRejectedValue(new ApiError(401, "not stored"));
     mount("S-1", operator(), "parts");
     await ready("Repair…");
-    expect(title("Scrap…")).toBe("");
+    expect(title("Scrap ship…")).toBe("");
     tab(/^Work/);
     await job(/^Chart/);
     expect(title("Chart")).toBe("");
@@ -1973,8 +1950,8 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
       vi.spyOn(fleetService, "scrapPrice").mockRejectedValue(new ApiError(500, "boom"));
       const scrap = vi.spyOn(fleetService, "scrap").mockResolvedValue({});
       mount("S-1", operator(), "parts");
-      await ready("Scrap…");
-      fireEvent.click(btn("Scrap…"));
+      await ready("Scrap ship…");
+      fireEvent.click(btn("Scrap ship…"));
       await screen.findByText("Price unavailable");
       expect(off("Scrap S-1")).toBe(false);
       fireEvent.click(btn("Scrap S-1"));
@@ -1986,8 +1963,8 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
       vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
       task = { taskKind: "mining", phase: "EXTRACT", manual: true, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
       mount("S-1", operator(), "parts");
-      await ready("Scrap…");
-      fireEvent.click(btn("Scrap…"));
+      await ready("Scrap ship…");
+      fireEvent.click(btn("Scrap ship…"));
       await screen.findByText(`Pays ${(900).toLocaleString()} credits`);
       expect(screen.getByText(/S-1 will be gone for good.*cannot be undone/)).toBeTruthy();
       await screen.findByText(/The autopilot has a task for S-1/);
@@ -1996,8 +1973,8 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     it("no autopilot task, no warning line", async () => {
       vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
       mount("S-1", operator(), "parts");
-      await ready("Scrap…");
-      fireEvent.click(btn("Scrap…"));
+      await ready("Scrap ship…");
+      fireEvent.click(btn("Scrap ship…"));
       await screen.findByText(/Pays/);
       expect(screen.queryByText(/The autopilot has a task/)).toBeNull();
     });
@@ -2008,14 +1985,68 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
       fleet = [ship("S-1", "DOCKED", WP), ship("S-2", "DOCKED", WP)];
       const getShips = vi.mocked(agentService.getShips);
       mount("S-1", operator(), "parts");
-      await ready("Scrap…");
-      fireEvent.click(btn("Scrap…"));
+      await ready("Scrap ship…");
+      fireEvent.click(btn("Scrap ship…"));
       await screen.findByText(/Pays/);
       getShips.mockClear();
       fireEvent.click(btn("Scrap S-1"));
       await waitFor(() => { expect(client.getQueryData<Ship[]>(["ships"])?.map((s) => s.symbol)).toEqual(["S-2"]); });
       expect(getShips).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("ShipSection Parts: the ship as a whole (meta#399)", () => {
+  const whole = () => screen.getByRole("region", { name: "The ship as a whole" });
+  const withCondition = () =>
+    ship("S-1", "DOCKED", WP, {
+      frame: { symbol: "FRAME_FRIGATE", name: "Frigate", moduleSlots: 4, mountingPoints: 2, condition: 0.9 },
+      engine: { ...part("ENGINE"), condition: 0.5 },
+    } as Partial<Ship>);
+
+  it("is drawn with no part picked: the condition of frame, reactor and engine as whole percents, unknown when the ship carries none, never NaN", async () => {
+    fleet = [withCondition()];
+    mount("S-1", operator(), "parts");
+    await screen.findByRole("button", { name: "Repair…" });
+    expect(within(whole()).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Frame 90%", "Reactor unknown", "Engine 50%"]);
+    expect(document.body.textContent).not.toContain("NaN");
+    expect(screen.getByText("Click a part to see what it is.")).toBeTruthy();
+  });
+
+  it("stays under the picked part's card, with the same buttons", async () => {
+    fleet = [withCondition()];
+    mount("S-1", operator(), "parts");
+    fireEvent.click(await screen.findByRole("button", { name: /^Reactor · / }));
+    const card = document.querySelector(".lcars-blueprint__detail");
+    expect(card?.textContent).toContain("REACTOR name");
+    expect(card?.compareDocumentPosition(whole()) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(whole()).getByRole("button", { name: "Repair…" })).toBeTruthy();
+    expect(within(whole()).getByRole("button", { name: "Scrap ship…" })).toBeTruthy();
+  });
+
+  it("Scrap ship… sends nothing; its question names the ship, says it cannot be undone, and one more press sends one scrap", async () => {
+    const protoDialog = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+    const saved = { showModal: protoDialog.showModal, close: protoDialog.close };
+    protoDialog.showModal = function (this: HTMLDialogElement) { this.open = true; };
+    protoDialog.close = function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
+    try {
+      fleet = [ship("S-1", "DOCKED", WP)];
+      vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [{ symbol: "SHIPYARD" }] }] } as unknown as SystemWaypointsResponse);
+      vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+      const scrap = vi.spyOn(fleetService, "scrap").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
+      mount("S-1", operator(), "parts");
+      await ready("Scrap ship…");
+      fireEvent.click(btn("Scrap ship…"));
+      await screen.findByText(`Pays ${(900).toLocaleString()} credits`);
+      expect(scrap).not.toHaveBeenCalled();
+      expect(screen.getByText(/S-1 will be gone for good.*cannot be undone/)).toBeTruthy();
+      fireEvent.click(btn("Scrap S-1"));
+      await waitFor(() => { expect(scrap).toHaveBeenCalledTimes(1); });
+      expect(scrap).toHaveBeenCalledWith("S-1", "tok");
+    } finally {
+      protoDialog.showModal = saved.showModal;
+      protoDialog.close = saved.close;
+    }
   });
 });
 

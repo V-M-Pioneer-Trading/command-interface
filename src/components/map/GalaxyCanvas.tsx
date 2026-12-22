@@ -3,6 +3,7 @@ import type { Ship } from "../../api/agentService";
 import type { KnownSystem } from "../../api/navigationService";
 import { useElementSize } from "../../hooks/useElementSize";
 import { useMapViewport } from "../../hooks/useMapViewport";
+import { cardAnchor } from "../../map/cardAnchor";
 import { GALAXY_NODE_RADIUS_PX, buildGalaxyLayout } from "../../map/galaxyLayout";
 import { galaxyShips } from "../../map/galaxyShips";
 import { CHIP_FONT_PX } from "../../map/shipCrowds";
@@ -26,6 +27,16 @@ const GALAXY_PADDING_PX = MAP_FIT_PADDING + LABEL_ROOM_PX;
 const GATE_DASH_WIDTHS = 4;
 
 export const NOT_CHARTED_LABEL = "not charted";
+/** Room between a point's ring and its card, px. */
+const CARD_MARGIN_PX = 14;
+/** The picked ring sits this far outside the own-system ring, px. */
+const RING_GAP_PX = 4;
+
+/** What a caller that picks systems marks: the ship's own system (orange ring) and the picked one (white ring). */
+export interface GalaxyMarks {
+  own: string | null;
+  picked: string | null;
+}
 
 /**
  * The galaxy level: the known systems as points with their name, the home system with the thicker ring, one thin dashed
@@ -36,6 +47,11 @@ export const NOT_CHARTED_LABEL = "not charted";
  *
  * A click, Enter or Space on a charted system calls `onOpen` with its symbol. `kindOrder` orders the blocks, `kindOf`
  * says a ship's kind of work. `overlay` is drawn over the map (a note).
+ *
+ * Optional, for a caller that picks a system (the Ship screen's Fly, meta#399); without them the drawing is unchanged:
+ * `marks` rings the ship's own system (orange) and the picked one (white), `card` is a system's card drawn beside its
+ * point (placed by `map/cardAnchor`, no pointer events), `bar` goes in a row under the map after the zoom buttons, and a
+ * click on empty map calls `onClear`.
  */
 export function GalaxyCanvas({
   systems,
@@ -45,6 +61,10 @@ export function GalaxyCanvas({
   kindOrder,
   onOpen,
   overlay,
+  marks,
+  card,
+  bar,
+  onClear,
 }: {
   systems: readonly KnownSystem[];
   ships: readonly Ship[];
@@ -53,6 +73,10 @@ export function GalaxyCanvas({
   kindOrder: readonly string[];
   onOpen: (symbol: string) => void;
   overlay?: ReactNode;
+  marks?: GalaxyMarks;
+  card?: { symbol: string; children: ReactNode };
+  bar?: ReactNode;
+  onClear?: () => void;
 }) {
   const { ref: canvasRef, size } = useElementSize();
   const { width, height } = size;
@@ -70,8 +94,19 @@ export function GalaxyCanvas({
 
   const unit = screenToLocal(1, view.scale);
   const ready = width > 0 && height > 0;
+  const cardNode = card === undefined ? undefined : layout.nodes.find((n) => n.symbol === card.symbol);
+  const cardAt =
+    cardNode === undefined || !ready
+      ? undefined
+      : cardAnchor({ x: cardNode.x * view.scale + view.tx, y: cardNode.y * view.scale + view.ty }, { width, height }, HOME_RING_PX + CARD_MARGIN_PX);
+  const zoom = {
+    scale: view.scale,
+    onZoomIn: () => { zoomBy(ZOOM_STEP); },
+    onZoomOut: () => { zoomBy(1 / ZOOM_STEP); },
+    onReset: reset,
+  };
 
-  return (
+  const canvas = (
     <div className="lcars-system-map__canvas" ref={canvasRef}>
       {ready && (
         <svg
@@ -82,6 +117,7 @@ export function GalaxyCanvas({
           className={`lcars-system-map__svg lcars-galaxy${isDragging ? " is-dragging" : ""}`}
           tabIndex={0}
           aria-label="Galaxy"
+          {...(onClear && { onClick: () => { onClear(); } })}
           {...bind}
         >
           <g transform={`translate(${String(view.tx)},${String(view.ty)}) scale(${String(view.scale)})`}>
@@ -103,10 +139,12 @@ export function GalaxyCanvas({
             {layout.nodes.map((n) => {
               const here = shipLayer.get(n.symbol);
               const shipCount = n.charted ? (here?.total ?? 0) : 0;
+              const own = marks?.own === n.symbol;
+              const picked = marks?.picked === n.symbol;
               const label = n.home ? `${n.symbol} · home` : n.symbol;
               const open = n.charted ? () => { onOpen(n.symbol); } : undefined;
               const aria = n.charted
-                ? `${n.symbol}${n.home ? ", home system" : ""}, ${shipCount === 0 ? "no ships" : `${String(shipCount)} ship${shipCount === 1 ? "" : "s"}`}`
+                ? `${n.symbol}${n.home ? ", home system" : ""}${own ? ", your ship's system" : ""}${picked ? ", picked" : ""}, ${shipCount === 0 ? "no ships" : `${String(shipCount)} ship${shipCount === 1 ? "" : "s"}`}`
                 : `${n.symbol}, ${NOT_CHARTED_LABEL}: cannot be opened`;
               return (
                 <g
@@ -120,6 +158,8 @@ export function GalaxyCanvas({
                   {/* The hit area: a click near the point counts. */}
                   <circle r={n.hitRadius} fill="transparent" />
                   {n.home && <circle className="lcars-galaxy__home" r={HOME_RING_PX} />}
+                  {own && <circle className="lcars-galaxy__own" r={HOME_RING_PX} />}
+                  {picked && <circle className="lcars-galaxy__picked" r={HOME_RING_PX + RING_GAP_PX} />}
                   <circle className="lcars-galaxy__point" r={GALAXY_NODE_RADIUS_PX} />
                   <text className="lcars-galaxy__name" y={-(HOME_RING_PX + LABEL_GAP_PX)} fontSize={CHIP_FONT_PX + NAME_FONT_EXTRA_PX}>
                     {label}
@@ -147,15 +187,24 @@ export function GalaxyCanvas({
           </g>
         </svg>
       )}
-      {ready && (
-        <MapControls
-          scale={view.scale}
-          onZoomIn={() => { zoomBy(ZOOM_STEP); }}
-          onZoomOut={() => { zoomBy(1 / ZOOM_STEP); }}
-          onReset={reset}
-        />
+      {card !== undefined && cardAt !== undefined && (
+        <div className={`lcars-map__card is-${cardAt.side}`} style={{ left: `${String(cardAt.left)}px`, top: `${String(cardAt.top)}px` }}>
+          {card.children}
+        </div>
       )}
+      {ready && !bar && <MapControls {...zoom} />}
       {overlay}
+    </div>
+  );
+
+  if (!bar) return canvas;
+  return (
+    <div className="lcars-system-canvas">
+      {canvas}
+      <div className="lcars-system-canvas__bar">
+        {ready && <MapControls inline {...zoom} />}
+        {bar}
+      </div>
     </div>
   );
 }

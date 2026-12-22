@@ -8,13 +8,14 @@ import { PlaceCard } from "../../map/PlaceCard";
 import { SystemCanvas, type CanvasPick } from "../../map/SystemCanvas";
 import { shortSymbol } from "../../../utils/spaceTraders";
 import { DestinationList } from "../DestinationList";
-import { LeaveButtons } from "../LeaveButtons";
-import { jumpDrawn, warpDrawn } from "../leaveSystem";
 import { helmRows, typeCounts, type HelmRow } from "../helmRows";
 import type { ShipFacts } from "./facts";
+import { OtherSystems } from "./flyOther";
 import type { ToolProps, ToolRow } from "./types";
 
 const ALL = "ALL";
+type Scope = "this" | "other";
+const SCOPE_LABEL: Record<Scope, string> = { this: "This system", other: "Other systems" };
 const titleCase = (word: string) => word.charAt(0) + word.slice(1).toLowerCase();
 
 /** Whole units from the ship's waypoint to `symbol`, from the raw x/y (never layout positions); null when either is not in the list. */
@@ -46,6 +47,7 @@ export function Middle({ facts, actions, course }: ToolProps) {
   const [cardAt, setCardAt] = useState<string | null>(null);
   const [mode, setMode] = useState<FlightMode | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  const [scope, setScope] = useState<Scope>("this");
   const [filter, setFilter] = useState<string>(ALL);
   const { act, blocked } = actions;
   const status = ship.nav.status;
@@ -97,7 +99,6 @@ export function Middle({ facts, actions, course }: ToolProps) {
         )}
         <span className="lcars-fly__note">{!underWay && chosen && status === "DOCKED" ? "Leaves the dock first" : ""}</span>
         <PillButton accent="violet" onClick={() => { setListOpen((open) => !open); }}>{listOpen ? "Hide list" : "List of places"}</PillButton>
-        {status === "IN_ORBIT" && (jumpDrawn(ship) || warpDrawn(ship)) && <LeaveButtons ship={ship} actions={actions} />}
       </div>
       {/* Without a course the same controls stay laid out, hidden (not focusable, not in the tree), so the wrap and the height are the same. */}
       <div className="lcars-fly__row" style={sendable ? undefined : { visibility: "hidden" }}>
@@ -140,8 +141,21 @@ export function Middle({ facts, actions, course }: ToolProps) {
     </div>
   ) : undefined;
 
+  // "Fly to the gate" of the Other systems bar: back to this system with the gate as the course and its card open. Sends nothing.
+  const toGate = (gate: string) => {
+    setScope("this");
+    setListOpen(false);
+    pickPlace(gate);
+  };
+
   return (
     <div className="lcars-fly">
+      <div className="lcars-fly__scope">
+        <JoinedButtons label="Map" accent="blue" options={["this", "other"] as const} value={scope} labelOf={(s) => SCOPE_LABEL[s]} onChange={setScope} />
+      </div>
+      {scope === "other" ? (
+        <OtherSystems facts={facts} actions={actions} onGate={toGate} />
+      ) : (
       <QueryState query={facts.waypointsQuery} empty="No waypoints">
         {(data) => (
           <SystemCanvas
@@ -155,6 +169,7 @@ export function Middle({ facts, actions, course }: ToolProps) {
           />
         )}
       </QueryState>
+      )}
     </div>
   );
 }

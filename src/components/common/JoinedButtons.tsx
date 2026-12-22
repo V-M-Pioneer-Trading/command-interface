@@ -21,6 +21,7 @@ export function JoinedButtons<T extends string>({
   labelOf,
   reclickable = false,
   loose = false,
+  disabledOf,
 }: {
   label: string;
   options: readonly T[];
@@ -33,6 +34,8 @@ export function JoinedButtons<T extends string>({
   title?: string | undefined;
   reclickable?: boolean;
   loose?: boolean;
+  /** A reason one block cannot be chosen (its `title`), or undefined: that block is disabled while the others are not. */
+  disabledOf?: (option: T) => string | undefined;
 }) {
   return (
     <div role="group" aria-label={label} title={title} className={`lcars-joined lcars-joined--${accent}${loose ? " lcars-joined--loose" : ""}`}>
@@ -43,7 +46,8 @@ export function JoinedButtons<T extends string>({
             key={option}
             type="button"
             aria-pressed={chosen}
-            disabled={disabled}
+            disabled={disabled || disabledOf?.(option) !== undefined}
+            title={disabledOf?.(option)}
             className="lcars-joined__block"
             onClick={() => {
               if (!chosen || reclickable) onChange(option);
