@@ -770,3 +770,141 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Cargo: one list about as wide as its content, the ticket beside it (never an action at the far end of a full-width line) */
+.lcars-cargo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-md);
+}
+
+.lcars-cargo__list {
+  width: fit-content;
+  min-width: 18rem;
+  max-width: 30rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.lcars-cargo__title {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+  color: var(--lcars-orange);
+  text-transform: uppercase;
+}
+
+.lcars-cargo__free {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-cargo__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-cargo__head,
+.lcars-cargo__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 4.5rem 4.5rem 4.5rem;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.lcars-cargo__head {
+  margin: 0;
+  padding: 0 0.6rem;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-cargo__row {
+  width: 100%;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  padding: 0.35rem 0.6rem;
+  text-align: left;
+  font-size: 0.8rem;
+}
+
+.lcars-cargo__row:not(.has-prices) {
+  grid-template-columns: minmax(8rem, 1fr) 4.5rem;
+}
+
+.lcars-cargo__row:hover {
+  filter: brightness(1.4);
+}
+
+.lcars-cargo__row.is-chosen {
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
+}
+
+.lcars-cargo__good {
+  font-weight: 700;
+  color: var(--lcars-tan);
+}
+
+.lcars-cargo__ticket {
+  width: 20rem;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--lcars-row);
+  border-radius: 0.5rem;
+}
+
+.lcars-cargo__ticket select,
+.lcars-cargo__amount input {
+  background: #101010;
+  color: var(--lcars-text);
+  border: 1px solid var(--lcars-violet);
+  border-radius: 0.3rem;
+  padding: 0.2rem 0.4rem;
+}
+
+.lcars-cargo__actions,
+.lcars-cargo__amount,
+.lcars-cargo__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lcars-cargo__actions .is-chosen {
+  box-shadow: 0 0 0 2px var(--lcars-text);
+}
+
+.lcars-cargo__amount input {
+  width: 4rem;
+}
+
+.lcars-cargo__figures {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.lcars-cargo__figures dd {
+  margin: 0;
+  text-align: right;
+}
+
+.lcars-cargo__elsewhere {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--lcars-text-dim);
+}

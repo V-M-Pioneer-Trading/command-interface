@@ -347,7 +347,8 @@ export function useShipActions(symbol: string | null) {
 
   /** `onDone` runs only after the action succeeded (the Parts tool resets its pick there). */
   const act = (action: ShipAction, onDone?: () => void) => {
-    if (symbol === null || blocked !== null) return;
+    // Click time, not render time: two clicks in one task both see the same `blocked`, and the mutation cache is where the first one is already pending.
+    if (symbol === null || blocked !== null || queryClient.isMutating({ mutationKey: queryKeys.shipAction(symbol) }) > 0) return;
     mutation.mutate({ symbol, action }, onDone ? { onSuccess: onDone } : undefined);
   };
 

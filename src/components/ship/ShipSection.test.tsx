@@ -129,6 +129,12 @@ const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("list", 
 /** Pick a job in the Work tool's list: /^Mine/, /^Survey/, /^Siphon/, /^Refine/, /^Scan/, /^Chart/ or /^Negotiate/ (the card opens on Mine). */
 const job = async (name: RegExp) => { fireEvent.click(within(await screen.findByRole("list", { name: "Jobs" })).getByRole("button", { name })); };
 
+/** Pick a good in the Cargo list (once per mount: the ticket then names it again); the ticket opens beside the list. */
+const pick = async (symbol: string) => {
+  await screen.findByText(symbol);
+  fireEvent.click(closest(symbol, "button"));
+};
+
 beforeEach(() => {
   installMapSize();
   fleet = [ship("S-1")];
@@ -250,34 +256,36 @@ describe("ShipSection docked at a market", () => {
     await waitFor(() => { expect(refuel).toHaveBeenCalledWith("S-1", "tok"); });
   });
 
-  it("buy: the first click calls nothing, Confirm (Ncr) buys, and an unaffordable total is disabled with its reason", async () => {
+  it("buy: picking and choosing Buy calls nothing, the one button (Ncr) buys on the first click, and an unaffordable total is disabled with its reason", async () => {
     const buy = vi.spyOn(agentService, "purchaseCargo").mockResolvedValue({} as never);
     mount("S-1", operator(), "cargo");
     await screen.findByText("10cr");
+    await pick("IRON_ORE");
     fireEvent.click(btn("Buy"));
     expect(buy).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "4" } });
-    fireEvent.click(btn("Confirm (40cr)"));
+    fireEvent.click(btn("Buy 4 IRON_ORE · 40cr"));
     await waitFor(() => { expect(buy).toHaveBeenCalledWith("S-1", "IRON_ORE", 4, "tok"); });
+    expect(buy).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => { expect(off("Buy")).toBe(false); });
-    fireEvent.click(btn("Buy"));
+    // The amount resets and the pick stays; the button waits for the re-read of the hold and the credits.
+    await waitFor(() => { expect(off("Buy 1 IRON_ORE · 10cr")).toBe(false); });
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "500" } });
-    const confirm = btn("Confirm (5000cr)") as HTMLButtonElement;
+    const confirm = btn("Buy 500 IRON_ORE · 5000cr") as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     expect(confirm.title).toBe("Not enough credits");
   });
 
-  it("sell: Cargo tab, units row, then Confirm, agentService.sell", async () => {
+  it("sell: Cargo tab, pick a hold good (Sell is preselected), one click, agentService.sell", async () => {
     const sell = vi.spyOn(agentService, "sell").mockResolvedValue({} as never);
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await ready("Sell");
-    fireEvent.click(btn("Sell"));
     expect(sell).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "3" } });
-    fireEvent.click(btn("Confirm"));
+    fireEvent.click(btn("Sell 3 IRON_ORE · 15cr"));
     await waitFor(() => { expect(sell).toHaveBeenCalledWith("S-1", "IRON_ORE", 3, "tok"); });
   });
 
@@ -286,10 +294,11 @@ describe("ShipSection docked at a market", () => {
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await ready("Deliver");
     fireEvent.click(btn("Deliver"));
     fireEvent.change(screen.getByDisplayValue("Select contract..."), { target: { value: "contract-123456" } });
-    fireEvent.click(btn("Confirm"));
+    fireEvent.click(btn(/^Deliver 1 IRON_ORE/));
     await waitFor(() => { expect(deliver).toHaveBeenCalledWith("contract-123456", "S-1", "IRON_ORE", 1, "tok"); });
   });
 
@@ -298,6 +307,7 @@ describe("ShipSection docked at a market", () => {
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await ready("Deliver");
     fireEvent.click(btn("Deliver"));
     const options = within(screen.getByDisplayValue("Select contract...")).getAllByRole("option").map((o) => o.textContent);
@@ -309,6 +319,7 @@ describe("ShipSection docked at a market", () => {
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await waitFor(() => { expect(btn("Deliver").title).toBe("No contract needs this cargo delivered here"); });
     expect(off("Deliver")).toBe(true);
   });
@@ -324,32 +335,34 @@ describe("ShipSection docked at a market", () => {
       mount();
       await ready("Go to orbit");
       tab(/^Cargo/);
+      await pick("IRON_ORE");
       await ready("Deliver");
       fireEvent.click(btn("Deliver"));
       fireEvent.change(screen.getByDisplayValue("Select contract..."), { target: { value: "contract-123456" } });
-      expect(off("Confirm")).toBe(false);
+      expect(off(/^Deliver 1/)).toBe(false);
       await act(async () => vi.advanceTimersByTimeAsync(60_000));
-      expect(off("Confirm")).toBe(true);
-      expect(btn("Confirm").title).toBe("Select a contract");
-      fireEvent.click(btn("Confirm"));
+      expect(off(/^Deliver 1/)).toBe(true);
+      expect(btn(/^Deliver 1/).title).toBe("Select a contract");
+      fireEvent.click(btn(/^Deliver 1/));
       expect(deliver).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("transfer: only to a ship that is here and not under way; units row, then Confirm", async () => {
+  it("transfer: only to a ship that is here and not under way; ship pick, then the one button", async () => {
     fleet = [ship("S-1"), ship("S-2"), ship("S-3", "IN_TRANSIT")];
     const transfer = vi.spyOn(fleetService, "transferCargo").mockResolvedValue({});
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await ready("Transfer");
     fireEvent.click(btn("Transfer"));
     const options = within(screen.getByDisplayValue("Select ship...")).getAllByRole("option").map((o) => o.textContent);
     expect(options).toEqual(["Select ship...", "S-2"]);
     fireEvent.change(screen.getByDisplayValue("Select ship..."), { target: { value: "S-2" } });
-    fireEvent.click(btn("Confirm"));
+    fireEvent.click(btn(/^Transfer 1 IRON_ORE/));
     await waitFor(() => { expect(transfer).toHaveBeenCalledWith("S-1", "IRON_ORE", 1, "S-2", "tok"); });
   });
 
@@ -372,7 +385,7 @@ describe("ShipSection in orbit", () => {
     await ready("Extract");
     expect(screen.queryByRole("button", { name: "Refuel" })).toBeNull();
     tab(/^Cargo/);
-    expect(screen.getByText("Dock at a market to trade")).toBeTruthy();
+    expect(screen.getByText("Buying and selling need a market dock.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Buy" })).toBeNull();
     tab(/^Work/);
     fireEvent.click(btn("Extract"));
@@ -401,7 +414,7 @@ describe("ShipSection in orbit", () => {
     mount();
     await ready("Dock");
     tab(/^Cargo/);
-    await screen.findByText("IRON_ORE");
+    await pick("IRON_ORE");
     expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Deliver" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Transfer" })).not.toBeNull();
@@ -422,10 +435,10 @@ describe("ShipSection docked at a waypoint without a market", () => {
   it("says no market here, draws no buy or sell", async () => {
     fleet = [ship("S-1", "DOCKED", OTHER)];
     mount("S-1", operator(), "cargo");
-    await screen.findByText("No market here");
+    await screen.findByText("Buying and selling need a market dock.");
     expect(screen.queryByRole("button", { name: "Buy" })).toBeNull();
     tab(/^Cargo/);
-    await screen.findByText("IRON_ORE");
+    await pick("IRON_ORE");
     expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Deliver" })).not.toBeNull();
   });
@@ -450,7 +463,7 @@ describe("ShipSection in transit", () => {
     await job(/^Survey/);
     expect(off("Survey")).toBe(true);
     tab(/^Cargo/);
-    await screen.findByText("IRON_ORE");
+    await pick("IRON_ORE");
     expect(screen.queryByRole("button", { name: "Transfer" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
   });
@@ -470,13 +483,12 @@ describe("ShipSection scope and sign-in gating", () => {
       expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
     }
     tab(/^Cargo/);
-    await screen.findByText("10cr");
+    await pick("IRON_ORE");
     for (const name of ["Buy"]) {
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
       expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
     }
-    await screen.findAllByText("IRON_ORE");
     for (const name of ["Sell", "Deliver", "Transfer"]) {
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
@@ -507,30 +519,31 @@ describe("ShipSection scope and sign-in gating", () => {
   });
 });
 
-describe("ShipSection a Confirm that cannot be pressed says why", () => {
-  const confirmTitle = (name: string | RegExp) => (btn(name) as HTMLButtonElement).title;
+describe("ShipSection the one button that cannot be pressed says why", () => {
+  const titleOf = (name: string | RegExp) => (btn(name) as HTMLButtonElement).title;
 
   it("buy: zero units", async () => {
     mount("S-1", operator(), "cargo");
     await screen.findByText("10cr");
+    await pick("IRON_ORE");
     fireEvent.click(btn("Buy"));
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
-    expect(off(/Confirm/)).toBe(true);
-    expect(confirmTitle(/Confirm/)).toBe("Enter at least 1 unit");
+    expect(off(/^Buy 0/)).toBe(true);
+    expect(titleOf(/^Buy 0/)).toBe("Enter at least 1 unit");
   });
 
   it("sell: zero units, more than the hold has", async () => {
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await ready("Sell");
-    fireEvent.click(btn("Sell"));
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
-    expect(off("Confirm")).toBe(true);
-    expect(confirmTitle("Confirm")).toBe("Enter at least 1 unit");
+    expect(off(/^Sell 0/)).toBe(true);
+    expect(titleOf(/^Sell 0/)).toBe("Enter at least 1 unit");
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "9" } });
-    expect(off("Confirm")).toBe(true);
-    expect(confirmTitle("Confirm")).toBe("Only 5 in the hold");
+    expect(off(/^Sell 9/)).toBe(true);
+    expect(titleOf(/^Sell 9/)).toBe("Only 5 in the hold");
   });
 
   it("deliver without a contract, transfer without a ship", async () => {
@@ -538,20 +551,22 @@ describe("ShipSection a Confirm that cannot be pressed says why", () => {
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await ready("Deliver");
     fireEvent.click(btn("Deliver"));
-    expect(off("Confirm")).toBe(true);
-    expect(confirmTitle("Confirm")).toBe("Select a contract");
+    expect(off(/^Deliver 1/)).toBe(true);
+    expect(titleOf(/^Deliver 1/)).toBe("Select a contract");
     fireEvent.click(btn("Transfer"));
-    expect(off("Confirm")).toBe(true);
-    expect(confirmTitle("Confirm")).toBe("Select a ship");
+    expect(off(/^Transfer 1/)).toBe(true);
+    expect(titleOf(/^Transfer 1/)).toBe("Select a ship");
   });
 
-  it("a blocked action's reason leads", async () => {
+  it("a blocked action's reason leads, on the choice and on the one button", async () => {
     mount("S-1", operator({ can: () => false }), "cargo");
     await screen.findByText("10cr");
-    // Buy itself is disabled without scope, so a Confirm row cannot open: the reason is on Buy.
-    expect((btn("Buy") as HTMLButtonElement).title).toBe(NO_CONTROL_SCOPE_REASON);
+    await pick("IRON_ORE");
+    expect(titleOf("Buy")).toBe(NO_CONTROL_SCOPE_REASON);
+    expect(titleOf(/^Sell 1/)).toBe(NO_CONTROL_SCOPE_REASON);
   });
 });
 
@@ -589,7 +604,7 @@ describe("ShipSection a waypoint list that has not answered", () => {
     expect(screen.queryByText("No market here")).toBeNull();
     expect(screen.queryByText("No waypoints")).toBeNull();
     expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
-    await screen.findByText("IRON_ORE");
+    await pick("IRON_ORE");
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(true);
     expect(sell.title).toBe("Checking whether this waypoint has a market");
@@ -605,7 +620,7 @@ describe("ShipSection a waypoint list that has not answered", () => {
     await waitFor(() => { expect(screen.getAllByText("nav down").length).toBe(1); });
     expect(screen.queryByText("No market here")).toBeNull();
     expect(screen.queryByText(/No waypoints known/)).toBeNull();
-    await screen.findByText("IRON_ORE");
+    await pick("IRON_ORE");
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(true);
     expect(sell.title).toBe("Could not check whether this waypoint has a market");
@@ -615,7 +630,7 @@ describe("ShipSection a waypoint list that has not answered", () => {
     mount();
     await ready("Go to orbit");
     tab(/^Cargo/);
-    await screen.findByText("IRON_ORE");
+    await pick("IRON_ORE");
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(false);
     expect(sell.title).toBe("");
@@ -628,19 +643,19 @@ describe("ShipSection a waypoint list that has not answered", () => {
     await flyBar();
     expect(screen.queryByText("Loading…")).toBeNull();
     tab(/^Cargo/);
-    await screen.findByText("No market here");
+    await screen.findByText("Buying and selling need a market dock.");
   });
 });
 
 describe("ShipSection switching ships", () => {
-  it("drops an open buy row and the chosen destination when the symbol changes", async () => {
+  it("drops a picked good with its ticket and the chosen destination when the symbol changes", async () => {
     fleet = [ship("S-1", "DOCKED"), ship("S-2", "DOCKED")];
     const { show } = mount("S-1");
     await flyBar();
     pickPlace("X1-A-B2");
     expect(within(await flyBar()).getByText(/^To B2/).textContent).toBeTruthy();
     tab(/^Cargo/);
-    await screen.findByText("10cr");
+    await pick("IRON_ORE");
     fireEvent.click(btn("Buy"));
     expect(screen.getByRole("spinbutton")).toBeTruthy();
     show("S-2");
@@ -1225,7 +1240,7 @@ describe("ShipSection manual control (meta#191)", () => {
     };
     locked(["Go to orbit", "Refuel", "Fly there"]);
     tab(/^Cargo/);
-    await screen.findByText("10cr");
+    await pick("IRON_ORE");
     locked(["Go to orbit", "Refuel", "Buy"]);
     expect(off("Take manual control")).toBe(false);
     expect(screen.queryByRole("button", { name: "Back to autopilot" })).toBeNull();
@@ -1629,6 +1644,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
   const openJettison = async () => {
     await ready("Go to orbit");
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     await ready("Jettison");
     fireEvent.click(btn("Jettison"));
   };
@@ -1651,6 +1667,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     mount();
     await screen.findByRole("button", { name: /^Cargo/ });
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     fireEvent.click(await screen.findByRole("button", { name: "Jettison" }));
     fireEvent.click(btn("Cancel"));
     expect(screen.queryByRole("button", { name: /lost for good/ })).toBeNull();
@@ -1670,7 +1687,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     fireEvent.click(btn("Jettison 2 IRON_ORE — lost for good"));
     await waitFor(() => { expect(screen.getByText("Hold 3/40")).toBeTruthy(); });
     // The Cargo tool lists the market part above the hold: the hold row is the one in the cargo list.
-    expect(document.querySelector(".lcars-cargo-list__row")?.textContent).toContain("3");
+    expect(document.querySelector(".lcars-cargo__row")?.textContent).toContain("3");
     expect(market).not.toHaveBeenCalled();
     vi.mocked(fleetService.jettison).mockImplementation(() => {
       fleet = [ship("S-1", "DOCKED", WP, { cargo: { units: 0, capacity: 40, inventory: [] } as unknown as Ship["cargo"] })];
@@ -1678,6 +1695,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     });
     fireEvent.click(btn("Jettison"));
     expect(unitsField().value).toBe("3");
+    await ready("Jettison 3 IRON_ORE — lost for good");
     fireEvent.click(btn("Jettison 3 IRON_ORE — lost for good"));
     await screen.findByText("Cargo hold empty");
   });
@@ -1701,6 +1719,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     expect(btn("Negotiate contract").title).toBe(LOCK);
     expect(off("Negotiate contract")).toBe(true);
     tab(/^Cargo/);
+    await pick("IRON_ORE");
     expect(btn("Jettison").title).toBe(LOCK);
     expect(off("Jettison")).toBe(true);
   });
@@ -2031,5 +2050,185 @@ describe("ShipSection tool rows and the open tool (meta#396)", () => {
     await screen.findByRole("heading", { name: /S-2/ });
     expect(row(/^Fly/).getAttribute("aria-pressed")).toBe("true");
     expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
+  const FUEL = { symbol: "FUEL", purchasePrice: 3, sellPrice: 1, tradeVolume: 4 };
+  const withFuel = { tradeGoods: [{ symbol: "IRON_ORE", purchasePrice: 10, sellPrice: 5 }, FUEL] } as unknown as Market;
+  const OTHER_MARKET = "X1-A-M2";
+  const twoMarkets = {
+    data: [...waypoints.data, { symbol: OTHER_MARKET, type: "MOON", x: 5, y: 5, traits: [{ symbol: "MARKETPLACE" }] }],
+  } as unknown as SystemWaypointsResponse;
+
+  it("the list says what is in the hold and the free space, then what else the market trades, with a dash where a column has nothing", async () => {
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(withFuel);
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("FUEL");
+    expect(screen.getByText("In the hold · 5 of 40")).toBeTruthy();
+    expect(screen.getByText("Free space: 35")).toBeTruthy();
+    expect(closest("FUEL", "button").textContent).toBe("FUEL3cr1cr–");
+    expect(closest("IRON_ORE", "button").textContent).toBe("IRON_ORE10cr5cr5");
+    expect(screen.getByText("Pick a good from the list.")).toBeTruthy();
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+  });
+
+  it("a hold good the market does not trade shows dashes, and its ticket says not traded here with no Buy or Sell", async () => {
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [FUEL] } as unknown as Market);
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("Also on this market");
+    expect(closest("IRON_ORE", "button").textContent).toBe("IRON_ORE––5");
+    await pick("IRON_ORE");
+    expect(screen.getByText("Not traded here")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Buy" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Jettison" })).toBeTruthy();
+  });
+
+  it("a market-only good is picked for Buy: the figures, Max at the per-trade limit, one click, one call", async () => {
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(withFuel);
+    const buy = vi.spyOn(agentService, "purchaseCargo").mockResolvedValue({} as never);
+    mount("S-1", operator(), "cargo");
+    await pick("FUEL");
+    expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
+    fireEvent.click(btn("Max"));
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("4");
+    const figures = within(screen.getByLabelText("Ticket")).getByText("Credits after").nextElementSibling;
+    expect(figures?.textContent).toBe("988cr");
+    fireEvent.click(btn("Buy 4 FUEL · 12cr"));
+    await waitFor(() => { expect(buy).toHaveBeenCalledWith("S-1", "FUEL", 4, "tok"); });
+    expect(buy).toHaveBeenCalledTimes(1);
+  });
+
+  it("Max never exceeds the free hold or the credits, and 1, 10 and the stepper stay inside 1..Max", async () => {
+    fleet = [ship("S-1", "DOCKED", WP, { cargo: { units: 37, capacity: 40, inventory: [{ symbol: "IRON_ORE", units: 37 }] } as Ship["cargo"] })];
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("10cr");
+    await pick("IRON_ORE");
+    fireEvent.click(btn("Buy"));
+    fireEvent.click(btn("Max"));
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("3");
+    expect(off("10")).toBe(true);
+    fireEvent.click(btn("+"));
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("3");
+    fireEvent.click(btn("1"));
+    fireEvent.click(btn("+"));
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("2");
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "4" } });
+    expect(btn(/^Buy 4/).title).toBe("Only 3 free in the hold");
+    // The credits bind first when they are the smaller bound.
+    vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 25 } as never);
+    cleanup();
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("10cr");
+    await pick("IRON_ORE");
+    fireEvent.click(btn("Buy"));
+    await waitFor(() => { fireEvent.click(btn("Max")); expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("2"); });
+  });
+
+  it("sell's Max is the units aboard, or the per-trade limit when it is smaller", async () => {
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [{ symbol: "IRON_ORE", purchasePrice: 10, sellPrice: 5, tradeVolume: 3 }] } as unknown as Market);
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("10cr");
+    await pick("IRON_ORE");
+    fireEvent.click(btn("Max"));
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("3");
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "4" } });
+    expect(btn(/^Sell 4/).title).toBe("At most 3 per trade");
+  });
+
+  it("two clicks in one task on the button send one call", async () => {
+    const buy = vi.spyOn(agentService, "purchaseCargo").mockReturnValue(new Promise(() => undefined));
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("10cr");
+    await pick("IRON_ORE");
+    fireEvent.click(btn("Buy"));
+    const go = btn(/^Buy 1 IRON_ORE/);
+    act(() => { go.click(); go.click(); });
+    await waitFor(() => { expect(buy).toHaveBeenCalledTimes(1); });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(buy).toHaveBeenCalledTimes(1);
+  });
+
+  it("after an action the button waits for the re-read of the hold and the credits, then the pick stays with the amount reset", async () => {
+    vi.spyOn(agentService, "sell").mockResolvedValue({} as never);
+    mount();
+    await ready("Go to orbit");
+    tab(/^Cargo/);
+    await pick("IRON_ORE");
+    await ready("Sell");
+    fleet = [ship("S-1", "DOCKED", WP, { cargo: { units: 2, capacity: 40, inventory: [{ symbol: "IRON_ORE", units: 2 }] } as Ship["cargo"] })];
+    let release: () => void = () => undefined;
+    const gate = new Promise<Ship[]>((resolve) => { release = () => { resolve(fleet); }; });
+    vi.spyOn(agentService, "getShips").mockImplementation(() => gate);
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "3" } });
+    fireEvent.click(btn(/^Sell 3 IRON_ORE/));
+    await waitFor(() => { expect(btn(/^Sell 1 IRON_ORE/).title).toBe("Updating the hold…"); });
+    expect(off(/^Sell 1 IRON_ORE/)).toBe(true);
+    release();
+    await waitFor(() => { expect(off(/^Sell 1 IRON_ORE/)).toBe(false); });
+    expect(screen.getByText("Free space: 38")).toBeTruthy();
+  });
+
+  it("elsewhere: after a pick, the stored prices of the other markets that trade the good, never the ship's own market", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(twoMarkets);
+    const getMarket = vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) =>
+      symbol === OTHER_MARKET
+        ? Promise.resolve({ tradeGoods: [{ symbol: "IRON_ORE", purchasePrice: 12, sellPrice: 7 }] } as unknown as Market)
+        : Promise.resolve(market),
+    );
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("10cr");
+    expect(getMarket).not.toHaveBeenCalledWith(OTHER_MARKET);
+    await pick("IRON_ORE");
+    await screen.findByText(`Elsewhere: ${OTHER_MARKET} pay 12cr · get 7cr`);
+    expect(getMarket).toHaveBeenCalledWith(OTHER_MARKET);
+    expect(getMarket.mock.calls.filter(([s]) => s === WP).every((c) => c.length === 2)).toBe(true);
+  });
+
+  it("elsewhere: a market not stored, stored without prices, or without the good leaves it out, and none says so", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(twoMarkets);
+    vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) =>
+      symbol === OTHER_MARKET ? Promise.reject(new NotStoredError(401)) : Promise.resolve(market),
+    );
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("10cr");
+    await pick("IRON_ORE");
+    await screen.findByText("Elsewhere: no stored prices at other markets");
+    cleanup();
+    vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) =>
+      Promise.resolve(symbol === OTHER_MARKET ? ({} as Market) : market),
+    );
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("10cr");
+    await pick("IRON_ORE");
+    await screen.findByText("Elsewhere: no stored prices at other markets");
+  });
+
+  it("in orbit there is no market part, the ticket says a dock is needed, and Jettison still works; the ship's own waypoint is another market", async () => {
+    fleet = [ship("S-1", "IN_ORBIT")];
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    const jettison = vi.spyOn(fleetService, "jettison").mockResolvedValue({});
+    mount("S-1", operator(), "cargo");
+    await pick("IRON_ORE");
+    expect(screen.queryByText("Also on this market")).toBeNull();
+    await screen.findByText("Buying and selling need a market dock.");
+    await screen.findByText(`Elsewhere: ${WP} pay 10cr · get 5cr`);
+    fireEvent.click(btn("Jettison"));
+    fireEvent.click(btn("Jettison 5 IRON_ORE — lost for good"));
+    await waitFor(() => { expect(jettison).toHaveBeenCalledWith("S-1", "IRON_ORE", 5, "tok"); });
+  });
+
+  it("a pick that leaves the list is no pick", async () => {
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [FUEL] } as unknown as Market);
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("FUEL");
+    await pick("IRON_ORE");
+    expect(screen.getByRole("spinbutton")).toBeTruthy();
+    fleet = [ship("S-1", "DOCKED", WP, { cargo: { units: 0, capacity: 40, inventory: [] } as unknown as Ship["cargo"] })];
+    await act(async () => { await client.refetchQueries({ queryKey: ["ships"] }); });
+    await screen.findByText("Cargo hold empty");
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(screen.getByText("Pick a good from the list.")).toBeTruthy();
   });
 });
