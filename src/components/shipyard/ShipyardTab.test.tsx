@@ -206,15 +206,15 @@ describe("ShipyardSection, the moved Buy pins (reserve floor 0)", () => {
 });
 
 describe("ShipyardSection, a yard that lists only its types", () => {
-  it("shows every type with — for price and supply, says why, and disables Buy with the reason", async () => {
+  it("shows every type with — for price, says why, and disables Buy with the reason", async () => {
     yardData = { shipTypes: [{ type: "SHIP_MINING_DRONE" }, { type: "SHIP_PROBE" }] };
     mount();
     openTab();
     const drone = await row(/Mining drone/);
     const probe = await row(/Probe/);
-    // Two dashes in each row: the supply cell and the price cell.
-    expect(within(drone).getAllByText("—")).toHaveLength(2);
-    expect(within(probe).getAllByText("—")).toHaveLength(2);
+    // One dash in each row: the price cell (the supply is on the card, not in the list).
+    expect(within(drone).getAllByText("—")).toHaveLength(1);
+    expect(within(probe).getAllByText("—")).toHaveLength(1);
     expect(screen.getByText(UNPRICED_NOTE)).toBeTruthy();
     expect(buyButton().disabled).toBe(true);
     expect(buyButton().title).toBe("Dock a ship here to see price & buy");
@@ -768,5 +768,191 @@ describe("ShipyardSection, the hold after a purchase with no clear answer", () =
     for (let i = 0; i < 6; i++) await advance(20 * SEC);
     expect(copyReads()).toBeGreaterThanOrEqual(6);
     expect(buyButton().title).toBe(HELD_REASON);
+  });
+});
+
+describe("ShipyardSection, the list and the card (meta#402)", () => {
+  const list = () => screen.getByRole("region", { name: "Ship types" });
+  const card = () => screen.getByRole("region", { name: /card$/ });
+
+  it("draws the list and the card as siblings in one frame; a row is a name and a price, no sprite and no supply", async () => {
+    yardData = {
+      shipTypes: [{ type: "SHIP_MINING_DRONE" }, { type: "SHIP_PROBE" }],
+      ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000, supply: "ABUNDANT" }],
+    };
+    mount();
+    await openShipyard();
+    expect(list().parentElement).toBe(card().parentElement);
+    expect(list().compareDocumentPosition(card()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list().contains(card())).toBe(false);
+    const drone = await row(/Mining drone/);
+    expect(list().contains(drone)).toBe(true);
+    expect(drone.querySelector("svg")).toBeNull();
+    expect(within(drone).queryByText(/abundant/i)).toBeNull();
+    expect(within(drone).getByText(formatNumber(DRONE_PRICE))).toBeTruthy();
+    // The card keeps the supply, as a fact.
+    expect(within(card()).getByText("Supply").nextElementSibling?.textContent).toBe("ABUNDANT");
+    expect(within(card()).getByRole("heading", { name: "Mining drone" })).toBeTruthy();
+  });
+
+  it("sends nothing on a pick, on Buy or on a switch of the tool: one purchaseShip call, on Confirm only", async () => {
+    yardData = pricedYard;
+    mount();
+    await openShipyard();
+    fireEvent.click(await row(/Probe/));
+    fireEvent.click(await row(/Mining drone/));
+    await waitFor(() => { expect(buyButton().disabled).toBe(false); });
+    fireEvent.click(buyButton());
+    const confirm = await screen.findByRole("button", { name: "Confirm (3000cr)" });
+    fireEvent.click(screen.getByRole("button", { name: /^Map/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Shipyard/ }));
+    expect(agentService.purchaseShip).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    await waitFor(() => { expect(agentService.purchaseShip).toHaveBeenCalledTimes(1); });
+  });
+
+  it("a yard with no price for us lists every type with —, the card says to dock a ship, on the button and in a line, with the note", async () => {
+    yardData = { shipTypes: [{ type: "SHIP_MINING_DRONE" }, { type: "SHIP_PROBE" }] };
+    mount();
+    openTab();
+    const rows = [await row(/Mining drone/), await row(/Probe/)];
+    for (const r of rows) expect(within(r).getByText("—")).toBeTruthy();
+    expect(buyButton().title).toBe("Dock a ship here to see price & buy");
+    expect(within(card()).getByText("Dock a ship here to see price & buy").tagName).toBe("P");
+    expect(within(card()).getByText(UNPRICED_NOTE)).toBeTruthy();
+  });
+
+  it("shows the unpriced note on the card whichever type is chosen", async () => {
+    yardData = shipyard;
+    mount();
+    await openShipyard();
+    expect(within(card()).getByText(UNPRICED_NOTE)).toBeTruthy();
+    fireEvent.click(await row(/Probe/));
+    expect(within(card()).getByText(UNPRICED_NOTE)).toBeTruthy();
+  });
+});
+
+describe("ShipyardSection, every disabled control says why in a line under the buttons (meta#402)", () => {
+  beforeEach(() => { yardData = pricedYard; });
+
+  /** The plain line under Buy: the card's `<p>` with the reason, after the Buy button, with no role of its own. */
+  const reasonLine = (reason: string) => {
+    const line = within(screen.getByRole("region", { name: /card$/ })).getByText(reason);
+    expect(line.tagName).toBe("P");
+    expect(line.getAttribute("role")).toBeNull();
+    expect(buyButton().compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    return line;
+  };
+  const buyReason = () => {
+    expect(buyButton().disabled).toBe(true);
+    const title = buyButton().title;
+    expect(title).not.toBe("");
+    reasonLine(title);
+    return title;
+  };
+
+  it("signed out and without fleet:control", async () => {
+    mount(false, false);
+    await openShipyard();
+    expect(buyReason()).toBe(LOG_IN_REASON);
+    cleanup();
+    mount(false);
+    await openShipyard();
+    expect(buyReason()).toBe(NO_CONTROL_SCOPE_REASON);
+  });
+
+  it("an unpriced type", async () => {
+    yardData = shipyard;
+    mount();
+    await openShipyard();
+    fireEvent.click(await row(/Probe/));
+    expect(buyReason()).toBe("Dock a ship here to see price & buy");
+  });
+
+  it("an unread floor (pending, failed) and unread credits", async () => {
+    floor = 1000;
+    let release: (knobs: Knob[]) => void = () => undefined;
+    const held = new Promise<Knob[]>((resolve) => { release = resolve; });
+    vi.mocked(automationService.getKnobs).mockReturnValueOnce(held);
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(client.getQueryState(queryKeys.agent())?.status).toBe("success"); });
+    expect(buyReason()).toBe("Checking the reserve floor…");
+    await act(async () => { release([knob(floor)]); await held; });
+    cleanup();
+
+    vi.mocked(automationService.getKnobs).mockRejectedValue(new Error("knobs down"));
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().title).toBe("Could not read the reserve floor"); });
+    expect(buyReason()).toBe("Could not read the reserve floor");
+    cleanup();
+
+    vi.mocked(automationService.getKnobs).mockImplementation(() => Promise.resolve([knob(floor)]));
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => { open = resolve; });
+    vi.mocked(agentService.getAgent).mockImplementation(async () => { await gate; return { credits: 9000 } as never; });
+    mount();
+    await openShipyard();
+    await settled(queryKeys.knobs());
+    expect(buyReason()).toBe("Checking your credits…");
+    await act(async () => { open(); await gate; });
+  });
+
+  it("a purchase under way", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    vi.mocked(agentService.purchaseShip).mockImplementation(async () => { await held; return {} as never; });
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().disabled).toBe(false); });
+    fireEvent.click(buyButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
+    await waitFor(() => { expect(buyButton().title).toBe("A purchase is under way"); });
+    expect(buyReason()).toBe("A purchase is under way");
+    await act(async () => { release(); await held; });
+    await waitFor(() => { expect(buyButton().disabled).toBe(false); });
+  });
+
+  it("a hold", async () => {
+    window.sessionStorage.setItem("purchaseHoldFailedAt", String(Date.now()));
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().title).toBe(HELD_REASON); });
+    expect(buyReason()).toBe(HELD_REASON);
+  });
+
+  it("below the floor: the amount sentence is the line, with no second line of the reason", async () => {
+    floor = 5000;
+    credits = 5000 + DRONE_PRICE - 1;
+    mount();
+    await openShipyard();
+    const buy = await screen.findByRole<HTMLButtonElement>("button", { name: "Below the cash floor" });
+    expect(buy.title).toBe("Below the reserve floor");
+    expect(screen.getByRole("status").textContent).toContain("Earn 1 more");
+    expect(screen.queryByText("Below the reserve floor")).toBeNull();
+    expect(buy.compareDocumentPosition(screen.getByRole("status")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("not enough credits with the floor at 0: Buy stays enabled, an open Confirm is disabled and its line says so", async () => {
+    credits = 100;
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().disabled).toBe(false); });
+    fireEvent.click(buyButton());
+    const confirm = await screen.findByRole<HTMLButtonElement>("button", { name: "Confirm (3000cr)" });
+    expect(confirm.disabled).toBe(true);
+    expect(confirm.title).toBe("Not enough credits");
+    expect(buyButton().disabled).toBe(false);
+    reasonLine("Not enough credits");
+  });
+
+  it("an enabled Buy with Confirm closed has no line, even when Confirm would be shut for too few credits", async () => {
+    credits = 100;
+    mount();
+    await openShipyard();
+    await waitFor(() => { expect(buyButton().disabled).toBe(false); });
+    const card = screen.getByRole("region", { name: /card$/ });
+    expect(within(card).queryByText(/Not enough credits|Checking|Could not read|Log in|under way/)).toBeNull();
   });
 });

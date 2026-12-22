@@ -58,11 +58,7 @@
   display: none;
 }
 
-/* The Shipyard tool keeps its own body (built for a column): a capped width, never a control at the far end of a full-width line. */
-.lcars-overview__tool-yard {
-  max-width: 34rem;
-}
-
+/* The Shipyard tool stays mounted under the layer once opened; hidden, it takes no room (its own display would beat the attribute). */
 .lcars-overview__tool-yard[hidden] {
   display: none;
 }
