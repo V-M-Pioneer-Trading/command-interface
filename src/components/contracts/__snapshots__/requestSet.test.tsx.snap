@@ -1,0 +1,25 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Contracts section's request set on open (meta#403, criterion 6) > History 1`] = `
+[
+  "agentService.getContracts([])",
+  "automationService.getContractDecisions([])",
+  "automationService.getKnobs([])",
+]
+`;
+
+exports[`the Contracts section's request set on open (meta#403, criterion 6) > Now with a running contract and an offer 1`] = `
+[
+  "agentService.getContracts([])",
+  "automationService.getContractDecisions([])",
+  "automationService.getKnobs([])",
+]
+`;
+
+exports[`the Contracts section's request set on open (meta#403, criterion 6) > Now with offers only 1`] = `
+[
+  "agentService.getContracts([])",
+  "automationService.getContractDecisions([])",
+  "automationService.getKnobs([])",
+]
+`;
