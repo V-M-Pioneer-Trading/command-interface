@@ -26,7 +26,7 @@ _Avoid_: cluster, pile, stack, group
 
 **Kind of work**:
 What a ship is doing as the autopilot's task read says it: mining, contract, scout, no task, or task unknown.
-_Avoid_: role (the ship's registration role), job, type
+_Avoid_: role (the ship's registration role), job (a Work tool job), type
 
 **Event group**:
 One of the fixed headings the autopilot Log sorts its events under: Lifecycle, Planner, Ships, Problems, and Other for every event no heading names. An event is in exactly one group; a planner decision about one ship is Planner, not Ships. Problems holds the events that report an error; an anomaly is an open problem, not an event, and never appears in the Log.
@@ -35,3 +35,7 @@ _Avoid_: kind, category, event type (the one name an event carries)
 **Purchase hold**:
 Buy and Confirm stay shut at every yard after a ship purchase got no clear answer (a 5xx, a timeout, no answer at all), because the purchase may still land at the game after the balance was read. It lifts only once a reconcile of our stored copy has settled well after the failure, and the balance has been read again; a refused purchase (4xx) sets none. It outlives a reload of the tab, not the tab itself.
 _Avoid_: block, lock, "a purchase under way" (the in-flight state before any answer)
+
+**Job**:
+One thing a ship can do with its own equipment where it is, as the Work tool lists it: Mine, Survey, Siphon, Refine, Scan, Chart, Negotiate. Every ship has all seven; a job is ready, cooling down, or held by its first unmet condition, and its conditions are the ones the dashboard checks before the action, never more. A job may have several buttons (Scan has three); each button is one action.
+_Avoid_: action (one service call), task (the autopilot's), kind of work, tool (Fly, Work, Cargo, Parts)
