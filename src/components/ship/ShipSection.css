@@ -63,32 +63,43 @@
   gap: 0.5rem;
 }
 
-.lcars-ship__where {
-  color: var(--lcars-text);
-}
-
-.lcars-ship__gauge {
-  color: var(--lcars-tan);
-  font-size: 0.8rem;
-}
-
 .lcars-ship__title {
   margin-left: auto;
   font-size: 1.1rem;
   color: var(--lcars-orange);
 }
 
-/* Three columns */
+/* The open tool in the middle, the panel at the right */
 .lcars-ship__columns {
   flex: 1;
   min-height: 0;
   display: grid;
   gap: var(--gap-md);
-  grid-template-columns: 20rem minmax(0, 1fr) 22rem;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+}
+
+.lcars-ship__middle {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lcars-ship__middle > .lcars-panel {
+  flex: 1;
+}
+
+/* Fly, until its part lands: the Helm beside the small map */
+.lcars-ship__fly {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: var(--gap-md);
+  grid-template-columns: 20rem minmax(0, 1fr);
 }
 
 .lcars-ship__helm > .lcars-panel__body,
-.lcars-ship__bay > .lcars-panel__body {
+.lcars-ship__bay > .lcars-panel__body,
+.lcars-ship__state-panel > .lcars-panel__body {
   display: flex;
   flex-direction: column;
   gap: var(--gap-sm);
@@ -102,16 +113,78 @@
 }
 
 .lcars-ship__map-panel,
-.lcars-ship__task-panel {
+.lcars-ship__task-panel,
+.lcars-ship__state-panel {
   height: auto;
 }
 
-.lcars-ship__map-panel {
+.lcars-ship__state-panel {
   flex: none;
 }
 
 .lcars-ship__task-panel {
   flex: 1;
+}
+
+.lcars-ship__state {
+  margin: 0;
+  font-weight: 700;
+  color: var(--lcars-text);
+}
+
+.lcars-ship__gauge-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--lcars-tan);
+  font-size: 0.85rem;
+}
+
+/* The four tool rows */
+.lcars-ship__tools {
+  flex: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-ship__tool {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  padding: 0.4rem 0.8rem;
+  text-align: left;
+}
+
+.lcars-ship__tool:hover:not(:disabled) {
+  filter: brightness(1.4);
+}
+
+.lcars-ship__tool.is-chosen {
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
+}
+
+.lcars-ship__tool.is-dim {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-ship__tool-name {
+  font-weight: 700;
+}
+
+.lcars-ship__tool-sub {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
 }
 
 /* Helm */

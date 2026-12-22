@@ -8,19 +8,22 @@ export type Section = (typeof SECTIONS)[number];
 export const AUTOPILOT_TABS = ["status", "knobs", "model", "log"] as const;
 export type AutopilotTab = (typeof AUTOPILOT_TABS)[number];
 
-/** The ship screen's tabs, in the order of the strip. `#/ship/<symbol>/<tab>` opens one; no tab shows the first. */
-export const SHIP_TABS = ["market", "cargo", "systems"] as const;
-export type ShipTab = (typeof SHIP_TABS)[number];
+/** The ship screen's tools, in the order of the rows. `#/ship/<symbol>/<tool>` opens one; none shows Fly. */
+export const SHIP_TOOLS = ["fly", "work", "cargo", "parts"] as const;
+export type ShipTool = (typeof SHIP_TOOLS)[number];
+
+/** Hash values of the old tabs that still open a tool: `market` and `cargo` open Cargo, `systems` opens Parts. */
+const OLD_TAB = new Map<string, ShipTool>([["market", "cargo"], ["systems", "parts"]]);
 
 /**
- * Where the app is. One arm per kind of place: a menu section, one ship (optionally on one of its tabs) or one system's map
+ * Where the app is. One arm per kind of place: a menu section, one ship (optionally on one of its tools) or one system's map
  * (neither has a menu entry), the Fleet section filtered to one waypoint (`#/fleet/<waypoint>`, the System map's crowd
  * list links to it; it lights the Fleet block), or the Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`).
  * A route with a parameter is a new arm, so the compiler finds every `switch` that must learn it.
  */
 export type Route =
   | { kind: "section"; section: Section }
-  | { kind: "ship"; symbol: string; tab?: ShipTab }
+  | { kind: "ship"; symbol: string; tool?: ShipTool }
   | { kind: "system"; symbol: string }
   | { kind: "fleet"; waypoint: string }
   | { kind: "autopilot"; tab: AutopilotTab };
@@ -46,7 +49,7 @@ const decoded = (param: string | undefined): string => {
  * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/fleet/<waypoint>[/…]` or
  * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
  * symbol; a fleet waypoint needs at least three non-empty `-` separated parts). An
- * Autopilot hash with no tab or an unknown one shows Status, a ship hash with no tab or an unknown one its first tab (the route then has no `tab` key), and neither is rewritten. Splits on `/` before decoding, so
+ * Autopilot hash with no tab or an unknown one shows Status, a ship hash with no tool or an unknown one Fly (the route then has no `tool` key), and neither is rewritten. Splits on `/` before decoding, so
  * an encoded `%2F` stays inside the symbol.
  */
 export function parseHash(hash: string): Route {
@@ -54,9 +57,9 @@ export function parseHash(hash: string): Route {
   const [name, param, tabParam] = hash.slice(2).split("/");
   if (name === "ship") {
     const symbol = decoded(param);
-    const tab = SHIP_TABS.find((t) => t === tabParam);
+    const tool = SHIP_TOOLS.find((t) => t === tabParam) ?? (tabParam === undefined ? undefined : OLD_TAB.get(tabParam));
     if (!symbol) return OVERVIEW;
-    return tab === undefined ? { kind: "ship", symbol } : { kind: "ship", symbol, tab };
+    return tool === undefined ? { kind: "ship", symbol } : { kind: "ship", symbol, tool };
   }
   if (name === "system") {
     const symbol = decoded(param);
@@ -95,9 +98,9 @@ export function sectionHref(section: Section): string {
   return `#/${section}`;
 }
 
-/** The link to one ship: `#/ship/<symbol>`, or `#/ship/<symbol>/<tab>` for one of its tabs. The symbol is encoded, so whoever parses the route must decode it. */
-export function shipHref(symbol: string, tab?: ShipTab): string {
-  return `#/ship/${encodeURIComponent(symbol)}${tab === undefined ? "" : `/${tab}`}`;
+/** The link to one ship: `#/ship/<symbol>`, or `#/ship/<symbol>/<tool>` for one of its tools. The symbol is encoded, so whoever parses the route must decode it. */
+export function shipHref(symbol: string, tool?: ShipTool): string {
+  return `#/ship/${encodeURIComponent(symbol)}${tool === undefined ? "" : `/${tool}`}`;
 }
 
 /** The link to one system's map: `#/system/<symbol>`, encoded like `shipHref`. */
@@ -120,7 +123,7 @@ function hrefOf(route: Route): string {
     case "autopilot":
       return autopilotHref(route.tab);
     case "ship":
-      return shipHref(route.symbol, route.tab);
+      return shipHref(route.symbol, route.tool);
     case "system":
       return systemHref(route.symbol);
     case "fleet":

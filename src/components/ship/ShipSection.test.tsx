@@ -8,7 +8,7 @@ import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError, NotStoredError } from "../../api/client";
 import { fleetService, type ShipSurvey } from "../../api/fleetService";
 import { navigationService, type GateRefreshResponse, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
-import type { ShipTab } from "../../routing/route";
+import type { ShipTool } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
 
 const WP = "X1-A-A1";
@@ -87,13 +87,13 @@ let fleet: Ship[];
 let task: ShipTask | null | "fail" | "pending";
 let alerts: string[];
 
-const mount = (symbol = "S-1", op: Operator = operator(), tab?: ShipTab) => {
+const mount = (symbol = "S-1", op: Operator = operator(), tool?: ShipTool) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   const tree = (sym: string) => (
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={op}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
-          <ShipSection symbol={sym} tab={tab} />
+          <ShipSection symbol={sym} tool={tool} />
         </AlertContext.Provider>
       </OperatorContext.Provider>
     </QueryClientProvider>
@@ -110,7 +110,8 @@ const closest = (text: string, selector: string): HTMLElement => {
   if (!found) throw new Error(`no ${selector} around ${text}`);
   return found;
 };
-const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("group", { name: "Ship tabs" })).getByRole("button", { name })); };
+/** Click a row of the right panel's tool list: /^Fly/, /^Work/, /^Cargo/ or /^Parts/. */
+const tab = (name: RegExp) => { fireEvent.click(within(screen.getByRole("list", { name: "Ship tools" })).getByRole("button", { name })); };
 
 beforeEach(() => {
   fleet = [ship("S-1")];
@@ -141,15 +142,20 @@ afterEach(() => {
 });
 
 describe("ShipSection no-data states", () => {
-  it("opens on the route's tab (Fit › from a shipyard waypoint opens Systems), else on Market, and a tab click stays local", async () => {
-    mount("S-1", operator(), "systems");
-    await screen.findByRole("button", { name: "Systems", pressed: true });
-    expect(screen.getByRole("button", { name: "Market", pressed: false })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Cargo/ }));
+  it("opens on the route's tool (Fit › from a shipyard waypoint opens Parts; the old market/cargo/systems hashes are aliases, tested in routing/route.test.ts), else on Fly, and a row click stays local", async () => {
+    mount("S-1", operator(), "parts");
+    await screen.findByRole("button", { name: /^Parts/, pressed: true });
+    expect(screen.getByRole("button", { name: /^Fly/, pressed: false })).toBeTruthy();
+    tab(/^Cargo/);
     expect(screen.getByRole("button", { name: /^Cargo/, pressed: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Parts/, pressed: false })).toBeTruthy();
+    cleanup();
+    mount("S-1", operator(), "cargo");
+    await screen.findByRole("button", { name: /^Cargo/, pressed: true });
     cleanup();
     mount("S-1");
-    await screen.findByRole("button", { name: "Market", pressed: true });
+    await screen.findByRole("button", { name: /^Fly/, pressed: true });
+    expect(screen.getByRole("button", { name: /^Cargo/, pressed: false })).toBeTruthy();
   });
 
   it("says Loading while Clerk is not loaded, and while the ships load", () => {
@@ -202,8 +208,8 @@ describe("ShipSection no-data states", () => {
     fleet = [ship("S-1", "IN_ORBIT", WP, { cargo: { units: 7, capacity: 40, inventory: [] } })];
     mount();
     await screen.findByRole("heading", { name: /S-1 · Frigate/ });
-    expect(screen.getByText(/CARGO 7\/40/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cargo 7/40" })).toBeTruthy();
+    expect(screen.getByText("Hold 7/40")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Cargo.*7 of 40 in the hold/ })).toBeTruthy();
   });
 });
 
@@ -211,8 +217,8 @@ describe("ShipSection docked at a market", () => {
   it("dock/orbit switch: orbit calls fleetService.orbit with the route's symbol", async () => {
     const orbit = vi.spyOn(fleetService, "orbit").mockResolvedValue({});
     mount();
-    await ready("Orbit");
-    fireEvent.click(btn("Orbit"));
+    await ready("Go to orbit");
+    fireEvent.click(btn("Go to orbit"));
     await waitFor(() => { expect(orbit).toHaveBeenCalledWith("S-1", "tok"); });
   });
 
@@ -230,7 +236,7 @@ describe("ShipSection docked at a market", () => {
 
   it("buy: the first click calls nothing, Confirm (Ncr) buys, and an unaffordable total is disabled with its reason", async () => {
     const buy = vi.spyOn(agentService, "purchaseCargo").mockResolvedValue({} as never);
-    mount();
+    mount("S-1", operator(), "cargo");
     await screen.findByText("10cr");
     fireEvent.click(btn("Buy"));
     expect(buy).not.toHaveBeenCalled();
@@ -249,8 +255,8 @@ describe("ShipSection docked at a market", () => {
   it("sell: Cargo tab, units row, then Confirm, agentService.sell", async () => {
     const sell = vi.spyOn(agentService, "sell").mockResolvedValue({} as never);
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await ready("Sell");
     fireEvent.click(btn("Sell"));
     expect(sell).not.toHaveBeenCalled();
@@ -262,8 +268,8 @@ describe("ShipSection docked at a market", () => {
   it("deliver: pick a contract, Confirm, fleetService.deliverContract", async () => {
     const deliver = vi.spyOn(fleetService, "deliverContract").mockResolvedValue({});
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await ready("Deliver");
     fireEvent.click(btn("Deliver"));
     fireEvent.change(screen.getByDisplayValue("Select contract..."), { target: { value: "contract-123456" } });
@@ -274,8 +280,8 @@ describe("ShipSection docked at a market", () => {
   it("deliver: a contract past its deadline is not offered, the running one still is (meta#225)", async () => {
     vi.spyOn(agentService, "getContracts").mockResolvedValue([expired, running]);
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await ready("Deliver");
     fireEvent.click(btn("Deliver"));
     const options = within(screen.getByDisplayValue("Select contract...")).getAllByRole("option").map((o) => o.textContent);
@@ -285,8 +291,8 @@ describe("ShipSection docked at a market", () => {
   it("deliver: with only an expired contract, Deliver is disabled and says no contract needs the cargo (meta#225)", async () => {
     vi.spyOn(agentService, "getContracts").mockResolvedValue([expired]);
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await waitFor(() => { expect(btn("Deliver").title).toBe("No contract needs this cargo delivered here"); });
     expect(off("Deliver")).toBe(true);
   });
@@ -300,8 +306,8 @@ describe("ShipSection docked at a market", () => {
     vi.spyOn(agentService, "getContracts").mockResolvedValue([soon]);
     try {
       mount();
-      await ready("Orbit");
-      tab(/Cargo/);
+      await ready("Go to orbit");
+      tab(/^Cargo/);
       await ready("Deliver");
       fireEvent.click(btn("Deliver"));
       fireEvent.change(screen.getByDisplayValue("Select contract..."), { target: { value: "contract-123456" } });
@@ -320,8 +326,8 @@ describe("ShipSection docked at a market", () => {
     fleet = [ship("S-1"), ship("S-2"), ship("S-3", "IN_TRANSIT")];
     const transfer = vi.spyOn(fleetService, "transferCargo").mockResolvedValue({});
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await ready("Transfer");
     fireEvent.click(btn("Transfer"));
     const options = within(screen.getByDisplayValue("Select ship...")).getAllByRole("option").map((o) => o.textContent);
@@ -334,7 +340,7 @@ describe("ShipSection docked at a market", () => {
   it("flight mode: four blocks in the order Drift, Stealth, Cruise, Burn; a click on another calls setFlightMode", async () => {
     const set = vi.spyOn(fleetService, "setFlightMode").mockResolvedValue({});
     mount();
-    await ready("Orbit");
+    await ready("Go to orbit");
     const group = screen.getByRole("group", { name: "Flight mode" });
     expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["Drift", "Stealth", "Cruise", "Burn"]);
     fireEvent.click(within(group).getByRole("button", { name: "Cruise" }));
@@ -346,7 +352,7 @@ describe("ShipSection docked at a market", () => {
   it("shows Cruise for a flight mode it does not know", async () => {
     fleet = [ship("S-1", "DOCKED", WP, { nav: { ...ship("S-1").nav, flightMode: "WARP" } })];
     mount();
-    await ready("Orbit");
+    await ready("Go to orbit");
     expect(within(screen.getByRole("group", { name: "Flight mode" })).getByRole("button", { name: "Cruise" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
@@ -357,18 +363,20 @@ describe("ShipSection in orbit", () => {
   it("dock calls fleetService.dock", async () => {
     const dock = vi.spyOn(fleetService, "dock").mockResolvedValue({});
     mount();
-    await ready("Docked");
-    fireEvent.click(btn("Docked"));
+    await ready("Dock");
+    fireEvent.click(btn("Dock"));
     await waitFor(() => { expect(dock).toHaveBeenCalledWith("S-1", "tok"); });
   });
 
   it("extract: fleetService.extract; no refuel, and no market to trade at", async () => {
     const extract = vi.spyOn(fleetService, "extract").mockResolvedValue({});
-    mount();
+    mount("S-1", operator(), "work");
     await ready("Extract");
     expect(screen.queryByRole("button", { name: "Refuel" })).toBeNull();
+    tab(/^Cargo/);
     expect(screen.getByText("Dock at a market to trade")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Buy" })).toBeNull();
+    tab(/^Work/);
     fireEvent.click(btn("Extract"));
     await waitFor(() => { expect(extract).toHaveBeenCalledWith("S-1", "tok"); });
   });
@@ -376,7 +384,7 @@ describe("ShipSection in orbit", () => {
   it("survey, then extract with that survey", async () => {
     const surveyCall = vi.spyOn(fleetService, "survey").mockResolvedValue({ data: { surveys: [survey] } });
     const extractWithSurvey = vi.spyOn(fleetService, "extractWithSurvey").mockResolvedValue({});
-    mount();
+    mount("S-1", operator(), "work");
     await ready("Survey");
     fireEvent.click(btn("Survey"));
     await waitFor(() => { expect(surveyCall).toHaveBeenCalledWith("S-1", "tok"); });
@@ -404,8 +412,8 @@ describe("ShipSection in orbit", () => {
   it("cargo: Sell and Deliver are absent (not docked), Transfer is offered", async () => {
     fleet = [ship("S-1", "IN_ORBIT"), ship("S-2", "IN_ORBIT")];
     mount();
-    await ready("Extract");
-    tab(/Cargo/);
+    await ready("Dock");
+    tab(/^Cargo/);
     await screen.findByText("IRON_ORE");
     expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Deliver" })).toBeNull();
@@ -414,7 +422,7 @@ describe("ShipSection in orbit", () => {
 
   it("a cooldown disables survey and extract with the reason", async () => {
     fleet = [ship("S-1", "IN_ORBIT", WP, { cooldown: { shipSymbol: "S-1", totalSeconds: 60, remainingSeconds: 60, expiration: "2099-01-01T00:00:00.000Z" } })];
-    mount();
+    mount("S-1", operator(), "work");
     await waitFor(() => { expect(off("Survey")).toBe(true); });
     expect((btn("Extract") as HTMLButtonElement).title).toBe("The ship is cooling down");
   });
@@ -423,10 +431,10 @@ describe("ShipSection in orbit", () => {
 describe("ShipSection docked at a waypoint without a market", () => {
   it("says no market here, draws no buy or sell", async () => {
     fleet = [ship("S-1", "DOCKED", OTHER)];
-    mount();
+    mount("S-1", operator(), "cargo");
     await screen.findByText("No market here");
     expect(screen.queryByRole("button", { name: "Buy" })).toBeNull();
-    tab(/Cargo/);
+    tab(/^Cargo/);
     await screen.findByText("IRON_ORE");
     expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Deliver" })).not.toBeNull();
@@ -439,12 +447,18 @@ describe("ShipSection in transit", () => {
   it("shows a countdown instead of the switch, and none of the controls that need another state", async () => {
     mount();
     await screen.findByText(/ETA/);
-    for (const name of ["Orbit", "Docked", "Refuel", "Survey", "Extract", "Navigate"]) {
+    for (const name of ["Go to orbit", "Dock", "Refuel", "Navigate"]) {
       expect(screen.queryByRole("button", { name }), name).toBeNull();
     }
     expect(screen.queryByRole("group", { name: "Flight mode" })).toBeNull();
-    expect(screen.queryByRole("group", { name: "Docked or in orbit" })).toBeNull();
-    tab(/Cargo/);
+    // Survey and Extract live in the Work tool, which is dim for this ship: the route's tool opens it anyway.
+    cleanup();
+    mount("S-1", operator(), "work");
+    await screen.findByText(/ETA/);
+    for (const name of ["Survey", "Extract"]) {
+      expect(screen.queryByRole("button", { name }), name).toBeNull();
+    }
+    tab(/^Cargo/);
     await screen.findByText("IRON_ORE");
     expect(screen.queryByRole("button", { name: "Transfer" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sell" })).toBeNull();
@@ -462,10 +476,10 @@ describe("ShipSection scope and sign-in gating", () => {
   it("without fleet:control every rendered control is disabled and carries the reason", async () => {
     fleet = [ship("S-1", "DOCKED"), ship("S-2", "DOCKED")];
     mount("S-1", operator({ can: () => false }));
-    await screen.findByText("10cr");
-    expect(screen.getByRole("group", { name: "Docked or in orbit" }).title).toBe(NO_CONTROL_SCOPE_REASON);
-    expect((btn("Orbit") as HTMLButtonElement).disabled).toBe(true);
-    for (const name of ["Refuel", "Buy", "Navigate"]) {
+    await screen.findByText("HERE");
+    expect((btn("Go to orbit") as HTMLButtonElement).disabled).toBe(true);
+    expect((btn("Go to orbit") as HTMLButtonElement).title).toBe(NO_CONTROL_SCOPE_REASON);
+    for (const name of ["Refuel", "Navigate"]) {
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
       expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
@@ -473,8 +487,14 @@ describe("ShipSection scope and sign-in gating", () => {
     for (const b of within(screen.getByRole("group", { name: "Flight mode" })).getAllByRole("button")) {
       expect((b as HTMLButtonElement).disabled).toBe(true);
     }
-    tab(/Cargo/);
-    await screen.findByText("IRON_ORE");
+    tab(/^Cargo/);
+    await screen.findByText("10cr");
+    for (const name of ["Buy"]) {
+      const b = btn(name) as HTMLButtonElement;
+      expect(b.disabled, name).toBe(true);
+      expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
+    }
+    await screen.findAllByText("IRON_ORE");
     for (const name of ["Sell", "Deliver", "Transfer"]) {
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
@@ -487,12 +507,18 @@ describe("ShipSection scope and sign-in gating", () => {
     mount("S-1", operator({ can: () => false }));
     await screen.findByText("HERE");
     fireEvent.click(closest("B2", "button"));
-    for (const name of ["Survey", "Extract", "Navigate"]) {
+    for (const name of ["Navigate"]) {
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
       expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
     }
     expect(screen.getByRole("group", { name: "Flight mode" }).title).toBe(NO_CONTROL_SCOPE_REASON);
+    tab(/^Work/);
+    for (const name of ["Survey", "Extract"]) {
+      const b = btn(name) as HTMLButtonElement;
+      expect(b.disabled, name).toBe(true);
+      expect(b.title, name).toBe(NO_CONTROL_SCOPE_REASON);
+    }
   });
 
   it("while an action runs the others are disabled, with the reason", async () => {
@@ -500,8 +526,8 @@ describe("ShipSection scope and sign-in gating", () => {
     mount();
     await ready("Refuel");
     fireEvent.click(btn("Refuel"));
-    await waitFor(() => { expect(off("Orbit")).toBe(true); });
-    expect(screen.getByRole("group", { name: "Docked or in orbit" }).title).toBe("Another action is running");
+    await waitFor(() => { expect(off("Go to orbit")).toBe(true); });
+    expect((btn("Go to orbit") as HTMLButtonElement).title).toBe("Another action is running");
   });
 });
 
@@ -509,7 +535,7 @@ describe("ShipSection a Confirm that cannot be pressed says why", () => {
   const confirmTitle = (name: string | RegExp) => (btn(name) as HTMLButtonElement).title;
 
   it("buy: zero units", async () => {
-    mount();
+    mount("S-1", operator(), "cargo");
     await screen.findByText("10cr");
     fireEvent.click(btn("Buy"));
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
@@ -519,8 +545,8 @@ describe("ShipSection a Confirm that cannot be pressed says why", () => {
 
   it("sell: zero units, more than the hold has", async () => {
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await ready("Sell");
     fireEvent.click(btn("Sell"));
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
@@ -534,8 +560,8 @@ describe("ShipSection a Confirm that cannot be pressed says why", () => {
   it("deliver without a contract, transfer without a ship", async () => {
     fleet = [ship("S-1"), ship("S-2")];
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await ready("Deliver");
     fireEvent.click(btn("Deliver"));
     expect(off("Confirm")).toBe(true);
@@ -546,7 +572,7 @@ describe("ShipSection a Confirm that cannot be pressed says why", () => {
   });
 
   it("a blocked action's reason leads", async () => {
-    mount("S-1", operator({ can: () => false }));
+    mount("S-1", operator({ can: () => false }), "cargo");
     await screen.findByText("10cr");
     // Buy itself is disabled without scope, so a Confirm row cannot open: the reason is on Buy.
     expect((btn("Buy") as HTMLButtonElement).title).toBe(NO_CONTROL_SCOPE_REASON);
@@ -556,13 +582,13 @@ describe("ShipSection a Confirm that cannot be pressed says why", () => {
 describe("ShipSection Market tab reads (meta#199)", () => {
   it("a navigation miss says Not stored yet, never the empty text; another failure is the error", async () => {
     vi.spyOn(navigationService, "getMarket").mockRejectedValue(new NotStoredError(401));
-    mount();
+    mount("S-1", operator(), "cargo");
     await screen.findByText("Not stored yet");
     expect(screen.queryByText("No goods for sale here")).toBeNull();
     cleanup();
 
     vi.spyOn(navigationService, "getMarket").mockRejectedValue(new Error("nav down"));
-    mount();
+    mount("S-1", operator(), "cargo");
     await screen.findByText("nav down");
     expect(screen.queryByText("No goods for sale here")).toBeNull();
     expect(screen.queryByText("Not stored yet")).toBeNull();
@@ -570,7 +596,7 @@ describe("ShipSection Market tab reads (meta#199)", () => {
 
   it("a market that answered with no goods says so", async () => {
     vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [] } as unknown as Market);
-    mount();
+    mount("S-1", operator(), "cargo");
     await screen.findByText("No goods for sale here");
   });
 });
@@ -583,7 +609,10 @@ describe("ShipSection a waypoint list that has not answered", () => {
     expect(screen.queryByText("No market here")).toBeNull();
     expect(screen.queryByText("No waypoints known for X1-A.")).toBeNull();
     expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
-    tab(/Cargo/);
+    tab(/^Cargo/);
+    expect(screen.queryByText("No market here")).toBeNull();
+    expect(screen.queryByText("No waypoints known for X1-A.")).toBeNull();
+    expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
     await screen.findByText("IRON_ORE");
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(true);
@@ -593,10 +622,13 @@ describe("ShipSection a waypoint list that has not answered", () => {
   it("failed: the error shows in the Market tab and the small map, never No market here or No waypoints known", async () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockRejectedValue(new Error("nav down"));
     mount();
-    await waitFor(() => { expect(screen.getAllByText("nav down").length).toBe(3); });
+    await waitFor(() => { expect(screen.getAllByText("nav down").length).toBe(2); });
     expect(screen.queryByText("No market here")).toBeNull();
     expect(screen.queryByText(/No waypoints known/)).toBeNull();
-    tab(/Cargo/);
+    tab(/^Cargo/);
+    await waitFor(() => { expect(screen.getAllByText("nav down").length).toBe(1); });
+    expect(screen.queryByText("No market here")).toBeNull();
+    expect(screen.queryByText(/No waypoints known/)).toBeNull();
     await screen.findByText("IRON_ORE");
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(true);
@@ -605,8 +637,8 @@ describe("ShipSection a waypoint list that has not answered", () => {
 
   it("answered: at a market Sell is enabled with no reason (without a market it is not drawn, see docked at a waypoint without a market)", async () => {
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await screen.findByText("IRON_ORE");
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(false);
@@ -617,6 +649,7 @@ describe("ShipSection a waypoint list that has not answered", () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
     mount();
     await screen.findByText("No waypoints known for X1-A.");
+    tab(/^Cargo/);
     await screen.findByText("No market here");
   });
 });
@@ -625,17 +658,22 @@ describe("ShipSection switching ships", () => {
   it("drops an open buy row and the chosen destination when the symbol changes", async () => {
     fleet = [ship("S-1", "DOCKED"), ship("S-2", "DOCKED")];
     const { show } = mount("S-1");
+    await screen.findByText("HERE");
+    fireEvent.click(closest("B2", "button"));
+    expect(screen.getByText("Destination: X1-A-B2").textContent).toBeTruthy();
+    tab(/^Cargo/);
     await screen.findByText("10cr");
     fireEvent.click(btn("Buy"));
     expect(screen.getByRole("spinbutton")).toBeTruthy();
-    fireEvent.click(closest("B2", "button"));
-    expect(screen.getByText("Destination: X1-A-B2").textContent).toBeTruthy();
     show("S-2");
     await waitFor(() => { expect(screen.getByRole("heading", { name: /S-2 · Frigate/ })).toBeTruthy(); });
+    tab(/^Fly/);
+    await screen.findByText("HERE");
+    expect(screen.queryByText(/Destination:/)).toBeNull();
+    tab(/^Cargo/);
     await screen.findByText("10cr");
     expect(screen.queryByRole("spinbutton")).toBeNull();
-    expect(screen.queryByText(/Destination:/)).toBeNull();
-    expect(screen.getByText(/CARGO 5\/40/)).toBeTruthy();
+    expect(screen.getByText("Hold 5/40")).toBeTruthy();
   });
 
   const fleetOf = (n: number) => Array.from({ length: n }, (_, i) => ship(`S-${String(i + 1)}`));
@@ -915,8 +953,8 @@ describe("ShipSection Systems tab", () => {
   const open = async (extra: Partial<Ship> = {}) => {
     fleet = [ship("S-1", "DOCKED", WP, extra)];
     mount();
-    await ready("Orbit");
-    tab(/Systems/);
+    await ready("Go to orbit");
+    tab(/^Parts/);
   };
   const cells = (label: string) => [...document.querySelectorAll<HTMLElement>(`ul[aria-label="${label}"] li`)];
 
@@ -1070,8 +1108,8 @@ describe("ShipSection outfitting (meta#196)", () => {
   const open = async (s: Ship = rig(), op: Operator = operator()) => {
     fleet = [s, reference()];
     mount("S-1", op);
-    await ready("Orbit");
-    tab(/Systems/);
+    await ready(/^(Go to orbit|Dock)$/);
+    tab(/^Parts/);
   };
   const free = (label: string) => {
     const el = document.querySelector<HTMLElement>(`ul[aria-label="${label}"] .lcars-blueprint__cell--free`);
@@ -1153,7 +1191,7 @@ describe("ShipSection outfitting (meta#196)", () => {
     cleanup();
     fleet = [rig({}, "IN_TRANSIT", YARD)];
     mount();
-    await screen.findByText(/Bound for/);
+    await screen.findAllByText(/Under way to/);
     expect(navigationService.getShipyard).not.toHaveBeenCalled();
   });
 
@@ -1238,7 +1276,7 @@ describe("ShipSection outfitting (meta#196)", () => {
       fleet = [rig(), reference()];
       mount();
       await waitFor(() => { expect(off("Refuel")).toBe(true); });
-      tab(/Systems/);
+      tab(/^Parts/);
       fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
       await reasonOf("Remove to hold", "On autopilot. Take manual control first");
     });
@@ -1246,7 +1284,7 @@ describe("ShipSection outfitting (meta#196)", () => {
       fleet = [rig(), reference()];
       mount("S-1", operator({ can: () => false }));
       await screen.findByRole("heading", { name: /S-1/ });
-      tab(/Systems/);
+      tab(/^Parts/);
       fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
       await reasonOf("Remove to hold", NO_CONTROL_SCOPE_REASON);
     });
@@ -1268,8 +1306,8 @@ describe("ShipSection outfitting (meta#196)", () => {
     it("in transit", async () => {
       fleet = [rig({}, "IN_TRANSIT"), reference()];
       mount();
-      await screen.findByText(/Bound for/);
-      tab(/Systems/);
+      await screen.findAllByText(/Under way to/);
+      tab(/^Parts/);
       fireEvent.click(btn("CARGO name"));
       await reasonOf("Remove to hold", "In transit");
     });
@@ -1335,7 +1373,7 @@ describe("ShipSection outfitting (meta#196)", () => {
       </QueryClientProvider>,
     );
     await screen.findByRole("heading", { name: /S-1/ });
-    tab(/Systems/);
+    tab(/^Parts/);
     fireEvent.click(btn("Mount 1 · MOUNT_LASER name"));
     await waitFor(() => { expect(btn("Remove to hold").title).toBe("Another action is running"); });
     fireEvent.click(btn("Remove to hold"));
@@ -1365,19 +1403,24 @@ describe("ShipSection manual control (meta#191)", () => {
   const live = (status: "armed" | "paused" | "disarmed" | "aborted", mode: "live" | "shadow" | null = "live") =>
     vi.spyOn(automationService, "getStatus").mockResolvedValue({ status, mode });
   const mining = (manual: boolean) => ({ taskKind: "mining", phase: "EXTRACT", manual, asteroidWaypoint: "X1-A-F1", contractId: null }) as ShipTask;
-  const hand = () => [btn("Orbit"), btn("Refuel"), btn("Buy"), btn("Navigate")] as HTMLButtonElement[];
+  const hand = (...names: string[]) => names.map((n) => btn(n) as HTMLButtonElement);
 
   it("a ship on autopilot (live, armed) renders its hand controls disabled with the exact reason, never hidden, and offers Take manual control", async () => {
     live("armed");
     task = mining(false);
     mount();
-    await screen.findByText("10cr");
+    await screen.findByText("HERE");
     await waitFor(() => { expect(off("Refuel")).toBe(true); });
-    for (const b of hand()) {
-      expect(b.disabled, b.textContent).toBe(true);
-      if (b.textContent !== "Orbit") expect(b.title, b.textContent).toBe(LOCK);
-    }
-    expect(screen.getByRole("group", { name: "Docked or in orbit" }).title).toBe(LOCK);
+    const locked = (names: string[]) => {
+      for (const b of hand(...names)) {
+        expect(b.disabled, b.textContent).toBe(true);
+        expect(b.title, b.textContent).toBe(LOCK);
+      }
+    };
+    locked(["Go to orbit", "Refuel", "Navigate"]);
+    tab(/^Cargo/);
+    await screen.findByText("10cr");
+    locked(["Go to orbit", "Refuel", "Buy"]);
     expect(off("Take manual control")).toBe(false);
     expect(screen.queryByRole("button", { name: "Back to autopilot" })).toBeNull();
   });
@@ -1638,13 +1681,14 @@ describe("ShipSection leaving the system (meta#342)", () => {
     expect(screen.queryByRole("button", { name: "Warp…" })).toBeNull();
   });
 
-  it("the Helm of a ship with neither leave button has no bar of those, only Negotiate contract", async () => {
+  it("the Helm of a ship with neither leave button has no bar of those (Negotiate contract moved to Work)", async () => {
     fleet = [ship("S-1", "IN_ORBIT")];
     const { container } = mount();
     await screen.findByText(/Distances from/);
     const bars = container.querySelectorAll(".lcars-ship__helm .lcars-ship__actions");
-    expect(bars).toHaveLength(1);
-    expect([...bars[0]?.querySelectorAll("button") ?? []].map((b) => b.textContent)).toEqual(["Negotiate contract"]);
+    expect(bars).toHaveLength(0);
+    tab(/^Work/);
+    expect(btn("Negotiate contract")).toBeTruthy();
   });
 
   it("a cooling ship cannot jump, but can warp", async () => {
@@ -1775,8 +1819,8 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
   const LOCK = "On autopilot. Take manual control first";
   const withHold = (units: number) => ship("S-1", "DOCKED", WP, { cargo: { units, capacity: 40, inventory: [{ symbol: "IRON_ORE", units }] } as Ship["cargo"] });
   const openJettison = async () => {
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Go to orbit");
+    tab(/^Cargo/);
     await ready("Jettison");
     fireEvent.click(btn("Jettison"));
   };
@@ -1798,7 +1842,7 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     fleet = [ship("S-1", "IN_TRANSIT")];
     mount();
     await screen.findByRole("button", { name: /^Cargo/ });
-    tab(/Cargo/);
+    tab(/^Cargo/);
     fireEvent.click(await screen.findByRole("button", { name: "Jettison" }));
     fireEvent.click(btn("Cancel"));
     expect(screen.queryByRole("button", { name: /lost for good/ })).toBeNull();
@@ -1816,8 +1860,9 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     market.mockClear();
     fireEvent.change(unitsField(), { target: { value: "2" } });
     fireEvent.click(btn("Jettison 2 IRON_ORE — lost for good"));
-    await waitFor(() => { expect(screen.getByRole("button", { name: /^Cargo 3\/40/ })).toBeTruthy(); });
-    expect(closest("IRON_ORE", "li").textContent).toContain("3");
+    await waitFor(() => { expect(screen.getByText("Hold 3/40")).toBeTruthy(); });
+    // The Cargo tool lists the market part above the hold: the hold row is the one in the cargo list.
+    expect(document.querySelector(".lcars-cargo-list__row")?.textContent).toContain("3");
     expect(market).not.toHaveBeenCalled();
     vi.mocked(fleetService.jettison).mockImplementation(() => {
       fleet = [ship("S-1", "DOCKED", WP, { cargo: { units: 0, capacity: 40, inventory: [] } as unknown as Ship["cargo"] })];
@@ -1843,9 +1888,10 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
     task = { taskKind: "mining", phase: "EXTRACT", manual: false, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
     mount();
     await waitFor(() => { expect(off("Refuel")).toBe(true); });
+    tab(/^Work/);
     expect(btn("Negotiate contract").title).toBe(LOCK);
     expect(off("Negotiate contract")).toBe(true);
-    tab(/Cargo/);
+    tab(/^Cargo/);
     expect(btn("Jettison").title).toBe(LOCK);
     expect(off("Jettison")).toBe(true);
   });
@@ -1860,8 +1906,8 @@ describe("ShipSection hand actions: jettison and negotiate (meta#343)", () => {
       vi.spyOn(agentService, "getContracts").mockResolvedValue([]);
       vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(faction());
     });
-    // The Helm on the Ship screen draws it; the waypoint list read lands after the first paint.
-    const mountHelm = async () => { mount(); await screen.findByRole("button", { name: "Negotiate contract" }); };
+    // The Work tool draws it (the route's tool opens it even when dim); the waypoint list read lands after the first paint.
+    const mountHelm = async () => { mount("S-1", operator(), "work"); await screen.findByRole("button", { name: "Negotiate contract" }); };
 
     it("one call per press; the alert names the offer and Contracts gets it; the button stays held until a read after the press answers", async () => {
       const negotiate = vi.spyOn(fleetService, "negotiateContract").mockResolvedValue({ data: { contract: offer } });
@@ -1941,13 +1987,12 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
   });
 
   it("a ship with no siphon, sensor array or refinery draws only Chart, Repair… and Scrap…", async () => {
-    mount();
+    mount("S-1", operator(), "work");
     await screen.findByRole("button", { name: "Chart" });
+    for (const n of ["Siphon", "Scan systems", "Scan waypoints", "Scan ships", "Refine"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
+    tab(/^Parts/);
     expect(screen.getByRole("button", { name: "Repair…" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Scrap…" })).toBeTruthy();
-    for (const n of ["Siphon", "Scan systems", "Scan waypoints", "Scan ships"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
-    tab(/Cargo/);
-    expect(screen.queryByRole("button", { name: "Refine" })).toBeNull();
   });
 
   it.each([
@@ -1959,7 +2004,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
   ] as const)("%s sends exactly one %s call", async (label, method, args) => {
     fleet = [equipped()];
     const call = vi.spyOn(fleetService, method).mockResolvedValue({});
-    mount();
+    mount("S-1", operator(), "work");
     await ready(label);
     fireEvent.click(btn(label));
     await waitFor(() => { expect(call).toHaveBeenCalledWith(...args); });
@@ -1970,8 +2015,8 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     fleet = [equipped()];
     const refine = vi.spyOn(fleetService, "refine").mockResolvedValue({ data: { produced: [{ tradeSymbol: "IRON", units: 2 }] } });
     mount();
-    await ready("Orbit");
-    tab(/Cargo/);
+    await ready("Dock");
+    tab(/^Work/);
     expect(title("Refine")).toBe("Pick a product");
     expect(off("Refine")).toBe(true);
     fireEvent.change(screen.getByLabelText("Product to refine"), { target: { value: "IRON" } });
@@ -1985,34 +2030,40 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "armed", mode: "live" });
     task = { taskKind: "mining", phase: "EXTRACT", manual: false, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
     fleet = [equipped()];
-    mount();
+    mount("S-1", operator(), "work");
     await waitFor(() => { expect(title("Siphon")).toBe(LOCK); });
-    for (const n of ["Scan systems", "Scan waypoints", "Scan ships", "Chart", "Repair…", "Scrap…"]) {
+    for (const n of ["Scan systems", "Scan waypoints", "Scan ships", "Chart"]) {
       expect(title(n)).toBe(LOCK);
       expect(off(n)).toBe(true);
     }
-    tab(/Cargo/);
     expect(title("Refine")).toBe(LOCK);
+    tab(/^Parts/);
+    for (const n of ["Repair…", "Scrap…"]) {
+      expect(title(n)).toBe(LOCK);
+      expect(off(n)).toBe(true);
+    }
   });
 
   it("disabled reasons from stored data, and enabled when the data cannot tell", async () => {
     fleet = [ship("S-1", "DOCKED", WP, { mounts: [part("MOUNT_GAS_SIPHON_I")] } as Partial<Ship>)];
     vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [{ symbol: "MARKETPLACE" }] }] } as unknown as SystemWaypointsResponse);
-    mount();
+    mount("S-1", operator(), "work");
     await waitFor(() => { expect(title("Siphon")).toBe("Orbit to siphon"); });
+    tab(/^Parts/);
     await waitFor(() => { expect(title("Repair…")).toBe("No shipyard here"); });
     expect(title("Scrap…")).toBe("No shipyard here");
     cleanup();
     vi.mocked(navigationService.getSystemWaypoints).mockRejectedValue(new ApiError(401, "not stored"));
-    mount();
+    mount("S-1", operator(), "parts");
     await ready("Repair…");
     expect(title("Scrap…")).toBe("");
+    tab(/^Work/);
     expect(title("Chart")).toBe("");
   });
 
   it("Chart is disabled with Already charted only from a chart object on the stored row", async () => {
     vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({ data: [{ symbol: WP, type: "PLANET", x: 0, y: 0, traits: [], chart: { waypointSymbol: WP } }] } as unknown as SystemWaypointsResponse);
-    mount();
+    mount("S-1", operator(), "work");
     await waitFor(() => { expect(title("Chart")).toBe("Already charted"); });
   });
 
@@ -2025,7 +2076,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     it("rendering and loading the page makes no price read; opening a Confirm makes exactly one, and the price shows before Confirm", async () => {
       const repairPrice = vi.spyOn(fleetService, "repairPrice").mockResolvedValue({ data: { transaction: { totalPrice: 1200 } } });
       const scrapPrice = vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
-      mount();
+      mount("S-1", operator(), "parts");
       await ready("Repair…");
       expect(repairPrice).not.toHaveBeenCalled();
       expect(scrapPrice).not.toHaveBeenCalled();
@@ -2039,7 +2090,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     it("Cancel sends nothing beyond the one price read; Confirm sends one repair call", async () => {
       vi.spyOn(fleetService, "repairPrice").mockResolvedValue({ data: { transaction: { totalPrice: 1200 } } });
       const repair = vi.spyOn(fleetService, "repair").mockResolvedValue({});
-      mount();
+      mount("S-1", operator(), "parts");
       await ready("Repair…");
       fireEvent.click(btn("Repair…"));
       await screen.findByText(/Costs/);
@@ -2058,7 +2109,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     it("a failed price read says Price unavailable and Confirm stays enabled", async () => {
       vi.spyOn(fleetService, "scrapPrice").mockRejectedValue(new ApiError(500, "boom"));
       const scrap = vi.spyOn(fleetService, "scrap").mockResolvedValue({});
-      mount();
+      mount("S-1", operator(), "parts");
       await ready("Scrap…");
       fireEvent.click(btn("Scrap…"));
       await screen.findByText("Price unavailable");
@@ -2071,7 +2122,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     it("Scrap's Confirm names the ship, says it cannot be undone, and warns when the autopilot has a task for it", async () => {
       vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
       task = { taskKind: "mining", phase: "EXTRACT", manual: true, asteroidWaypoint: "X1-A-F1", contractId: null } as ShipTask;
-      mount();
+      mount("S-1", operator(), "parts");
       await ready("Scrap…");
       fireEvent.click(btn("Scrap…"));
       await screen.findByText(`Pays ${(900).toLocaleString()} credits`);
@@ -2081,7 +2132,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
 
     it("no autopilot task, no warning line", async () => {
       vi.spyOn(fleetService, "scrapPrice").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
-      mount();
+      mount("S-1", operator(), "parts");
       await ready("Scrap…");
       fireEvent.click(btn("Scrap…"));
       await screen.findByText(/Pays/);
@@ -2093,7 +2144,7 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
       vi.spyOn(fleetService, "scrap").mockResolvedValue({ data: { transaction: { totalPrice: 900 } } });
       fleet = [ship("S-1", "DOCKED", WP), ship("S-2", "DOCKED", WP)];
       const getShips = vi.mocked(agentService.getShips);
-      mount();
+      mount("S-1", operator(), "parts");
       await ready("Scrap…");
       fireEvent.click(btn("Scrap…"));
       await screen.findByText(/Pays/);
@@ -2102,5 +2153,57 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
       await waitFor(() => { expect(client.getQueryData<Ship[]>(["ships"])?.map((s) => s.symbol)).toEqual(["S-2"]); });
       expect(getShips).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("ShipSection tool rows and the open tool (meta#396)", () => {
+  const rows = () => within(screen.getByRole("list", { name: "Ship tools" }));
+  const row = (name: RegExp) => rows().getByRole("button", { name });
+  const underWay = () => ship("S-1", "IN_TRANSIT", OTHER);
+
+  it("an under-way ship with neither scanner nor refinery has its Work row disabled with the reason, a click opens nothing, and the other three stay clickable", async () => {
+    fleet = [underWay()];
+    mount("S-1");
+    await screen.findByRole("heading", { name: /S-1/ });
+    const work = row(/^Work/) as HTMLButtonElement;
+    expect(work.disabled).toBe(true);
+    expect(work.title).toBe("Under way: needs a scanner or a refinery");
+    fireEvent.click(work);
+    expect(row(/^Fly/).getAttribute("aria-pressed")).toBe("true");
+    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("false");
+    for (const name of [/^Fly/, /^Cargo/, /^Parts/]) expect((row(name) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(row(/^Cargo/));
+    expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("a ship that departs keeps its open tool on screen even when that tool's row becomes dim", async () => {
+    fleet = [ship("S-1", "DOCKED")];
+    mount("S-1", operator(), "work");
+    await screen.findByRole("button", { name: "Negotiate contract" });
+    fleet = [underWay()];
+    await act(async () => { await client.refetchQueries({ queryKey: ["ships"] }); });
+    await waitFor(() => { expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(true); });
+    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Negotiate contract" })).toBeTruthy();
+  });
+
+  it("the hash opens a dim tool", async () => {
+    fleet = [underWay()];
+    mount("S-1", operator(), "work");
+    await screen.findByRole("heading", { name: /S-1/ });
+    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("true");
+    expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("another ship starts on Fly again, whatever tool was open", async () => {
+    fleet = [ship("S-1", "DOCKED"), ship("S-2", "DOCKED")];
+    const { show } = mount("S-1");
+    await screen.findByRole("heading", { name: /S-1/ });
+    fireEvent.click(row(/^Cargo/));
+    expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("true");
+    show("S-2");
+    await screen.findByRole("heading", { name: /S-2/ });
+    expect(row(/^Fly/).getAttribute("aria-pressed")).toBe("true");
+    expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("false");
   });
 });

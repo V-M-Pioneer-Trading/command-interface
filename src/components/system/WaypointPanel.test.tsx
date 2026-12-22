@@ -238,8 +238,8 @@ describe("WaypointPanel, Ships here and Fit ›", () => {
     fleet = [ship("S-1", BOTH, "DOCKED"), ship("S-2", BOTH, "IN_ORBIT"), ship("S-3", BOTH, "IN_TRANSIT"), ship("S-4", MARKET_ONLY, "DOCKED")];
     mount(BOTH);
     const links = screen.getAllByRole("link", { name: "Fit ›" });
-    expect(links.map((l) => l.getAttribute("href"))).toEqual([shipHref("S-1", "systems"), shipHref("S-2", "systems")]);
-    expect(links[0]?.getAttribute("href")).toBe("#/ship/S-1/systems");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([shipHref("S-1", "parts"), shipHref("S-2", "parts")]);
+    expect(links[0]?.getAttribute("href")).toBe("#/ship/S-1/parts");
   });
 
   it("shows no Fit link at a waypoint without the trait", () => {

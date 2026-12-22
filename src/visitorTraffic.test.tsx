@@ -52,8 +52,8 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["ship", "#/ship/S-1"],
   ["ship in orbit", "#/ship/S-2"],
   ["ship Cargo tab", "#/ship/S-1", async () => { await press(/^Cargo/); }],
-  ["ship in orbit Cargo tab (Refine)", "#/ship/S-2", async () => { await press(/^Cargo/); }],
-  ["ship Systems tab", "#/ship/S-3", async () => { await press("Systems"); }],
+  ["ship in orbit Work tool (Refine)", "#/ship/S-2", async () => { await press(/^Work/); }],
+  ["ship Parts tool", "#/ship/S-3", async () => { await press(/^Parts/); }],
   ["system, the Shipyard tab of a waypoint", "#/system/X1-A", async () => {
     await press(/^Waypoints/);
     await press(/C3/);
@@ -124,7 +124,7 @@ describe("a signed-out visitor's traffic (meta#199)", () => {
 
   it("a stored-only market miss reads Not stored yet on the Ship screen, signed out", async () => {
     seen = installWorld(undefined, { marketMiss: true });
-    window.location.hash = "#/ship/S-1";
+    window.location.hash = "#/ship/S-1/cargo";
     mountApp();
     // The query cache tells the components on a faked 0 ms timer, so time has to pass after the answer too.
     for (let i = 0; i < 6; i++) await act(() => vi.advanceTimersByTimeAsync(1_000));

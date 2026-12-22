@@ -9,30 +9,30 @@ import { CooldownTimer } from "../shipDetail/CooldownTimer";
 import { handDrawn, handReason, type HandKind } from "./handActions";
 import { ShipPriceDialog } from "./ShipPriceDialog";
 
-const BUTTONS: { kind: Exclude<HandKind, "refine">; label: string; accent: Accent }[] = [
-  { kind: "siphon", label: "Siphon", accent: "violet" },
-  { kind: "scanSystems", label: "Scan systems", accent: "blue" },
-  { kind: "scanWaypoints", label: "Scan waypoints", accent: "blue" },
-  { kind: "scanShips", label: "Scan ships", accent: "blue" },
-  { kind: "chart", label: "Chart", accent: "green" },
-  { kind: "repair", label: "Repair…", accent: "orange" },
-  { kind: "scrap", label: "Scrap…", accent: "red" },
+const BUTTONS: { kind: Exclude<HandKind, "refine">; label: string; accent: Accent; group: "work" | "parts" }[] = [
+  { kind: "siphon", label: "Siphon", accent: "violet", group: "work" },
+  { kind: "scanSystems", label: "Scan systems", accent: "blue", group: "work" },
+  { kind: "scanWaypoints", label: "Scan waypoints", accent: "blue", group: "work" },
+  { kind: "scanShips", label: "Scan ships", accent: "blue", group: "work" },
+  { kind: "chart", label: "Chart", accent: "green", group: "work" },
+  { kind: "repair", label: "Repair…", accent: "orange", group: "parts" },
+  { kind: "scrap", label: "Scrap…", accent: "red", group: "parts" },
 ];
 
 /**
- * The "Ship controls" row (meta#344): siphon, the three scans, chart, repair and scrap, then the cooldown. Each is drawn
+ * The hand controls (meta#344), split by tool (meta#396): the Work tool's row has siphon, the three scans and chart, then the cooldown; the Parts tool's row has repair and scrap. Each is drawn
  * only when the mount is fitted (`handDrawn`) and disabled with the reason from stored data (`handReason`). `here` is the
  * stored row of the ship's waypoint from the read the Ship screen already makes; this row adds no read of its own.
  */
-export function ShipControls({ ship, actions, here }: { ship: Ship; actions: ShipActions; here: Waypoint | undefined }) {
+export function ShipControls({ ship, actions, here, group }: { ship: Ship; actions: ShipActions; here: Waypoint | undefined; group: "work" | "parts" }) {
   const [open, setOpen] = useState<"repair" | "scrap" | null>(null);
   const cooling = useCountdown(ship.cooldown.expiration) > 0;
   const { act, blocked } = actions;
   const reasonOf = (kind: HandKind) => handReason(kind, { blocked, ship, cooling, here });
   return (
     <div className="lcars-ship__actions">
-      <span className="lcars-ship__label">Ship controls</span>
-      {BUTTONS.filter((b) => handDrawn(b.kind, ship)).map((b) => (
+      <span className="lcars-ship__label">{group === "work" ? "Ship controls" : "Repair and scrap"}</span>
+      {BUTTONS.filter((b) => b.group === group && handDrawn(b.kind, ship)).map((b) => (
         <PillButton
           key={b.kind}
           accent={b.accent}
@@ -46,7 +46,7 @@ export function ShipControls({ ship, actions, here }: { ship: Ship; actions: Shi
           {b.label}
         </PillButton>
       ))}
-      <CooldownTimer cooldown={ship.cooldown} />
+      {group === "work" && <CooldownTimer cooldown={ship.cooldown} />}
       {open !== null && (
         <ShipPriceDialog
           kind={open}

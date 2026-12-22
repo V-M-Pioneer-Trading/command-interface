@@ -4,7 +4,7 @@ import {
   AUTOPILOT_TABS,
   BUILT_SECTIONS,
   SECTIONS,
-  SHIP_TABS,
+  SHIP_TOOLS,
   autopilotHref,
   fleetHref,
   goBack,
@@ -97,13 +97,13 @@ describe("parseHash", () => {
     }
   });
 
-  it("opens a ship on a tab: #/ship/<symbol>/<tab> carries the tab, an absent or unknown tab leaves the key out", () => {
-    for (const tab of SHIP_TABS) expect(parseHash(`#/ship/S-1/${tab}`)).toEqual({ kind: "ship", symbol: "S-1", tab });
-    expect(parseHash("#/ship/S-1/systems/more")).toEqual({ kind: "ship", symbol: "S-1", tab: "systems" });
-    for (const hash of ["#/ship/S-1", "#/ship/S-1/", "#/ship/S-1/bogus"]) {
+  it("opens a ship on a tool: #/ship/<symbol>/<tool> carries the tool, an absent or unknown one leaves the key out", () => {
+    for (const tool of SHIP_TOOLS) expect(parseHash(`#/ship/S-1/${tool}`)).toEqual({ kind: "ship", symbol: "S-1", tool });
+    expect(parseHash("#/ship/S-1/parts/more")).toEqual({ kind: "ship", symbol: "S-1", tool: "parts" });
+    for (const hash of ["#/ship/S-1", "#/ship/S-1/", "#/ship/S-1/bogus", "#/ship/S-1/constructor"]) {
       const route = parseHash(hash);
       expect(route).toEqual(ship("S-1"));
-      expect("tab" in route).toBe(false);
+      expect("tool" in route).toBe(false);
     }
     expect(parseHash("#/ship//systems")).toEqual(section("overview"));
   });
@@ -123,10 +123,16 @@ describe("parseHash", () => {
     for (const symbol of ["X1-A-H1", "A/B-C-#1"]) expect(parseHash(fleetHref(symbol))).toEqual(fleetAt(symbol));
   });
 
-  it("round-trips shipHref with a tab", () => {
-    for (const tab of SHIP_TABS) expect(parseHash(shipHref("A/B #1", tab))).toEqual({ kind: "ship", symbol: "A/B #1", tab });
+  it("the old tab values still open a tool: market and cargo open Cargo, systems opens Parts", () => {
+    expect(parseHash("#/ship/S-1/market")).toEqual({ kind: "ship", symbol: "S-1", tool: "cargo" });
+    expect(parseHash("#/ship/S-1/cargo")).toEqual({ kind: "ship", symbol: "S-1", tool: "cargo" });
+    expect(parseHash("#/ship/S-1/systems")).toEqual({ kind: "ship", symbol: "S-1", tool: "parts" });
+  });
+
+  it("round-trips shipHref with a tool", () => {
+    for (const tool of SHIP_TOOLS) expect(parseHash(shipHref("A/B #1", tool))).toEqual({ kind: "ship", symbol: "A/B #1", tool });
     expect(shipHref("S-1")).toBe("#/ship/S-1");
-    expect(shipHref("S-1", "systems")).toBe("#/ship/S-1/systems");
+    expect(shipHref("S-1", "parts")).toBe("#/ship/S-1/parts");
   });
 
   it.each([
@@ -216,11 +222,11 @@ describe("useRoute", () => {
     expect(window.location.hash).toBe("#/system/X1-AB");
   });
 
-  it("follows a ship hash with a tab, and navigateRoute and replaceRoute set its href", async () => {
+  it("follows a ship hash with a tool, and navigateRoute and replaceRoute set its href", async () => {
     const { result } = renderHook(() => useRoute());
-    act(() => { navigateRoute({ kind: "ship", symbol: "S-1", tab: "systems" }); });
-    expect(window.location.hash).toBe("#/ship/S-1/systems");
-    await waitFor(() => { expect(result.current).toEqual({ kind: "ship", symbol: "S-1", tab: "systems" }); });
+    act(() => { navigateRoute({ kind: "ship", symbol: "S-1", tool: "parts" }); });
+    expect(window.location.hash).toBe("#/ship/S-1/parts");
+    await waitFor(() => { expect(result.current).toEqual({ kind: "ship", symbol: "S-1", tool: "parts" }); });
     act(() => { replaceRoute(ship("S-2")); });
     expect(result.current).toEqual(ship("S-2"));
     expect(window.location.hash).toBe("#/ship/S-2");

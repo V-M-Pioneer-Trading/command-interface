@@ -18,7 +18,7 @@ export function SectionCell({ route }: { route: Route }) {
           return <OverviewSection system={null} />;
       }
     case "ship":
-      return <ShipSection symbol={route.symbol} tab={route.tab} />;
+      return <ShipSection symbol={route.symbol} tool={route.tool} />;
     case "system":
       return <OverviewSection system={route.symbol} />;
     case "fleet":

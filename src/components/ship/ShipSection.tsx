@@ -1,16 +1,16 @@
 import { NotStoredError } from "../../api/client";
 import { useOperator } from "../../context/OperatorContext";
 import { useShipsQuery } from "../../hooks/queries";
-import { sectionHref, type ShipTab } from "../../routing/route";
+import { sectionHref, type ShipTool } from "../../routing/route";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { ShipScreen } from "./ShipScreen";
 import "./ShipSection.css";
 
 /**
- * `#/ship/<symbol>[/<tab>]`: one ship on a full screen (`tab` is the ShipBay tab it opens on, read once on mount). This part only decides which of the no-data answers to give; a
+ * `#/ship/<symbol>[/<tool>]`: one ship on a full screen (`tool` is the tool it opens on, read once on mount). This part only decides which of the no-data answers to give; a
  * found ship goes to `ShipScreen`, which owns every per-ship hook, so nothing per-ship runs for an unknown symbol.
  */
-export function ShipSection({ symbol, tab }: { symbol: string; tab?: ShipTab | undefined }) {
+export function ShipSection({ symbol, tool }: { symbol: string; tool?: ShipTool | undefined }) {
   const { isLoaded } = useOperator();
   const query = useShipsQuery();
 
@@ -40,7 +40,7 @@ export function ShipSection({ symbol, tab }: { symbol: string; tab?: ShipTab | u
       {query.isError && (
         <p className="lcars-ship__note lcars-ship__note--error">{nonEmpty(query.error.message) ?? "Request failed"}</p>
       )}
-      <ShipScreen key={symbol} ship={ship} tab={tab} />
+      <ShipScreen key={symbol} ship={ship} tool={tool} />
     </div>
   );
 }
