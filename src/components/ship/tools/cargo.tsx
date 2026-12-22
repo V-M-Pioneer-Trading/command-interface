@@ -122,7 +122,9 @@ export function Middle({ facts, actions }: ToolProps) {
     else act({ kind: "jettison", tradeSymbol: pick, units: n }, done, timedOut);
   };
 
-  const reason = q === null ? undefined : (blocked ?? (holding ? UPDATING : q.reason));
+  // The chosen offer's own reason is the last word: a button never enables what its offer disables.
+  const offerReason = o?.offers.find((x) => x.action === action)?.reason;
+  const reason = q === null ? undefined : (blocked ?? (holding ? UPDATING : (q.reason ?? offerReason)));
   const label =
     action === null || pick === null
       ? ""

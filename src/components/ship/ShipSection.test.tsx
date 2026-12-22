@@ -626,6 +626,24 @@ describe("ShipSection a waypoint list that has not answered", () => {
     expect(sell.title).toBe("Could not check whether this waypoint has a market");
   });
 
+  it.each([
+    ["pending", () => new Promise<SystemWaypointsResponse>(() => undefined)],
+    ["failed", () => Promise.reject(new Error("nav down"))],
+  ] as const)("%s with no contract and no other ship: the one button is disabled with Sell's reason, nothing is sold", async (state, answer) => {
+    const sell = vi.spyOn(agentService, "sell").mockResolvedValue({} as never);
+    vi.spyOn(agentService, "getContracts").mockResolvedValue([]);
+    vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation(answer);
+    mount();
+    await screen.findByRole("heading", { name: /S-1 · Frigate/ });
+    tab(/^Cargo/);
+    await pick("IRON_ORE");
+    const go = btn(/^Sell 1 IRON_ORE/) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    expect(go.title).toBe(state === "pending" ? "Checking whether this waypoint has a market" : "Could not check whether this waypoint has a market");
+    fireEvent.click(go);
+    expect(sell).not.toHaveBeenCalled();
+  });
+
   it("answered: at a market Sell is enabled with no reason (without a market it is not drawn, see docked at a waypoint without a market)", async () => {
     mount();
     await ready("Go to orbit");
