@@ -678,9 +678,16 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * @description Every anomaly type the service emits. Plain string literals (not `typeof` the emitters' constants):
+         *     tsoa writes this union into `openapi.json`, so a consumer's wording table can be checked against it.
+         *     A new emitter cannot compile without extending it.
+         * @enum {string}
+         */
+        AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow";
         Anomaly: {
             id: string;
-            type: string;
+            type: components["schemas"]["AnomalyType"];
             dedupeKey: string;
             detectedAt: string;
             detail: components["schemas"]["Record_string.unknown_"];

@@ -6,7 +6,7 @@ import { problemCards } from "./problemCards";
 
 let n = 0;
 const row = (dedupeKey: string, detectedAt: string, detail: Anomaly["detail"] = {}, type = "x"): Anomaly =>
-  ({ id: String(++n), type, dedupeKey, detectedAt, detail, deliveredAt: null, deliveryAttempts: 0 });
+  ({ id: String(++n), type: type as Anomaly["type"], dedupeKey, detectedAt, detail, deliveredAt: null, deliveryAttempts: 0 });
 const ship = (symbol: string, over: { status?: string; waypoint?: string; destination?: string } = {}) =>
   ({
     symbol,

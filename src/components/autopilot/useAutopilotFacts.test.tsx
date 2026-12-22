@@ -9,7 +9,7 @@ import { useAutopilotFacts, useAutopilotView } from "./useAutopilotFacts";
 afterEach(cleanup);
 
 const anomaly = (dedupeKey: string): Anomaly =>
-  ({ id: dedupeKey, type: "x", dedupeKey, detectedAt: "2026-12-10T10:00:00Z", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
+  ({ id: dedupeKey, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "2026-12-10T10:00:00Z", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
 const metrics = (...creditsPerHour: number[]) =>
   ({ rollups: creditsPerHour.map((c) => ({ creditsPerHour: c })), events: [] }) as never;
 const digest = (...keys: string[]) => ({ anomalies: keys.map(anomaly), events: [] }) as never;

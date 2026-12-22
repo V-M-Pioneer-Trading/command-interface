@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
 import { LOG_IN_REASON, OperatorContext, SCOPE_FLEET_CONTROL, type Operator } from "../../context/OperatorContext";
 import { automationService } from "../../api/automationService";
-import type { AutopilotSnapshot, CalibratedModel, Knob } from "../../api/automationService";
+import type { Anomaly, AutopilotSnapshot, CalibratedModel, Knob } from "../../api/automationService";
 import { AutopilotButton } from "./AutopilotButton";
 
 const signedIn: Operator = {
@@ -25,8 +25,9 @@ const model = (assumed: number): CalibratedModel => {
   const provenance = { fuel: p(0), overhead: p(1), speed: p(2), creditsPerCycle: p(3) } as Provenance;
   return { provenance } as CalibratedModel;
 };
-const anomaly = (dedupeKey: string, id = dedupeKey) =>
-  ({ id, type: "x", dedupeKey, detectedAt: "", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
+// The spec types `type` as the eight emitted names; these tests also feed names it does not list, which the UI handles on purpose.
+const anomaly = (dedupeKey: string, id = dedupeKey): Anomaly =>
+  ({ id, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
 
 const snap = (status: AutopilotSnapshot["status"], mode: AutopilotSnapshot["mode"]) => ({ status, mode }) as AutopilotSnapshot;
 

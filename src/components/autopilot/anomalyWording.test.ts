@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import vendoredSpec from "../../../openapi/automation-service.json";
 import { ANOMALY_TYPES, anomalySentence, anomalyTitle, deliveryWords, type AnomalyType } from "./anomalyWording";
 
-// What automation-service writes into `detail` for each type (`anomaly.ts`, `scheduler.ts`). A new type needs its
-// row here, which the type of this table enforces, and then a title and a sentence, which the tests below enforce.
+// What automation-service writes into `detail` for each type (`anomaly.ts`, `scheduler.ts`, `autopilotLifecycle.ts`). A new
+// type needs its row here, which the type of this table enforces, and then a title and a sentence, which the tests below enforce.
 const FIXTURE: Record<AnomalyType, { detail: Record<string, unknown>; sentence: string }> = {
   ship_idle: {
     detail: { shipSymbol: "S-1", idleMinutes: 31.6, thresholdMinutes: 20, phase: "mining", waitingUntil: null },
@@ -29,9 +30,47 @@ const FIXTURE: Record<AnomalyType, { detail: Record<string, unknown>; sentence: 
     detail: { kind: "ship", subject: "S-1", fields: ["cargo", "fuel"], differenceId: 7 },
     sentence: "Ship S-1: cargo, fuel differed from the game; the stored copy now holds the game's values.",
   },
+  autopilot_resumed_in_shadow: {
+    detail: {
+      message: "autopilot resumed in shadow after restart",
+      was: { status: "armed", mode: "live" },
+      now: { status: "armed", mode: "shadow" },
+      lastWrittenBy: "operator",
+      lastWrittenAt: "2026-12-10T09:00:00Z",
+      actor: "restart",
+    },
+    sentence: "Was armed (live) before the restart; now armed (shadow).",
+  },
 };
 
+interface Spec {
+  components?: { schemas?: Record<string, { enum?: unknown; properties?: Record<string, { $ref?: string }> } | undefined> };
+}
+
+/**
+ * Every anomaly type automation-service emits: `AnomalyType` in its spec, reached through the `$ref` of `Anomaly.type`.
+ * This is deliberately not `ANOMALY_TYPES`: comparing the wording table with itself could never fail. The vendored spec
+ * changes only when automation-service extends its union, which it must do before it can emit a new type. Fails closed:
+ * no ref, no enum, or an enum that is empty or not all text is an error, never an empty list.
+ */
+function typesInSpec(): string[] {
+  const spec = vendoredSpec as unknown as Spec; // boundary: the JSON is typed by its literal shape, we read three paths of it
+  const ref = spec.components?.schemas?.Anomaly?.properties?.type?.$ref;
+  const prefix = "#/components/schemas/";
+  if (!ref?.startsWith(prefix)) throw new Error("Anomaly.type in the vendored spec has no $ref to a schema: the type list is gone");
+  const list = spec.components?.schemas?.[ref.slice(prefix.length)]?.enum;
+  if (!Array.isArray(list) || list.length === 0 || !list.every((t) => typeof t === "string")) {
+    throw new Error(`${ref} in the vendored spec is not a non-empty list of names`);
+  }
+  return list;
+}
+
 describe("anomaly wording", () => {
+  it("words every type automation-service emits", () => {
+    const missing = typesInSpec().filter((type) => !ANOMALY_TYPES.includes(type as AnomalyType));
+    expect(missing, `anomaly types with no wording in anomalyWording.ts: ${missing.join(", ")}`).toEqual([]);
+  });
+
   it.each(ANOMALY_TYPES)("%s has a title in words and a sentence from its detail", (type) => {
     expect(anomalyTitle(type)).not.toMatch(/_/);
     expect(anomalyTitle(type)).not.toBe(type);

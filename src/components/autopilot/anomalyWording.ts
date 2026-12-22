@@ -31,9 +31,16 @@ const STALLED_CLAUSES: Record<string, string> = {
 
 const COPY_KINDS: Record<string, string> = { ship: "Ship", contract: "Contract", agent: "Agent" };
 
+/** `status (mode)` of a `{status, mode}` pair in the detail, or `null` when it is not that. */
+function stateText(value: unknown): string | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { status, mode } = value as Record<string, unknown>;
+  return typeof status === "string" && typeof mode === "string" ? `${status} (${mode})` : null;
+}
+
 /**
- * The seven anomaly types automation-service emits (`anomaly.ts`, `fleetEvents.ts`), worded. The spec has no enum for
- * them, so this table is the list: a type without an entry reads as its name with spaces and has no sentence.
+ * The eight anomaly types automation-service emits, worded. Its spec lists them (`AnomalyType`) and a test checks this
+ * table against that list: a type without an entry reads as its name with spaces and has no sentence.
  */
 const ANOMALY_WORDING = {
   ship_idle: { title: "Ship idle", sentence: (d) => fill("Idle for {idleMinutes} min (limit {thresholdMinutes})", d) },
@@ -71,6 +78,15 @@ const ANOMALY_WORDING = {
       const fields = Array.isArray(d.fields) && d.fields.length > 0 && d.fields.every((f) => typeof f === "string") ? d.fields.join(", ") : null;
       if (kind === undefined || typeof d.subject !== "string" || d.subject === "" || fields === null) return null;
       return `${kind} ${d.subject}: ${fields} differed from the game; the stored copy now holds the game's values.`;
+    },
+  },
+  // A restart found the autopilot live or paused and resumed it in shadow. `detail.message` is backend prose; the words come from the two states.
+  autopilot_resumed_in_shadow: {
+    title: "Autopilot resumed in shadow",
+    sentence: (d) => {
+      const was = stateText(d.was);
+      const now = stateText(d.now);
+      return was === null || now === null ? null : `Was ${was} before the restart; now ${now}.`;
     },
   },
   repeated_denied: { title: "Repeated denials", sentence: (d) => fill("{consecutiveFailures} identical denials in a row", d) },
