@@ -230,12 +230,12 @@ export function useMarketQuery(
 
 /**
  * One yard's ship types, and for a yard one of our ships has been to, prices and fit. Public like the market read: a
- * visitor gets navigation-service's cache, a session adds a live fetch on a miss. Read once when the waypoint panel's Shipyard tab
- * mounts, no poll (the tab refetches it after a purchase; an invalidation beats `staleTime`). A 401 is the answer for a
+ * visitor gets navigation-service's cache, a session adds a live fetch on a miss. Read once when the Shipyard tool of a picked place
+ * mounts, no poll (the tool refetches it after a purchase; an invalidation beats `staleTime`). A 401 is the answer for a
  * signed-out visitor on a cache miss, so it is not retried; any other failure retries once, as the global default does, and a failed read stays failed
  * (`retryOnMount: false`) until the next sign-in change or page load, so a remount never re-asks the game. The guard
- * that only a waypoint with the SHIPYARD trait is read is the caller's mounting: `WaypointTabs` mounts `ShipyardTab`
- * (the one caller) for such a waypoint only, on a pick (shipyard alone) or on the tab's first open (with a market).
+ * that only a waypoint with the SHIPYARD trait is read is the caller's mounting: `PlaceToolLayer` mounts `ShipyardTab`
+ * (the one caller) for such a waypoint only, on the first open of the Shipyard row (never on a pick).
  */
 export function useShipyardQuery(waypointSymbol: string) {
   const { getToken, isLoaded } = useOperator();
@@ -263,6 +263,25 @@ export function useStoredShipyardQuery(waypointSymbol: string, { enabled }: { en
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 60_000,
+  });
+}
+
+/**
+ * The markets of the Cargo tool's "elsewhere" line, each from navigation-service's store only: the read carries no
+ * token and no `forceRefresh`, so a miss answers 401 and can never reach the game. Any failure means "not stored". No
+ * retry, no poll, no refetch on focus; `enabled` is the caller's (a good is picked), so nothing is read on open.
+ */
+export function useStoredMarketsQuery(waypointSymbols: readonly string[], { enabled }: { enabled: boolean }) {
+  return useQueries({
+    queries: waypointSymbols.map((waypointSymbol) => ({
+      queryKey: queryKeys.storedMarket(waypointSymbol),
+      queryFn: () => navigationService.getMarket(waypointSymbol),
+      enabled,
+      retry: false,
+      retryOnMount: false,
+      refetchOnWindowFocus: false,
+      staleTime: 60_000,
+    })),
   });
 }
 

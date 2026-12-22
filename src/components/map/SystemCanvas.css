@@ -341,27 +341,6 @@
   position: static;
 }
 
-/* ── WaypointTrade: the market list, mounted by the System section's waypoint panel ── */
-
-.lcars-waypoint-trade__actions {
-  display: flex;
-  gap: 0.4rem;
-  margin-top: 0.6rem;
-}
-
-.lcars-waypoint-trade__list {
-  margin-top: 0.6rem;
-  padding-left: 1rem;
-  font-size: 0.75rem;
-  color: var(--lcars-text);
-}
-
-.lcars-waypoint-trade__none {
-  margin: 0.6rem 0 0;
-  font-size: 0.75rem;
-  color: var(--lcars-text-dim);
-}
-
 /* A place's card (`card` prop): HTML over the canvas, beside its place. It takes no pointer events, so a click goes to the map under it. */
 .lcars-map__card {
   position: absolute;

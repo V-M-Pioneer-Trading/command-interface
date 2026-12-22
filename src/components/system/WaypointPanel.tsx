@@ -1,28 +1,33 @@
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
-import { waypointSpriteId } from "../../map/sprites/registry";
+import { useStoredMarketsQuery } from "../../hooks/queries";
 import { Panel } from "../common/Panel";
 import { statusWord, UNDER_WAY } from "../common/statusWords";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
+import { placeTags } from "../map/placeTags";
+import { marketKnown, marketWords, toolRows, type PlaceTool } from "../overview/placeTool";
 import { shipHref } from "../../routing/route";
-import { WaypointTabs } from "./WaypointTabs";
 import { distanceUnits } from "./distance";
-import { Sprite } from "./Sprite";
 import { shortSymbol } from "../../utils/spaceTraders";
-import { blurbOf, typeWords } from "./typeCopy";
+import { typeWords } from "./typeCopy";
 import "./SystemPanels.css";
+import "../overview/PlaceTools.css";
 
 /**
- * A waypoint picked, no ship: what it is, who is here, what is in orbit around it, its market (read on
- * click) and, for a waypoint with a shipyard, the Shipyard tab where a ship is bought and a "Fit ›" link per ship here
- * (its Parts tool), and every ship of the system that could be sent here with its real distance.
+ * A waypoint picked, no ship: what it is (symbol, type, tags of what it has and lacks, one line of what we know), who is
+ * here (each ship opens its screen, a "Fit ›" link at a place with a shipyard), what is in orbit around it, the three
+ * rows Map, Market and Shipyard (a row chooses what the middle of Overview shows, and says its tool's state; a place
+ * without the tool keeps the row, dim, with its reason), and every ship of the system that could be sent here with its
+ * real distance. The market line comes from the cache only (a disabled read): the panel sends nothing.
  */
 export function WaypointPanel({
   systemSymbol: system,
   waypoint,
   waypoints,
   ships,
+  tool,
+  onTool,
   onPickWaypoint,
   onSend,
   onDeselect,
@@ -32,38 +37,38 @@ export function WaypointPanel({
   waypoints: readonly Waypoint[];
   /** This system's ships: loading, the error or the list. */
   ships: QueryStateSource<readonly Ship[]>;
+  /** What the middle shows for this pick. */
+  tool: PlaceTool;
+  onTool: (tool: PlaceTool) => void;
   onPickWaypoint: (symbol: string) => void;
   /** "Send a ship here": pick that ship with this waypoint as its destination. */
   onSend: (shipSymbol: string) => void;
   onDeselect: () => void;
 }) {
   // What orbits it is read from the list (`orbits` of the others), the same fact the layout fans onto a ring.
-  const hasYard = waypoint.traits.some((t) => t.symbol === "SHIPYARD");
+  const traits = waypoint.traits.map((t) => t.symbol);
+  const hasYard = traits.includes("SHIPYARD");
   const orbitals = waypoints.filter((w) => w.orbits === waypoint.symbol);
+  const tags = placeTags(waypoint);
+  // A disabled read: it never sends, it only shows what the Market tool (or Cargo's line) already stored.
+  const [stored] = useStoredMarketsQuery([waypoint.symbol], { enabled: false });
+  const known = marketKnown({ data: stored?.data, error: stored?.error });
+  const rows = toolRows(traits, known);
 
   return (
     <Panel title={shortSymbol(waypoint.symbol, system)} accent="blue" className="lcars-system__detail">
-      <div className="lcars-system__head">
-        <Sprite id={waypointSpriteId(waypoint.symbol, waypoint.type)} />
-        <div className="lcars-system__head-text">
-          <span className="lcars-system__big">{typeWords(waypoint.type)}</span>
-          <span className="lcars-system__line">
-            At {waypoint.x}, {waypoint.y}
-            {waypoint.orbits ? ` · orbits ${shortSymbol(waypoint.orbits, system)}` : ""}
-          </span>
-        </div>
-      </div>
-      <p className="lcars-system__blurb">{blurbOf(waypoint.type)}</p>
-
-      {waypoint.traits.length > 0 && (
-        <ul className="lcars-system__chips" aria-label="Traits">
-          {waypoint.traits.map((t) => (
-            <li key={t.symbol} className="lcars-system__chip">{t.name ?? t.symbol}</li>
-          ))}
+      <p className="lcars-system__head-text">
+        <span className="lcars-system__big">{typeWords(waypoint.type)}</span>
+      </p>
+      {(tags.has.length > 0 || tags.lacks.length > 0) && (
+        <ul className="lcars-place-card__tags" aria-label="Tags">
+          {tags.has.map((t) => <li key={t} className="lcars-place-card__tag">{t}</li>)}
+          {tags.lacks.map((t) => <li key={t} className="lcars-place-card__tag is-lack">{t}</li>)}
         </ul>
       )}
+      <p className="lcars-system__line">{traits.includes("MARKETPLACE") && !traits.includes("UNCHARTED") ? marketWords(known) : tags.know}</p>
 
-      <h3 className="lcars-system__sub">Ships here</h3>
+      <h3 className="lcars-system__sub">Our ships here</h3>
       <QueryState query={ships}>
         {(list) => {
           const here = list.filter((s) => s.nav.status !== "IN_TRANSIT" && s.nav.waypointSymbol === waypoint.symbol);
@@ -73,7 +78,8 @@ export function WaypointPanel({
             <ul className="lcars-system__plain">
               {here.map((s) => (
                 <li key={s.symbol}>
-                  {s.symbol} <span className="lcars-system__line">{statusWord(s.nav.status)}</span>
+                  <a className="lcars-system__link" href={shipHref(s.symbol)}>{s.symbol}</a>{" "}
+                  <span className="lcars-system__line">{statusWord(s.nav.status)}</span>
                   {hasYard && (
                     <>
                       {" "}
@@ -102,7 +108,23 @@ export function WaypointPanel({
         </>
       )}
 
-      <WaypointTabs key={waypoint.symbol} waypoint={waypoint} />
+      <ul className="lcars-place__tools" aria-label="Place tools">
+        {rows.map((r) => (
+          <li key={r.tool}>
+            <button
+              type="button"
+              className={`lcars-place__tool${r.tool === tool ? " is-chosen" : ""}${r.dim === undefined ? "" : " is-dim"}`}
+              aria-pressed={r.tool === tool}
+              disabled={r.dim !== undefined}
+              title={r.dim}
+              onClick={() => { onTool(r.tool); }}
+            >
+              <span className="lcars-place__tool-name">{r.label}</span>
+              <span className="lcars-place__tool-sub">{r.subtitle}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
 
       <h3 className="lcars-system__sub">Send a ship here</h3>
       <QueryState query={ships}>

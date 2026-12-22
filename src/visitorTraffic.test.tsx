@@ -57,7 +57,7 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["system, the Shipyard tab of a waypoint", "#/system/X1-A", async () => {
     await press(/^Waypoints/);
     await press(/C3/);
-    fireEvent.click(screen.getByRole("tab", { name: "Shipyard" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Shipyard/ }));
     await act(() => vi.advanceTimersByTimeAsync(1_000));
   }],
   ["services menu", "#/overview", async () => { await press(/services/); }],
