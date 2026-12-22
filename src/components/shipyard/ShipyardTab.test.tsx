@@ -12,7 +12,7 @@ import { queryKeys } from "../../hooks/queryKeys";
 import { autopilotHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
-import { WaypointPanel } from "../system/WaypointPanel";
+import { PlaceHarness } from "../../testing/PlaceHarness";
 import { HELD_REASON } from "./buyGate";
 import { UNPRICED_NOTE } from "./yard";
 
@@ -64,7 +64,8 @@ const tree = (can: boolean, isSignedIn: boolean, symbol: string) => {
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={operator(can, isSignedIn)}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: (text) => { alerts.push(text); return 0; }, dismiss: () => undefined }}>
-          <WaypointPanel
+          <PlaceHarness
+            key={symbol}
             systemSymbol={SYSTEM}
             waypoint={wp}
             waypoints={waypoints}
@@ -85,10 +86,10 @@ function mount(can = true, isSignedIn = true, symbol = YARD) {
 }
 
 const row = (name: RegExp) => screen.findByRole<HTMLButtonElement>("button", { name });
-// A waypoint with a market and a yard has the tab row: the Shipyard tab is opened first. One with a yard alone shows the yard.
+// The yard is read only when the Shipyard row is opened: every test opens it first.
 const openTab = () => {
-  const tab = screen.queryByRole("tab", { name: "Shipyard" });
-  if (tab) fireEvent.click(tab);
+  const open = screen.queryByRole<HTMLButtonElement>("button", { name: /^Shipyard/ });
+  if (open && !open.disabled) fireEvent.click(open);
 };
 const openShipyard = async () => {
   openTab();
@@ -400,7 +401,7 @@ describe("ShipyardSection, who may buy", () => {
     openTab();
     await screen.findByText("yard down", undefined, { timeout: 4000 });
     // A failed yard read is only its message: no types, no Buy, no alert, no purchase.
-    expect(screen.queryByRole("button", { name: /Mining drone|Probe|Buy|Confirm/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mining drone|Probe|^Buy|Confirm/ })).toBeNull();
     expect(alerts).toEqual([]);
     expect(agentService.purchaseShip).not.toHaveBeenCalled();
   });
@@ -581,6 +582,8 @@ describe("ShipyardSection, what the choice and an open Confirm survive", () => {
     await openConfirm();
     view.rerender(tree(true, true, OTHER_YARD));
     expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
+    expect(navigationService.getShipyard).not.toHaveBeenCalledWith(OTHER_YARD, "tok"); // a new pick starts on Map: the yard is read when its row opens
+    openTab();
     await waitFor(() => { expect(vi.mocked(navigationService.getShipyard)).toHaveBeenCalledWith(OTHER_YARD, "tok"); });
   });
 

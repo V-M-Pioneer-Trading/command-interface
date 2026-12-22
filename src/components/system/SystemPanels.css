@@ -75,17 +75,10 @@
 
 .lcars-system__hint-text,
 .lcars-system__none,
-.lcars-system__line,
-.lcars-system__blurb {
+.lcars-system__line {
   margin: 0;
   color: var(--lcars-text-dim);
   font-size: 0.8rem;
-}
-
-.lcars-system__blurb {
-  color: var(--lcars-text);
-  font-size: 0.85rem;
-  line-height: 1.4;
 }
 
 /* Detail head: sprite, name, line */
@@ -230,38 +223,6 @@
 .lcars-system__link {
   color: var(--lcars-blue-light);
   font-size: 0.85rem;
-}
-
-/* A market list inside the panel (the rules are in SystemCanvas.css). */
-.lcars-system__detail .lcars-waypoint-trade__list {
-  margin-top: 0;
-}
-
-/* The waypoint panel's tab row (Market | Shipyard), shown for a waypoint with both. */
-.lcars-system__tabs {
-  flex: none; /* the panel body is a column that scrolls: an overflow-hidden item would shrink to nothing */
-  display: flex;
-  gap: 3px;
-  margin-top: 0.6rem;
-  border-radius: 1rem;
-  overflow: hidden;
-}
-
-.lcars-system__tab {
-  flex: 1;
-  padding: 0.35rem 0.75rem;
-  border: 0;
-  background: var(--lcars-bar-track);
-  color: var(--lcars-text);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.lcars-system__tab[aria-selected="true"] {
-  background: var(--lcars-tan);
-  color: var(--lcars-text-on-light);
 }
 
 .lcars-system__fit {

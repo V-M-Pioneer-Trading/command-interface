@@ -6,11 +6,14 @@ import { useShipActions } from "../../hooks/useShipActions";
 import { JoinedToggles } from "../common/JoinedButtons";
 import type { QueryStateSource } from "../common/QueryState";
 import { kindOf } from "../fleet/fleetView";
+import { PlaceCard } from "../map/PlaceCard";
 import { SystemCanvas } from "../map/SystemCanvas";
 import { typeCounts, type HelmRow } from "../ship/helmRows";
 import { nextPick, sendShipTo, standingCourse, type Hit, type Pick } from "../system/pick";
 import { ShipPanel } from "../system/ShipPanel";
 import { WaypointPanel } from "../system/WaypointPanel";
+import { PlaceToolLayer } from "./PlaceToolLayer";
+import type { PlaceTool } from "./placeTool";
 import { SidePanel, type Tab } from "./SidePanel";
 
 const NO_HIDDEN: ReadonlySet<string> = new Set();
@@ -64,6 +67,8 @@ export function MapScreen({
   const isManual = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)) === "manual", [tasks]);
 
   const [pick, setPick] = useState<Pick>(null);
+  // The middle's tool belongs to one pick: `symbol` is the place it was chosen for, `yard` that its Shipyard row was opened.
+  const [placeTool, setPlaceTool] = useState<{ symbol: string | null; tool: PlaceTool; yard: boolean }>({ symbol: null, tool: "map", yard: false });
   // Types hidden on the map. Filters draw the map only: the lists keep their rows, and a pick survives its type being hidden.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(NO_HIDDEN);
 
@@ -73,6 +78,18 @@ export function MapScreen({
   const pickedWaypoint = pick?.kind === "waypoint" ? waypoints.find((w) => w.symbol === pick.symbol) : undefined;
   const actions = useShipActions(pickedShip?.symbol ?? null);
   const course = standingCourse(pick, pickedShip);
+
+  // Every new pick starts on Map. Settled while rendering, never in an effect: one render of the Market tool for the new
+  // pick would send its read on the pick. The tool is derived (map unless it was chosen for this pick, and never with the
+  // panel hidden, where the tools unmount as today's tabs did) in the same render that settles the state.
+  const placeSymbol = pickedWaypoint?.symbol ?? null;
+  const ownTool = placeTool.symbol === placeSymbol && !panelHidden;
+  const tool: PlaceTool = ownTool ? placeTool.tool : "map";
+  const yardOpened = ownTool && placeTool.yard;
+  if (placeTool.symbol !== placeSymbol || (panelHidden && (placeTool.tool !== "map" || placeTool.yard))) {
+    setPlaceTool({ symbol: placeSymbol, tool: "map", yard: false });
+  }
+  const chooseTool = (next: PlaceTool) => { setPlaceTool((t) => ({ ...t, tool: next, yard: t.yard || next === "shipyard" })); };
 
   // Settled while rendering (React re-renders at once, before anything is painted): a ship that left the fleet drops the
   // pick, and a course that ended (the ship is under way, or elsewhere) is dropped for good, so a ship that comes back
@@ -118,6 +135,8 @@ export function MapScreen({
         waypoint={pickedWaypoint}
         waypoints={waypoints}
         ships={shipsView}
+        tool={tool}
+        onTool={chooseTool}
         onPickWaypoint={(s) => { choose({ kind: "waypoint", symbol: s }); }}
         onSend={(shipSymbol) => { setPick((p) => sendShipTo(p, shipSymbol, pickedWaypoint.symbol, waypointOf)); }}
         onDeselect={() => { setPick(null); }}
@@ -151,6 +170,7 @@ export function MapScreen({
           kindOf={kindOfShip}
           manual={isManual}
           hiddenTypes={hidden}
+          {...(panelHidden && pickedWaypoint ? { card: { symbol: pickedWaypoint.symbol, children: <PlaceCard waypoint={pickedWaypoint} distance={undefined} /> } } : {})}
           onZoomOutPastFit={onBackToGalaxy}
           overlay={
             <>
@@ -171,6 +191,9 @@ export function MapScreen({
             />
           }
         />
+        {pickedWaypoint && !panelHidden && (
+          <PlaceToolLayer key={pickedWaypoint.symbol} waypoint={pickedWaypoint} waypoints={waypoints} ships={ships} tool={tool} yardOpened={yardOpened} />
+        )}
       </div>
       {!panelHidden && <aside className="lcars-overview__aside">{aside}</aside>}
     </div>

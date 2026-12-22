@@ -10,10 +10,10 @@ import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
 import { shipHref } from "../../routing/route";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
-import { WaypointPanel } from "./WaypointPanel";
+import { PlaceHarness } from "../../testing/PlaceHarness";
 
-// The waypoint panel's tabs: which tab row a waypoint gets, when the yard is read, what survives a toggle or a pick,
-// and the "Fit ›" links. The buy-ship pins themselves are in shipyard/ShipyardTab.test.tsx.
+// The waypoint panel's rows (Map, Market, Shipyard) with the tool layer they choose: which rows a waypoint gets, when the
+// market and the yard are read, what survives a switch or a pick, and the "Fit ›" links. The buy-ship pins themselves are in shipyard/ShipyardTab.test.tsx.
 
 const SYSTEM = "X1-A";
 const MARKET_ONLY = "X1-A-M1";
@@ -56,7 +56,8 @@ const tree = (symbol: string) => (
   <QueryClientProvider client={client}>
     <OperatorContext.Provider value={operator}>
       <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
-        <WaypointPanel
+        <PlaceHarness
+          key={symbol}
           systemSymbol={SYSTEM}
           waypoint={waypoints.find((w) => w.symbol === symbol) ?? wp(symbol, [])}
           waypoints={waypoints}
@@ -73,7 +74,7 @@ const mount = (symbol: string) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   return render(tree(symbol));
 };
-const tab = (name: string) => screen.getByRole("tab", { name });
+const row = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name: new RegExp(`^${name}`) });
 const buy = () => screen.getByRole<HTMLButtonElement>("button", { name: "Buy" });
 
 beforeEach(() => {
@@ -94,91 +95,107 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("WaypointPanel, the tab row", () => {
-  it("has no row for a market alone (today's panel) and for neither", () => {
+describe("WaypointPanel, the rows", () => {
+  it("gives every place Map, Market and Shipyard, dim with its reason when the place lacks the tool, and reads nothing on the pick", async () => {
     mount(MARKET_ONLY);
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.getByRole("button", { name: "Market" })).toBeTruthy();
+    expect(row("Market").disabled).toBe(false);
+    expect(row("Shipyard").disabled).toBe(true);
+    expect(row("Shipyard").title).toBe("No shipyard here");
+    cleanup();
+    mount(YARD_ONLY);
+    expect(row("Market").disabled).toBe(true);
+    expect(row("Market").title).toBe("No market here");
     cleanup();
     mount(NEITHER);
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Market" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Mining drone|Buy/ })).toBeNull();
+    expect(row("Market").disabled && row("Shipyard").disabled).toBe(true);
+    await act(async () => { await Promise.resolve(); });
+    expect(navigationService.getShipyard).not.toHaveBeenCalled();
+    expect(navigationService.getMarket).not.toHaveBeenCalled();
+  });
+
+  it("a dim row does nothing when pressed", async () => {
+    mount(NEITHER);
+    fireEvent.click(row("Market"));
+    fireEvent.click(row("Shipyard"));
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(navigationService.getMarket).not.toHaveBeenCalled();
     expect(navigationService.getShipyard).not.toHaveBeenCalled();
   });
 
-  it("shows the yard directly, with no row, for a shipyard alone, and reads it on the pick", async () => {
-    mount(YARD_ONLY);
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(await screen.findByRole("button", { name: /Mining drone/ })).toBeTruthy();
-    expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
-  });
-
-  it("gives both a row with Market first and selected, and exactly one button named Market", () => {
+  it("starts on Map with the Map row chosen, and chooses the pressed row", () => {
     mount(BOTH);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Market", "Shipyard"]);
-    expect(tab("Market").getAttribute("aria-selected")).toBe("true");
-    expect(tab("Shipyard").getAttribute("aria-selected")).toBe("false");
-    expect(screen.getAllByRole("button", { name: "Market" })).toHaveLength(1);
-    fireEvent.click(tab("Shipyard"));
-    expect(tab("Shipyard").getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByRole("button", { name: "Market" })).toBeNull(); // its body is hidden, not unmounted
+    expect(row("Map").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(row("Market"));
+    expect(row("Market").getAttribute("aria-pressed")).toBe("true");
+    expect(row("Map").getAttribute("aria-pressed")).toBe("false");
   });
 });
 
-describe("WaypointPanel, when the yard is read", () => {
-  it("reads nothing for a both-traits waypoint until the Shipyard tab opens, then once through Market, Shipyard, Market, Shipyard", async () => {
+describe("WaypointPanel, when the market and the yard are read", () => {
+  it("reads the market once on the Market row, not on the pick", async () => {
     mount(BOTH);
     await act(async () => { await Promise.resolve(); });
+    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    fireEvent.click(row("Market"));
+    expect(await screen.findByText("Food")).toBeTruthy();
+    expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
+    expect(navigationService.getMarket).toHaveBeenCalledWith(BOTH);
+  });
+
+  it("reads nothing for a yard-only waypoint until the Shipyard row opens, then once through Shipyard, Map, Shipyard, Map", async () => {
+    mount(YARD_ONLY);
+    await act(async () => { await Promise.resolve(); });
     expect(navigationService.getShipyard).not.toHaveBeenCalled();
-    fireEvent.click(tab("Shipyard"));
+    fireEvent.click(row("Shipyard"));
     expect(await screen.findByRole("button", { name: /Mining drone/ })).toBeTruthy();
-    fireEvent.click(tab("Market"));
-    fireEvent.click(tab("Shipyard"));
-    fireEvent.click(tab("Market"));
-    fireEvent.click(tab("Shipyard"));
+    fireEvent.click(row("Map"));
+    fireEvent.click(row("Shipyard"));
+    fireEvent.click(row("Map"));
+    fireEvent.click(row("Shipyard"));
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
   });
 
-  it("asks the game once and its single retry for a failing read, however often the tabs toggle", async () => {
+  it("asks the game once and its single retry for a failing read, however often the rows toggle", async () => {
     vi.mocked(navigationService.getShipyard).mockRejectedValue(new ApiError(500, "yard down"));
     mount(BOTH);
-    fireEvent.click(tab("Shipyard"));
+    fireEvent.click(row("Shipyard"));
     await screen.findByText("yard down", undefined, { timeout: 4000 });
-    fireEvent.click(tab("Market"));
-    fireEvent.click(tab("Shipyard"));
-    fireEvent.click(tab("Market"));
-    fireEvent.click(tab("Shipyard"));
+    fireEvent.click(row("Map"));
+    fireEvent.click(row("Shipyard"));
+    fireEvent.click(row("Market"));
+    fireEvent.click(row("Shipyard"));
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the loaded market, the chosen type and an open Confirm through a toggle", async () => {
+  it("keeps the chosen type and an open Confirm through a switch to Market and back, and reads the market once", async () => {
     mount(BOTH);
-    fireEvent.click(screen.getByRole("button", { name: "Market" }));
-    expect(await screen.findByText("FOOD — sell 1 / buy 2")).toBeTruthy();
-    fireEvent.click(tab("Shipyard"));
+    fireEvent.click(row("Market"));
+    expect(await screen.findByText("Food")).toBeTruthy();
+    fireEvent.click(row("Shipyard"));
     await screen.findByRole("button", { name: /Mining drone/ });
     await waitFor(() => { expect(buy().disabled).toBe(false); });
     fireEvent.click(buy());
     expect(screen.getByRole("button", { name: "Confirm (3000cr)" })).toBeTruthy();
-    fireEvent.click(tab("Market"));
-    expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull(); // hidden
-    expect(screen.getByText("FOOD — sell 1 / buy 2")).toBeTruthy();
-    fireEvent.click(tab("Shipyard"));
+    fireEvent.click(row("Market"));
+    expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull(); // hidden, not unmounted
+    fireEvent.click(row("Shipyard"));
     expect(screen.getByRole("button", { name: "Confirm (3000cr)" })).toBeTruthy();
     expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
+    expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
   });
 
-  it("drops the tab, the market and an open Confirm when another waypoint is picked", async () => {
+  it("drops the tool and an open Confirm when another waypoint is picked, and never reads the new one", async () => {
     const view = mount(BOTH);
-    fireEvent.click(screen.getByRole("button", { name: "Market" }));
-    await screen.findByText("FOOD — sell 1 / buy 2");
-    fireEvent.click(tab("Shipyard"));
+    fireEvent.click(row("Market"));
+    await screen.findByText("Food");
+    fireEvent.click(row("Shipyard"));
     await screen.findByRole("button", { name: /Mining drone/ });
     view.rerender(tree(BOTH_2));
-    expect(tab("Market").getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByText("FOOD — sell 1 / buy 2")).toBeNull();
+    expect(row("Map").getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByRole("button", { name: /Mining drone/ })).toBeNull();
+    expect(navigationService.getMarket).not.toHaveBeenCalledWith(BOTH_2);
+    expect(navigationService.getShipyard).not.toHaveBeenCalledWith(BOTH_2);
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
   });
 });
@@ -191,6 +208,7 @@ describe("WaypointPanel, a purchase outlives the panel's pick", () => {
     return { promise, release: () => { release(); } };
   };
   const startPurchase = async () => {
+    fireEvent.click(row("Shipyard"));
     await screen.findByRole("button", { name: /Mining drone/ });
     await waitFor(() => { expect(buy().disabled).toBe(false); });
     fireEvent.click(buy());
@@ -206,6 +224,7 @@ describe("WaypointPanel, a purchase outlives the panel's pick", () => {
     const yardReads = vi.mocked(navigationService.getShipyard).mock.calls.length;
 
     view.rerender(tree(YARD_ONLY_2));
+    fireEvent.click(row("Shipyard"));
     await screen.findByRole("button", { name: /Mining drone/ });
     await waitFor(() => { expect(buy().title).toBe("A purchase is under way"); });
     expect(buy().disabled).toBe(true);
@@ -215,6 +234,7 @@ describe("WaypointPanel, a purchase outlives the panel's pick", () => {
     await waitFor(() => { expect(buy().disabled).toBe(false); });
 
     view.rerender(tree(YARD_ONLY));
+    fireEvent.click(row("Shipyard"));
     await waitFor(() => { expect(vi.mocked(navigationService.getShipyard).mock.calls.length).toBeGreaterThan(yardReads); });
   });
 

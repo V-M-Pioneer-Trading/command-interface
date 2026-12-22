@@ -280,9 +280,8 @@ describe("OverviewSection (system) panel states", () => {
     fireEvent.click(mapButton(`${A1} · PLANET`));
     expect(panel().getByRole("heading", { name: "A1" })).toBeTruthy();
     expect(panel().getByText("Planet")).toBeTruthy();
-    expect(panel().getByText(/A settled world/)).toBeTruthy();
-    expect(panel().getByText("Marketplace")).toBeTruthy();
-    await panel().findByText("S-1", { selector: ".lcars-system__plain li" });
+    expect(within(panel().getByRole("list", { name: "Tags" })).getByText("Market")).toBeTruthy();
+    await panel().findByText("S-1", { selector: ".lcars-system__plain a" });
     expect(panel().getByRole("button", { name: "A2" })).toBeTruthy();
     // A ship at the waypoint is "Here"; one elsewhere gets the real distance of the two raw positions.
     fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
@@ -593,24 +592,22 @@ describe("OverviewSection (system) market and shipyard", () => {
     mount();
     await ready();
     fireEvent.click(mapButton(`${A1} · PLANET`));
-    expect(panel().queryByRole("link", { name: /Shipyard/ })).toBeNull();
-    expect(panel().queryByRole("tablist")).toBeNull();
+    expect(panel().getByRole<HTMLButtonElement>("button", { name: /^Shipyard/ }).disabled).toBe(true);
     expect(navigationService.getMarket).not.toHaveBeenCalled();
-    fireEvent.click(panel().getByRole("button", { name: "Market" }));
-    expect(await panel().findByText("FOOD — sell 4000 / buy 4708")).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: /^Market/ }));
+    expect(await screen.findByRole("button", { name: /^Food/ })).toBeTruthy();
     expect(navigationService.getMarket).toHaveBeenCalledWith(A1);
   });
 
-  it("gives a waypoint with a market and a shipyard the two tabs, Market first and selected, and buys nothing before Confirm", async () => {
+  it("gives a waypoint with a market and a shipyard the three rows, Map chosen, and buys nothing before Confirm", async () => {
     mount();
     await ready();
     fireEvent.click(mapButton(`${A2} · MOON`));
-    const [market, yard] = panel().getAllByRole("tab");
-    expect(market?.textContent).toBe("Market");
-    expect(market?.getAttribute("aria-selected")).toBe("true");
-    expect(yard?.textContent).toBe("Shipyard");
-    expect(panel().getAllByRole("button", { name: "Market" })).toHaveLength(1);
-    expect(panel().queryByRole("button", { name: /Buy|Confirm/ })).toBeNull();
+    const rows = within(panel().getByRole("list", { name: "Place tools" })).getAllByRole("button");
+    expect(rows.map((r) => r.querySelector(".lcars-place__tool-name")?.textContent)).toEqual(["Map", "Market", "Shipyard"]);
+    expect(rows[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(rows.every((r) => !(r as HTMLButtonElement).disabled)).toBe(true);
+    expect(screen.queryByRole("button", { name: /^(Buy|Confirm)/ })).toBeNull();
     expect(navigationService.getShipyard).not.toHaveBeenCalled();
     expect(fetchCalls.filter((c) => c.method !== "GET")).toEqual([]);
   });
@@ -624,27 +621,27 @@ describe("OverviewSection (system) market and shipyard", () => {
     const hash = window.location.hash;
     const push = vi.spyOn(window.history, "pushState");
     const replace = vi.spyOn(window.history, "replaceState");
-    fireEvent.click(panel().getByRole("tab", { name: "Shipyard" }));
-    fireEvent.click(await panel().findByRole("button", { name: /Mining drone/ }));
-    const buy = panel().getByRole<HTMLButtonElement>("button", { name: "Buy" });
+    fireEvent.click(panel().getByRole("button", { name: /^Shipyard/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Mining drone/ }));
+    const buy = screen.getByRole<HTMLButtonElement>("button", { name: "Buy" });
     await waitFor(() => { expect(buy.disabled).toBe(false); });
     fireEvent.click(buy);
-    fireEvent.click(await panel().findByRole("button", { name: "Confirm (3000cr)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm (3000cr)" }));
     await waitFor(() => { expect(agentService.purchaseShip).toHaveBeenCalledWith("SHIP_MINING_DRONE", A2, "tok"); });
-    await waitFor(() => { expect(panel().queryByRole("button", { name: /Confirm/ })).toBeNull(); });
+    await waitFor(() => { expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull(); });
     expect(window.location.hash).toBe(hash);
     expect(push).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
     window.history.replaceState(null, "", "#");
   });
 
-  it("says 'No prices yet' for a market with no goods", async () => {
+  it("says the market lists no goods for an answer with none", async () => {
     vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [] } as unknown as Market);
     mount();
     await ready();
     fireEvent.click(mapButton(`${A1} · PLANET`));
-    fireEvent.click(panel().getByRole("button", { name: "Market" }));
-    expect(await panel().findByText("No prices yet")).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: /^Market/ }));
+    expect(await screen.findByText("The market lists no goods.")).toBeTruthy();
   });
 });
 

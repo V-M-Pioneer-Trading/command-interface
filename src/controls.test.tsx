@@ -66,7 +66,7 @@ const pickShip = (symbol: string) => async () => {
 const pickYard = async () => {
   await click(/^Waypoints/);
   await click(/C3/);
-  fireEvent.click(await screen.findByRole("tab", { name: "Shipyard" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Shipyard/ }));
 };
 const pickShipWithCourse = (symbol: string) => async () => {
   await pickShip(symbol)();
