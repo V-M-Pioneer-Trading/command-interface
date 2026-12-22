@@ -1477,6 +1477,21 @@ describe("ShipSection leaving the system (meta#342, meta#399)", () => {
     expect(jump).not.toHaveBeenCalled();
   });
 
+  it("the own system's gate unread (no connections stored, meta#351): Jump says so and the note points to the map's ship panel", async () => {
+    fleet = [at()];
+    vi.mocked(navigationService.getSystems).mockResolvedValue({ data: galaxy.map((s) => (s.symbol === "X1-A" ? { ...s, connections: [] } : s)) } as never);
+    const jump = jumpSpy();
+    mount();
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(way("Jump").title).toContain("No connections known"); });
+    expect(way("Jump").disabled).toBe(true);
+    expect(noteOf()).not.toContain("Not connected");
+    expect(noteOf()).toContain("map's ship panel");
+    expect(goButton("Go").disabled).toBe(true);
+    expect(jump).not.toHaveBeenCalled();
+  });
+
   it("Cancel clears the pick and sends nothing", async () => {
     fleet = [at()];
     const jump = jumpSpy();
@@ -1522,6 +1537,10 @@ describe("ShipSection leaving the system (meta#342, meta#399)", () => {
     expect(way("Warp").disabled).toBe(true);
     expect(noteOf()).toContain("Not connected to this system by a gate; no warp drive fitted");
     for (const b of within(found(".lcars-fly__bar")).queryAllByRole<HTMLButtonElement>("button", { name: /^(Jump|Warp)$/ })) expect(b.disabled).toBe(true);
+    // The go button is drawn, disabled, with the reason as its title.
+    const go = goButton("Go");
+    expect(go.disabled).toBe(true);
+    expect(go.title).toBe("Not connected to this system by a gate; no warp drive fitted");
     expect(jump).not.toHaveBeenCalled();
     expect(warp).not.toHaveBeenCalled();
   });
@@ -1613,16 +1632,42 @@ describe("ShipSection leaving the system (meta#342, meta#399)", () => {
     expect(goButton("Jump").disabled).toBe(true);
   });
 
+  it("an IN_TRANSIT ship at a gate reads Not in orbit on Jump; one under way elsewhere reads Under way on Fly to the gate", async () => {
+    const jump = jumpSpy();
+    fleet = [at({ status: "IN_TRANSIT", warp: true })];
+    const view = mount();
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Jump").title).toBe("Not in orbit"); });
+    expect(goButton("Jump").disabled).toBe(true);
+    fireEvent.click(goButton("Jump"));
+    expect(jump).not.toHaveBeenCalled();
+    view.unmount();
+    fleet = [at({ status: "IN_TRANSIT", gate: false })];
+    vi.mocked(navigationService.getSystemWaypoints).mockResolvedValue({
+      data: [...waypoints.data, { symbol: "X1-A-G1", type: "JUMP_GATE", x: 20, y: 20, traits: [] }],
+    } as unknown as SystemWaypointsResponse);
+    mount();
+    await flyBar();
+    await pickSystem("X1-B");
+    await waitFor(() => { expect(goButton("Fly to the gate G1").title).toBe("Under way"); });
+    expect(goButton("Fly to the gate G1").disabled).toBe(true);
+  });
+
   it("a cooling ship cannot jump, but can warp", async () => {
     fleet = [at({ warp: true, cooldown: "2099-01-01T00:00:00.000Z" })];
+    vi.mocked(navigationService.getSystemWaypoints).mockImplementation((symbol: string) =>
+      Promise.resolve(symbol === "X1-B" ? ({ data: [{ symbol: "X1-B-I1", type: "JUMP_GATE", x: 0, y: 0, traits: [] }] } as never) : waypoints),
+    );
     mount();
     await flyBar();
     await pickSystem("X1-B");
     await waitFor(() => { expect(goButton("Jump").title).toBe("Cooling down"); });
     expect(goButton("Jump").disabled).toBe(true);
     fireEvent.click(way("Warp"));
-    await screen.findByLabelText("Arrive at");
-    expect(goButton("Warp").title).not.toBe("Cooling down");
+    // Arrive at defaults to X1-B's stored gate: the Warp button is pressable although the reactor is cooling.
+    await waitFor(() => { expect(goButton("Warp").disabled).toBe(false); });
+    expect(goButton("Warp").title).toBe("");
   });
 
   it("is disabled without fleet:control, with the scope reason", async () => {

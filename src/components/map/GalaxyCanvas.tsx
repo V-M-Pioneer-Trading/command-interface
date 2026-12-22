@@ -33,7 +33,7 @@ const CARD_MARGIN_PX = 14;
 const RING_GAP_PX = 4;
 
 /** What a caller that picks systems marks: the ship's own system (orange ring) and the picked one (white ring). */
-export interface GalaxyMarks {
+interface GalaxyMarks {
   own: string | null;
   picked: string | null;
 }

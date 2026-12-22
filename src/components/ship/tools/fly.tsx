@@ -156,19 +156,19 @@ export function Middle({ facts, actions, course }: ToolProps) {
       {scope === "other" ? (
         <OtherSystems facts={facts} actions={actions} onGate={toGate} />
       ) : (
-      <QueryState query={facts.waypointsQuery} empty="No waypoints">
-        {(data) => (
-          <SystemCanvas
-            waypoints={data.data}
-            ships={[ship]}
-            marks={{ ship: ship.symbol, waypoint: chosen?.symbol ?? null, destination: chosen?.symbol ?? null }}
-            onPick={onPick}
-            bar={bar}
-            {...(overlay && { overlay })}
-            {...(cardWaypoint && cardRow && { card: { symbol: cardWaypoint.symbol, children: <PlaceCard waypoint={cardWaypoint} distance={underWay ? undefined : cardRow.distance} here={cardRow.here} /> } })}
-          />
-        )}
-      </QueryState>
+        <QueryState query={facts.waypointsQuery} empty="No waypoints">
+          {(data) => (
+            <SystemCanvas
+              waypoints={data.data}
+              ships={[ship]}
+              marks={{ ship: ship.symbol, waypoint: chosen?.symbol ?? null, destination: chosen?.symbol ?? null }}
+              onPick={onPick}
+              bar={bar}
+              {...(overlay && { overlay })}
+              {...(cardWaypoint && cardRow && { card: { symbol: cardWaypoint.symbol, children: <PlaceCard waypoint={cardWaypoint} distance={underWay ? undefined : cardRow.distance} here={cardRow.here} /> } })}
+            />
+          )}
+        </QueryState>
       )}
     </div>
   );

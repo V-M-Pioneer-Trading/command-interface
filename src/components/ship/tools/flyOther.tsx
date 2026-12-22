@@ -8,7 +8,7 @@ import { QueryState } from "../../common/QueryState";
 import { WORK_KINDS, kindOf } from "../../fleet/fleetView";
 import { GalaxyCanvas } from "../../map/GalaxyCanvas";
 import { typeWords } from "../../system/typeCopy";
-import { jumpTargets, leaveOffer, warpTargets, type LeaveWay } from "../leaveSystem";
+import { NO_CONNECTIONS_KNOWN, jumpTargets, leaveOffer, warpTargets, type LeaveWay } from "../leaveSystem";
 import type { ShipFacts } from "./facts";
 import type { ShipActions } from "../../../hooks/useShipActions";
 
@@ -90,38 +90,41 @@ export function OtherSystems({ facts, actions, onGate }: { facts: ShipFacts; act
     if (offer.go.kind === "gate") {
       if (offer.go.gate !== null) onGate(offer.go.gate);
     } else if (offer.go.kind === "jump") {
-      // The far gate, looked up now: the list may have been re-read since the pick.
-      const far = jumpTargets(ship, systems).find((t) => t.system === picked)?.gate ?? null;
-      if (far !== null) act({ kind: "jump", waypointSymbol: far }, clear);
+      if (offer.go.gate !== null) act({ kind: "jump", waypointSymbol: offer.go.gate }, clear);
     } else if (arriveShown !== null) {
       act({ kind: "warp", waypointSymbol: arriveShown }, clear);
     }
   };
 
+  // A picked own system is the card only; a system no way reaches still has its go button, disabled with the reason.
   const goLabel =
-    offer === null || offer.go.kind === "none"
+    offer === null || picked === own
       ? null
-      : offer.go.kind === "gate"
+      : offer.go.kind === "none"
+        ? "Go"
+        : offer.go.kind === "gate"
         ? `Fly to the gate ${offer.go.gate === null ? "" : (offer.go.gate.split("-").at(-1) ?? offer.go.gate)}`.trim()
         : actions.pending === offer.go.kind
           ? offer.go.kind === "jump" ? "Jumping…" : "Warping…"
           : WAY_LABEL[offer.go.kind];
   const goReason = offer === null ? undefined : offer.go.kind === "none" ? offer.go.reason : (offer.go.disabled ?? undefined);
 
+  // The own gate was never read: the way out is the map panel's Re-read gate (meta#351).
+  const withReread = (text: string) => offer?.options.jump !== NO_CONNECTIONS_KNOWN ? text : `${text}${text === "" ? "" : ". "}The gate can be re-read from the map's ship panel`;
   const note =
     offer === null || picked === null
       ? "Click a system to see how to get there. Nothing is sent before Jump or Warp."
       : picked === own
         ? "The ship is in this system."
         : offer.go.kind === "none"
-          ? offer.go.reason
+          ? withReread(offer.go.reason)
           : offer.go.kind === "gate"
             ? "The ship is not at the gate. This draws the course there and sends nothing."
             : offer.go.kind === "jump" && offer.go.gate === null
               ? "The gate of this system is not stored. It can be re-read from the map's ship panel."
               : offer.go.kind === "warp" && storedList.length === 0 && !stored.isPending
                 ? "Waypoints of this system are not stored"
-                : "";
+                : withReread("");
 
   const bar = (
     <div className="lcars-fly__bar">
@@ -175,30 +178,30 @@ export function OtherSystems({ facts, actions, onGate }: { facts: ShipFacts; act
   const shipsHere = (symbol: string) => ships.filter((s) => s.nav.systemSymbol === symbol).length;
   return (
     <QueryState query={known} empty="No systems known yet">
-        {(res) =>
-          res.data.length === 0 ? (
-            <p className="lcars-query-state lcars-query-state--muted">No systems known yet</p>
-          ) : (
-            <GalaxyCanvas
-              systems={res.data}
-              ships={ships}
-              home={null}
-              kindOf={kindOfShip}
-              kindOrder={KIND_ORDER}
-              onOpen={pick}
-              onClear={clear}
-              marks={{ own, picked }}
-              bar={bar}
-              {...(overlay && { overlay })}
-              {...(picked !== null && {
-                card: {
-                  symbol: picked,
-                  children: <SystemCard system={system} symbol={picked} waypoints={{ pending: stored.isPending, data: stored.data?.data }} ships={shipsHere(picked)} />,
-                },
-              })}
-            />
-          )
-        }
+      {(res) =>
+        res.data.length === 0 ? (
+          <p className="lcars-query-state lcars-query-state--muted">No systems known yet</p>
+        ) : (
+          <GalaxyCanvas
+            systems={res.data}
+            ships={ships}
+            home={null}
+            kindOf={kindOfShip}
+            kindOrder={KIND_ORDER}
+            onOpen={pick}
+            onClear={clear}
+            marks={{ own, picked }}
+            bar={bar}
+            {...(overlay && { overlay })}
+            {...(picked !== null && {
+              card: {
+                symbol: picked,
+                children: <SystemCard system={system} symbol={picked} waypoints={{ pending: stored.isPending, data: stored.data?.data }} ships={shipsHere(picked)} />,
+              },
+            })}
+          />
+        )
+      }
     </QueryState>
   );
 }

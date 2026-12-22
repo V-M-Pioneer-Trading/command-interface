@@ -1,5 +1,6 @@
 import type { Ship } from "../../api/agentService";
 import type { GateRefreshResponse, KnownSystem } from "../../api/navigationService";
+import { UNDER_WAY } from "../common/statusWords";
 
 /** The slice of a known system the rules read. */
 type SystemRow = Pick<KnownSystem, "symbol" | "charted" | "connections" | "gate" | "x" | "y">;
@@ -96,13 +97,13 @@ export function leaveReason(
 export type LeaveWay = "jump" | "warp";
 
 /** The go button of the bar for a picked system. `disabled` is the reason, or null when it can be pressed. */
-export type LeaveGo =
+type LeaveGo =
   | { kind: "gate"; gate: string | null; disabled: string | null }
   | { kind: "jump"; gate: string | null; disabled: string | null }
   | { kind: "warp"; disabled: string | null }
   | { kind: "none"; reason: string };
 
-export interface LeaveOffer {
+interface LeaveOffer {
   /** Each way's reason it cannot reach the picked system in principle, or null when it can. */
   options: Record<LeaveWay, string | null>;
   /** The way the chooser shows: the asked-for one if it reaches, else Jump, else Warp, else none. */
@@ -110,14 +111,13 @@ export interface LeaveOffer {
   go: LeaveGo;
 }
 
-export const NOT_CONNECTED = "Not connected to this system by a gate";
-export const NO_WARP_DRIVE = "No warp drive fitted";
-export const NOT_CHARTED_SYSTEM = "Not charted";
-export const GATE_NOT_READ = "Gate not read yet";
-export const CHOOSE_WAYPOINT = "Choose a waypoint";
-export const UNDER_WAY = "Under way";
-export const NO_GATE_IN_LIST = "No gate in this system's waypoints";
-export const OWN_SYSTEM = "This is the ship's own system";
+const NOT_CONNECTED = "Not connected to this system by a gate";
+const NO_WARP_DRIVE = "No warp drive fitted";
+const NOT_CHARTED_SYSTEM = "Not charted";
+const GATE_NOT_READ = "Gate not read yet";
+const CHOOSE_WAYPOINT = "Choose a waypoint";
+const NO_GATE_IN_LIST = "No gate in this system's waypoints";
+const OWN_SYSTEM = "This is the ship's own system";
 
 /**
  * What the bar says about a picked system `target` (meta#399): which ways can reach it, the way shown, and the one go button.
@@ -141,7 +141,10 @@ export function leaveOffer(
   if (target === ship.nav.systemSymbol) return { options: { jump: OWN_SYSTEM, warp: OWN_SYSTEM }, way: null, go: { kind: "none", reason: OWN_SYSTEM } };
   const jumpTarget = jumpTargets(ship, systems).find((t) => t.system === target);
   const options: Record<LeaveWay, string | null> = {
-    jump: systems === undefined ? SYSTEMS_NOT_LOADED : jumpTarget === undefined ? NOT_CONNECTED : null,
+    jump:
+      systems === undefined ? SYSTEMS_NOT_LOADED
+        : jumpTargets(ship, systems).length === 0 ? NO_CONNECTIONS_KNOWN // the own gate was not read (meta#351): not "not connected"
+          : jumpTarget === undefined ? NOT_CONNECTED : null,
     warp: !warpDrawn(ship) ? NO_WARP_DRIVE : warpTargets(ship, systems).some((t) => t.system === target) ? null : NOT_CHARTED_SYSTEM,
   };
   const chosen: LeaveWay | null =

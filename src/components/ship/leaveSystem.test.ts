@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ship } from "../../api/agentService";
 import type { GateRefreshResponse } from "../../api/navigationService";
-import { jumpDrawn, jumpTargets, leaveOffer, leaveReason, rereadShown, rereadWords, warpDrawn, warpRange, warpTargets } from "./leaveSystem";
+import { NO_CONNECTIONS_KNOWN, jumpDrawn, jumpTargets, leaveOffer, leaveReason, rereadShown, rereadWords, warpDrawn, warpRange, warpTargets } from "./leaveSystem";
 
 const ship = (over: { type?: string; status?: string; system?: string; modules?: { symbol: string; range?: number }[] | null } = {}) =>
   ({
@@ -192,6 +192,13 @@ describe("leaveOffer (meta#399): the bar of a picked system", () => {
     expect(offer.options).toEqual({ jump: "Not connected to this system by a gate", warp: "No warp drive fitted" });
     expect(offer.go).toEqual({ kind: "none", reason: "Not connected to this system by a gate; no warp drive fitted" });
     expect(leaveOffer("X1-D", { ...base, ship: ship({ modules: drive }) }).options.warp).toBe("Not charted");
+  });
+
+  it("the own system has no connections stored (gate unread, meta#351): Jump says so, not 'Not connected', and the offer is none without a drive", () => {
+    const unread = [sys("X1-A", { connections: [] }), sys("X1-B", { gate: "X1-B-I1" })];
+    const offer = leaveOffer("X1-B", { ...base, systems: unread });
+    expect(offer.options.jump).toBe(NO_CONNECTIONS_KNOWN);
+    expect(offer.go).toEqual({ kind: "none", reason: `${NO_CONNECTIONS_KNOWN}; no warp drive fitted` });
   });
 
   it("the ship's own system has nothing to go to", () => {
