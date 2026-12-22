@@ -72,6 +72,8 @@ const pickShipWithCourse = (symbol: string) => async () => {
   await pickShip(symbol)();
   fireEvent.click(await screen.findByRole("button", { name: /X1-A-B2/ }));
 };
+/** The Ship screen's Fly map: a click on a place other than the ship's own sets the course, and the bar draws Fly there and the flight mode. */
+const pickOnFlyMap = async () => { fireEvent.click(await screen.findByRole("button", { name: /^X1-A-B2 · / })); };
 const DISARMED: Autopilot = { status: "disarmed", mode: null };
 const ARMED: Autopilot = { status: "armed", mode: "shadow" };
 const PAUSED: Autopilot = { status: "paused", mode: "shadow" };
@@ -126,7 +128,7 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Docked") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/navigate": [
-    { hash: "#/ship/S-1", find: () => button("Navigate") },
+    { hash: "#/ship/S-1", reach: pickOnFlyMap, find: () => button("Fly there") },
     // Fly there on the System map's ship panel. The fleet's Set course… dialog cannot open signed out: its button is the control.
     { hash: "#/system/X1-A", reach: pickShipWithCourse("S-1"), find: () => button("Fly there") },
     { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Set course/) },
@@ -166,7 +168,7 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/ship/S-3/parts", reach: async () => { await clickIn("Installed modules", 0); }, find: () => button("Remove to hold") },
   ],
   "POST /api/fleet/v1/contracts/{contractId}/deliver": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Deliver") }],
-  "PATCH /api/fleet/v1/ships/{shipSymbol}/nav": [{ hash: "#/ship/S-1", find: () => button("Burn") }],
+  "PATCH /api/fleet/v1/ships/{shipSymbol}/nav": [{ hash: "#/ship/S-1", reach: pickOnFlyMap, find: () => button("Burn") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/transfer": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Transfer") }],
 };
 

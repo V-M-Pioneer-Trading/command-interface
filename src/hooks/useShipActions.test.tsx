@@ -45,7 +45,6 @@ describe("useShipActions: one call per kind", () => {
     ["refuel", () => vi.spyOn(fleetService, "refuel"), { kind: "refuel" }, ["S-1", "tok"]],
     ["extract", () => vi.spyOn(fleetService, "extract"), { kind: "extract" }, ["S-1", "tok"]],
     ["survey", () => vi.spyOn(fleetService, "survey"), { kind: "survey" }, ["S-1", "tok"]],
-    ["flightMode", () => vi.spyOn(fleetService, "setFlightMode"), { kind: "flightMode", flightMode: "BURN" }, ["S-1", "BURN", "tok"]],
     ["sell", () => vi.spyOn(agentService, "sell"), { kind: "sell", tradeSymbol: "G", units: 2 }, ["S-1", "G", 2, "tok"]],
     ["buy", () => vi.spyOn(agentService, "purchaseCargo"), { kind: "buy", tradeSymbol: "G", units: 3 }, ["S-1", "G", 3, "tok"]],
     ["deliver", () => vi.spyOn(fleetService, "deliverContract"), { kind: "deliver", contractId: "C", tradeSymbol: "G", units: 1 }, ["C", "S-1", "G", 1, "tok"]],

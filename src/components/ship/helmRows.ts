@@ -1,4 +1,4 @@
-/** The slice of a waypoint the Helm reads. */
+/** The slice of a waypoint the destination rows read. */
 export interface HelmWaypoint {
   symbol: string;
   type: string;

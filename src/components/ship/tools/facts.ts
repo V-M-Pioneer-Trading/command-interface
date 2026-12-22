@@ -38,10 +38,12 @@ export interface ShipFacts {
   credits: number | undefined;
   /** The other ships at the ship's waypoint (none for a ship under way). */
   sharing: Ship[];
+  /** The destination picked on the Fly map (the course, drawn and not sent), or null. Held by `ShipScreen`, so the Fly row can say it while another tool shows. */
+  destination: string | null;
 }
 
 /** The ship's reads, with today's conditions. Called once, by `ShipScreen`. */
-export function useShipFacts(ship: Ship, ships: readonly Ship[]): ShipFacts {
+export function useShipFacts(ship: Ship, ships: readonly Ship[], destination: string | null): ShipFacts {
   const waypointsQuery = useSystemWaypointsQuery(ship.nav.systemSymbol);
   const waypointData = waypointsQuery.data;
   const { data: contracts } = useContractsQuery();
@@ -74,5 +76,5 @@ export function useShipFacts(ship: Ship, ships: readonly Ship[]): ShipFacts {
     ? []
     : ships.filter((s) => s.symbol !== ship.symbol && s.nav.status !== "IN_TRANSIT" && s.nav.waypointSymbol === ship.nav.waypointSymbol);
 
-  return { ship, ships, waypointsQuery, waypointData, here, hasMarketplace, atMarket, marketQuery, shipyard, yard, contracts, credits: agent?.credits, sharing };
+  return { ship, ships, waypointsQuery, waypointData, here, hasMarketplace, atMarket, marketQuery, shipyard, yard, contracts, credits: agent?.credits, sharing, destination };
 }

@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useElementSize } from "../../hooks/useElementSize";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
-import { ZOOM_STEP } from "../../map/viewport";
+import { ZOOM_STEP, iconScreenSize } from "../../map/viewport";
+import { cardAnchor } from "../../map/cardAnchor";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
 import { arrangeShips, crowdListAnchor } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
@@ -23,6 +24,9 @@ import { CrowdList } from "./CrowdList";
 import { LabelLayer } from "./layers/LabelLayer";
 import type { BadgeTip } from "./badgeTip";
 import "./SystemCanvas.css";
+
+/** Room between a place's drawn body and its card, px. */
+const CARD_MARGIN_PX = 14;
 
 /** A body's drawn radius at zoom 1, in base units. Injected into the layout modules so they stay free of sprite metrics. */
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
@@ -52,6 +56,9 @@ export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; 
  *   the Zoom out button then stays enabled at the fit. Absent: a zoom-out at the fit does nothing and the button is disabled.
  * - `bar`: nodes shown in a row under the map, after the zoom buttons. Without it the zoom buttons float over the map.
  * - `overlay`: nodes drawn over the map (the Overview map's Full map link, the System section's hint).
+ * - `card`: a place's card, drawn as HTML next to the place it names (`card.symbol`), on the side with more room and clear of the place,
+ *   following pan and zoom. The caller owns which card is open; the canvas keeps no selection and the card takes no pointer events,
+ *   so it never moves the view and never hides a click from the map.
  *
  * A pick on the map never moves the view. A ship or waypoint newly named in `marks` that the map did not pick itself
  * (a panel row) is brought into view if it is off screen, with the least pan and `MAP_FIT_PADDING` to spare, zoom
@@ -68,6 +75,7 @@ export function SystemCanvas({
   onZoomOutPastFit,
   bar,
   overlay,
+  card,
 }: {
   waypoints: readonly Waypoint[];
   ships: readonly Ship[];
@@ -80,6 +88,7 @@ export function SystemCanvas({
   onZoomOutPastFit?: () => void;
   bar?: ReactNode;
   overlay?: ReactNode;
+  card?: { symbol: string; children: ReactNode };
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   // {id, x, y} in base coords — a 5x5 glyph can't state its own meaning.
@@ -166,6 +175,16 @@ export function SystemCanvas({
   const closeCrowd = useCallback(() => { setOpenCrowd(null); }, []);
 
   const ready = waypoints.length > 0 && width > 0 && height > 0;
+  // The card of a place in the layout (not a hidden type): beside it, clear of its drawn body.
+  const cardNode = card === undefined ? undefined : layout.index.get(card.symbol);
+  const cardAt =
+    card === undefined || cardNode === undefined || isHidden(cardNode.type) || !ready
+      ? undefined
+      : cardAnchor(
+          { x: cardNode.x * view.scale + view.tx, y: cardNode.y * view.scale + view.ty },
+          { width, height },
+          iconScreenSize(waypointBaseSize(cardNode.type), view.scale) / 2 + CARD_MARGIN_PX,
+        );
   const destinationShown = courseTo !== undefined && !isHidden(courseTo.type) ? marks.destination : null;
 
   const zoom = {
@@ -247,6 +266,11 @@ export function SystemCanvas({
           }}
         >
           {BADGE_LABEL[badgeTip.id]}
+        </div>
+      )}
+      {card !== undefined && cardAt !== undefined && (
+        <div className={`lcars-map__card is-${cardAt.side}`} style={{ left: `${String(cardAt.left)}px`, top: `${String(cardAt.top)}px` }}>
+          {card.children}
         </div>
       )}
       {openList && (
