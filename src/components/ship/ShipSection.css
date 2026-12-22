@@ -88,16 +88,49 @@
   flex: 1;
 }
 
-/* Fly, until its part lands: the Helm beside the small map */
-.lcars-ship__fly {
+/* Fly: the system map as the destination picker, its bar under it */
+.lcars-fly {
   flex: 1;
   min-height: 0;
-  display: grid;
-  gap: var(--gap-md);
-  grid-template-columns: 20rem minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
 }
 
-.lcars-ship__helm > .lcars-panel__body,
+.lcars-fly__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  flex: 1;
+}
+
+.lcars-fly__course {
+  color: var(--lcars-blue);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lcars-fly__note {
+  flex: 1;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-fly__list {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  width: 22rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  padding: 0.5rem;
+  background: rgba(10, 10, 14, 0.96);
+  border: 1px solid var(--lcars-row-selected);
+  z-index: 3;
+}
+
 .lcars-ship__bay > .lcars-panel__body,
 .lcars-ship__state-panel > .lcars-panel__body {
   display: flex;
@@ -187,17 +220,7 @@
   font-size: 0.75rem;
 }
 
-/* Helm */
-/* Flight mode only. The type filter is `loose` (JoinedButtons.css): a rule that matched every group in the Helm would win over its modifier. */
-.lcars-ship__flight .lcars-joined {
-  flex-wrap: wrap;
-  max-width: 100%;
-  border-radius: 1rem;
-}
-
-.lcars-ship__flight .lcars-joined__block {
-  border-radius: 0;
-}
+/* The destination rows: Fly's list of places and the Fleet's set-course dialog */
 
 .lcars-ship__helm-list {
   list-style: none;

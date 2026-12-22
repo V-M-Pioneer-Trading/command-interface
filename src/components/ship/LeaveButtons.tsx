@@ -8,7 +8,7 @@ import { JumpDialog, WarpDialog } from "./LeaveDialogs";
 import { jumpDrawn, jumpTargets, leaveReason, warpDrawn, warpRange, warpTargets } from "./leaveSystem";
 
 /**
- * "Jump…" and "Warp…" for one ship, the same on the map's ship panel and the Ship screen's Helm. Each is drawn only when
+ * "Jump…" and "Warp…" for one ship, the same on the map's ship panel and the Ship screen's Fly bar. Each is drawn only when
  * it can apply to this ship in principle and disabled with the reason when not now (`leaveSystem.ts`). The dialogs read
  * stored data only; opening one sends nothing, and the map follows nothing after the ship has left.
  */

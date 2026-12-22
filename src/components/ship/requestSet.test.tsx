@@ -9,6 +9,7 @@ import { fleetService } from "../../api/fleetService";
 import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import { parseHash } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
+import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 
 /**
  * Criterion 5 of meta#396: opening the Ship screen costs the requests it cost before the redesign, whichever tool the
@@ -75,6 +76,7 @@ const SERVICES = { agentService, automationService, fleetService, navigationServ
 
 let calls: string[];
 beforeEach(() => {
+  installMapSize();
   calls = [];
   for (const [serviceName, service] of Object.entries(SERVICES)) {
     for (const key of Object.keys(service) as (keyof typeof service)[]) {
@@ -88,6 +90,7 @@ beforeEach(() => {
   }
 });
 afterEach(() => {
+  uninstallMapSize();
   cleanup();
   vi.restoreAllMocks();
 });
