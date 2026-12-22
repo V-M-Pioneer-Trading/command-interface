@@ -16,6 +16,14 @@ _Avoid_: sector map, universe view
 The one ship or waypoint chosen on the Overview map, shown in the right panel. A waypoint chosen while a ship is picked plots that ship's course instead of replacing the pick; nothing is sent until "Fly there".
 _Avoid_: selection, focus, target
 
+**Tool**:
+One of the four things the Ship screen's middle shows, one at a time: Fly, Work, Cargo, Parts. Each has a row in the panel that always stays beside it; the row says the tool's state and is dim only when nothing in the tool can act in the ship's state.
+_Avoid_: tab, mode, page
+
+**Course**:
+Where a ship would fly if sent: a place picked on the map while a ship is the one being flown, drawn as a line from the ship. Nothing is sent until "Fly there"; once sent the ship is under way and has a destination, not a course.
+_Avoid_: route (a trade route), path, plan
+
 **Place**:
 A waypoint as the map shows it, with the ships docked or in orbit there. A ship under way has no place.
 _Avoid_: location, spot, station (a waypoint type)
