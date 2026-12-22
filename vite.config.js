@@ -15,6 +15,8 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
     restoreMocks: true,
+    // One fixed asyncUtilTimeout and test limit for every file (meta#381).
+    setupFiles: ["src/testing/setup.ts"],
     // Panel.test.tsx reads Panel.css and theme.css as text; vitest otherwise turns CSS imports into empty modules.
     css: { include: [/\.css\?(raw|inline)$/] },
   },
