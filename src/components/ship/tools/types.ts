@@ -1,6 +1,7 @@
 import type { ShipActions } from "../../../hooks/useShipActions";
 import type { ShipTool } from "../../../routing/route";
 import type { ShipFacts } from "./facts";
+import type { Work } from "./useWork";
 
 /** What a tool's row says: its state as a subtitle, and `dim` (the reason) when no control of the tool can act in the ship's state. */
 export interface ToolRow {
@@ -19,4 +20,6 @@ export interface ToolProps {
   facts: ShipFacts;
   actions: ShipActions;
   course: Course;
+  /** The Work tool's model, built once by `ShipScreen`: the Work card and the Work row read the same one. */
+  work: Work;
 }

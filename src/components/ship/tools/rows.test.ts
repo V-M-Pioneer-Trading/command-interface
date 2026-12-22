@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Ship } from "../../../api/agentService";
 import { toolList } from ".";
 import type { ShipFacts } from "./facts";
+import type { Job, Work } from "./useWork";
 
 type Status = "DOCKED" | "IN_ORBIT" | "IN_TRANSIT";
 const part = (symbol: string) => ({ symbol, name: symbol, description: symbol });
@@ -14,10 +15,15 @@ const ship = (status: Status, { scanner = false, refinery = false } = {}) =>
     mounts: scanner ? [part("MOUNT_SENSOR_ARRAY_I")] : [part("MOUNT_MINING_LASER_I")],
   }) as unknown as Ship;
 const facts = (s: Ship, atMarket = false) => ({ ship: s, atMarket, destination: null }) as unknown as ShipFacts;
-const rowOf = (tool: string, f: ShipFacts) => {
+const job = (phrase: string, reason?: string) => ({ phrase, reason }) as unknown as Job;
+const workOf = (ready: string[], firstReason = "Orbit to extract"): Work => {
+  const possible = ready.map((p) => job(p));
+  return { jobs: [job("mine", firstReason), ...possible], possible } as unknown as Work;
+};
+const rowOf = (tool: string, f: ShipFacts, work: Work = workOf([])) => {
   const t = toolList.find((x) => x.tool === tool);
   if (!t) throw new Error(`no tool ${tool}`);
-  return t.row(f);
+  return t.row(f, work);
 };
 const STATES: Status[] = ["DOCKED", "IN_ORBIT", "IN_TRANSIT"];
 
@@ -30,33 +36,19 @@ describe("the tool rows: dim only when no control of the tool can act in the shi
     expect(rowOf("cargo", facts(ship("IN_TRANSIT"))).subtitle).toContain("Under way: market needs a dock");
   });
 
-  it("Work docked and in orbit is never dim, with or without equipment", () => {
-    for (const status of ["DOCKED", "IN_ORBIT"] as const) {
+  it("Work is never dim, in any nav status, with any equipment (meta#398: the tool always opens, its card holds the fixes)", () => {
+    for (const status of STATES) {
       expect(rowOf("work", facts(ship(status))).dim).toBeUndefined();
       expect(rowOf("work", facts(ship(status, { scanner: true, refinery: true }))).dim).toBeUndefined();
     }
   });
 
-  it("Work under way with neither a scanner nor a refinery is dim, and the reason names both", () => {
-    const r = rowOf("work", facts(ship("IN_TRANSIT")));
-    expect(r.dim).toBe("Under way: needs a scanner or a refinery");
-    expect(r.subtitle).toBe(r.dim);
+  it("the Work subtitle counts the possible jobs and names them", () => {
+    expect(rowOf("work", facts(ship("IN_ORBIT")), workOf(["negotiate a contract"], "x")).subtitle).toBe("1 possible here: negotiate a contract");
+    expect(rowOf("work", facts(ship("IN_ORBIT")), workOf(["mine", "survey"])).subtitle).toBe("2 possible here: mine, survey");
   });
 
-  it("Work under way with a scanner is not dim, and says scans work", () => {
-    const r = rowOf("work", facts(ship("IN_TRANSIT", { scanner: true })));
-    expect(r.dim).toBeUndefined();
-    expect(r.subtitle).toBe("Under way: scans work, extracting needs orbit");
-  });
-
-  it("Work under way with only a refinery is not dim (Refine has no nav gate) and does not claim scans", () => {
-    const r = rowOf("work", facts(ship("IN_TRANSIT", { refinery: true })));
-    expect(r.dim).toBeUndefined();
-    expect(r.subtitle).toBe("Under way: refining works, extracting needs orbit");
-    expect(r.subtitle).not.toMatch(/scan/);
-  });
-
-  it("Work under way with both says both", () => {
-    expect(rowOf("work", facts(ship("IN_TRANSIT", { scanner: true, refinery: true }))).subtitle).toBe("Under way: scans and refining work, extracting needs orbit");
+  it("with no job possible the subtitle gives the first reason of the first job", () => {
+    expect(rowOf("work", facts(ship("DOCKED")), workOf([], "Orbit to extract")).subtitle).toBe("none possible here: Orbit to extract");
   });
 });

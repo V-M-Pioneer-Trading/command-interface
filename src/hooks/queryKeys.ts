@@ -61,6 +61,8 @@ export const queryKeys = {
   fleetBatch: () => ["fleetBatch"] as const,
   /** Surveys one ship took in this browser: written by `useShipActions`, never fetched (the API has no read for them). */
   surveys: (shipSymbol: SymbolArg) => ["surveys", shipSymbol] as const,
+  /** The last answer of each Work job of one ship in this browser: written by `useShipActions`, never fetched. */
+  workResults: (shipSymbol: SymbolArg) => ["workResults", shipSymbol] as const,
 
   autopilotStatus: () => ["autopilotStatus"] as const,
   /** Every ship's task in one read; no symbol, so each reader of one ship selects from the same entry. */

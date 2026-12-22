@@ -42,6 +42,8 @@ const clickIn = async (list: string, index: number) => {
   const items = within(await screen.findByLabelText(list)).getAllByRole("button");
   fireEvent.click(nth(items, index));
 };
+/** Pick a job in the Work tool's list (the card opens on Mine). */
+const pickJob = (name: RegExp) => async () => { fireEvent.click(within(await screen.findByRole("list", { name: "Jobs" })).getByRole("button", { name })); };
 const AUTOPILOT_MENU = /^Autopilot ·/;
 const menuEntry = (autopilot: Autopilot, name: string | RegExp): Control => ({
   hash: "#/overview",
@@ -139,20 +141,20 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/fleet/v1/ships/{shipSymbol}/warp": [{ hash: "#/ship/S-2", find: () => button("Warp…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2/work", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2/work", find: () => lastButton("Extract") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2/work", find: () => button("Survey") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Survey/), find: () => button("Survey") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/jettison": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Jettison") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/negotiate/contract": [
-    { hash: "#/ship/S-1/work", find: () => button("Negotiate contract") },
+    { hash: "#/ship/S-1/work", reach: pickJob(/^Negotiate/), find: () => button("Negotiate contract") },
     { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Negotiate contract") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/refuel": [{ hash: "#/ship/S-1", find: () => button("Refuel") }],
   // The second batch of hand actions (meta#344). S-2 carries the siphon, the sensor array and the refinery.
-  "POST /api/fleet/v1/ships/{shipSymbol}/siphon": [{ hash: "#/ship/S-2/work", find: () => button("Siphon") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/refine": [{ hash: "#/ship/S-2/work", find: () => button("Refine") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scan/systems": [{ hash: "#/ship/S-2/work", find: () => button("Scan systems") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scan/waypoints": [{ hash: "#/ship/S-2/work", find: () => button("Scan waypoints") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scan/ships": [{ hash: "#/ship/S-2/work", find: () => button("Scan ships") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/chart": [{ hash: "#/ship/S-1/work", find: () => button("Chart") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/siphon": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Siphon/), find: () => button("Siphon") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/refine": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Refine/), find: () => button("Refine") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/systems": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Scan/), find: () => button("Scan systems") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/waypoints": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Scan/), find: () => button("Scan waypoints") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/ships": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Scan/), find: () => button("Scan ships") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/chart": [{ hash: "#/ship/S-1/work", reach: pickJob(/^Chart/), find: () => button("Chart") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/repair": [{ hash: "#/ship/S-3/parts", find: () => button("Repair…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/scrap": [{ hash: "#/ship/S-3/parts", find: () => button("Scrap…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/mounts/install": [

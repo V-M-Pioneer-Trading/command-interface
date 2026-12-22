@@ -15,7 +15,7 @@ export function Middle({ facts, actions }: ToolProps) {
   const { ship, ships, here, credits, shipyard, yard } = facts;
   return (
     <Panel title="Parts" accent="orange" className="lcars-ship__bay">
-      <ShipControls ship={ship} actions={actions} here={here} group="parts" />
+      <ShipControls ship={ship} actions={actions} here={here} />
       <SystemsTab ship={ship} ships={ships} actions={actions} credits={credits} shipyard={shipyard} yard={yard} />
     </Panel>
   );

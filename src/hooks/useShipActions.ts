@@ -14,6 +14,7 @@ import { handLocked, ON_AUTOPILOT_REASON } from "./handLock";
 import { holdPress, NEGOTIATE_HOLD, settlePress } from "./pressGuard";
 import { useAutopilotStatusQuery, useShipTaskQuery } from "./queries";
 import { queryKeys } from "./queryKeys";
+import { listed, resultKey, resultText, type WorkResults } from "./workResults";
 
 /** Everything the ship panels can do to one ship. Each kind is one service call (a `navigate` with `orbitFirst` is orbit, then navigate; with a `flightMode` the mode is set between the two); the ones that spend credits are `sell`, `buy` and the four outfitting kinds (the game's modification fee; `name` is only for the alert). */
 export type ShipAction =
@@ -35,7 +36,9 @@ export type ShipAction =
   | { kind: "transfer"; targetShipSymbol: string; tradeSymbol: string; units: number }
   | { kind: "installMount" | "removeMount" | "installModule" | "removeModule"; symbol: string; name?: string };
 
-interface ActionResult {
+export interface ActionResult {
+  /** What an extract or a siphon yielded ("3 IRON_ORE"), for the Work card. */
+  yielded?: string | undefined;
   refuelUnits?: number | undefined;
   surveys?: ShipSurvey[] | undefined;
   /** The fee the game charged for an outfitting action (`transaction.totalPrice`). */
@@ -59,11 +62,11 @@ const OUTFITTING: ReadonlySet<ShipAction["kind"]> = new Set(["installMount", "re
 // Chart pays credits, repair costs them, scrap pays them: the agent copy is re-read after each.
 const SPENDING: ReadonlySet<ShipAction["kind"]> = new Set(["refuel", "sell", "buy", "jump", "chart", "repair", "scrap", ...OUTFITTING]);
 
-/** How many symbols an alert names before it says "and more". */
-const ALERT_SYMBOLS = 8;
-const listed = (symbols: readonly string[]): string =>
-  symbols.length === 0 ? "nothing" : symbols.slice(0, ALERT_SYMBOLS).join(", ") + (symbols.length > ALERT_SYMBOLS ? ` and ${String(symbols.length - ALERT_SYMBOLS)} more` : "");
 const symbolsOf = (list: readonly { symbol?: string | undefined }[] | undefined): string[] => (list ?? []).flatMap((x) => (x.symbol === undefined ? [] : [x.symbol]));
+
+/** "3 IRON_ORE" from the yield of an extract or a siphon, undefined when the answer has none. */
+const yieldWords = (y: { symbol?: string; units?: number } | undefined): string | undefined =>
+  y?.symbol === undefined ? undefined : `${String(y.units ?? 0)} ${y.symbol}`;
 
 /** The fee of an outfitting answer. */
 const feeOf = (res: { data?: { transaction?: { totalPrice?: number } } }): ActionResult => ({ fee: res.data?.transaction?.totalPrice });
@@ -182,11 +185,9 @@ export function useShipActions(symbol: string | null) {
           await fleetService.warp(shipSymbol, action.waypointSymbol, token);
           return {};
         case "extract":
-          await fleetService.extract(shipSymbol, token);
-          return {};
+          return { yielded: yieldWords((await fleetService.extract(shipSymbol, token)).data?.extraction?.yield) };
         case "extractWithSurvey":
-          await fleetService.extractWithSurvey(shipSymbol, action.survey, token);
-          return {};
+          return { yielded: yieldWords((await fleetService.extractWithSurvey(shipSymbol, action.survey, token)).data?.extraction?.yield) };
         case "survey": {
           const res = await fleetService.survey(shipSymbol, token);
           return { surveys: res.data?.surveys ?? [] };
@@ -211,8 +212,7 @@ export function useShipActions(symbol: string | null) {
           return { contract: wholeContract(res.data?.contract) };
         }
         case "siphon":
-          await fleetService.siphon(shipSymbol, token);
-          return {};
+          return { yielded: yieldWords((await fleetService.siphon(shipSymbol, token)).data?.siphon?.yield) };
         case "refine": {
           const res = await fleetService.refine(shipSymbol, action.produce, token);
           const made = (res.data?.produced ?? []).map((p) => `${String(p.units ?? 0)} ${p.tradeSymbol ?? "?"}`);
@@ -246,6 +246,9 @@ export function useShipActions(symbol: string | null) {
       }
     },
     onSuccess: async (result, { symbol: shipSymbol, action }) => {
+      // The Work card's last result: kept in the cache, not in a tool's state, so it survives a tool switch mid-action.
+      const text = resultText(action, result);
+      if (text !== undefined) queryClient.setQueryData<WorkResults>(queryKeys.workResults(shipSymbol), (prev) => ({ ...prev, [resultKey(action.kind)]: text }));
       if (action.kind === "refuel") {
         const units = result.refuelUnits;
         if (units === 0) {

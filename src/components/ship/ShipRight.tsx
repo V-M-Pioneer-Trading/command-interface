@@ -7,6 +7,7 @@ import { statusWhere } from "../common/statusWords";
 import { ShipTaskPanel } from "./ShipTaskPanel";
 import { toolList } from "./tools";
 import type { ShipFacts } from "./tools/facts";
+import type { Work } from "./tools/useWork";
 
 /** "Docked at A1", "In orbit of A1", "Under way to B6": the ship's state as one sentence. */
 function stateWords(ship: Ship): string {
@@ -29,11 +30,13 @@ function stateWords(ship: Ship): string {
 export function ShipRight({
   facts,
   actions,
+  work,
   tool,
   onTool,
 }: {
   facts: ShipFacts;
   actions: ShipActions;
+  work: Work;
   tool: ShipTool;
   onTool: (tool: ShipTool) => void;
 }) {
@@ -75,7 +78,7 @@ export function ShipRight({
       </Panel>
       <ul className="lcars-ship__tools" aria-label="Ship tools">
         {toolList.map((t) => {
-          const row = t.row(facts);
+          const row = t.row(facts, work);
           return (
             <li key={t.tool}>
               <button
