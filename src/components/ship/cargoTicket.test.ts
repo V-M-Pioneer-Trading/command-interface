@@ -38,7 +38,14 @@ describe("cargoTicket offers", () => {
   it("under way: only Jettison", () => {
     const o = offers({ ship: ship("IN_TRANSIT"), market: undefined });
     expect(o.offers.map((x) => x.action)).toEqual(["jettison"]);
-    expect(o.preselected).toBe("jettison");
+    expect(o.preselected).toBeNull();
+  });
+
+  it("Jettison is never preselected, even when every other offered action is disabled", () => {
+    const o = offers({ ship: ship("IN_ORBIT"), market: undefined });
+    expect(o.offers.map((x) => x.action)).toEqual(["transfer", "jettison"]);
+    expect(o.preselected).toBe("transfer");
+    expect(offers({ blocked: "x" }).preselected).not.toBe("jettison");
   });
 
   it("docked with no market: Deliver, Transfer, Jettison, no Sell", () => {

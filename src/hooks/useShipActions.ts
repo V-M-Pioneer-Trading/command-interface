@@ -345,11 +345,19 @@ export function useShipActions(symbol: string | null) {
       : (gateReason(operator, SCOPE_FLEET_CONTROL) ??
         (locked ? ON_AUTOPILOT_REASON : pending !== null || inBatch ? BUSY_REASON : null));
 
-  /** `onDone` runs only after the action succeeded (the Parts tool resets its pick there). */
-  const act = (action: ShipAction, onDone?: () => void) => {
+  /** `onDone` runs only after the action succeeded (the Parts tool resets its pick there); `onTimedOut` only when the write timed out (it may have landed, and the hook has started its re-reads by then). */
+  const act = (action: ShipAction, onDone?: () => void, onTimedOut?: () => void) => {
     // Click time, not render time: two clicks in one task both see the same `blocked`, and the mutation cache is where the first one is already pending.
     if (symbol === null || blocked !== null || queryClient.isMutating({ mutationKey: queryKeys.shipAction(symbol) }) > 0) return;
-    mutation.mutate({ symbol, action }, onDone ? { onSuccess: onDone } : undefined);
+    mutation.mutate(
+      { symbol, action },
+      onDone || onTimedOut
+        ? {
+            ...(onDone ? { onSuccess: onDone } : {}),
+            ...(onTimedOut ? { onError: (err: Error) => { if (err instanceof WriteTimeoutError) onTimedOut(); } } : {}),
+          }
+        : undefined,
+    );
   };
 
   return { act, blocked, pending, surveys };

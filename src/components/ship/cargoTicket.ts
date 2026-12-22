@@ -31,7 +31,7 @@ export interface Offers {
   notTradedHere: boolean;
   deliverable: Contract[];
   offers: Offer[];
-  /** The action that applies first, or null when nothing is offered. */
+  /** The action that applies first, or null when nothing but Jettison is offered. */
   preselected: CargoAction | null;
 }
 
@@ -88,7 +88,9 @@ export function offersFor({ good, ship, hasMarketplace, market, running, otherSh
         break;
     }
   }
-  const preselected = (offers.find((o) => o.reason === undefined) ?? offers[0])?.action ?? null;
+  // Jettison is never preselected: a pick alone must not arm a whole-stack jettison, whatever else is disabled.
+  const candidates = offers.filter((o) => o.action !== "jettison");
+  const preselected = (candidates.find((o) => o.reason === undefined) ?? candidates[0])?.action ?? null;
   return { aboard, atMarket, tradeGood, notTradedHere, deliverable, offers, preselected };
 }
 

@@ -114,10 +114,12 @@ export function Middle({ facts, actions }: ToolProps) {
   const send = () => {
     if (pick === null || action === null) return;
     const done = afterDone(action === "buy" || action === "sell");
-    if (action === "buy" || action === "sell") act({ kind: action, tradeSymbol: pick, units: n }, done);
-    else if (action === "deliver") act({ kind: "deliver", contractId, tradeSymbol: pick, units: n }, done);
-    else if (action === "transfer") act({ kind: "transfer", targetShipSymbol: targetShip, tradeSymbol: pick, units: n }, done);
-    else act({ kind: "jettison", tradeSymbol: pick, units: n }, done);
+    // A timed-out write may have landed: it waits for the same re-read as a success (the hook has started it).
+    const timedOut = () => { done(); };
+    if (action === "buy" || action === "sell") act({ kind: action, tradeSymbol: pick, units: n }, done, timedOut);
+    else if (action === "deliver") act({ kind: "deliver", contractId, tradeSymbol: pick, units: n }, done, timedOut);
+    else if (action === "transfer") act({ kind: "transfer", targetShipSymbol: targetShip, tradeSymbol: pick, units: n }, done, timedOut);
+    else act({ kind: "jettison", tradeSymbol: pick, units: n }, done, timedOut);
   };
 
   const reason = q === null ? undefined : (blocked ?? (holding ? UPDATING : q.reason));
@@ -242,11 +244,11 @@ export function Middle({ facts, actions }: ToolProps) {
                     </select>
                   )}
                   <div className="lcars-cargo__amount">
-                    <PillButton accent="tan" disabled={q.max < 1} title="Fewer" onClick={() => { setAmount(Math.max(1, n - 1)); }}>
+                    <PillButton accent="tan" disabled={q.max < 1} title="Fewer" ariaLabel="Fewer" onClick={() => { setAmount(Math.min(q.max, Math.max(1, n - 1))); }}>
                       −
                     </PillButton>
                     <input type="number" min={1} max={q.max} value={n} onChange={(e) => { setAmount(Number(e.target.value)); }} />
-                    <PillButton accent="tan" disabled={q.max < 1} title="More" onClick={() => { setAmount(Math.min(q.max, n + 1)); }}>
+                    <PillButton accent="tan" disabled={q.max < 1} title="More" ariaLabel="More" onClick={() => { setAmount(Math.min(q.max, n + 1)); }}>
                       +
                     </PillButton>
                     <PillButton accent="tan" disabled={q.max < 1} onClick={() => { setAmount(1); }}>

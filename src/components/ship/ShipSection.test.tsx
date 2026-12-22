@@ -5,7 +5,7 @@ import { AlertContext } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, NO_REFRESH_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Contract, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
-import { ApiError, NotStoredError } from "../../api/client";
+import { ApiError, NotStoredError, WriteTimeoutError } from "../../api/client";
 import { fleetService, type ShipSurvey } from "../../api/fleetService";
 import { navigationService, type GateRefreshResponse, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import type { ShipTool } from "../../routing/route";
@@ -593,34 +593,34 @@ describe("ShipSection Market tab reads (meta#199)", () => {
 });
 
 describe("ShipSection a waypoint list that has not answered", () => {
-  it("pending: Market tab says Loading, never No market here; Sell is offered but disabled with its reason", async () => {
+  it("pending: the Cargo tab says Loading, never the dock hint; Sell is offered but disabled with its reason", async () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockReturnValue(new Promise(() => undefined));
     mount();
     await screen.findByRole("heading", { name: /S-1 · Frigate/ });
-    expect(screen.queryByText("No market here")).toBeNull();
-    expect(screen.queryByText("No waypoints")).toBeNull();
+    expect(screen.queryByText("No waypoints known for X1-A.")).toBeNull();
     expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
     tab(/^Cargo/);
-    expect(screen.queryByText("No market here")).toBeNull();
-    expect(screen.queryByText("No waypoints")).toBeNull();
+    expect(screen.queryByText("No waypoints known for X1-A.")).toBeNull();
     expect(screen.getAllByText("Loading…").length).toBeGreaterThan(0);
     await pick("IRON_ORE");
+    // The dock hint is only for a list that answered "no market": never while it is still loading.
+    expect(screen.queryByText("Buying and selling need a market dock.")).toBeNull();
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(true);
     expect(sell.title).toBe("Checking whether this waypoint has a market");
   });
 
-  it("failed: the error shows in the Fly map and the Market tab, never No market here or No waypoints known", async () => {
+  it("failed: the error shows in the Fly map and the Cargo tab, never the dock hint or No waypoints known", async () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockRejectedValue(new Error("nav down"));
     mount();
     await waitFor(() => { expect(screen.getAllByText("nav down").length).toBe(1); });
-    expect(screen.queryByText("No market here")).toBeNull();
     expect(screen.queryByText(/No waypoints known/)).toBeNull();
     tab(/^Cargo/);
     await waitFor(() => { expect(screen.getAllByText("nav down").length).toBe(1); });
-    expect(screen.queryByText("No market here")).toBeNull();
     expect(screen.queryByText(/No waypoints known/)).toBeNull();
     await pick("IRON_ORE");
+    // A failed list is not "no market": no dock hint either.
+    expect(screen.queryByText("Buying and selling need a market dock.")).toBeNull();
     const sell = btn("Sell") as HTMLButtonElement;
     expect(sell.disabled).toBe(true);
     expect(sell.title).toBe("Could not check whether this waypoint has a market");
@@ -2109,10 +2109,10 @@ describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
     fireEvent.click(btn("Max"));
     expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("3");
     expect(off("10")).toBe(true);
-    fireEvent.click(btn("+"));
+    fireEvent.click(btn("More"));
     expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("3");
     fireEvent.click(btn("1"));
-    fireEvent.click(btn("+"));
+    fireEvent.click(btn("More"));
     expect(screen.getByRole<HTMLInputElement>("spinbutton").value).toBe("2");
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "4" } });
     expect(btn(/^Buy 4/).title).toBe("Only 3 free in the hold");
@@ -2168,6 +2168,40 @@ describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
     release();
     await waitFor(() => { expect(off(/^Sell 1 IRON_ORE/)).toBe(false); });
     expect(screen.getByText("Free space: 38")).toBeTruthy();
+  });
+
+  it("a timed-out sell holds the button like a success until the hold is re-read, so no second sell goes through on the old hold", async () => {
+    const sell = vi.spyOn(agentService, "sell").mockRejectedValue(new WriteTimeoutError());
+    mount();
+    await ready("Go to orbit");
+    tab(/^Cargo/);
+    await pick("IRON_ORE");
+    await ready("Sell");
+    let release: () => void = () => undefined;
+    const gate = new Promise<Ship[]>((resolve) => { release = () => { resolve(fleet); }; });
+    vi.spyOn(agentService, "getShips").mockImplementation(() => gate);
+    fireEvent.click(btn(/^Sell 1 IRON_ORE/));
+    await waitFor(() => { expect(btn(/^Sell 1 IRON_ORE/).title).toBe("Updating the hold…"); });
+    expect(off(/^Sell 1 IRON_ORE/)).toBe(true);
+    fireEvent.click(btn(/^Sell 1 IRON_ORE/));
+    expect(sell).toHaveBeenCalledTimes(1);
+    release();
+    await waitFor(() => { expect(off(/^Sell 1 IRON_ORE/)).toBe(false); });
+  });
+
+  it("a pick alone never arms a jettison: under way (only Jettison offered) the ticket waits for the Jettison choice", async () => {
+    fleet = [ship("S-1", "IN_TRANSIT")];
+    mount("S-1", operator(), "cargo");
+    await pick("IRON_ORE");
+    await screen.findByRole("button", { name: "Jettison" });
+    expect(screen.queryByRole("button", { name: /lost for good/ })).toBeNull();
+  });
+
+  it("the stepper buttons are named", async () => {
+    mount("S-1", operator(), "cargo");
+    await pick("IRON_ORE");
+    expect(screen.getByRole("button", { name: "Fewer" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
   });
 
   it("elsewhere: after a pick, the stored prices of the other markets that trade the good, never the ship's own market", async () => {
