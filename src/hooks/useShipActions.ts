@@ -346,7 +346,7 @@ export function useShipActions(symbol: string | null) {
       : (gateReason(operator, SCOPE_FLEET_CONTROL) ??
         (locked ? ON_AUTOPILOT_REASON : pending !== null || inBatch ? BUSY_REASON : null));
 
-  /** `onDone` runs only after the action succeeded (the Systems tab resets its pick there). */
+  /** `onDone` runs only after the action succeeded (the Parts tool resets its pick there). */
   const act = (action: ShipAction, onDone?: () => void) => {
     if (symbol === null || blocked !== null) return;
     mutation.mutate({ symbol, action }, onDone ? { onSuccess: onDone } : undefined);

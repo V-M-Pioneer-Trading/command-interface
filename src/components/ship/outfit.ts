@@ -3,7 +3,7 @@ import type { Shipyard } from "../../api/navigationService";
 import { count, field, isRecord, records, text } from "../shipyard/yard";
 
 /**
- * The rules of outfitting from the Systems tab, pure: what a Remove or Install control may do, why not, and what it
+ * The rules of outfitting from the Parts tool, pure: what a Remove or Install control may do, why not, and what it
  * costs. Reads only data the app already holds (the ship, the fleet, a stored yard read); it never asks for more.
  */
 

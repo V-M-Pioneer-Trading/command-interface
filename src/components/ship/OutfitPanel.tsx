@@ -3,7 +3,7 @@ import type { ShipAction, ShipActions } from "../../hooks/useShipActions";
 import { PillButton } from "../common/PillButton";
 import { holdParts, removeControl, type Control, type OutfitContext, type PartKind } from "./outfit";
 
-/** What the picked part of the Systems tab offers: take the installed part out, or put a hold part in. */
+/** What the picked part of the Parts tool offers: take the installed part out, or put a hold part in. */
 export type OutfitTarget =
   | { op: "remove"; kind: PartKind; index: number; symbol: string; name: string }
   | { op: "install"; kind: PartKind };

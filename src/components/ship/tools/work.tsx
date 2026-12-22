@@ -9,17 +9,22 @@ import { ShipControls } from "../ShipControls";
 import type { ShipFacts } from "./facts";
 import type { ToolProps, ToolRow } from "./types";
 
+const NEITHER = "Under way: needs a scanner or a refinery";
+
 /**
  * Work row. Dim only when no control of the tool can act in the ship's state (product ruling, meta#396): under way
- * that is a ship with neither a scanner nor a refinery; docked or in orbit something always acts (Chart, Negotiate).
+ * that is a ship with neither a scanner nor a refinery (Refine has no nav gate); docked or in orbit something always acts (Chart, Negotiate).
  */
 // eslint-disable-next-line react-refresh/only-export-components -- the tool seam: a tool's pure `row` sits beside its `Middle`, and only dev hot reload cares
 export function row({ ship }: ShipFacts): ToolRow {
   const status = ship.nav.status;
   if (status === "IN_TRANSIT") {
-    return handDrawn("scanShips", ship) || handDrawn("refine", ship)
-      ? { subtitle: "Under way: scans work, extracting needs orbit" }
-      : { subtitle: "Under way: needs a scanner", dim: "Under way: needs a scanner" };
+    // Said from what the ship has: a scanner scans, a refinery refines (Refine has no state gate), extracting needs orbit.
+    const scans = handDrawn("scanShips", ship);
+    const refines = handDrawn("refine", ship);
+    if (!scans && !refines) return { subtitle: NEITHER, dim: NEITHER };
+    const works = scans && refines ? "scans and refining work" : scans ? "scans work" : "refining works";
+    return { subtitle: `Under way: ${works}, extracting needs orbit` };
   }
   return { subtitle: status === "IN_ORBIT" ? "In orbit: survey, extract, scan" : "Docked: survey and extract need orbit" };
 }

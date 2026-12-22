@@ -37,7 +37,7 @@ export interface Blueprint {
 export const spanOf = (m: BlueprintModule) => (Number.isFinite(m.requirements.slots) ? Math.max(1, m.requirements.slots) : 1);
 
 /**
- * The ship's parts laid out for the Systems tab.
+ * The ship's parts laid out for the Parts tool.
  *
  * shortcut: an over-full ship (more slots needed than the frame has) clips: a module that starts past the last cell
  * is not drawn and the one that crosses it is cut short; the header still shows the real `used/total`. The API

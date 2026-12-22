@@ -16,7 +16,7 @@ import "./SystemPanels.css";
 /**
  * A waypoint picked, no ship: what it is, who is here, what is in orbit around it, its market (read on
  * click) and, for a waypoint with a shipyard, the Shipyard tab where a ship is bought and a "Fit ›" link per ship here
- * (its Systems tab), and every ship of the system that could be sent here with its real distance.
+ * (its Parts tool), and every ship of the system that could be sent here with its real distance.
  */
 export function WaypointPanel({
   systemSymbol: system,

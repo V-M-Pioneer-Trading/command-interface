@@ -70,7 +70,7 @@ function targetOf(pick: Pick, ship: Ship, plan: Blueprint): OutfitTarget | null 
 }
 
 /**
- * The Systems tab: the ship's blueprint beside the detail card and the parts lists. The picked part's card carries its
+ * The Systems view of the Parts tool: the ship's blueprint beside the detail card and the parts lists. The picked part's card carries its
  * outfitting controls (`OutfitPanel`, rules in `outfit.ts`); the pick resets after every success, so an index pick never
  * points at a part that moved. `yard` is the stored yard read of the ship's waypoint (fee only), `shipyard` whether that
  * waypoint has the trait.

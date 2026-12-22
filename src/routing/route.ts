@@ -13,10 +13,10 @@ export const SHIP_TOOLS = ["fly", "work", "cargo", "parts"] as const;
 export type ShipTool = (typeof SHIP_TOOLS)[number];
 
 /** Hash values of the old tabs that still open a tool: `market` and `cargo` open Cargo, `systems` opens Parts. */
-const OLD_TAB = new Map<string, ShipTool>([["market", "cargo"], ["cargo", "cargo"], ["systems", "parts"]]);
+const OLD_TAB = new Map<string, ShipTool>([["market", "cargo"], ["systems", "parts"]]);
 
 /**
- * Where the app is. One arm per kind of place: a menu section, one ship (optionally on one of its tabs) or one system's map
+ * Where the app is. One arm per kind of place: a menu section, one ship (optionally on one of its tools) or one system's map
  * (neither has a menu entry), the Fleet section filtered to one waypoint (`#/fleet/<waypoint>`, the System map's crowd
  * list links to it; it lights the Fleet block), or the Autopilot section on one of its tabs (it has its own menu entry, `menuSectionOf`).
  * A route with a parameter is a new arm, so the compiler finds every `switch` that must learn it.

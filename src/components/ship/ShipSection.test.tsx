@@ -2155,3 +2155,55 @@ describe("ShipSection hand actions: the second batch (meta#344)", () => {
     });
   });
 });
+
+describe("ShipSection tool rows and the open tool (meta#396)", () => {
+  const rows = () => within(screen.getByRole("list", { name: "Ship tools" }));
+  const row = (name: RegExp) => rows().getByRole("button", { name });
+  const underWay = () => ship("S-1", "IN_TRANSIT", OTHER);
+
+  it("an under-way ship with neither scanner nor refinery has its Work row disabled with the reason, a click opens nothing, and the other three stay clickable", async () => {
+    fleet = [underWay()];
+    mount("S-1");
+    await screen.findByRole("heading", { name: /S-1/ });
+    const work = row(/^Work/) as HTMLButtonElement;
+    expect(work.disabled).toBe(true);
+    expect(work.title).toBe("Under way: needs a scanner or a refinery");
+    fireEvent.click(work);
+    expect(row(/^Fly/).getAttribute("aria-pressed")).toBe("true");
+    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("false");
+    for (const name of [/^Fly/, /^Cargo/, /^Parts/]) expect((row(name) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(row(/^Cargo/));
+    expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("a ship that departs keeps its open tool on screen even when that tool's row becomes dim", async () => {
+    fleet = [ship("S-1", "DOCKED")];
+    mount("S-1", operator(), "work");
+    await screen.findByRole("button", { name: "Negotiate contract" });
+    fleet = [underWay()];
+    await act(async () => { await client.refetchQueries({ queryKey: ["ships"] }); });
+    await waitFor(() => { expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(true); });
+    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Negotiate contract" })).toBeTruthy();
+  });
+
+  it("the hash opens a dim tool", async () => {
+    fleet = [underWay()];
+    mount("S-1", operator(), "work");
+    await screen.findByRole("heading", { name: /S-1/ });
+    expect(row(/^Work/).getAttribute("aria-pressed")).toBe("true");
+    expect((row(/^Work/) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("another ship starts on Fly again, whatever tool was open", async () => {
+    fleet = [ship("S-1", "DOCKED"), ship("S-2", "DOCKED")];
+    const { show } = mount("S-1");
+    await screen.findByRole("heading", { name: /S-1/ });
+    fireEvent.click(row(/^Cargo/));
+    expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("true");
+    show("S-2");
+    await screen.findByRole("heading", { name: /S-2/ });
+    expect(row(/^Fly/).getAttribute("aria-pressed")).toBe("true");
+    expect(row(/^Cargo/).getAttribute("aria-pressed")).toBe("false");
+  });
+});
