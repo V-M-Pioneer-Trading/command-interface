@@ -1,0 +1,40 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Ship screen's request set on open (meta#396, criterion 5) > docked at a market with a shipyard: the same requests whichever tool the hash opens, and no write 1`] = `
+[
+  "agentService.getAgent([])",
+  "agentService.getContracts([])",
+  "agentService.getShips([])",
+  "automationService.getShipTasks([])",
+  "automationService.getStatus([])",
+  "navigationService.getMarket(["X1-A-A1","tok"])",
+  "navigationService.getShipyard(["X1-A-A1"])",
+  "navigationService.getSystemWaypoints(["X1-A","tok"])",
+  "navigationService.getSystemWaypoints(["X1-A"])",
+]
+`;
+
+exports[`the Ship screen's request set on open (meta#396, criterion 5) > in orbit with a jump gate under it and a warp drive: the same requests whichever tool the hash opens, and no write 1`] = `
+[
+  "agentService.getAgent([])",
+  "agentService.getContracts([])",
+  "agentService.getShips([])",
+  "automationService.getShipTasks([])",
+  "automationService.getStatus([])",
+  "navigationService.getSystemWaypoints(["X1-A","tok"])",
+  "navigationService.getSystemWaypoints(["X1-A"])",
+  "navigationService.getSystems([])",
+]
+`;
+
+exports[`the Ship screen's request set on open (meta#396, criterion 5) > in transit: the same requests whichever tool the hash opens, and no write 1`] = `
+[
+  "agentService.getAgent([])",
+  "agentService.getContracts([])",
+  "agentService.getShips([])",
+  "automationService.getShipTasks([])",
+  "automationService.getStatus([])",
+  "navigationService.getSystemWaypoints(["X1-A","tok"])",
+  "navigationService.getSystemWaypoints(["X1-A"])",
+]
+`;
