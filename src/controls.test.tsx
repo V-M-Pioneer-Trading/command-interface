@@ -82,6 +82,16 @@ const pickShipWithCourse = (symbol: string) => async () => {
 };
 /** The Ship screen's Fly map: a click on a place other than the ship's own sets the course, and the bar draws Fly there and the flight mode. */
 const pickOnFlyMap = async () => { fireEvent.click(await screen.findByRole("button", { name: /^X1-A-B2 · / })); };
+/** The Ship screen's Fly map on "Other systems", the far system picked: its bar draws the way chooser and the go button. */
+const pickFarSystem = async () => {
+  await click("Other systems");
+  fireEvent.click(await screen.findByRole("button", { name: /^X1-FAR/ }));
+};
+/** The same, with the Warp way chosen (the first button named Warp is the chooser's, the go button comes after it). */
+const pickFarSystemByWarp = async () => {
+  await pickFarSystem();
+  fireEvent.click(nth(await screen.findAllByRole("button", { name: "Warp" }), 0));
+};
 const DISARMED: Autopilot = { status: "disarmed", mode: null };
 const ARMED: Autopilot = { status: "armed", mode: "shadow" };
 const PAUSED: Autopilot = { status: "paused", mode: "shadow" };
@@ -141,10 +151,19 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/system/X1-A", reach: pickShipWithCourse("S-1"), find: () => button("Fly there") },
     { hash: "#/fleet", reach: FLEET_PICK, find: () => button(/^Set course/) },
   ],
-  "POST /api/fleet/v1/ships/{shipSymbol}/jump": [{ hash: "#/ship/S-2", find: () => button("Jump…") }],
+  // The go button is the last button of its name: the way chooser's block comes before it.
+  "POST /api/fleet/v1/ships/{shipSymbol}/jump": [
+    { hash: "#/ship/S-2", reach: pickFarSystem, find: () => lastButton("Jump") },
+    // The map's ship panel still opens the Jump dialog.
+    { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Jump…") },
+  ],
   // The re-read sits inside the Jump dialog, which a visitor cannot open: Jump… itself is the control (disabled, log-in text).
-  "POST /api/navigation/v1/systems/{systemSymbol}/gate/refresh": [{ hash: "#/ship/S-2", find: () => button("Jump…") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/warp": [{ hash: "#/ship/S-2", find: () => button("Warp…") }],
+  // Only the map's ship panel opens that dialog now; the Ship screen's Fly bar has its own Jump button.
+  "POST /api/navigation/v1/systems/{systemSymbol}/gate/refresh": [{ hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Jump…") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/warp": [
+    { hash: "#/ship/S-2", reach: pickFarSystemByWarp, find: () => lastButton("Warp") },
+    { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Warp…") },
+  ],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2/work", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2/work", find: () => lastButton("Extract") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Survey/), find: () => button("Survey") }],
@@ -162,7 +181,7 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/fleet/v1/ships/{shipSymbol}/scan/ships": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Scan/), find: () => button("Scan ships") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/chart": [{ hash: "#/ship/S-1/work", reach: pickJob(/^Chart/), find: () => button("Chart") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/repair": [{ hash: "#/ship/S-3/parts", find: () => button("Repair…") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scrap": [{ hash: "#/ship/S-3/parts", find: () => button("Scrap…") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scrap": [{ hash: "#/ship/S-3/parts", find: () => button("Scrap ship…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/mounts/install": [
     { hash: "#/ship/S-3/parts", reach: async () => { await clickIn("Mounting points", 1); }, find: () => button("Install") },
   ],

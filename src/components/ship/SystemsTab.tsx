@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Ship } from "../../api/agentService";
 import type { Shipyard } from "../../api/navigationService";
 import type { ShipActions } from "../../hooks/useShipActions";
@@ -75,13 +75,15 @@ function targetOf(pick: Pick, ship: Ship, plan: Blueprint): OutfitTarget | null 
  * points at a part that moved. `yard` is the stored yard read of the ship's waypoint (fee only), `shipyard` whether that
  * waypoint has the trait.
  */
-export function SystemsTab({ ship, ships, actions, credits, shipyard, yard }: {
+export function SystemsTab({ ship, ships, actions, credits, shipyard, yard, whole }: {
   ship: Ship;
   ships: readonly Ship[];
   actions: ShipActions;
   credits: number | undefined;
   shipyard: "unknown" | "yes" | "no";
   yard: Shipyard | undefined;
+  /** The ship as a whole (condition, Repair, Scrap): drawn under the part's card, with or without a pick. */
+  whole?: ReactNode;
 }) {
   const plan = useMemo(() => blueprint(ship), [ship]);
   const bay = useMemo(() => bayLayout(plan), [plan]);
@@ -169,6 +171,7 @@ export function SystemsTab({ ship, ships, actions, credits, shipyard, yard }: {
             <p className="lcars-ship__hint">Click a part to see what it is.</p>
           )}
         </div>
+        {whole}
         <div className="lcars-blueprint__lists">
           <section className="lcars-blueprint__list">
             <h4 className="lcars-blueprint__list-title lcars-blueprint__list-title--mount">

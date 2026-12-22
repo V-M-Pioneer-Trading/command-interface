@@ -908,3 +908,33 @@
   font-size: 0.7rem;
   color: var(--lcars-text-dim);
 }
+
+.lcars-fly__scope {
+  display: flex;
+  margin-bottom: 0.4rem;
+}
+
+.lcars-fly__arrive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-ship__whole {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.lcars-ship__condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}

@@ -10,13 +10,12 @@ export function row({ ship }: ShipFacts): ToolRow {
   return { subtitle: `${String(ship.modules?.length ?? 0)} modules · ${String(ship.mounts?.length ?? 0)} mounts` };
 }
 
-/** Today's Systems view with Repair… and Scrap…, until the Parts part lands. */
+/** The Systems view with "The ship as a whole" (condition, Repair…, Scrap ship…) under the picked part's card. */
 export function Middle({ facts, actions }: ToolProps) {
   const { ship, ships, here, credits, shipyard, yard } = facts;
   return (
     <Panel title="Parts" accent="orange" className="lcars-ship__bay">
-      <ShipControls ship={ship} actions={actions} here={here} />
-      <SystemsTab ship={ship} ships={ships} actions={actions} credits={credits} shipyard={shipyard} yard={yard} />
+      <SystemsTab ship={ship} ships={ships} actions={actions} credits={credits} shipyard={shipyard} yard={yard} whole={<ShipControls ship={ship} actions={actions} here={here} />} />
     </Panel>
   );
 }
