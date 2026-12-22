@@ -154,6 +154,18 @@ describe("Fly: the bar", () => {
     expect(calls()).toEqual({ orbit: 0, mode: 0, navigate: 0 });
   });
 
+  it("keeps the bar's height with or without a pick: the controls are laid out hidden before it, so a pick never moves the map (meta#259)", async () => {
+    mount();
+    await flyBar();
+    const rows = () => [...document.querySelectorAll<HTMLElement>(".lcars-fly__row")];
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1]?.style.visibility).toBe("hidden");
+    expect(rows()[1]?.querySelector("button")).not.toBeNull();
+    pickPlace(OTHER);
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1]?.style.visibility).toBe("");
+  });
+
   it("says nothing about the dock for a ship in orbit", async () => {
     fleet = [ship("S-1", "IN_ORBIT")];
     mount();

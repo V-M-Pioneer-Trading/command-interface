@@ -80,37 +80,42 @@ export function Middle({ facts, actions, course }: ToolProps) {
     act({ kind: "navigate", waypointSymbol: chosen.symbol, orbitFirst: status === "DOCKED", ...picked }, () => { setDestination(null); setMode(null); });
   };
 
+  // Two rows that always exist: the bar keeps one height with or without a picked course, so a pick never moves the map.
+  const sendable = !underWay && chosen !== undefined;
   const bar = (
     <div className="lcars-fly__bar">
-      {underWay ? (
-        <span className="lcars-fly__course">{statusWhere("IN_TRANSIT")} {ship.nav.waypointSymbol}</span>
-      ) : chosen ? (
-        <>
+      <div className="lcars-fly__row">
+        {underWay ? (
+          <span className="lcars-fly__course">{statusWhere("IN_TRANSIT")} {ship.nav.waypointSymbol}</span>
+        ) : chosen ? (
           <span className="lcars-fly__course">
             To {shortSymbol(chosen.symbol, ship.nav.systemSymbol)}
             {chosen.distance === null ? "" : ` · ${String(chosen.distance)} units`}
           </span>
-          <JoinedButtons
-            label="Flight mode"
-            accent="blue"
-            options={FLIGHT_MODES}
-            value={shownMode}
-            disabled={blocked !== null}
-            title={blocked ?? undefined}
-            labelOf={titleCase}
-            onChange={setMode}
-          />
-          <span className="lcars-fly__note">{status === "DOCKED" ? "Leaves the dock first" : ""}</span>
-          <PillButton accent="violet" onClick={() => { setDestination(null); setMode(null); }}>Cancel</PillButton>
-          <PillButton accent="blue" disabled={blocked !== null} title={blocked ?? undefined} onClick={fly}>
-            {actions.pending === "navigate" ? "Flying…" : "Fly there"}
-          </PillButton>
-        </>
-      ) : (
-        <span className="lcars-fly__note">Click a place to set course. Nothing is sent before Fly there.</span>
-      )}
-      <PillButton accent="violet" onClick={() => { setListOpen((open) => !open); }}>{listOpen ? "Hide list" : "List of places"}</PillButton>
-      {status === "IN_ORBIT" && (jumpDrawn(ship) || warpDrawn(ship)) && <LeaveButtons ship={ship} actions={actions} />}
+        ) : (
+          <span className="lcars-fly__note">Click a place to set course. Nothing is sent before Fly there.</span>
+        )}
+        <span className="lcars-fly__note">{!underWay && chosen && status === "DOCKED" ? "Leaves the dock first" : ""}</span>
+        <PillButton accent="violet" onClick={() => { setListOpen((open) => !open); }}>{listOpen ? "Hide list" : "List of places"}</PillButton>
+        {status === "IN_ORBIT" && (jumpDrawn(ship) || warpDrawn(ship)) && <LeaveButtons ship={ship} actions={actions} />}
+      </div>
+      {/* Without a course the same controls stay laid out, hidden (not focusable, not in the tree), so the wrap and the height are the same. */}
+      <div className="lcars-fly__row" style={sendable ? undefined : { visibility: "hidden" }}>
+        <JoinedButtons
+          label="Flight mode"
+          accent="blue"
+          options={FLIGHT_MODES}
+          value={shownMode}
+          disabled={blocked !== null}
+          title={blocked ?? undefined}
+          labelOf={titleCase}
+          onChange={setMode}
+        />
+        <PillButton accent="violet" onClick={() => { setDestination(null); setMode(null); }}>Cancel</PillButton>
+        <PillButton accent="blue" disabled={blocked !== null} title={blocked ?? undefined} onClick={fly}>
+          {actions.pending === "navigate" ? "Flying…" : "Fly there"}
+        </PillButton>
+      </div>
     </div>
   );
 
