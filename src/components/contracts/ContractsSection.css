@@ -30,33 +30,30 @@
   color: var(--lcars-text-dim);
 }
 
-/* Running and Offered on the left, the read-only rules beside them. */
+/* A list only as wide as its content (capped), the card of the picked row beside it; the knobs block under the list. */
 .lcars-contracts__now {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--gap-md);
 }
 
-.lcars-contracts__lists {
-  min-height: 0;
+.lcars-contracts__side {
+  width: fit-content;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
 }
 
-.lcars-contracts__lists > .lcars-panel {
-  flex: 1;
+.lcars-contracts__side > .lcars-contracts__today {
   height: auto;
 }
 
-/* With nothing running or offered the one panel ends with its content, not at the bottom of the screen. */
-.lcars-contracts__lists > .lcars-contracts__today {
-  flex: none;
-}
-
-.lcars-contracts__cards {
+.lcars-contracts__list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -65,28 +62,75 @@
   gap: 3px;
 }
 
-.lcars-contracts__card {
+.lcars-contracts__row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 5.5rem minmax(10rem, auto) auto auto;
+  align-items: baseline;
+  gap: 0.2rem 0.8rem;
+  border: none;
   background: var(--lcars-row);
-  padding: 0.6rem 0.75rem;
+  color: var(--lcars-text);
+  padding: 0.4rem 0.8rem;
+  text-align: left;
   font-size: 0.85rem;
 }
 
-.lcars-contracts__card-head {
+.lcars-contracts__list--history .lcars-contracts__row {
+  grid-template-columns: 5.5rem minmax(10rem, auto) auto auto auto;
+}
+
+.lcars-contracts__row:hover {
+  filter: brightness(1.4);
+}
+
+.lcars-contracts__row[aria-pressed="true"] {
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
+}
+
+.lcars-contracts__row-deliver {
   display: flex;
-  justify-content: space-between;
-  color: var(--lcars-orange);
+  flex-direction: column;
+}
+
+.lcars-contracts__row-when,
+.lcars-contracts__paid {
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.lcars-contracts__word {
   font-weight: 700;
-  margin-bottom: 0.25rem;
+  color: var(--lcars-orange);
+  text-align: right;
+}
+
+.lcars-contracts__card {
+  width: 24rem;
+  max-width: 100%;
+  padding: 0.6rem 0.8rem;
+  background: var(--lcars-row);
+  border-left: 3px solid var(--lcars-blue);
+  font-size: 0.85rem;
+}
+
+.lcars-contracts__card p {
+  margin: 0.25rem 0;
+}
+
+.lcars-contracts__card-head {
+  margin: 0 0 0.3rem;
+  color: var(--lcars-tan);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .lcars-contracts__id {
   font-weight: 700;
   color: var(--lcars-tan);
-}
-
-.lcars-contracts__payment {
-  color: var(--lcars-tan);
-  margin-bottom: 0.25rem;
 }
 
 .lcars-contracts__terms {
@@ -96,18 +140,59 @@
   color: var(--lcars-text-dim);
 }
 
-.lcars-contracts__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .lcars-contracts__when {
   color: var(--lcars-text-dim);
   font-size: 0.8rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.lcars-contracts__sub {
+  display: block;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-contracts__ship a {
+  color: var(--lcars-blue-light);
+}
+
+.lcars-contracts__money {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0.15rem 1.25rem;
+  margin: 0.4rem 0;
+}
+
+.lcars-contracts__money > div {
+  display: contents;
+}
+
+.lcars-contracts__money dt {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.lcars-contracts__money dd {
+  margin: 0;
+}
+
+.lcars-contracts__action {
+  margin-top: 0.6rem;
+}
+
+/* Why the button is disabled, as text under it (the same words as its title). */
+.lcars-contracts__reason {
+  color: var(--lcars-text-dim);
+  font-size: 0.8rem;
+}
+
+.lcars-contracts__passed {
+  color: var(--lcars-text-dim);
+  line-height: 1.4;
 }
 
 .lcars-contracts__note {
@@ -124,7 +209,6 @@
 }
 
 .lcars-contracts__rules {
-  align-self: start;
   height: auto;
 }
 
@@ -159,57 +243,4 @@
   font-size: 0.85rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-}
-
-/* The Panel fills what is left of the section; it is not a 100% child (design.md "Height contract"). */
-.lcars-contracts__history {
-  flex: 1;
-  height: auto;
-}
-
-.lcars-contracts__table {
-  width: 100%;
-  border-spacing: 0 3px;
-  border-collapse: separate;
-}
-
-.lcars-contracts__table th {
-  text-align: left;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--lcars-text-dim);
-  padding: 0 0.75rem;
-}
-
-.lcars-contracts__table td {
-  background: var(--lcars-row);
-  padding: 0.55rem 0.75rem;
-  font-size: 0.85rem;
-  vertical-align: top;
-}
-
-.lcars-contracts__decision {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  margin: 0;
-}
-
-.lcars-contracts__decision dt {
-  color: var(--lcars-text-dim);
-  font-size: 0.75rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.lcars-contracts__decision dd {
-  margin: 0;
-}
-
-.lcars-contracts__passed,
-.lcars-contracts__waiting {
-  margin: 0;
-  color: var(--lcars-text-dim);
-  font-size: 0.85rem;
-  line-height: 1.4;
 }

@@ -9,6 +9,7 @@ import { automationService } from "../api/automationService";
 import { healthService } from "../api/healthService";
 import { useOperator, type Operator } from "../context/OperatorContext";
 import { queryKeys } from "./queryKeys";
+import { shipsByContract, type ShipsByContract } from "./contractShips";
 import { readSucceeded, startRead } from "./pressGuard";
 import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../api/automationService";
 
@@ -346,6 +347,16 @@ export function useShipTaskReads(ships: readonly Ship[] | undefined): ReadonlyMa
       (ships ?? []).map((ship) => [ship.symbol, status === "success" ? (byShip?.get(ship.symbol) ?? null) : undefined]),
     );
   }, [ships, status, data]);
+}
+
+/**
+ * The ships that fly each contract, read from the shared all-ships task entry (same key, same poll). Runs only while
+ * `enabled` (the Contracts view Now with a running contract). `undefined`: not answered (pending, or failed, even
+ * with old data); a 404 is answered: nobody.
+ */
+export function useContractShips(enabled: boolean): ShipsByContract {
+  const { status, data } = useQuery({ ...shipTasksQueryOptions(), enabled });
+  return useMemo(() => shipsByContract(data, status), [status, data]);
 }
 
 // `null` means metrics rollups aren't configured on this deployment (the

@@ -10,7 +10,7 @@ import {
 } from "../../context/OperatorContext";
 import { agentService, type Contract } from "../../api/agentService";
 import { ApiError } from "../../api/client";
-import { automationService, type ContractDecision, type Knob } from "../../api/automationService";
+import { automationService, type ContractDecision, type Knob, type ShipTask } from "../../api/automationService";
 import { resetPressGuard } from "../../hooks/pressGuard";
 import { queryKeys } from "../../hooks/queryKeys";
 import { AlertBanner } from "../layout/AlertBanner";
@@ -70,7 +70,9 @@ function mount(
   op: Operator = signedIn([SCOPE_FLEET_CONTROL]),
   prime?: (client: QueryClient) => void,
   decisions: ContractDecision[] | null | Promise<never> = [],
+  tasks: ShipTask[] | null = [],
 ) {
+  vi.spyOn(automationService, "getShipTasks").mockImplementation(() => Promise.resolve(tasks));
   vi.spyOn(automationService, "getContractDecisions").mockImplementation(() => Promise.resolve<ContractDecision[] | null>(decisions as ContractDecision[] | null));
   vi.spyOn(agentService, "getContracts").mockImplementation(() => contracts as Promise<Contract[]>);
   if (!vi.isMockFunction(automationService.getKnobs)) {
@@ -95,6 +97,8 @@ const tree = (client: QueryClient, op: Operator) => (
 );
 const resolved = (contracts: Contract[]) => Promise.resolve(contracts) as unknown as Promise<never>;
 const history = () => fireEvent.click(screen.getByRole("button", { name: "History" }));
+/** The list row of a contract: the card beside it is the picked one's. */
+const pick = (id: string) => { fireEvent.click(within(screen.getByRole("list", { name: /^(Contracts now|Finished contracts)$/ })).getByRole("button", { name: new RegExp(id) })); };
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
 afterEach(() => {
@@ -131,8 +135,11 @@ describe("accept and fulfill", () => {
     vi.spyOn(agentService, "acceptContract").mockRejectedValue(new Error("Contract expired"));
     vi.spyOn(agentService, "fulfillContract").mockRejectedValue(new Error(""));
     mount(resolved([contract("OFF00001"), contract("RUN00001", { accepted: true })]));
+    await screen.findByText("RUN00001");
+    pick("OFF00001");
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     expect(await screen.findByText("Contract expired")).toBeTruthy();
+    pick("RUN00001");
     fireEvent.click(button("Fulfill"));
     expect(await screen.findByText("Failed to fulfill contract")).toBeTruthy();
   });
@@ -165,9 +172,12 @@ describe("accept and fulfill", () => {
 
   it("without fleet:control both buttons are rendered disabled and say why", async () => {
     mount(resolved([contract("OFF00001"), contract("RUN00001", { accepted: true })]), signedIn([]));
+    await screen.findByText("RUN00001");
+    pick("OFF00001");
     const accept = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept" });
     expect(accept.disabled).toBe(true);
     expect(accept.title).toBe(NO_CONTROL_SCOPE_REASON);
+    pick("RUN00001");
     expect(button("Fulfill").disabled).toBe(true);
     expect(button("Fulfill").title).toBe(NO_CONTROL_SCOPE_REASON);
   });
@@ -177,18 +187,22 @@ describe("accept and fulfill", () => {
     mount(resolved([contract("OFF00001"), contract("RUN00001", { accepted: true })]));
     fireEvent.click(await screen.findByRole("button", { name: "Fulfill" }));
     await waitFor(() => { expect(button("Fulfill").disabled).toBe(true); });
+    expect(button("Fulfill").title).toBe("Another contract action is still running");
+    pick("OFF00001");
     expect(button("Accept").disabled).toBe(true);
     expect(button("Accept").title).toBe("Another contract action is still running");
-    expect(button("Fulfill").title).toBe("Another contract action is still running");
   });
 
   it("while an accept is pending both buttons are disabled", async () => {
     vi.spyOn(agentService, "acceptContract").mockReturnValue(new Promise(() => undefined));
     mount(resolved([contract("OFF00001"), contract("RUN00001", { accepted: true })]));
+    await screen.findByText("RUN00001");
+    pick("OFF00001");
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     await waitFor(() => { expect(button("Accept").disabled).toBe(true); });
-    expect(button("Fulfill").disabled).toBe(true);
     expect(button("Accept").title).toBe("Another contract action is still running");
+    pick("RUN00001");
+    expect(button("Fulfill").disabled).toBe(true);
     expect(button("Fulfill").title).toBe("Another contract action is still running");
   });
 });
@@ -200,7 +214,7 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
   it("shows the numbers behind the pass and the reason (A1)", async () => {
     mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
     await screen.findByRole("button", { name: "Accept anyway" });
-    const card = screen.getByText("Payment").closest("li") as HTMLElement;
+    const card = screen.getByLabelText("Picked contract");
     expect(within(card).getByText(`${n(1000)} cr`)).toBeTruthy();
     expect(within(card).getByText(`${n(1200)} cr`)).toBeTruthy();
     expect(within(card).getByText(`${n(-200)} cr`)).toBeTruthy();
@@ -332,31 +346,34 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
         undefined,
         [decision("OFF00001"), decision("OFF00002")],
       );
-      const buttons = await screen.findAllByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
-      const [first, second] = buttons;
-      if (!first || !second) throw new Error("two offers expected");
+      // One card at a time: each button is found again after its offer is picked (the card is keyed by contract id).
+      await screen.findByText("OFF00002");
+      const firstButton = async () => { pick("OFF00001"); return screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" }); };
+      const secondButton = async () => { pick("OFF00002"); return screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" }); };
+      const first = await firstButton();
       // Press 1 fails and its refresh fails: contract 1 is held.
       vi.mocked(automationService.getContractDecisions).mockRejectedValue(new Error("store down"));
       fireEvent.click(first);
       expect(await screen.findByText(/may or may not have accepted it/)).toBeTruthy();
       await failed();
-      expect(first.disabled).toBe(true);
+      expect((await firstButton()).disabled).toBe(true);
       // A poll starts after that settle and is still in flight when press 2 settles and cancels it.
       let answerPoll: (rows: ContractDecision[]) => void = () => undefined;
       vi.mocked(automationService.getContractDecisions).mockImplementationOnce(() => new Promise((resolve) => { answerPoll = resolve; }));
       void client.refetchQueries({ queryKey: queryKeys.contractDecisions() });
       await waitFor(() => { expect(vi.mocked(automationService.getContractDecisions).mock.calls.length).toBeGreaterThan(3); });
-      fireEvent.click(second);
+      fireEvent.click(await secondButton());
       await waitFor(() => { expect(hand).toHaveBeenCalledTimes(2); });
       await failed();
       // The cancelled poll still runs to its end with a list that shows contract 1 as declined.
       await act(async () => { answerPoll([decision("OFF00001"), decision("OFF00002")]); await failed(); });
-      expect(first.disabled).toBe(true);
-      expect(first.title).toBe(reason);
+      const held = await firstButton();
+      expect(held.disabled).toBe(true);
+      expect(held.title).toBe(reason);
       // A read that starts after the settle and is accepted releases it.
       vi.mocked(automationService.getContractDecisions).mockResolvedValue([decision("OFF00001"), decision("OFF00002")]);
       await act(async () => { await client.refetchQueries({ queryKey: queryKeys.contractDecisions() }); });
-      await waitFor(() => { expect(first.disabled).toBe(false); });
+      await waitFor(async () => { expect((await firstButton()).disabled).toBe(false); });
     });
 
     it("a fresh successful read releases it", async () => {
@@ -377,15 +394,22 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
   it("a remount while a press is pending keeps every control disabled and a click sends nothing", async () => {
     const hand = vi.spyOn(automationService, "acceptContractByHand").mockReturnValue(new Promise(() => undefined));
     const { client } = mount([contract("OFF00001"), contract("RUN00001", { accepted: true })], signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
+    await screen.findByText("RUN00001");
+    pick("OFF00001");
     fireEvent.click(await screen.findByRole("button", { name: "Accept anyway" }));
     await waitFor(() => { expect(hand).toHaveBeenCalledTimes(1); });
     cleanup();
     render(tree(client, signedIn([SCOPE_FLEET_CONTROL])));
+    // The pick resets with the remount: pick each contract again.
+    await screen.findByText("RUN00001");
+    pick("OFF00001");
     const again = await screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" });
     expect(again.disabled).toBe(true);
     expect(again.title).toBe("Another contract action is still running");
+    pick("RUN00001");
     expect(button("Fulfill").disabled).toBe(true);
-    fireEvent.click(again);
+    pick("OFF00001");
+    fireEvent.click(await screen.findByRole<HTMLButtonElement>("button", { name: "Accept anyway" }));
     expect(hand).toHaveBeenCalledTimes(1);
   });
 
@@ -610,7 +634,7 @@ describe("classification at the shared clock", () => {
     expect(screen.queryByText("LAP00001")).toBeNull();
     expect(screen.queryByText("FUL00001")).toBeNull();
     history();
-    const table = screen.getByRole("table");
+    const table = screen.getByRole("list", { name: "Finished contracts" });
     expect(within(table).getByText("FUL00001")).toBeTruthy();
     expect(within(table).getByText("EXP00001")).toBeTruthy();
     expect(within(table).queryByText("LAP00001")).toBeNull();
@@ -624,7 +648,7 @@ describe("classification at the shared clock", () => {
     expect(screen.getByText("Running 0 · Offered 1")).toBeTruthy();
     expect(screen.queryByText("RUN00001")).toBeNull();
     history();
-    expect(within(screen.getByRole("table")).getByText("RUN00001")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Finished contracts" })).getByText("RUN00001")).toBeTruthy();
   });
 });
 
@@ -639,12 +663,12 @@ describe("History", () => {
     );
     await screen.findByText("No contract is running or offered");
     history();
-    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    const rows = within(screen.getByRole("list", { name: "Finished contracts" })).getAllByRole("button");
     expect(rows).toHaveLength(2);
     const [newest, oldest] = rows.map((r) => within(r));
     if (!newest || !oldest) throw new Error("expected two rows");
     expect(newest.getByText("NEW00001")).toBeTruthy();
-    expect(newest.getByText("Expired")).toBeTruthy();
+    expect(newest.getByText("Ran out")).toBeTruthy();
     // Expired: only the payment on acceptance.
     expect(newest.getByText("100")).toBeTruthy();
     expect(oldest.getByText("Fulfilled")).toBeTruthy();
@@ -681,5 +705,181 @@ describe("what the autopilot accepts", () => {
     mount(resolved([contract("OFF00001")]));
     expect(await screen.findByText("knobs unreachable")).toBeTruthy();
     expect(screen.getByText("OFF00001")).toBeTruthy();
+  });
+});
+
+const card = () => screen.getByLabelText("Picked contract");
+const task = (shipSymbol: string, contractId: string | null) => ({ shipSymbol, contractId }) as ShipTask;
+const running = (id: string, over: Partial<Contract> = {}) => contract(id, { accepted: true, ...over }, 4, 10);
+
+describe("the list and the card (meta#403)", () => {
+  it("the first row is picked when the view opens: Running first, then Offered", async () => {
+    mount(resolved([contract("OFF00001"), running("RUN00001")]));
+    await screen.findByText("OFF00001");
+    expect(within(card()).getByRole("heading").textContent).toContain("RUN00001");
+    expect(within(screen.getByRole("list", { name: "Contracts now" })).getAllByRole("button", { pressed: true })).toHaveLength(1);
+  });
+
+  it("a poll that adds an earlier-sorting offer does not change the card", async () => {
+    const { client } = mount(resolved([contract("OFF00002", { deadlineToAccept: "2099-01-02T00:00:00Z" })]));
+    await screen.findByText("OFF00002");
+    act(() => { client.setQueryData(queryKeys.contracts(), [contract("OFF00002", { deadlineToAccept: "2099-01-02T00:00:00Z" }), contract("OFF00001")]); });
+    await screen.findByText("OFF00001");
+    expect(within(card()).getByRole("heading").textContent).toContain("OFF00002");
+  });
+
+  it("a picked contract that leaves the list gives the pick to the first row", async () => {
+    const { client } = mount(resolved([contract("OFF00001"), contract("OFF00002", { deadlineToAccept: "2099-01-02T00:00:00Z" })]));
+    await screen.findByText("OFF00002");
+    pick("OFF00002");
+    expect(within(card()).getByRole("heading").textContent).toContain("OFF00002");
+    act(() => { client.setQueryData(queryKeys.contracts(), [contract("OFF00001"), contract("OFF00003", { deadlineToAccept: "2099-01-02T00:00:00Z" })]); });
+    await screen.findByText("OFF00003");
+    expect(within(card()).getByRole("heading").textContent).toContain("OFF00001");
+    expect(within(screen.getByRole("list", { name: "Contracts now" })).getAllByRole("button", { pressed: true })).toHaveLength(1);
+  });
+
+  it("switching between Now and History opens the new view on its first row", async () => {
+    const at = (deadline: string) => ({ ...contract("x").terms, deadline });
+    mount(resolved([
+      running("RUN00001"), contract("OFF00001"),
+      contract("OLD00001", { accepted: true, fulfilled: true, terms: at("2026-11-01T00:00:00Z") }),
+      contract("NEW00001", { accepted: true, fulfilled: true, terms: at("2026-12-05T00:00:00Z") }),
+    ]));
+    await screen.findByText("OFF00001");
+    pick("OFF00001");
+    history();
+    expect(within(card()).getByRole("heading").textContent).toContain("NEW00001");
+    pick("OLD00001");
+    fireEvent.click(button("Now"));
+    expect(within(card()).getByRole("heading").textContent).toContain("RUN00001");
+  });
+
+  it("no button or card element survives a pick change", async () => {
+    mount(resolved([contract("OFF00001"), contract("OFF00002", { deadlineToAccept: "2099-01-02T00:00:00Z" })]), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001"), decision("OFF00002")]);
+    const before = await screen.findByRole("button", { name: "Accept anyway" });
+    const cardBefore = card();
+    pick("OFF00002");
+    expect(before.isConnected).toBe(false);
+    expect(cardBefore.isConnected).toBe(false);
+    expect(screen.getByRole("button", { name: "Accept anyway" })).not.toBe(before);
+  });
+
+  it("a disabled button says why as text under it, the same words as its title, tied by aria-describedby", async () => {
+    mount(resolved([running("RUN00001")]));
+    const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Fulfill" });
+    expect(btn.disabled).toBe(true);
+    const text = within(card()).getByText("Deliver all required cargo first");
+    expect(btn.title).toBe(text.textContent);
+    expect(btn.getAttribute("aria-describedby")).toBe(text.id);
+    cleanup();
+    mount(resolved([contract("RUN00002", { accepted: true })]));
+    const open = await screen.findByRole<HTMLButtonElement>("button", { name: "Fulfill" });
+    expect(open.disabled).toBe(false);
+    expect(open.getAttribute("aria-describedby")).toBeNull();
+    expect(within(card()).queryByText(/first$/)).toBeNull();
+  });
+
+  it("the card of an offer with no decision row says not evaluated yet, never 0", async () => {
+    mount(resolved([contract("OFF00001")]));
+    await screen.findByRole("button", { name: "Accept" });
+    expect(within(card()).getAllByText("not evaluated yet")).toHaveLength(2);
+    expect(within(card()).queryByText(/^0/)).toBeNull();
+    expect(within(card()).getByText(`${n(100)} cr`)).toBeTruthy();
+    expect(within(card()).getByText(`${n(900)} cr`)).toBeTruthy();
+  });
+
+  it("with the decisions read not answered the money says a dash", async () => {
+    mount(resolved([contract("OFF00001")]), signedIn([SCOPE_FLEET_CONTROL]), undefined, null);
+    await screen.findByRole("button", { name: "Accept" });
+    expect(within(card()).queryByText("not evaluated yet")).toBeNull();
+    expect(within(card()).getAllByText("—")).toHaveLength(2);
+  });
+
+  describe("who flies a running contract", () => {
+    it("the ships of the task read, each a link to its ship, and the row says Delivering", async () => {
+      mount(resolved([running("RUN00001")]), signedIn([SCOPE_FLEET_CONTROL]), undefined, [], [task("S-2", "RUN00001"), task("S-1", "RUN00001"), task("S-3", null), task("S-4", "OTHER")]);
+      await screen.findByText("RUN00001");
+      const links = await within(card()).findAllByRole("link");
+      expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["S-2", "#/ship/S-2"], ["S-1", "#/ship/S-1"]]);
+      expect(within(screen.getByRole("list", { name: "Contracts now" })).getByText("Delivering")).toBeTruthy();
+    });
+
+    it("no ship and nothing holding it back: No ship works it yet, the row says Waiting", async () => {
+      mount(resolved([running("RUN00001")]), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("RUN00001", { status: "accepted", waiting: null })]);
+      await screen.findByText("RUN00001");
+      expect(await within(card()).findByText("No ship works it yet")).toBeTruthy();
+      expect(within(screen.getByRole("list", { name: "Contracts now" })).getByText("Waiting")).toBeTruthy();
+    });
+
+    it("a 404 on the task read is answered: nobody", async () => {
+      mount(resolved([running("RUN00001")]), signedIn([SCOPE_FLEET_CONTROL]), undefined, [], null);
+      await screen.findByText("RUN00001");
+      expect(await within(card()).findByText("No ship works it yet")).toBeTruthy();
+    });
+
+    it("a task read that did not answer is a dash and Ship tasks not read, never no ship", async () => {
+      mount(resolved([running("RUN00001")]));
+      vi.mocked(automationService.getShipTasks).mockRejectedValue(new Error("tasks down"));
+      await screen.findByText("RUN00001");
+      expect(await within(card()).findByText("Ship tasks not read")).toBeTruthy();
+      expect(within(card()).queryByText("No ship works it yet")).toBeNull();
+      expect(within(screen.getByRole("list", { name: "Contracts now" })).getByText("Running")).toBeTruthy();
+    });
+
+    it("is read only while Now shows a running contract", async () => {
+      mount(resolved([contract("OFF00001")]));
+      await screen.findByRole("button", { name: "Accept" });
+      history();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(automationService.getShipTasks).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a press keeps the buttons closed until the contracts were read again", () => {
+    it.each([
+      ["Fulfill", () => running("RUN00001", { terms: { ...contract("x").terms, deliver: null } }), "fulfillContract", "RUN00001"],
+      ["Accept", () => contract("OFF00001"), "acceptContract", "OFF00001"],
+    ] as const)("%s", async (name, make, method, id) => {
+      vi.spyOn(agentService, method).mockResolvedValue({} as never);
+      const { client } = mount(resolved([make()]));
+      const btn = await screen.findByRole<HTMLButtonElement>("button", { name });
+      await waitFor(() => { expect(btn.disabled).toBe(false); });
+      let answer: (c: Contract[]) => void = () => undefined;
+      vi.mocked(agentService.getContracts).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+      fireEvent.click(btn);
+      await waitFor(() => { expect(agentService[method]).toHaveBeenCalledWith(id, "tok"); });
+      await waitFor(() => { expect(vi.mocked(agentService.getContracts)).toHaveBeenCalledTimes(2); });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(button(name).disabled).toBe(true);
+      expect(button(name).title).toBe("Another contract action is still running");
+      await act(async () => { answer([make()]); await Promise.resolve(); });
+      await waitFor(() => { expect(button(name).disabled).toBe(false); });
+      expect(client.isMutating()).toBe(0);
+    });
+  });
+
+  it("History: the card says what was paid, what was delivered and the expected profit only where one is stored", async () => {
+    const at = (deadline: string) => ({ ...contract("x").terms, deadline });
+    mount(
+      resolved([
+        contract("NEW00001", { accepted: true, fulfilled: true, terms: at("2026-12-05T00:00:00Z") }),
+        contract("OLD00001", { accepted: true, terms: at("2026-11-01T00:00:00Z") }),
+      ]),
+      signedIn([SCOPE_FLEET_CONTROL]),
+      undefined,
+      [decision("NEW00001", { expectedProfit: 300 })],
+    );
+    await screen.findByText("No contract is running or offered");
+    history();
+    await waitFor(() => { expect(within(card()).getByText(`${n(300)} cr`)).toBeTruthy(); });
+    expect(within(card()).getByText(`${n(1000)} cr`)).toBeTruthy();
+    expect(within(card()).getByText("IRON_ORE → X1-A-B2: 10/10")).toBeTruthy();
+    expect(within(card()).getByText("Fulfilled")).toBeTruthy();
+    pick("OLD00001");
+    expect(within(card()).getByText("Ran out")).toBeTruthy();
+    expect(within(card()).getByText(`${n(100)} cr`)).toBeTruthy();
+    expect(within(card()).getByText("—")).toBeTruthy();
+    expect(within(card()).queryByText(/profit.*real/i)).toBeNull();
   });
 });
