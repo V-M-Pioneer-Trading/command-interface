@@ -52,12 +52,6 @@
   width: 4rem;
 }
 
-.lcars-cooldown {
-  color: var(--lcars-red-alert);
-  font-weight: 700;
-  font-size: 0.75rem;
-}
-
 .lcars-transit-timer {
   color: var(--lcars-blue);
   font-weight: 700;

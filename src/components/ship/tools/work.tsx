@@ -28,7 +28,7 @@ function JobStatus({ job, cooldownEnds }: { job: Job; cooldownEnds: string | nul
 
 function Cooling({ expiration }: { expiration: string | null | undefined }) {
   const remaining = useCountdown(expiration);
-  return <span className="lcars-work__status is-cooling">Cooling down {formatCountdown(remaining)}</span>;
+  return <span className="lcars-work__status">Cooling down {formatCountdown(remaining)}</span>;
 }
 
 function Conditions({ job, work }: { job: Job; work: Work }) {

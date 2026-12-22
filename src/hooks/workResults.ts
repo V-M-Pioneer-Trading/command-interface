@@ -6,7 +6,7 @@ import { queryKeys } from "./queryKeys";
 export type WorkResults = Partial<Record<string, string>>;
 
 /** How many symbols a sentence names before it says "and more". */
-export const ALERT_SYMBOLS = 8;
+const ALERT_SYMBOLS = 8;
 export const listed = (symbols: readonly string[]): string =>
   symbols.length === 0 ? "nothing" : symbols.slice(0, ALERT_SYMBOLS).join(", ") + (symbols.length > ALERT_SYMBOLS ? ` and ${String(symbols.length - ALERT_SYMBOLS)} more` : "");
 

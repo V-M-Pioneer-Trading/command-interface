@@ -39,8 +39,6 @@ export interface Work {
   jobs: Job[];
   /** The jobs that are ready here. */
   possible: Job[];
-  /** The ship's cooldown has not ended. Flips once, by timer, not once a second. */
-  cooling: boolean;
   /** The button for a condition's fix, or undefined when there is none to offer (under way, no such place known). */
   fixFor: (fix: FixId) => Fix | undefined;
   /** The nearest place with a faction, which "Set course" draws; null when none is known. */
@@ -56,15 +54,20 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 function useCooling(expiration: string | null | undefined): boolean {
   const [cooling, setCooling] = useState(() => isFuture(expiration));
   const [countedFor, setCountedFor] = useState(expiration);
+  const [tick, setTick] = useState(0);
   if (expiration !== countedFor) {
     setCountedFor(expiration);
     setCooling(isFuture(expiration));
   }
   useEffect(() => {
     if (!cooling || !expiration) return undefined;
-    const timer = setTimeout(() => { setCooling(isFuture(expiration)); }, Math.min(MAX_TIMER_MS, Math.max(0, new Date(expiration).getTime() - Date.now()) + 1));
+    const timer = setTimeout(() => {
+      // A timer that fires early (the clock set back, the MAX_TIMER_MS cap) re-arms: `tick` changes the effect's inputs.
+      if (isFuture(expiration)) setTick((t) => t + 1);
+      else setCooling(false);
+    }, Math.min(MAX_TIMER_MS, Math.max(0, new Date(expiration).getTime() - Date.now()) + 1));
     return () => { clearTimeout(timer); };
-  }, [cooling, expiration]);
+  }, [cooling, expiration, tick]);
   return cooling;
 }
 
@@ -128,5 +131,5 @@ export function useWork(facts: ShipFacts, actions: ShipActions, course: Course):
           : { label: "Set course", run: () => { course.setDestination(nearestFaction); course.openTool("fly"); } };
     }
   };
-  return { jobs, possible: jobs.filter((j) => j.state === "ready"), cooling, fixFor, nearestFaction, results };
+  return { jobs, possible: jobs.filter((j) => j.state === "ready"), fixFor, nearestFaction, results };
 }

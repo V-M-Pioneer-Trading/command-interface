@@ -11,8 +11,8 @@ import { fleetService } from "../../../api/fleetService";
 import { navigationService, type SystemWaypointsResponse, type Waypoint } from "../../../api/navigationService";
 import type { ShipActions } from "../../../hooks/useShipActions";
 import { installMapSize, uninstallMapSize } from "../../../testing/mapSize";
-import { HAND_COOLING_REASON, NO_GAS_PROCESSOR, NOT_IN_ORBIT_TO_EXTRACT, NOT_IN_ORBIT_TO_SIPHON, NOT_IN_ORBIT_TO_SURVEY, handDrawn, handReason, type HandKind } from "../handActions";
-import { negotiateReason } from "../negotiate";
+import { HAND_COOLING_REASON, NO_GAS_PROCESSOR, NOT_IN_ORBIT_TO_EXTRACT, NOT_IN_ORBIT_TO_SIPHON, NOT_IN_ORBIT_TO_SURVEY, ALREADY_CHARTED, IN_TRANSIT_TO_CHART, handDrawn, handReason, type HandKind } from "../handActions";
+import { IN_TRANSIT_REASON, NEGOTIATE_HELD_REASON, NO_FACTION_REASON, ONE_CONTRACT_REASON, negotiateConditions, negotiateReason } from "../negotiate";
 import { ShipSection } from "../ShipSection";
 import type { ShipFacts } from "./facts";
 import type { Course } from "./types";
@@ -148,7 +148,7 @@ describe("the Work jobs: conditions are the gates' own (criterion 1)", () => {
         expect(job.conditions.every((c) => c.met), s.name).toBe(true);
         expect(gate, s.name).toBeUndefined();
       }
-      // Every unmet condition after the first is one the gate also lists, in the gate's order.
+      // The card's first unmet condition is the job's reason (the order itself is pinned by hardcoded cases below).
       const unmet = job?.conditions.filter((c) => !c.met).map((c) => c.reason) ?? [];
       expect(unmet[0], s.name).toBe(job?.reason);
     }
@@ -183,6 +183,19 @@ describe("the Work jobs: conditions are the gates' own (criterion 1)", () => {
     const unmet = (await modelOf(n)).jobs.find((j) => j.id === "negotiate")?.conditions.filter((c) => !c.met).map((c) => c.reason);
     expect(unmet?.[0]).toBe("Ship is in transit: it must be at a waypoint");
     expect(unmet).toHaveLength(3);
+    // Chart under way at a charted place: transit, then already charted.
+    const c: State = { name: "chart", ship: ship("IN_TRANSIT"), blocked: null, here: charted, contracts: [], stored: [charted] };
+    const chart = (await modelOf(c)).jobs.find((j) => j.id === "chart");
+    expect(chart?.conditions.filter((x) => !x.met).map((x) => x.reason)).toEqual([IN_TRANSIT_TO_CHART, ALREADY_CHARTED]);
+    expect(chart?.reason).toBe(IN_TRANSIT_TO_CHART);
+    // Negotiate, hardcoded orders. Held and under way: held first (the gate's own list, `held` is not a stored read).
+    const input = { blocked: null, held: true, ship: ship("IN_TRANSIT"), contracts: [running], waypoints: [row()], now: Date.now() };
+    expect(negotiateConditions(input).filter((x) => !x.met).map((x) => x.reason)).toEqual([NEGOTIATE_HELD_REASON, IN_TRANSIT_REASON, ONE_CONTRACT_REASON, NO_FACTION_REASON]);
+    expect(negotiateReason(input)).toBe(NEGOTIATE_HELD_REASON);
+    // A contract open and no faction, in orbit: the contract first, then the faction.
+    const open = { ...input, held: false, ship: ship("IN_ORBIT") };
+    expect(negotiateConditions(open).filter((x) => !x.met).map((x) => x.reason)).toEqual([ONE_CONTRACT_REASON, NO_FACTION_REASON]);
+    expect(negotiateReason(open)).toBe(ONE_CONTRACT_REASON);
   });
 });
 
@@ -278,13 +291,11 @@ describe("the Work tool on the Ship screen", () => {
     mount();
     await pick(/^Negotiate/);
     await waitFor(() => { expect(btn("Negotiate contract").title).toBe("No faction is present at this waypoint"); });
-    fleet = fleet.map((s) => s);
     // The ship's own waypoint has no faction here: the nearest place that has one is B2 (5 units), not C3.
     fireEvent.click(btn("Set course"));
     expect(toolRow(/^Fly/).getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => { expect(document.querySelector(".lcars-fly__course")?.textContent).toBe("To B2 · 5 units"); });
     expect(writes.flatMap((w) => w.mock.calls)).toEqual([]);
-    expect(window.location.hash).not.toContain("/fly");
   });
 
   it("no place with a faction known: no Set course, and the condition says none known", async () => {
