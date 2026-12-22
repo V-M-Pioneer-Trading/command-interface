@@ -484,6 +484,7 @@ describe("ShipSection scope and sign-in gating", () => {
     }
     tab(/^Cargo/);
     await pick("IRON_ORE");
+    await screen.findByRole("button", { name: "Buy" });
     for (const name of ["Buy"]) {
       const b = btn(name) as HTMLButtonElement;
       expect(b.disabled, name).toBe(true);
