@@ -54,7 +54,8 @@ const ship = (symbol: string) =>
     fuel: { current: 1, capacity: 1 },
     cargo: { units: 0, capacity: 1 },
   }) as Ship;
-const anomaly = (dedupeKey: string, over: Partial<Anomaly> = {}): Anomaly => ({
+// The spec types `type` as the eight emitted names; these tests also feed names it does not list, which the UI handles on purpose.
+const anomaly = (dedupeKey: string, over: Partial<Omit<Anomaly, "type">> & { type?: string } = {}): Anomaly => ({
   id: `${dedupeKey}-${String(Math.random())}`,
   type: "earnings_stalled",
   dedupeKey,
@@ -63,7 +64,7 @@ const anomaly = (dedupeKey: string, over: Partial<Anomaly> = {}): Anomaly => ({
   deliveredAt: null,
   deliveryAttempts: 2,
   ...over,
-});
+} as Anomaly);
 const event = (id: string, type: string, occurredAt = "2026-12-10T10:00:00Z"): EventLogEntry => ({ id, type, occurredAt, detail: {} });
 const knob = (name: string, value: number): Knob =>
   ({ name, class: "model", value, default: value, min: 0, max: 1000, description: "" });

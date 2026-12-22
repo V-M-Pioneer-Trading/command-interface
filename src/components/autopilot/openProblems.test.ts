@@ -3,7 +3,8 @@ import type { Anomaly } from "../../api/automationService";
 import { groupProblems, openProblemCount } from "./openProblems";
 
 let n = 0;
-const row = (dedupeKey: string, over: Partial<Anomaly> = {}): Anomaly => ({
+// The spec types `type` as the eight emitted names; these tests also feed names it does not list, which the UI handles on purpose.
+const row = (dedupeKey: string, over: Partial<Omit<Anomaly, "type">> & { type?: string } = {}): Anomaly => ({
   id: String(++n),
   type: "earnings_stalled",
   dedupeKey,
@@ -12,7 +13,7 @@ const row = (dedupeKey: string, over: Partial<Anomaly> = {}): Anomaly => ({
   deliveredAt: null,
   deliveryAttempts: 0,
   ...over,
-});
+} as Anomaly);
 
 describe("groupProblems", () => {
   it("groups one problem per dedupeKey and counts how often each fired, as many as the band counts", () => {

@@ -61,7 +61,7 @@ const task = (taskKind: ShipTask["taskKind"] = "mining", failureCount = 0) =>
   ({ shipSymbol: "x", taskKind, phase: "EXTRACT", failureCount, unrelatedFailureCount: 0 }) as ShipTask;
 
 const anomaly = (dedupeKey: string, detectedAt: string, detail: Anomaly["detail"] = {}, type = "consecutive_failures"): Anomaly =>
-  ({ id: `${dedupeKey}@${detectedAt}`, type, dedupeKey, detectedAt, detail, deliveredAt: null, deliveryAttempts: 0 });
+  ({ id: `${dedupeKey}@${detectedAt}`, type: type as Anomaly["type"], dedupeKey, detectedAt, detail, deliveredAt: null, deliveryAttempts: 0 });
 
 /** A known system as the list answers it: charted and placed unless said otherwise. */
 const knownSystem = (symbol: string, over: Partial<KnownSystem> = {}): KnownSystem =>
