@@ -80,7 +80,7 @@ beforeEach(() => {
     for (const key of Object.keys(service) as (keyof typeof service)[]) {
       const original = service[key] as unknown;
       if (typeof original !== "function") continue;
-      vi.spyOn(service as Record<string, (...a: unknown[]) => unknown>, key as string).mockImplementation((...args: unknown[]) => {
+      vi.spyOn(service as Record<string, (...a: unknown[]) => unknown>, key).mockImplementation((...args: unknown[]) => {
         calls.push(`${serviceName}.${String(key)}(${JSON.stringify(args)})`);
         return Promise.resolve([]);
       });
@@ -109,7 +109,7 @@ async function openRequests(hash: string, s: Ship): Promise<string[]> {
     <QueryClientProvider client={client}>
       <OperatorContext.Provider value={operator}>
         <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
-          <ShipSection symbol={route.symbol} tab={route.tab as never} />
+          <ShipSection symbol={route.symbol} tool={route.tool} />
         </AlertContext.Provider>
       </OperatorContext.Provider>
     </QueryClientProvider>,
@@ -130,7 +130,7 @@ describe("the Ship screen's request set on open (meta#396, criterion 5)", () => 
     }
     for (const set of sets) {
       expect(set).toEqual(sets[0]);
-      expect(set.filter((c) => /\.(act|orbit|dock|navigate|refuel|extract|survey|sell|buy|jump|warp|negotiate)/.test(c) && !/\.get/.test(c))).toEqual([]);
+      expect(set.filter((c) => c.startsWith("fleetService.") || /\.(?:get|is)\w*\(/.exec(c) === null)).toEqual([]);
     }
     expect(sets[0]).toMatchSnapshot();
   });

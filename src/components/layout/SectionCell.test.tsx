@@ -12,7 +12,7 @@ vi.mock("../autopilot/AutopilotSection", () => ({
 vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
 vi.mock("../fleet/FleetSection", () => ({ FleetSection: ({ waypoint }: { waypoint?: string }) => <div>fleet section {waypoint}</div> }));
 vi.mock("../ship/ShipSection", () => ({
-  ShipSection: ({ symbol, tab }: { symbol: string; tab?: string }) => <div>ship section {symbol}{tab === undefined ? "" : ` on ${tab}`}</div>,
+  ShipSection: ({ symbol, tool }: { symbol: string; tool?: string }) => <div>ship section {symbol}{tool === undefined ? "" : ` on ${tool}`}</div>,
 }));
 
 const section = (s: Extract<Route, { kind: "section" }>["section"]): Route => ({ kind: "section", section: s });
@@ -49,8 +49,8 @@ describe("SectionCell", () => {
     render(<SectionCell route={{ kind: "ship", symbol: "S-1" }} />);
     expect(screen.getByText("ship section S-1")).toBeTruthy();
     cleanup();
-    render(<SectionCell route={{ kind: "ship", symbol: "S-1", tab: "systems" }} />);
-    expect(screen.getByText("ship section S-1 on systems")).toBeTruthy();
+    render(<SectionCell route={{ kind: "ship", symbol: "S-1", tool: "parts" }} />);
+    expect(screen.getByText("ship section S-1 on parts")).toBeTruthy();
   });
 
   it.each(["status", "knobs", "model", "log"] as const)("shows the Autopilot section on the %s tab", (tab) => {

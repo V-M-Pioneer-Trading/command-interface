@@ -86,7 +86,7 @@ const CONTROLS: Record<string, Control[]> = {
     { hash: "#/contracts", world: { acceptedRow: true }, find: () => button("Accept") },
   ],
   "POST /api/agent/v1/contracts/{contractId}/fulfill": [{ hash: "#/contracts", find: () => button("Fulfill") }],
-  "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1", find: () => button("Buy") }],
+  "POST /api/agent/v1/ships/{shipSymbol}/purchase": [{ hash: "#/ship/S-1/cargo", find: () => button("Buy") }],
   "POST /api/agent/v1/ships/{shipSymbol}/sell": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Sell") }],
   "POST /api/agent/v1/ships/purchase": [{ hash: "#/system/X1-A", reach: pickYard, find: () => button("Buy") }],
 
@@ -118,11 +118,11 @@ const CONTROLS: Record<string, Control[]> = {
   "PUT /api/automation/v1/planner/knobs/{name}": [{ hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] }],
 
   "POST /api/fleet/v1/ships/{shipSymbol}/orbit": [
-    { hash: "#/ship/S-1", find: () => button("Orbit") },
+    { hash: "#/ship/S-1", find: () => button("Go to orbit") },
     { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Orbit") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/dock": [
-    { hash: "#/ship/S-2", find: () => button("Docked") },
+    { hash: "#/ship/S-2", find: () => button("Dock") },
     { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Docked") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/navigate": [
@@ -135,35 +135,35 @@ const CONTROLS: Record<string, Control[]> = {
   // The re-read sits inside the Jump dialog, which a visitor cannot open: Jump… itself is the control (disabled, log-in text).
   "POST /api/navigation/v1/systems/{systemSymbol}/gate/refresh": [{ hash: "#/ship/S-2", find: () => button("Jump…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/warp": [{ hash: "#/ship/S-2", find: () => button("Warp…") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2", find: () => lastButton("Extract") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2", find: () => button("Survey") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2/work", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2/work", find: () => lastButton("Extract") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2/work", find: () => button("Survey") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/jettison": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Jettison") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/negotiate/contract": [
-    { hash: "#/ship/S-1", find: () => button("Negotiate contract") },
+    { hash: "#/ship/S-1/work", find: () => button("Negotiate contract") },
     { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Negotiate contract") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/refuel": [{ hash: "#/ship/S-1", find: () => button("Refuel") }],
   // The second batch of hand actions (meta#344). S-2 carries the siphon, the sensor array and the refinery.
-  "POST /api/fleet/v1/ships/{shipSymbol}/siphon": [{ hash: "#/ship/S-2", find: () => button("Siphon") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/refine": [{ hash: "#/ship/S-2", reach: shipTab(/^Cargo/), find: () => button("Refine") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scan/systems": [{ hash: "#/ship/S-2", find: () => button("Scan systems") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scan/waypoints": [{ hash: "#/ship/S-2", find: () => button("Scan waypoints") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scan/ships": [{ hash: "#/ship/S-2", find: () => button("Scan ships") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/chart": [{ hash: "#/ship/S-1", find: () => button("Chart") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/repair": [{ hash: "#/ship/S-3", find: () => button("Repair…") }],
-  "POST /api/fleet/v1/ships/{shipSymbol}/scrap": [{ hash: "#/ship/S-3", find: () => button("Scrap…") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/siphon": [{ hash: "#/ship/S-2/work", find: () => button("Siphon") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/refine": [{ hash: "#/ship/S-2/work", find: () => button("Refine") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/systems": [{ hash: "#/ship/S-2/work", find: () => button("Scan systems") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/waypoints": [{ hash: "#/ship/S-2/work", find: () => button("Scan waypoints") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scan/ships": [{ hash: "#/ship/S-2/work", find: () => button("Scan ships") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/chart": [{ hash: "#/ship/S-1/work", find: () => button("Chart") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/repair": [{ hash: "#/ship/S-3/parts", find: () => button("Repair…") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/scrap": [{ hash: "#/ship/S-3/parts", find: () => button("Scrap…") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/mounts/install": [
-    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Mounting points", 1); }, find: () => button("Install") },
+    { hash: "#/ship/S-3/parts", reach: async () => { await clickIn("Mounting points", 1); }, find: () => button("Install") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/mounts/remove": [
-    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Installed mounts", 0); }, find: () => button("Remove to hold") },
+    { hash: "#/ship/S-3/parts", reach: async () => { await clickIn("Installed mounts", 0); }, find: () => button("Remove to hold") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/modules/install": [
-    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await click("Free"); }, find: () => button("Install") },
+    { hash: "#/ship/S-3/parts", reach: async () => { await click("Free"); }, find: () => button("Install") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/modules/remove": [
-    { hash: "#/ship/S-3", reach: async () => { await click("Systems"); await clickIn("Installed modules", 0); }, find: () => button("Remove to hold") },
+    { hash: "#/ship/S-3/parts", reach: async () => { await clickIn("Installed modules", 0); }, find: () => button("Remove to hold") },
   ],
   "POST /api/fleet/v1/contracts/{contractId}/deliver": [{ hash: "#/ship/S-1", reach: shipTab(/^Cargo/), find: () => button("Deliver") }],
   "PATCH /api/fleet/v1/ships/{shipSymbol}/nav": [{ hash: "#/ship/S-1", find: () => button("Burn") }],

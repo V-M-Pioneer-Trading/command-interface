@@ -77,7 +77,7 @@ export function WaypointPanel({
                   {hasYard && (
                     <>
                       {" "}
-                      <a className="lcars-system__fit" href={shipHref(s.symbol, "systems")}>Fit ›</a>
+                      <a className="lcars-system__fit" href={shipHref(s.symbol, "parts")}>Fit ›</a>
                     </>
                   )}
                 </li>

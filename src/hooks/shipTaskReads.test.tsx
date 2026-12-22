@@ -8,7 +8,7 @@ import { navigationService } from "../api/navigationService";
 import { ActivityTab } from "../components/overview/ActivityTab";
 import { NOTHING_PICKABLE } from "../components/overview/pickTargets";
 import { FleetSection } from "../components/fleet/FleetSection";
-import { ShipRight } from "../components/ship/ShipRight";
+import { ShipTaskPanel } from "../components/ship/ShipTaskPanel";
 
 // The tasks of the whole fleet are one request per poll, however many screens show them. These tests stub `fetch`
 // and count what reaches automation-service, so they say nothing about which service method asks.
@@ -120,7 +120,7 @@ describe("one task read per poll", () => {
     const first = ship("S-1");
     vi.spyOn(agentService, "getShips").mockResolvedValue([first]);
     bulk = () => json({ tasks: [task("S-1"), task("S-2")] });
-    mount(<ShipRight ship={first} />);
+    mount(<ShipTaskPanel ship={first} />);
     expect(await screen.findByText("extract")).toBeTruthy();
     expect(bulkCalls()).toBe(1);
     expect(singleCalls()).toBe(0);

@@ -188,8 +188,9 @@ export function useSystemWaypointsQuery(systemSymbol: string | null | undefined)
  * The known-systems list (the galaxy level, meta#298): store only, it never reaches the game, takes no token and sends
  * no headers. Not polled for discovery: one read per minute of staleness at most, no refetch on focus, no retry.
  */
-export function useKnownSystemsQuery() {
+export function useKnownSystemsQuery(options: { enabled?: boolean } = {}) {
   return useQuery({
+    ...options,
     queryKey: queryKeys.knownSystems(),
     queryFn: () => navigationService.getSystems(),
     staleTime: 60_000,
