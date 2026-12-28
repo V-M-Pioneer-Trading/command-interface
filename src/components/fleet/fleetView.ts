@@ -113,7 +113,7 @@ export const failureWords = (count: number): string => `failed ${String(count)}Ã
 export const pinnedKindOf = (read: TaskRead): TaskKind | null => read?.pinnedKind ?? null;
 
 /**
- * The words of a pin mark, the one phrase of the Fleet ship card, the ship panel's and Ship screen's PinMark and the Replan
+ * The words of a pin mark, the one phrase of the Fleet ship card, the ship panel's and Ship screen's PinMark, the Autopilot Status card and the Replan
  * dialog's Evaluate row (meta#355). A pinned kind the ship cannot do says why, in the Evaluate row's words; a manual ship
  * says the pin waits for the way back.
  */
