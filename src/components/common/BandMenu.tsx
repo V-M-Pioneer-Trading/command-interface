@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import "./BandMenu.css";
 
-// The one menu that is open, if any: opening another closes it, so the band never shows two popovers, whether
+// The one menu that is open, if any: opening another closes it, so there are never two popovers, whether
 // the opener is a keyboard, a pointer or a test's plain click (a pointer press outside would not cover those).
 let openMenu: { id: symbol; hide: () => void } | null = null;
 
 /**
- * A disclosure for the band: a native trigger button and a popover under it, right-aligned. Not an ARIA menu:
+ * The one disclosure (the band menus, the Fleet system drop-down): a native trigger button and a popover under it,
+ * right-aligned. Not an ARIA menu:
  * no `role="menu"`, no `aria-haspopup`, the body is ordinary content. The body is mounted only while open, so
  * what it reads (queries) costs nothing while the menu is closed.
  *
