@@ -78,3 +78,10 @@ Append-only history of in-place fixes to this repo's original docs; the docs the
 - 2026-12-28 docs/agents/heinzelwerk/design.md:23: was "Status Panel (green)" → now "(orange)", see src/components/autopilot/StatusTab.tsx:132; why: meta#441 fix 1
 - 2026-12-28 docs/agents/heinzelwerk/design.md:38: was "green Panel, green picked row" → now "orange Panel, usual picked-row mark", see src/components/autopilot/StatusTab.css:110; why: meta#441 fix 1
 - 2026-12-28 docs/agents/heinzelwerk/design.md:44: was "StatusTab.css:172" → now "StatusTab.css:169", see src/components/autopilot/StatusTab.css:169; why: meta#441 fix 1
+- 2026-12-28 CLAUDE.md:81: was "class switch, groups, changed knobs column" → now "list and card, drafts, pick, filter", see src/components/autopilot/KnobsTab.tsx:1; why: meta#442 Autopilot Knobs list and card
+- 2026-12-28 CLAUDE.md:82: was "changed as a flat knob list" → now "changed groups, holdsAssumption", see src/components/autopilot/knobCatalogue.ts:1; why: meta#442 Autopilot Knobs list and card
+- 2026-12-28 CLAUDE.md:83: was "KnobRow row" → now "KnobCard and knobDraft rows", see src/components/knobs/knobDraft.ts:1; why: meta#442 Autopilot Knobs list and card
+- 2026-12-28 CLAUDE.md:295: was "Knobs tab never unmounts a KnobRow" → now "drafts held in KnobsTab", see src/components/knobs/knobDraft.ts:1; why: meta#442 Autopilot Knobs list and card
+- 2026-12-28 CLAUDE.md:358: was "Knob set: three invalidations" → now "returned knob written into the cache first", see src/components/autopilot/KnobsTab.tsx:1; why: meta#442 Autopilot Knobs list and card
+- 2026-12-28 CLAUDE.md:437: was "hooks tests list KnobRow" → now "KnobsTab", see src/components/autopilot/KnobsTab.test.tsx:1; why: meta#442 Autopilot Knobs list and card
+- 2026-12-28 CLAUDE.md:442: was "KnobsTab tests: class switch, group map" → now "drafts, pick, steps, Changed too", see src/components/autopilot/KnobsTab.test.tsx:1; why: meta#442 Autopilot Knobs list and card

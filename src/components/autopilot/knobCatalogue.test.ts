@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { CalibratedModel, Knob, KnobClass } from "../../api/automationService";
-import { catalogueKnobs, modelBeliefs } from "./knobCatalogue";
+import { catalogueKnobs, holdsAssumption, modelBeliefs } from "./knobCatalogue";
 
 const knob = (name: string, cls: KnobClass = "policy", value = 1, def = 1): Knob =>
   ({ name, class: cls, value, default: def, min: 0, max: 100, description: "" });
 
 describe("catalogueKnobs", () => {
-  it("always holds the three classes in order, with the spec's one-line texts and a count each", () => {
+  it("always holds the three classes in order, with a title and a count each", () => {
     const { sections } = catalogueKnobs([knob("a", "alert"), knob("b", "alert"), knob("c", "policy")]);
     expect(sections.map((s) => [s.key, s.count])).toEqual([["policy", 1], ["alert", 2], ["model", 0]]);
-    expect(sections.map((s) => s.text)).toEqual([
-      "Fleet preferences. You and the supervisor may change them.",
-      "What counts as something being wrong. Only you may change them.",
-      "Assumptions used until the fleet has measured the real value. Only you may change them.",
-    ]);
+    expect(sections.map((s) => s.title)).toEqual(["Policy", "Alerts", "Model"]);
   });
 
   it("puts each policy knob in its group, groups in map order, an empty group dropped", () => {
@@ -29,7 +25,6 @@ describe("catalogueKnobs", () => {
       ["Safety", ["credit.reserveFloor"]],
       ["Timing", ["replan.debounceSeconds"]],
     ]);
-    expect(sections[0]?.groups[0]?.sideBySide).toBe(true);
   });
 
   it("puts a policy knob the map does not know under Other, last, and nowhere else", () => {
@@ -39,7 +34,7 @@ describe("catalogueKnobs", () => {
     expect(groups.filter((g) => g.knobs.some((k) => k.name === "mystery.knob"))).toHaveLength(1);
   });
 
-  it("keeps Alerts and Model priors as one untitled list each, whatever their names", () => {
+  it("keeps Alerts and Model as one untitled list each, whatever their names", () => {
     const { sections } = catalogueKnobs([knob("replan.debounceSeconds", "alert"), knob("x", "model")]);
     expect(sections[1]?.groups).toHaveLength(1);
     expect(sections[1]?.groups[0]?.title).toBeNull();
@@ -54,7 +49,6 @@ describe("catalogueKnobs", () => {
       [null, ["anomaly.shipIdleMinutes"]],
       ["Timing", ["reconcile.intervalMinutes"]],
     ]);
-    expect(sections[1]?.groups[1]?.blurb).toBe("How often the stored copy is checked against the game");
   });
 
   it("draws no empty Timing group, and the knob alone is not an untitled list", () => {
@@ -62,14 +56,19 @@ describe("catalogueKnobs", () => {
     expect(catalogueKnobs([knob("reconcile.intervalMinutes", "alert")]).sections[1]?.groups.map((g) => g.title)).toEqual(["Timing"]);
   });
 
-  it("lists the knobs off their default from every class, with the class name", () => {
+  it("lists the knobs off their default from every class, under headings that carry the class", () => {
     const { changed } = catalogueKnobs([
       knob("a", "model", 2, 1),
       knob("b", "policy", 1, 1),
       knob("c", "alert", 5, 3),
       knob("d", "policy", 0, 1),
     ]);
-    expect(changed.map((c) => [c.knob.name, c.classTitle])).toEqual([["d", "Policy"], ["c", "Alerts"], ["a", "Model priors"]]);
+    expect(changed.map((g) => [g.title, g.knobs.map((k) => k.name)])).toEqual([["Other", ["d"]], ["Alerts", ["c"]], ["Model", ["a"]]]);
+  });
+
+  it("says which knobs hold an assumption", () => {
+    expect(holdsAssumption("travel.speedUnitsPerHourPrior")).toBe(true);
+    expect(holdsAssumption("observation.halfLifeHours")).toBe(false);
   });
 
   it("has no groups and nothing changed for no knobs", () => {

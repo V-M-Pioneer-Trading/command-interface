@@ -1,0 +1,87 @@
+.lcars-knob-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: var(--gap-md);
+  background: var(--lcars-row);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.lcars-knob-card p,
+.lcars-knob-card__name {
+  margin: 0;
+}
+
+.lcars-knob-card__name {
+  font-size: 1.3rem;
+  color: var(--lcars-tan);
+}
+
+.lcars-knob-card__description {
+  line-height: 1.45;
+}
+
+.lcars-knob-card__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lcars-knob-card__editor {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lcars-knob-card__input {
+  flex: 1;
+  min-width: 0;
+  background: var(--lcars-panel-bg);
+  border: 1px solid var(--lcars-text-dim);
+  border-radius: 0.3rem;
+  padding: 0.4rem 0.5rem;
+  color: var(--lcars-text);
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lcars-knob-card__input.is-invalid {
+  border-color: var(--lcars-red-alert);
+}
+
+.lcars-knob-card__values {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.lcars-knob-card__values dt {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-knob-card__values dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.lcars-knob-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.lcars-knob-card__why {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-knob-card__why.is-invalid {
+  color: var(--lcars-red-alert);
+}
