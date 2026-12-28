@@ -15,6 +15,7 @@ const clerk = {
   isSignedIn: true,
   getToken: vi.fn<() => Promise<string | null>>(),
   signOut: vi.fn(),
+  userId: "user_me",
 };
 vi.mock("@clerk/clerk-react", () => ({ useAuth: () => clerk }));
 
@@ -180,6 +181,18 @@ describe("OperatorProvider scope refresh", () => {
     await flush();
 
     expect(clerk.getToken.mock.calls.length).toBe(calls);
+  });
+
+  it("carries Clerk's user id while signed in and drops it on sign-out", async () => {
+    clerk.getToken.mockResolvedValue(jwtWith({}));
+    const { result, rerender } = renderHook(() => useOperator(), { wrapper });
+    await flush();
+    expect(result.current.userId).toBe("user_me");
+
+    clerk.isSignedIn = false;
+    rerender();
+    await flush();
+    expect(result.current.userId).toBeUndefined();
   });
 
   it("clears scopes and stops polling on sign-out", async () => {

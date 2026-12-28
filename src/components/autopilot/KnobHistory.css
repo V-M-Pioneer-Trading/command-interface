@@ -1,0 +1,51 @@
+.lcars-knob-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lcars-knob-changes__heading {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-knob-changes__last {
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-knob-changes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-knob-changes__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--lcars-panel-bg);
+}
+
+.lcars-knob-changes__who {
+  grid-column: 1;
+  font-size: 0.7rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-knob-changes__values {
+  grid-column: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lcars-knob-changes__entry button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}

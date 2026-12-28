@@ -379,7 +379,8 @@ export function useAnomaliesDigestQuery(params?: AnomaliesDigestParams) {
   });
 }
 
-// The whole event log, newest first. Public. Mounted by the Log tab only: 200 rows every 15 s is not paid on the other tabs.
+// The whole event log, newest first. Public. Mounted by the Log and Knobs tabs only (Knobs lists a knob's changes from
+// it): 200 rows every 15 s is not paid anywhere else.
 export function useAutopilotEventsQuery() {
   return useQuery({
     queryKey: queryKeys.autopilotEvents(),

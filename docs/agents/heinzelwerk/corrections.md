@@ -89,3 +89,12 @@ Append-only history of in-place fixes to this repo's original docs; the docs the
 - 2026-12-28 CLAUDE.md:83: was "one line that says why Save is off" → now "what the line under the buttons says", see src/components/knobs/KnobCard.tsx:1; why: meta#442 review fix
 - 2026-12-28 CLAUDE.md:297: was "open draft means Save live" → now "Save also needs the range", see src/components/knobs/knobDraft.ts:1; why: meta#442 review fix
 - 2026-12-28 CLAUDE.md:304: was "title bars for open problems and not at default" → now "open problems only", see src/components/autopilot/AutopilotSection.css:1; why: meta#442 review fix
+- 2026-12-28 CLAUDE.md:44: was "AUTOPILOT_TABS holds model" → now "model hash is a Knobs class", see src/routing/route.ts:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:81: was "a Model tab, four tabs" → now "beliefs and changes in Knobs", see src/components/autopilot/KnobsTab.tsx:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:82: was "holdsAssumption" → now "beliefOfKnob, and knobChanges", see src/components/autopilot/knobCatalogue.ts:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:83: was "KnobCard draws knob values" → now "with slots for belief and changes", see src/components/knobs/KnobCard.tsx:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:101: was "event read mounted by Log only" → now "by Log and Knobs", see src/hooks/queries.ts:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:255: was "tabs status, knobs, model, log" → now "three tabs, model hash kept", see src/routing/route.ts:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:295: was "no rule for model reads or Revert" → now "unanswered reads, Revert gate", see src/components/autopilot/KnobHistory.tsx:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:442: was "pure tests without knobChanges" → now "with it", see src/components/autopilot/knobChanges.test.ts:1; why: meta#443 the model in Knobs
+- 2026-12-28 CLAUDE.md:450: was "KnobsTab tests: no beliefs" → now "beliefs, changes, Revert", see src/components/autopilot/KnobsTab.test.tsx:1; why: meta#443 the model in Knobs

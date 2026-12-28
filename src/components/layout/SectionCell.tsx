@@ -24,6 +24,6 @@ export function SectionCell({ route }: { route: Route }) {
     case "fleet":
       return <FleetSection key={route.waypoint} waypoint={route.waypoint} />;
     case "autopilot":
-      return <AutopilotSection tab={route.tab} />;
+      return <AutopilotSection tab={route.tab} modelAsked={route.knobClass === "model"} />;
   }
 }

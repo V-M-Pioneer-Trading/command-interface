@@ -94,8 +94,6 @@ const list = () => within(screen.getByRole("region", { name: "Problems and plan"
 const rowOf = (text: string) => list().getByText(text).closest("button") as HTMLElement;
 const card = (name: "Problem" | "Ship") => screen.getByRole("region", { name });
 
-// The tab formats with the reader's locale, so the expectations do too.
-const n = (x: number) => x.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 beforeEach(() => {
   vi.spyOn(automationService, "getMetricsContext").mockResolvedValue({ rollups: [], events: [] });
@@ -112,13 +110,12 @@ afterEach(() => {
 });
 
 describe("AutopilotSection tabs", () => {
-  it("shows the four tabs with the current one chosen, and mounts only that tab's reads", async () => {
+  it("shows the three tabs with the current one chosen, and mounts only that tab's reads", async () => {
     mount("log");
     const tabs = screen.getByRole("group", { name: "Autopilot tab" });
     expect(within(tabs).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
       ["Status", "false"],
       ["Knobs", "false"],
-      ["Model", "false"],
       ["Log", "true"],
     ]);
     await screen.findByText("No events yet");
@@ -130,8 +127,8 @@ describe("AutopilotSection tabs", () => {
 
   it("a tab click sets the hash, so it is a history entry", () => {
     mount("status");
-    fireEvent.click(screen.getByRole("button", { name: "Model" }));
-    expect(window.location.hash).toBe("#/autopilot/model");
+    fireEvent.click(screen.getByRole("button", { name: "Knobs" }));
+    expect(window.location.hash).toBe("#/autopilot/knobs");
   });
 
   it("a click on the chosen tab does nothing", () => {
@@ -142,8 +139,23 @@ describe("AutopilotSection tabs", () => {
   });
 });
 
+describe("the Knobs tab's reads", () => {
+  it("are not made while another tab shows", async () => {
+    mount("status");
+    await screen.findByText("No open problems");
+    expect(automationService.getPlannerModel).not.toHaveBeenCalled();
+    expect(automationService.getEvents).not.toHaveBeenCalled();
+  });
+
+  it("are made while Knobs shows", async () => {
+    mount("knobs");
+    await vi.waitFor(() => { expect(automationService.getPlannerModel).toHaveBeenCalled(); });
+    expect(automationService.getEvents).toHaveBeenCalledWith(200);
+  });
+});
+
 describe("AutopilotSection Replan now", () => {
-  it.each(["status", "knobs", "model", "log"] as const)("is beside the tabs on %s", (tab) => {
+  it.each(["status", "knobs", "log"] as const)("is beside the tabs on %s", (tab) => {
     mount(tab);
     expect(screen.getByRole("button", { name: "Replan now" })).toBeTruthy();
   });
@@ -295,66 +307,6 @@ describe("Knobs tab in the section", () => {
     vi.spyOn(automationService, "getKnobs").mockResolvedValue([knob("fuel.creditsPerUnitDistancePrior", 5)]);
     mount("knobs");
     expect(await screen.findByRole("group", { name: "Knob class" })).toBeTruthy();
-  });
-});
-
-describe("Model tab", () => {
-  it("shows the four beliefs, measured or assumed, with their samples and the 'n / 4 measured' headline", async () => {
-    vi.spyOn(automationService, "getPlannerModel").mockResolvedValue(
-      model({ speed: "measured", flightSampleCount: 12, refuelSampleCount: 3 }),
-    );
-    vi.spyOn(automationService, "getKnobs").mockResolvedValue([knob("travel.speedUnitsPerHourPrior", 30)]);
-    mount("model");
-    expect((await screen.findByText("1 / 4")).parentElement?.textContent).toContain("the other 3 are assumptions");
-    const rows = screen.getAllByRole("row").slice(1, 5).map((r) => [...r.children].map((c) => c.textContent));
-    expect(rows).toEqual([
-      ["Credits one mining cycle earns", `${n(5000)} cr`, "Assumed", "0 cycles", "—"],
-      ["Ship speed", "30 units/h", "Measured", "12 flights", "travel.speedUnitsPerHourPrior"],
-      ["Fixed time per cycle besides travel", `${n(0.3)} h`, "Assumed", "0 cycles", "—"],
-      ["Fuel cost per unit of distance", "5 cr", "Assumed", "3 refuels", "—"],
-    ]);
-  });
-
-  it("links the prior knob to the Knobs tab, only when the knob read has it", async () => {
-    vi.spyOn(automationService, "getKnobs").mockResolvedValue([knob("travel.speedUnitsPerHourPrior", 30)]);
-    mount("model");
-    const link = await screen.findByRole("link", { name: "travel.speedUnitsPerHourPrior" });
-    expect(link.getAttribute("href")).toBe("#/autopilot/knobs");
-    expect(screen.queryByRole("link", { name: "mine.creditsPerCyclePrior" })).toBeNull();
-  });
-
-  it("lists credits per cycle by field, 'own average' only for a field with its own measurement", async () => {
-    vi.spyOn(automationService, "getPlannerModel").mockResolvedValue(
-      model({ waypointsWithOwnAverage: ["X1-A-B2"] }, { "X1-A-B10": 4200, "X1-A-B2": 11800 }),
-    );
-    mount("model");
-    await screen.findByText(`1 of 2 fields measured · fleet average ${n(5000)} cr`);
-    const fields = screen.getAllByRole("table")[1];
-    if (!fields) throw new Error("no fields table");
-    const rows = within(fields).getAllByRole("row").slice(1).map((r) => [...r.children].map((c) => c.textContent));
-    expect(rows).toEqual([
-      ["X1-A-B2", `${n(11800)} cr`, "own average"],
-      ["X1-A-B10", `${n(4200)} cr`, "fleet average"],
-    ]);
-  });
-
-  it("quotes the half-life from the knob", async () => {
-    vi.spyOn(automationService, "getKnobs").mockResolvedValue([knob("observation.halfLifeHours", 6)]);
-    mount("model");
-    expect(await screen.findByText("Old observations fade: one that is 6 h old counts half as much as a fresh one.")).toBeTruthy();
-  });
-
-  it("leaves the half-life sentence out when the knob read does not have the knob", async () => {
-    mount("model");
-    await screen.findByText(/Edit the assumptions in Knobs/);
-    await vi.waitFor(() => { expect(automationService.getKnobs).toHaveBeenCalled(); });
-    expect(screen.queryByText(/Old observations fade/)).toBeNull();
-  });
-
-  it("shows the error of a failed model read", async () => {
-    vi.spyOn(automationService, "getPlannerModel").mockRejectedValue(new ApiError(500, "model down"));
-    mount("model");
-    expect(await screen.findByText("model down")).toBeTruthy();
   });
 });
 

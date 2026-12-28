@@ -121,6 +121,30 @@
   color: var(--lcars-yellow);
 }
 
+.lcars-autopilot-knobs__mark.is-unanswered {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-autopilot-knobs__mark.is-failed {
+  color: var(--lcars-red-alert);
+}
+
+/* Measured and assumed are states: green for the fleet's own measurement, yellow for what is still a guess. */
+.lcars-autopilot-knobs__mark.is-measured,
+.lcars-autopilot-knobs__mark.is-assumed {
+  padding: 0.1rem 0.6rem;
+  border-radius: var(--radius-pill);
+  color: var(--lcars-text-on-light);
+}
+
+.lcars-autopilot-knobs__mark.is-measured {
+  background: var(--lcars-green);
+}
+
+.lcars-autopilot-knobs__mark.is-assumed {
+  background: var(--lcars-yellow);
+}
+
 .lcars-autopilot-knobs__value {
   min-width: 4.5rem;
   text-align: right;

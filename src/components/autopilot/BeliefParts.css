@@ -1,0 +1,42 @@
+/* The belief parts of the knob card. */
+.lcars-knob-card__values .lcars-belief__unanswered {
+  grid-column: 1 / -1;
+  text-align: left;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-knob-card__values .lcars-belief__unanswered.is-failed {
+  color: var(--lcars-red-alert);
+}
+
+/* Measured and assumed are states: green for the fleet's own measurement, yellow for what is still a guess. */
+.lcars-knob-card__values .lcars-belief__source.is-measured {
+  color: var(--lcars-green);
+}
+
+.lcars-knob-card__values .lcars-belief__source.is-assumed {
+  color: var(--lcars-yellow);
+}
+
+.lcars-belief__note {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-belief__block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lcars-belief__heading {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-belief__value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

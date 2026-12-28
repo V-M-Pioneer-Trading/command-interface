@@ -15,7 +15,9 @@ import { Frame } from "./Frame";
 vi.mock("../overview/OverviewSection", () => ({ OverviewSection: () => <div>overview section</div> }));
 vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
 vi.mock("../autopilot/AutopilotSection", () => ({
-  AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
+  AutopilotSection: ({ tab, modelAsked }: { tab: string; modelAsked: boolean }) => (
+    <div>autopilot section {tab}{modelAsked && " on Model"}</div>
+  ),
 }));
 vi.mock("@clerk/clerk-react", () => ({
   useSignIn: () => ({ isLoaded: true, signIn: { firstFactorVerification: { status: "idle" } } }),
@@ -150,12 +152,12 @@ describe("Frame menu count of running contracts", () => {
 });
 
 describe("Frame on an autopilot route", () => {
-  it.each(["status", "knobs", "model", "log"])("#/autopilot/%s lights the Autopilot block and nothing else", (tab) => {
+  it.each([["status", "status"], ["knobs", "knobs"], ["model", "knobs on Model"], ["log", "log"]])("#/autopilot/%s lights the Autopilot block and nothing else", (tab, shown) => {
     window.location.hash = `#/autopilot/${tab}`;
     mount();
     const lit = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
     expect(lit.map((b) => b.textContent)).toEqual(["03Autopilot"]);
-    expect(screen.getByText(`autopilot section ${tab}`)).toBeTruthy();
+    expect(screen.getByText(`autopilot section ${shown}`)).toBeTruthy();
   });
 });
 

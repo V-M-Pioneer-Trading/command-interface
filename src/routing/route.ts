@@ -5,7 +5,7 @@ export const SECTIONS = ["overview", "fleet", "autopilot", "routes", "trading", 
 export type Section = (typeof SECTIONS)[number];
 
 /** The Autopilot section's tabs, in the order of the strip. */
-export const AUTOPILOT_TABS = ["status", "knobs", "model", "log"] as const;
+export const AUTOPILOT_TABS = ["status", "knobs", "log"] as const;
 export type AutopilotTab = (typeof AUTOPILOT_TABS)[number];
 
 /** The ship screen's tools, in the order of the rows. `#/ship/<symbol>/<tool>` opens one; none shows Fly. */
@@ -26,7 +26,8 @@ export type Route =
   | { kind: "ship"; symbol: string; tool?: ShipTool }
   | { kind: "system"; symbol: string; ship?: string }
   | { kind: "fleet"; waypoint: string }
-  | { kind: "autopilot"; tab: AutopilotTab };
+  /** `knobClass` is `#/autopilot/model`: no tab of its own, it opens Knobs on the Model class. */
+  | { kind: "autopilot"; tab: AutopilotTab; knobClass?: "model" };
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };
 
@@ -71,6 +72,7 @@ export function parseHash(hash: string): Route {
     const waypoint = decoded(param);
     return isWaypointSymbol(waypoint) ? { kind: "fleet", waypoint } : { kind: "section", section: "fleet" };
   }
+  if (name === "autopilot" && param === "model") return { kind: "autopilot", tab: "knobs", knobClass: "model" };
   if (name === "autopilot") return { kind: "autopilot", tab: AUTOPILOT_TABS.find((t) => t === param) ?? "status" };
   const section = SECTIONS.find((s) => s === name);
   return section ? { kind: "section", section } : OVERVIEW;
@@ -126,7 +128,7 @@ export function autopilotHref(tab: AutopilotTab): string {
 function hrefOf(route: Route): string {
   switch (route.kind) {
     case "autopilot":
-      return autopilotHref(route.tab);
+      return route.knobClass === "model" ? "#/autopilot/model" : autopilotHref(route.tab);
     case "ship":
       return shipHref(route.symbol, route.tool);
     case "system":

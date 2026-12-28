@@ -140,7 +140,15 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/automation/v1/autopilot/ships/{shipSymbol}/unpin": [{ hash: "#/ship/S-2", find: () => button("Release") }],
   "POST /api/automation/v1/autopilot/contracts/{contractId}/accept": [{ hash: "#/contracts", reach: pickContract("OFF00002"), find: () => button("Accept anyway") }],
   "POST /api/automation/v1/planner/replan": [{ hash: "#/autopilot/status", find: () => button("Replan now") }],
-  "PUT /api/automation/v1/planner/knobs/{name}": [{ hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] }],
+  "PUT /api/automation/v1/planner/knobs/{name}": [
+    { hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] },
+    // Revert, on the card of the knob the world has a change of.
+    {
+      hash: "#/autopilot/knobs",
+      reach: async () => { fireEvent.click(within(await screen.findByRole("region", { name: "Knob list" })).getByRole("button", { name: /credit\.reserveFloor/ })); },
+      find: () => button(/^Revert to/),
+    },
+  ],
 
   "POST /api/fleet/v1/ships/{shipSymbol}/orbit": [
     { hash: "#/ship/S-1", find: () => button("Go to orbit") },

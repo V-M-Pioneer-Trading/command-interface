@@ -60,7 +60,7 @@
   background: var(--lcars-red-alert);
 }
 
-/* The table of the Status and Model tabs: one row per thing, each cell on a row tint. */
+/* The table of the Status tab and the Knobs card: one row per thing, each cell on a row tint. */
 .lcars-autopilot-section__table {
   width: 100%;
   border-spacing: 0 3px;

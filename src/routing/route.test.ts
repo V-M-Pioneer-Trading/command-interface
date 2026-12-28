@@ -138,7 +138,8 @@ describe("parseHash", () => {
   it.each([
     ["#/autopilot/status", autopilot("status")],
     ["#/autopilot/knobs", autopilot("knobs")],
-    ["#/autopilot/model", autopilot("model")],
+    ["#/autopilot/model", { kind: "autopilot", tab: "knobs", knobClass: "model" }],
+    ["#/autopilot/model/x", { kind: "autopilot", tab: "knobs", knobClass: "model" }],
     ["#/autopilot/log", autopilot("log")],
     ["#/autopilot/log/x", autopilot("log")],
     ["#/autopilot", autopilot("status")],
@@ -147,6 +148,12 @@ describe("parseHash", () => {
     ["#/autopilot/KNOBS", autopilot("status")],
   ])("%j → autopilot, Status for no tab or an unknown one", (hash, route) => {
     expect(parseHash(hash)).toEqual(route);
+  });
+
+  it("navigates back to the model hash of the Model class, and lights Autopilot for it", () => {
+    navigateRoute(parseHash("#/autopilot/model"));
+    expect(window.location.hash).toBe("#/autopilot/model");
+    expect(menuSectionOf(parseHash("#/autopilot/model"))).toBe("autopilot");
   });
 
   it("round-trips autopilotHref for every tab", () => {

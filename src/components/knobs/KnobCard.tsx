@@ -1,10 +1,13 @@
-import { useId, type FormEvent } from "react";
+import { useId, type FormEvent, type ReactNode } from "react";
 import type { Knob } from "../../api/automationService";
 import { PillButton } from "../common/PillButton";
 import { draftNumber, stepKnob } from "./knobDraft";
 import "./KnobCard.css";
 
-/** The picked knob: what it means, the editor, its values and Save. It holds no state; the tab holds the draft. */
+/**
+ * The picked knob: what it means, the editor, its values and Save. It holds no state; the tab holds the draft. It knows
+ * only the knob: what the tab reads besides (a belief, the changes) goes into its slots.
+ */
 export function KnobCard({
   knob,
   text,
@@ -14,6 +17,10 @@ export function KnobCard({
   saving,
   onText,
   onSave,
+  title,
+  unit,
+  lines,
+  children,
 }: {
   knob: Knob;
   /** What the editor shows: the draft, else the server value. */
@@ -27,6 +34,14 @@ export function KnobCard({
   saving: boolean;
   onText: (text: string) => void;
   onSave: (name: string, value: number) => void;
+  /** A heading other than the knob's name, which then stands under it. */
+  title?: string | undefined;
+  /** The unit of the knob's value, when the card knows it. */
+  unit?: string | undefined;
+  /** Rows above the knob's own values, as `dt`/`dd` pairs. */
+  lines?: ReactNode;
+  /** Blocks under the editor. */
+  children?: ReactNode;
 }) {
   const whyId = useId();
   const value = draftNumber(text);
@@ -57,7 +72,8 @@ export function KnobCard({
 
   return (
     <section className="lcars-knob-card" aria-label="Knob">
-      <h3 className="lcars-knob-card__name">{knob.name}</h3>
+      <h3 className="lcars-knob-card__name">{title ?? knob.name}</h3>
+      {title !== undefined && <p className="lcars-knob-card__key">{knob.name}</p>}
       {knob.description && <p className="lcars-knob-card__description">{knob.description}</p>}
       <form className="lcars-knob-card__form" onSubmit={submit}>
         <div className="lcars-knob-card__editor">
@@ -75,8 +91,9 @@ export function KnobCard({
           {step(1, "+", "Increase")}
         </div>
         <dl className="lcars-knob-card__values">
+          {lines}
           <dt>{assumption ? "Assumption" : "In use now"}</dt>
-          <dd>{knob.value}</dd>
+          <dd>{unit === undefined ? knob.value : `${String(knob.value)} ${unit}`}</dd>
           <dt>Default</dt>
           <dd>{knob.default}</dd>
           <dt>Allowed</dt>
@@ -101,6 +118,7 @@ export function KnobCard({
           {why}
         </p>
       </form>
+      {children}
     </section>
   );
 }
