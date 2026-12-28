@@ -129,7 +129,7 @@ describe("one task read per poll", () => {
   it("reads the one task read for a signed-out visitor too (public, no header)", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue(symbols(3).map(ship));
     mount(<FleetSection />, false);
-    expect(await screen.findByText("S-1")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "S-1" })).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, LATENCY_MS * 4));
     expect(bulkCalls()).toBe(1);
     expect(singleCalls()).toBe(0);

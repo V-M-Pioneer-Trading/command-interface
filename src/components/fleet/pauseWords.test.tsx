@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
@@ -42,7 +42,7 @@ const wrap = (children: React.ReactNode) => (
     </AlertContext.Provider>
   </QueryClientProvider>
 );
-const rowOf = (symbol: string) => screen.getByRole("link", { name: symbol }).closest("tr") as HTMLElement;
+const rowOf = (symbol: string) => screen.getByRole("button", { name: symbol }).closest("tr") as HTMLElement;
 
 function Panel({ symbol }: { symbol: string }) {
   const actions = useShipActions(symbol);
@@ -74,7 +74,7 @@ describe("paused per-ship words (meta#345 item 2)", () => {
     status = "armed";
     render(wrap(<FleetSection />));
     await screen.findByRole("table");
-    await waitFor(() => { expect(screen.getAllByText(/extract/).length).toBe(4); });
+    await waitFor(() => { expect(within(screen.getByRole("table")).getAllByText(/extract/).length).toBe(4); });
     expect(screen.queryByText("finishing step")).toBeNull();
     expect(screen.queryByText("waiting")).toBeNull();
   });

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import themeCss from "../../styles/theme.css?raw";
 import kindDotCss from "./KindDot.css?raw";
-import fleetCss from "./FleetSection.css?raw";
 import activityCss from "../overview/ActivityTab.css?raw";
 import panelsCss from "../system/SystemPanels.css?raw";
 import type { Ship } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
-import { ALL, WORK_KINDS, fleetView, pinWords, whereOf, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
+import { ALL, WORK_KINDS, failureCountOf, fleetView, pinWords, whereOf, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
 
 const ship = (
   symbol: string,
@@ -218,7 +217,6 @@ describe("fleetView manual and idle rows (meta#191)", () => {
     expect(themeCss).toMatch(/--kind-manual:\s*var\(--lcars-tan\)/);
     for (const [css, cls] of [
       [kindDotCss, ".lcars-kind-dot--manual"],
-      [fleetCss, ".lcars-fleet__seg--manual"],
       [activityCss, ".lcars-overview-activity__seg--manual"],
       [panelsCss, ".lcars-system__kind--manual"],
     ] as const) {
@@ -290,5 +288,14 @@ describe("pinWords (meta#355)", () => {
     const rows = fleetView([ship("A-1", "X1-A"), ship("A-2", "X1-A")], new Map<string, TaskRead>([["A-1", pinned], ["A-2", free]]), all).rows;
     expect(rows.find((r) => r.symbol === "A-1")?.unable).toEqual(noMount);
     expect(rows.find((r) => r.symbol === "A-2")?.unable).toEqual([]);
+  });
+});
+
+describe("failureCountOf (meta#405)", () => {
+  it("sums both counts, and is not above 0 without a read, a row or the fields", () => {
+    expect(failureCountOf({ failureCount: 2, unrelatedFailureCount: 1 } as TaskRead)).toBe(3);
+    expect(failureCountOf(undefined)).toBe(0);
+    expect(failureCountOf(null)).toBe(0);
+    expect(failureCountOf({} as TaskRead) > 0).toBe(false);
   });
 });

@@ -24,7 +24,7 @@ const OLD_TAB = new Map<string, ShipTool>([["market", "cargo"], ["systems", "par
 export type Route =
   | { kind: "section"; section: Section }
   | { kind: "ship"; symbol: string; tool?: ShipTool }
-  | { kind: "system"; symbol: string }
+  | { kind: "system"; symbol: string; ship?: string }
   | { kind: "fleet"; waypoint: string }
   | { kind: "autopilot"; tab: AutopilotTab };
 
@@ -46,7 +46,7 @@ const decoded = (param: string | undefined): string => {
 };
 
 /**
- * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/…]`, `#/fleet/<waypoint>[/…]` or
+ * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/ship/<ship>]`, `#/fleet/<waypoint>[/…]` or
  * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
  * symbol; a fleet waypoint needs at least three non-empty `-` separated parts). An
  * Autopilot hash with no tab or an unknown one shows Status, a ship hash with no tool or an unknown one Fly (the route then has no `tool` key), and neither is rewritten. Splits on `/` before decoding, so
@@ -54,7 +54,7 @@ const decoded = (param: string | undefined): string => {
  */
 export function parseHash(hash: string): Route {
   if (!hash.startsWith("#/")) return OVERVIEW;
-  const [name, param, tabParam] = hash.slice(2).split("/");
+  const [name, param, tabParam, shipParam] = hash.slice(2).split("/");
   if (name === "ship") {
     const symbol = decoded(param);
     const tool = SHIP_TOOLS.find((t) => t === tabParam) ?? (tabParam === undefined ? undefined : OLD_TAB.get(tabParam));
@@ -63,7 +63,9 @@ export function parseHash(hash: string): Route {
   }
   if (name === "system") {
     const symbol = decoded(param);
-    return symbol ? { kind: "system", symbol } : OVERVIEW;
+    if (!symbol) return OVERVIEW;
+    const ship = tabParam === "ship" ? decoded(shipParam) : "";
+    return ship ? { kind: "system", symbol, ship } : { kind: "system", symbol };
   }
   if (name === "fleet") {
     const waypoint = decoded(param);
@@ -103,9 +105,12 @@ export function shipHref(symbol: string, tool?: ShipTool): string {
   return `#/ship/${encodeURIComponent(symbol)}${tool === undefined ? "" : `/${tool}`}`;
 }
 
-/** The link to one system's map: `#/system/<symbol>`, encoded like `shipHref`. */
-export function systemHref(symbol: string): string {
-  return `#/system/${encodeURIComponent(symbol)}`;
+/**
+ * The link to one system's map: `#/system/<symbol>`, encoded like `shipHref`. With `ship` it is
+ * `#/system/<symbol>/ship/<ship>`: the map takes that ship as its first pick and then drops it from the hash (meta#405).
+ */
+export function systemHref(symbol: string, ship?: string): string {
+  return `#/system/${encodeURIComponent(symbol)}${ship === undefined ? "" : `/ship/${encodeURIComponent(ship)}`}`;
 }
 
 /** The link to the Fleet section filtered to one waypoint: `#/fleet/<waypoint symbol>`, encoded like `systemHref`. */
@@ -125,7 +130,7 @@ function hrefOf(route: Route): string {
     case "ship":
       return shipHref(route.symbol, route.tool);
     case "system":
-      return systemHref(route.symbol);
+      return systemHref(route.symbol, route.ship);
     case "fleet":
       return fleetHref(route.waypoint);
     case "section":

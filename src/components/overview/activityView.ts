@@ -1,5 +1,5 @@
 import type { Ship } from "../../api/agentService";
-import { ALL, collator, fleetView, whereOf, type Count, type TaskRead, type WorkKind } from "../fleet/fleetView";
+import { ALL, collator, failureCountOf, fleetView, whereOf, type Count, type TaskRead, type WorkKind } from "../fleet/fleetView";
 
 /** At most this many rows are listed; the header still counts every ship that qualifies. */
 export const WORTH_A_LOOK_ROWS = 8;
@@ -56,8 +56,7 @@ export function activityView(ships: readonly Ship[], tasks: ReadonlyMap<string, 
 
   const failing: { ship: Ship; count: number }[] = [];
   for (const ship of ships) {
-    const read = tasks.get(ship.symbol);
-    const count = read ? read.failureCount + read.unrelatedFailureCount : 0;
+    const count = failureCountOf(tasks.get(ship.symbol));
     if (count > 0) failing.push({ ship, count });
   }
   failing.sort((a, b) => b.count - a.count || collator.compare(a.ship.symbol, b.ship.symbol));

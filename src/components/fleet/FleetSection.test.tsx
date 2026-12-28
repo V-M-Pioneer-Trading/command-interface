@@ -58,7 +58,11 @@ const mount = (signedIn = true, waypoint?: string) => {
 
 const rowsOf = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
 const block = (name: RegExp) => within(screen.getByRole("group", { name: "Kind of work" })).getByRole("button", { name });
-const systemBlock = (name: RegExp) => within(screen.getByRole("group", { name: "System" })).getByRole("button", { name });
+/** The system blocks are in a drop-down (meta#405): opens it when it is closed. */
+const systemBlock = (name: RegExp) => {
+  if (screen.queryByRole("group", { name: "System" }) === null) fireEvent.click(screen.getByRole("button", { name: /^System/ }));
+  return within(screen.getByRole("group", { name: "System" })).getByRole("button", { name });
+};
 
 // Spying again on a spied method returns the same spy, typed.
 const getShips = () => vi.spyOn(agentService, "getShips");
@@ -145,14 +149,13 @@ describe("FleetSection opened at one waypoint (#/fleet/<waypoint>)", () => {
 });
 
 describe("FleetSection Manual kind (meta#191)", () => {
-  it("counts a manual ship in the bar and the filter, labelled Manual with its tan dot, and filters to it", async () => {
+  it("counts a manual ship in the filter, labelled Manual with its tan dot, and filters to it", async () => {
     tasks["S-2"] = { ...task("mining"), manual: true, asteroidWaypoint: "X1-A-F1", contractId: null };
     mount();
     await screen.findByRole("table");
     await waitFor(() => { expect(block(/^Manual 1$/)).toBeTruthy(); });
     expect(block(/^Mining 1$/)).toBeTruthy();
     expect(block(/^Manual 1$/).querySelector(".lcars-kind-dot--manual")).not.toBeNull();
-    expect(document.querySelector(".lcars-fleet__seg--manual")).not.toBeNull();
     fireEvent.click(block(/^Manual 1$/));
     expect(rowsOf()).toHaveLength(1);
     expect(rowsOf()[0]?.textContent).toContain("S-2");
@@ -178,9 +181,6 @@ describe("FleetSection idle pool (meta#198)", () => {
     await screen.findByRole("table");
     await waitFor(() => { expect(block(/^Idle pool 2$/)).toBeTruthy(); });
     for (const name of [/^Mining 2$/, /^Contract 1$/, /^Scout 1$/, /^Manual 1$/]) expect(block(name)).toBeTruthy();
-    const legend = document.querySelector(".lcars-fleet__legend")?.textContent ?? "";
-    expect(legend).toContain("Idle pool 2");
-    expect(legend).not.toMatch(/No task/);
     fireEvent.click(block(/^Idle pool 2$/));
     expect(rowsOf().map((r) => r.textContent)).toEqual([expect.stringContaining("S-6"), expect.stringContaining("S-7")]);
     expect(screen.queryByRole("spinbutton")).toBeNull();
@@ -216,11 +216,12 @@ describe("FleetSection rows", () => {
     expect(row()?.textContent).not.toMatch(/Mining/);
   });
 
-  it("links a ship's name to its page and shows — for a capacity of 0", async () => {
+  it("links a picked ship to its page and shows — for a capacity of 0", async () => {
     mount();
-    const link = await screen.findByRole("link", { name: "S-5" });
-    expect(link.getAttribute("href")).toBe("#/ship/S-5");
-    const row = link.closest("tr");
+    const name = await screen.findByRole("button", { name: "S-5" });
+    fireEvent.click(name);
+    expect(screen.getByRole("link", { name: "Open ship ›" }).getAttribute("href")).toBe("#/ship/S-5");
+    const row = name.closest("tr");
     const cells = within(row as HTMLElement);
     expect(cells.getByText("—", { selector: "[data-gauge=fuel]" })).toBeTruthy();
     expect(cells.getByTitle("10/40")).toBeTruthy();
@@ -248,6 +249,7 @@ describe("FleetSection filters", () => {
     mount();
     await screen.findByRole("table");
     await waitFor(() => { expect(block(/Idle pool/)).toBeTruthy(); });
+    systemBlock(/^All systems$/);
     const groups = screen.getAllByRole("group");
     expect(groups.length).toBeGreaterThanOrEqual(2);
     for (const name of [/^Mining 2$/, /^Scout 1$/, /^Idle pool 2$/]) {
