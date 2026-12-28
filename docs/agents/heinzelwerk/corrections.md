@@ -85,3 +85,7 @@ Append-only history of in-place fixes to this repo's original docs; the docs the
 - 2026-12-28 CLAUDE.md:358: was "Knob set: three invalidations" → now "returned knob written into the cache first", see src/components/autopilot/KnobsTab.tsx:1; why: meta#442 Autopilot Knobs list and card
 - 2026-12-28 CLAUDE.md:437: was "hooks tests list KnobRow" → now "KnobsTab", see src/components/autopilot/KnobsTab.test.tsx:1; why: meta#442 Autopilot Knobs list and card
 - 2026-12-28 CLAUDE.md:442: was "KnobsTab tests: class switch, group map" → now "drafts, pick, steps, Changed too", see src/components/autopilot/KnobsTab.test.tsx:1; why: meta#442 Autopilot Knobs list and card
+- 2026-12-28 CLAUDE.md:82: was "catalogueKnobs is the definition of changed" → now "isChanged, also the row mark", see src/components/autopilot/knobCatalogue.ts:1; why: meta#442 review fix
+- 2026-12-28 CLAUDE.md:83: was "one line that says why Save is off" → now "what the line under the buttons says", see src/components/knobs/KnobCard.tsx:1; why: meta#442 review fix
+- 2026-12-28 CLAUDE.md:297: was "open draft means Save live" → now "Save also needs the range", see src/components/knobs/knobDraft.ts:1; why: meta#442 review fix
+- 2026-12-28 CLAUDE.md:304: was "title bars for open problems and not at default" → now "open problems only", see src/components/autopilot/AutopilotSection.css:1; why: meta#442 review fix

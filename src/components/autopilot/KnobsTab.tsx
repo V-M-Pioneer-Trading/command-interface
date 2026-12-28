@@ -11,7 +11,7 @@ import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 import { KnobCard } from "../knobs/KnobCard";
 import { useKnobDrafts } from "../knobs/knobDraft";
-import { catalogueKnobs, holdsAssumption, type KnobGroup } from "./knobCatalogue";
+import { catalogueKnobs, holdsAssumption, isChanged, type KnobGroup } from "./knobCatalogue";
 import "./KnobsTab.css";
 
 const CLASS_KEYS: readonly KnobClass[] = ["policy", "alert", "model"];
@@ -53,7 +53,7 @@ function useKnobView(knobs: readonly Knob[] | undefined) {
 /** A knob's mark: an open draft wins over a value that is off its default. */
 function Mark({ knob, open }: { knob: Knob; open: boolean }) {
   if (open) return <span className="lcars-autopilot-knobs__mark is-open">not saved</span>;
-  if (knob.value !== knob.default) return <span className="lcars-autopilot-knobs__mark is-changed">changed</span>;
+  if (isChanged(knob)) return <span className="lcars-autopilot-knobs__mark is-changed">changed</span>;
   return null;
 }
 

@@ -70,6 +70,8 @@ const submit = () => {
   fireEvent.submit(form);
 };
 const picked = () => card().getByRole("heading").textContent;
+/** A save reaches `setKnob` only after `await getToken()`: let a wrong one arrive before asserting there is none. */
+const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 20)));
 
 afterEach(() => {
   cleanup();
@@ -266,6 +268,15 @@ describe("Knobs tab drafts", () => {
     expect(button("Save").disabled).toBe(false);
   });
 
+  it("keeps a value typed back to where the draft began when the server moves again", async () => {
+    const { poll } = await from(3);
+    type("7");
+    await poll(at(5));
+    type("3");
+    await poll(at(8));
+    expect(value()).toBe("3");
+  });
+
   it("has nothing to save once the typed value is the server's, and then follows it", async () => {
     const { poll } = await from(3);
     type("7");
@@ -345,6 +356,7 @@ describe("Knobs tab saving", () => {
     press("Save");
     await vi.waitFor(() => { expect(button("Save").title).toBe("Saving\u2026"); });
     submit();
+    await flush();
     expect(setKnob).toHaveBeenCalledTimes(1);
   });
 
@@ -359,6 +371,7 @@ describe("Knobs tab saving", () => {
     await vi.waitFor(() => { expect(button("Increase").disabled).toBe(false); });
     press("Save");
     submit();
+    await flush();
     expect(setKnob).toHaveBeenCalledTimes(1);
   });
 
@@ -406,6 +419,7 @@ describe("Knobs tab saving", () => {
     expect(value()).toBe("3");
     expect(button("Back to 3").disabled).toBe(true);
     expect(button("Back to 3").title).not.toBe("");
+    await flush();
     expect(setKnob).not.toHaveBeenCalled();
     expect(["Decrease", "Increase", "Back to 3"].map((n) => button(n).type)).toEqual(["button", "button", "button"]);
   });
@@ -499,6 +513,15 @@ describe("Knobs tab Changed", () => {
     press(/Changed/);
     const headings = list().getAllByRole("group").map((g) => g.getAttribute("aria-label")).filter((l) => l !== "Knob class" && l !== "Filter");
     expect(headings).toEqual(["Timing", "Alerts \u00b7 Timing", "Model"]);
+    const rows = list().getAllByRole("listitem").map((li) => [
+      li.querySelector(".lcars-autopilot-knobs__name")?.textContent,
+      li.querySelector("b")?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ["replan.debounceSeconds", "60"],
+      ["reconcile.intervalMinutes", "9"],
+      ["fuel.creditsPerUnitDistancePrior", "9"],
+    ]);
     expect(list().queryByText("anomaly.shipIdleMinutes")).toBeNull();
   });
 

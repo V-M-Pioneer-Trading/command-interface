@@ -73,13 +73,18 @@ function alertGroups(alerts: readonly Knob[]): KnobGroup[] {
   return [flat, timed].filter((g) => g.knobs.length > 0);
 }
 
+/** The one definition of "changed": the value is not the default. */
+export function isChanged(knob: Knob): boolean {
+  return knob.value !== knob.default;
+}
+
 function changedGroups(section: KnobSection): KnobGroup[] {
   const heading = (title: string | null) => {
     if (section.key === "policy") return title;
     return title === null ? section.title : `${section.title} · ${title}`;
   };
   return section.groups
-    .map((g) => ({ key: g.key, title: heading(g.title), knobs: g.knobs.filter((k) => k.value !== k.default) }))
+    .map((g) => ({ key: g.key, title: heading(g.title), knobs: g.knobs.filter(isChanged) }))
     .filter((g) => g.knobs.length > 0);
 }
 
