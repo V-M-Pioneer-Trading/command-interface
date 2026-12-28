@@ -11,7 +11,7 @@ export type TaskKind = ShipTask["taskKind"];
 /** What a ship is doing, as the Fleet section groups it: a task kind, no task, or "automation-service did not answer". */
 export type WorkKind = TaskKind | "manual" | "none" | "unknown";
 
-/** The fixed order of the kinds in the bar and the filter; a kind with no ships is left out of both. */
+/** The fixed order of the kinds in the filter; a kind with no ships is left out. */
 export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
   { value: "mining", label: "Mining" },
   { value: "contract", label: "Contract" },
@@ -113,7 +113,7 @@ export const failureWords = (count: number): string => `failed ${String(count)}Ã
 export const pinnedKindOf = (read: TaskRead): TaskKind | null => read?.pinnedKind ?? null;
 
 /**
- * The words of a pin mark, the one phrase of the Fleet row, the ship panel's and Ship screen's PinMark and the Replan
+ * The words of a pin mark, the one phrase of the Fleet ship card, the ship panel's and Ship screen's PinMark, the Autopilot Status card and the Replan
  * dialog's Evaluate row (meta#355). A pinned kind the ship cannot do says why, in the Evaluate row's words; a manual ship
  * says the pin waits for the way back.
  */

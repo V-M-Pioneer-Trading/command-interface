@@ -98,3 +98,15 @@ Append-only history of in-place fixes to this repo's original docs; the docs the
 - 2026-12-28 CLAUDE.md:295: was "no rule for model reads or Revert" → now "unanswered reads, Revert gate", see src/components/autopilot/KnobHistory.tsx:1; why: meta#443 the model in Knobs
 - 2026-12-28 CLAUDE.md:442: was "pure tests without knobChanges" → now "with it", see src/components/autopilot/knobChanges.test.ts:1; why: meta#443 the model in Knobs
 - 2026-12-28 CLAUDE.md:450: was "KnobsTab tests: no beliefs" → now "beliefs, changes, Revert", see src/components/autopilot/KnobsTab.test.tsx:1; why: meta#443 the model in Knobs
+- 2026-12-29 docs/agents/heinzelwerk/design.md:23: was "yellow Not-at-default bar, Model tab Panels" → now "red bar only, one Knobs Panel", see src/components/autopilot/KnobsTab.tsx:201; why: meta#442, meta#443
+- 2026-12-29 docs/agents/heinzelwerk/design.md:24: was "two loose groups, four Autopilot tabs" → now "three of each", see src/components/fleet/FleetSection.tsx:166; why: meta#405, meta#443
+- 2026-12-29 docs/agents/heinzelwerk/design.md:25: was "knob Save is a plain button (KnobRow)" → now "PillButton in KnobCard", see src/components/knobs/KnobCard.tsx:105; why: meta#442
+- 2026-12-29 docs/agents/heinzelwerk/design.md:31: was "systemHref(symbol)" → now "systemHref(symbol, ship?)", see src/routing/route.ts:114; why: meta#405
+- 2026-12-29 docs/agents/heinzelwerk/design.md:32: was "disclosure behind the three band menus" → now "also the Fleet system drop-down", see src/components/fleet/FleetSection.tsx:153; why: meta#405
+- 2026-12-29 docs/agents/heinzelwerk/design.md:38: was "class switch, Not-at-default column, Model tab" → now "list and card, beliefs and changes in Knobs", see src/components/autopilot/KnobsTab.tsx:1; why: meta#442, meta#443
+- 2026-12-29 docs/agents/heinzelwerk/design.md:68: was "knob input in KnobRow" → now "KnobCard and knobDraft", see src/components/knobs/knobDraft.ts:38; why: meta#442
+- 2026-12-29 docs/agents/heinzelwerk/repo-map.md:8: was "ModelTab, no card modules" → now "KnobCard, beliefs, changes, ShipCard", see src/components/knobs/KnobCard.tsx:1; why: meta#405, meta#441, meta#443
+- 2026-12-29 docs/agents/heinzelwerk/team.md:26: was "knob writes: Save in KnobRow" → now "Save and Revert", see src/components/autopilot/KnobHistory.tsx:70; why: meta#442, meta#443
+- 2026-12-29 docs/agents/heinzelwerk/team.md:28: was "evaluation is a fleet:control read with the token" → now "public read, two press triggers", see src/api/automationService.ts:118; why: meta#199, meta#441
+- 2026-12-29 docs/agents/heinzelwerk/design.md:45: was "tabs status, knobs, model, log" → now "three tabs, model hash, system ship link", see src/routing/route.ts:75; why: meta#405, meta#443
+- 2026-12-29 docs/agents/heinzelwerk/design.md:58: was "knob gating cites KnobRow and a tab reason line" → now "KnobCard, KnobHistory", see src/components/knobs/KnobCard.tsx:54; why: meta#442, meta#443
