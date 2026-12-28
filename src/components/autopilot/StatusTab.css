@@ -1,81 +1,169 @@
-/* Open problems first, the chart under them, the plan by ship beside both over the full height. The DOM order is the reading
-   order (problems, plan, chart); the areas place it. Each Panel scrolls inside its own body. */
+/* One line on top, then the list beside the card of the picked row. The list and the card scroll on their own. */
 .lcars-autopilot-status {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 24rem minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "problems plan"
-    "chart plan";
+  display: flex;
+  flex-direction: column;
   gap: var(--gap-md);
 }
 
-/* A Panel is not a 100% child inside a grid cell either (design.md "Height contract"). */
-.lcars-autopilot-status__problems-panel,
-.lcars-autopilot-status__plan-panel,
-.lcars-autopilot-status__chart {
-  height: auto;
+.lcars-autopilot-status__top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--lcars-panel-fill);
+}
+
+.lcars-autopilot-status__top p {
+  margin: 0;
+}
+
+.lcars-autopilot-status__fact {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-autopilot-status__fact b {
+  font-size: 1.6rem;
+  color: var(--lcars-green);
+}
+
+.lcars-autopilot-status__average {
+  font-size: 0.9rem;
+}
+
+.lcars-autopilot-status__columns {
+  flex: 1;
   min-height: 0;
+  display: flex;
+  gap: var(--gap-md);
 }
 
-.lcars-autopilot-status__problems-panel {
-  grid-area: problems;
+/* At most as wide as the mock draws it; the card sits beside it and the spare room stays empty. */
+.lcars-autopilot-status__list {
+  flex: 0 1 520px;
+  min-width: 0;
+  min-height: 0;
+  padding-top: 0.6rem;
+  display: flex;
+  flex-direction: column;
 }
 
-.lcars-autopilot-status__plan-panel {
-  grid-area: plan;
+/* A column of the row above, not a 100% child (design.md "Height contract"). */
+.lcars-autopilot-status__list > .lcars-panel {
+  flex: 1;
+  height: auto;
 }
 
-.lcars-autopilot-status__chart {
-  grid-area: chart;
-}
-
-.lcars-autopilot-status__problems-panel > .lcars-panel__body {
+.lcars-autopilot-status__list .lcars-panel__body {
   display: flex;
   flex-direction: column;
   gap: var(--gap-sm);
 }
 
-.lcars-autopilot-status__problems {
+/* The body scrolls; its children keep their height. */
+.lcars-autopilot-status__list .lcars-panel__body > * {
+  flex: none;
+}
+
+.lcars-autopilot-status__side {
+  flex: 0 0 440px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 0.6rem;
+}
+
+.lcars-autopilot-status__heading {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-autopilot-status__rows {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 3px;
 }
 
-.lcars-autopilot-status__problem {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+.lcars-autopilot-status__row {
+  width: 100%;
+  min-height: 2.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 0.75rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.75rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  text-align: left;
 }
 
-.lcars-autopilot-status__problem-head {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--gap-sm);
+.lcars-autopilot-status__row--problem {
+  box-shadow: inset 3px 0 0 var(--lcars-red-alert);
 }
 
-.lcars-autopilot-status__problem-type {
-  color: var(--lcars-red-text);
+/* The usual picked-row mark (design.md): the selected row's tint and the orange bar. */
+.lcars-autopilot-status__row[aria-pressed="true"] {
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
+}
+
+.lcars-autopilot-status__name {
+  grid-column: 1;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.lcars-autopilot-status__problem-meta {
-  color: var(--lcars-text-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.lcars-autopilot-status__problem-detail {
+.lcars-autopilot-status__sub {
+  grid-column: 1;
+  font-size: 0.75rem;
   color: var(--lcars-text-dim);
   overflow-wrap: anywhere;
 }
 
-.lcars-autopilot-status__delivery {
-  font-size: 0.7rem;
+.lcars-autopilot-status__work {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 0.8rem;
+}
+
+.lcars-autopilot-status__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: var(--gap-md);
+  background: var(--lcars-row);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.lcars-autopilot-status__card p {
+  margin: 0;
+}
+
+.lcars-autopilot-status__card-title {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--lcars-tan);
+  text-transform: uppercase;
+}
+
+.lcars-autopilot-status__card-title.is-problem {
+  color: var(--lcars-red-text);
+}
+
+.lcars-autopilot-status__meta {
+  color: var(--lcars-text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .lcars-autopilot-status__delivery.is-delivered {
@@ -86,12 +174,34 @@
   color: var(--lcars-yellow);
 }
 
-.lcars-autopilot-status__ship {
-  font-weight: 700;
-  color: var(--lcars-tan);
-  text-decoration: none;
+.lcars-autopilot-status__task {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  gap: 0.3rem 0.5rem;
+  margin: 0;
 }
 
-.lcars-autopilot-status__ship:hover {
-  text-decoration: underline;
+.lcars-autopilot-status__task dt {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-autopilot-status__task dd {
+  margin: 0;
+}
+
+.lcars-autopilot-status__pin {
+  color: var(--lcars-blue);
+}
+
+.lcars-autopilot-status__why {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.lcars-autopilot-status__evaluation {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
 }

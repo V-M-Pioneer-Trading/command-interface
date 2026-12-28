@@ -89,6 +89,11 @@ const model = (over: Partial<CalibratedModel["provenance"]> = {}, byWaypoint: Re
 const task = (taskKind: ShipTask["taskKind"], phase: string, asteroidWaypoint: string | null) =>
   ({ taskKind, phase, asteroidWaypoint }) as ShipTask;
 
+// The Status tab's list of rows and the card of the picked one.
+const list = () => within(screen.getByRole("region", { name: "Problems and plan" }));
+const rowOf = (text: string) => list().getByText(text).closest("button") as HTMLElement;
+const card = (name: "Problem" | "Ship") => screen.getByRole("region", { name });
+
 // The tab formats with the reader's locale, so the expectations do too.
 const n = (x: number) => x.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -199,13 +204,15 @@ describe("Status tab", () => {
     const problems = await screen.findAllByRole("listitem");
     expect(problems).toHaveLength(2);
     expect(screen.getByText("2 open")).toBeTruthy();
-    const [b, a] = problems;
+    const [b, a] = problems.map((li) => within(li).getByRole("button"));
     expect(b?.textContent).toContain("Ship idle");
-    expect(b?.textContent).toContain("fired 1×");
-    expect(b?.textContent).toContain("Delivered to the supervisor");
-    expect(a?.textContent).toContain("fired 4×");
+    expect(card("Problem").textContent).toContain("fired 1×");
+    expect(card("Problem").textContent).toContain("Delivered to the supervisor");
+    expect(a?.textContent).toContain("Earnings stalled");
+    fireEvent.click(rowOf("Earnings stalled"));
+    expect(card("Problem").textContent).toContain("fired 4×");
     // The newest row of the group says it is still pending, whatever the older ones say.
-    expect(a?.textContent).toContain("Not delivered to the supervisor: 2 tries failed");
+    expect(card("Problem").textContent).toContain("Not delivered to the supervisor: 2 tries failed");
   });
 
   it("says there are no open problems for an answered, empty digest", async () => {
@@ -242,33 +249,38 @@ describe("Status tab", () => {
     };
     vi.spyOn(automationService, "getShipTasks").mockResolvedValue(Object.entries(tasks).map(([shipSymbol, t]) => ({ ...t, shipSymbol })));
     mount("status");
-    await vi.waitFor(() => { expect(screen.getAllByRole("row")).toHaveLength(5); });
-    await vi.waitFor(() => { expect(screen.queryAllByText("Idle pool")).toHaveLength(2); });
-    const rows = screen.getAllByRole("row").slice(1).map((r) => [...r.querySelectorAll("td")].map((td) => td.textContent));
-    expect(rows).toEqual([
-      ["S-2", "Mining", "travel to asteroid", "X1-A-B7"],
-      ["S-3", "Scout", "wait", "No target yet"],
-      ["S-4", "Idle pool", "—", "—"],
-      ["S-10", "Idle pool", "—", "—"],
+    await vi.waitFor(() => { expect(screen.queryAllByText(/Idle pool/, { selector: "button *" })).toHaveLength(2); });
+    const rows = list().getAllByRole("listitem").map((li) => within(li).getByRole("button"));
+    expect(rows.map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["S-2", "Docked at X1-A-A1", "Mining · travel to asteroid"],
+      ["S-3", "Docked at X1-A-A1", "Scout · wait"],
+      ["S-4", "Docked at X1-A-A1", "Idle pool · —"],
+      ["S-10", "Docked at X1-A-A1", "Idle pool · —"],
     ]);
-    expect(screen.getByRole("link", { name: "S-2" }).getAttribute("href")).toBe("#/ship/S-2");
+    const targets = ["S-2", "S-3", "S-4", "S-10"].map((symbol) => {
+      fireEvent.click(rowOf(symbol));
+      return within(card("Ship")).getByText("Target").nextElementSibling?.textContent;
+    });
+    expect(targets).toEqual(["X1-A-B7", "No target yet", "—", "—"]);
+    fireEvent.click(rowOf("S-2"));
+    expect(within(card("Ship")).getByRole("link", { name: "Open ship ›" }).getAttribute("href")).toBe("#/ship/S-2");
   });
 
   it("says 'Task unknown' for every ship when the task read failed, never 'Idle pool'", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue([ship("S-1"), ship("S-2")]);
     vi.spyOn(automationService, "getShipTasks").mockRejectedValue(new ApiError(500, "boom"));
     mount("status");
-    await vi.waitFor(() => { expect(screen.queryAllByText("Task unknown")).toHaveLength(2); });
-    expect(screen.queryByText("Idle pool")).toBeNull();
+    await vi.waitFor(() => { expect(screen.queryAllByText(/Task unknown/, { selector: "button *" })).toHaveLength(2); });
+    expect(screen.queryByText(/Idle pool/)).toBeNull();
   });
 
   it("never says 'Idle pool' while the task read has not answered", async () => {
     vi.spyOn(agentService, "getShips").mockResolvedValue([ship("S-1")]);
     vi.spyOn(automationService, "getShipTasks").mockReturnValue(new Promise(() => undefined));
     mount("status");
-    await vi.waitFor(() => { expect(screen.getAllByRole("row")).toHaveLength(2); });
-    expect(screen.getByText("Task unknown")).toBeTruthy();
-    expect(screen.queryByText("Idle pool")).toBeNull();
+    await vi.waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(1); });
+    expect(rowOf("S-1").textContent).toContain("Task unknown");
+    expect(screen.queryByText(/Idle pool/)).toBeNull();
   });
 
   it("shows a signed-out visitor the fleet's plan, with the ships read sent with no token", async () => {
@@ -594,15 +606,16 @@ describe("Status tab problems in words", () => {
       events: [],
     });
     mount("status");
-    // Boundary: `closest("li")` is the problem card's own list item in this markup.
-    const card = (await screen.findByText("Earnings stalled")).closest("li") as HTMLElement;
-    expect(within(card).getByText("Nothing sold in the last 60 min")).toBeTruthy();
-    expect(within(card).getByText("Not delivered to the supervisor yet")).toBeTruthy();
-    expect(card.textContent).not.toMatch(/\w+=\S/);
-    expect(card.textContent).not.toContain("Pending");
-    expect(card.querySelector("pre")).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: "Details: Earnings stalled" }));
-    expect(card.querySelector("pre")?.textContent).toBe(JSON.stringify(stalled, null, 2));
+    await screen.findByRole("region", { name: "Problem" });
+    const picked = card("Problem");
+    expect(within(picked).getByRole("heading").textContent).toBe("Earnings stalled");
+    expect(within(picked).getByText("Nothing sold in the last 60 min")).toBeTruthy();
+    expect(within(picked).getByText("Not delivered to the supervisor yet")).toBeTruthy();
+    expect(picked.textContent).not.toMatch(/\w+=\S/);
+    expect(picked.textContent).not.toContain("Pending");
+    expect(picked.querySelector("pre")).toBeNull();
+    fireEvent.click(within(picked).getByRole("button", { name: "Details: Earnings stalled" }));
+    expect(picked.querySelector("pre")?.textContent).toBe(JSON.stringify(stalled, null, 2));
   });
 
   it("falls back to the type with spaces and no sentence for a type it does not know", async () => {
@@ -611,9 +624,10 @@ describe("Status tab problems in words", () => {
       events: [],
     });
     mount("status");
-    // Boundary: `closest("li")` is the problem card's own list item in this markup.
-    const card = (await screen.findByText("Brand new thing")).closest("li") as HTMLElement;
-    expect(card.textContent).not.toContain("foo");
+    await screen.findByRole("region", { name: "Problem" });
+    const picked = card("Problem");
+    expect(within(picked).getByRole("heading").textContent).toBe("Brand new thing");
+    expect(picked.textContent).not.toContain("foo");
   });
 });
 
@@ -687,22 +701,22 @@ describe("Status tab problems say where", () => {
     });
     mount("status");
     // The place of FIX-2 needs the ships read; before it answers the card names the ship alone.
-    await vi.waitFor(() => { expect(screen.getByText("FIX-2 · X1-A-A1")).toBeTruthy(); });
-    expect(screen.getByText("FIX-9")).toBeTruthy();
-    expect(screen.getByText("X1-A-M5")).toBeTruthy();
-    expect(screen.getByText("Whole fleet")).toBeTruthy();
+    await vi.waitFor(() => { expect(list().getByText("FIX-2 · X1-A-A1")).toBeTruthy(); });
+    expect(list().getByText("FIX-9")).toBeTruthy();
+    expect(list().getByText("X1-A-M5")).toBeTruthy();
+    expect(list().getByText("Whole fleet")).toBeTruthy();
     expect(agentService.getShips).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("Status tab layout", () => {
-  it("reads open problems first, then the plan by ship, then the credits-per-hour chart", async () => {
+  it("reads the top line, then the problems, then the ships", async () => {
     mount("status");
-    const titles = ["Open problems", "Plan by ship", "Credits per hour"].map((t) => screen.getByRole("heading", { name: t }));
-    const follows = (earlier: HTMLElement, later: HTMLElement) => (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    const [problems, plan, chart] = titles;
-    expect(problems && plan && follows(problems, plan)).toBe(true);
-    expect(plan && chart && follows(plan, chart)).toBe(true);
     await screen.findByText("No open problems");
+    const parts = [screen.getByText("Credits per hour", { selector: "span" }), screen.getByText("Problems"), screen.getByRole("heading", { name: "Plan by ship" })];
+    const follows = (earlier: HTMLElement, later: HTMLElement) => (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    const [top, problems, ships] = parts;
+    expect(top && problems && follows(top, problems)).toBe(true);
+    expect(problems && ships && follows(problems, ships)).toBe(true);
   });
 });

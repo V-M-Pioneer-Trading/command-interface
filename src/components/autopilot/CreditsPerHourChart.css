@@ -1,8 +1,10 @@
 .lcars-credits-chart {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.2rem;
   position: relative;
+  /* The tooltip is placed in percent of this box, so it is exactly as wide as the svg. */
+  width: 360px;
 }
 
 .lcars-credits-chart__empty {
@@ -24,13 +26,8 @@
 
 .lcars-credits-chart__axis-label {
   fill: var(--lcars-text-dim);
-  font-size: 9px;
-  font-family: var(--font-body);
-}
-
-/* Drawn in a 480-wide viewBox that the 24rem panel shrinks to 0.8, so the time labels are set larger to read at about 9px. */
-.lcars-credits-chart__axis-label--time {
   font-size: 11px;
+  font-family: var(--font-body);
 }
 
 .lcars-credits-chart__line {
@@ -89,6 +86,12 @@
 .lcars-credits-chart__values {
   color: var(--lcars-text-dim);
   font-size: 0.75rem;
+}
+
+/* Opened, the table of samples scrolls instead of pushing the list off the screen. */
+.lcars-credits-chart__values[open] {
+  max-height: 11rem;
+  overflow-y: auto;
 }
 
 .lcars-credits-chart__values summary {

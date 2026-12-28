@@ -109,4 +109,14 @@ describe("useAutopilotView", () => {
     expect(result.current.headline).toBe("Armed · live");
     expect(result.current.actions).toEqual(["pause", "abort"]);
   });
+
+  it("with 20 rollups read, averages and counts the newest 10 only", async () => {
+    const read = vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(metrics(...Array.from({ length: 20 }, (_, i) => (i < 10 ? 100 + i : 9000))));
+    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digest());
+    const { result } = setup(() => useAutopilotFacts({ rollupLimit: 20 }));
+    await waitFor(() => { expect(result.current.rollupCount).toBe(10); });
+    expect(result.current.creditsPerHour).toBe("100 cr/h");
+    expect(result.current.windowAverage).toBe("105 cr/h");
+    expect(read).toHaveBeenCalledWith({ rollupLimit: 20 });
+  });
 });

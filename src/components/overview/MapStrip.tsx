@@ -1,4 +1,4 @@
-import { NO_ANSWER, useAutopilotFacts } from "../autopilot/useAutopilotFacts";
+import { NO_ANSWER, averageWords, useAutopilotFacts } from "../autopilot/useAutopilotFacts";
 import { PillButton } from "../common/PillButton";
 import "./MapStrip.css";
 
@@ -38,7 +38,8 @@ export function MapStrip({
   panelHidden: boolean;
   onTogglePanel: () => void;
 }) {
-  const { creditsPerHour, windowAverage, rollupCount, openProblems } = useAutopilotFacts();
+  const facts = useAutopilotFacts();
+  const { creditsPerHour, openProblems } = facts;
 
   const answered = openProblems !== NO_ANSWER;
   // Red means a problem, not "no answer": an unanswered digest is grey.
@@ -71,11 +72,7 @@ export function MapStrip({
           <span className="lcars-overview-strip__value">{creditsPerHour}</span>
           <span className="lcars-overview-strip__text">
             <span>Credits per hour</span>
-            <span className="lcars-overview-strip__sub">
-              {rollupCount === null
-                ? "Average —"
-                : `Average of ${String(rollupCount)} rollup${rollupCount === 1 ? "" : "s"}: ${windowAverage}`}
-            </span>
+            <span className="lcars-overview-strip__sub">{averageWords(facts)}</span>
           </span>
         </div>
         <div className={`lcars-overview-strip__cell lcars-overview-strip__cell--${problemsTone}`}>

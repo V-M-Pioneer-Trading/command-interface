@@ -2,6 +2,7 @@ import type { Ship } from "../../api/agentService";
 import type { ShipTask, UnableKind } from "../../api/automationService";
 import type { TaskRead } from "../../hooks/queries";
 import { parkedWaypoint } from "../../map/shipCrowds";
+import { statusWhere } from "../common/statusWords";
 
 export type { TaskRead };
 
@@ -129,6 +130,12 @@ function gauge(current: number, capacity: number): Gauge {
 /** Where a ship is: its waypoint, or "→ DEST" while it is under way. */
 export function whereOf(ship: Ship): string {
   return ship.nav.status === "IN_TRANSIT" ? `→ ${ship.nav.route.destination.symbol}` : ship.nav.waypointSymbol;
+}
+
+/** Where a ship is as a sentence ("Docked at X", "Under way to Y"): the ship cards' line. */
+export function whereSentence(ship: Ship): string {
+  const place = ship.nav.status === "IN_TRANSIT" ? ship.nav.route.destination.symbol : ship.nav.waypointSymbol;
+  return `${statusWhere(ship.nav.status)} ${place}`;
 }
 
 function toRow(ship: Ship, read: TaskRead): FleetRow {
