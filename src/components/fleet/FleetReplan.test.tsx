@@ -82,6 +82,9 @@ afterEach(() => {
 
 const tick = (symbol: string) => { fireEvent.click(screen.getByRole("checkbox", { name: `Select ${symbol}` })); };
 const btn = (name: RegExp | string) => screen.getByRole<HTMLButtonElement>("button", { name });
+/** The pin words are on the card of the picked ship (meta#405); its row says "pinned". */
+const pickRow = (symbol: string) => { fireEvent.click(btn(symbol)); };
+const rowText = (symbol: string) => btn(symbol).closest("tr")?.textContent;
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
 const ready = async () => { await screen.findByRole("table"); await waitFor(() => { expect(getShipTasks()).toHaveBeenCalled(); }); await screen.findByText("Mining 2"); };
 const openDialog = async (...symbols: string[]) => {
@@ -321,8 +324,11 @@ describe("the pin mark", () => {
   it("shows Pinned to <kind> on the Fleet row and the ship panel, never waiting", async () => {
     mount();
     await ready();
+    pickRow("S-2");
     await screen.findAllByText("Pinned to Scout");
+    expect(rowText("S-2")).toContain("pinned");
     expect(document.body.textContent).not.toMatch(/waiting/i);
+    pickRow("S-1");
     tasks["S-1"] = row(false, "mining");
     void client.invalidateQueries();
     await screen.findAllByText("Pinned to Mining");
@@ -333,7 +339,9 @@ describe("the pin mark", () => {
     tasks["S-3"] = row(true, "contract");
     mount();
     await ready();
+    pickRow("S-3");
     await screen.findByText("Pinned to Contract (applies after back to autopilot)");
+    expect(rowText("S-3")).toContain("pinned");
   });
 
   it("says why a pinned ship cannot do its kind, on the Fleet row and the ship panel, manual ships too (meta#355)", async () => {
@@ -342,7 +350,10 @@ describe("the pin mark", () => {
     tasks["S-3"] = row(true, "mining", [...noMount]);
     mount();
     await ready();
+    pickRow("S-1");
     await waitFor(() => { expect(screen.getAllByText("Pinned to mining, cannot mine: no mining mount")).toHaveLength(2); });
+    expect(rowText("S-1")).toContain("pinned");
+    pickRow("S-3");
     await screen.findByText("Pinned to mining, cannot mine: no mining mount (applies after back to autopilot)");
     expect(screen.queryByText("Pinned to Mining")).toBeNull();
   });
@@ -351,6 +362,7 @@ describe("the pin mark", () => {
     tasks["S-1"] = row(false, "mining", [{ kind: "scout", reason: "cannot scout: no sensors" }]);
     mount();
     await ready();
+    pickRow("S-1");
     expect((await screen.findAllByText("Pinned to Mining")).length).toBe(2);
   });
 

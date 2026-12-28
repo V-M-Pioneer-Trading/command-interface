@@ -53,6 +53,8 @@ export interface FleetRow {
   unable: readonly UnableKind[];
   /** Lower case words ("travel to asteroid"), `null` without a task. */
   phase: string | null;
+  /** Failures in a row; a value not above 0 (NaN too) is none. */
+  failures: number;
   fuel: Gauge;
   cargo: Gauge;
 }
@@ -98,6 +100,14 @@ export function kindOf(read: TaskRead): WorkKind {
   return read.asteroidWaypoint === null && read.contractId === null ? "none" : read.taskKind;
 }
 
+/**
+ * How often a ship's task failed in a row, the sum the autopilot's own check uses; 0 without a read or a row. A read
+ * without the two fields sums to NaN, so compare with `> 0`. The one rule of the Fleet section and the Activity tab.
+ */
+export const failureCountOf = (read: TaskRead): number => (read ? read.failureCount + read.unrelatedFailureCount : 0);
+
+export const failureWords = (count: number): string => `failed ${String(count)}× in a row`;
+
 /** The pin of a task read, null without a read or a row. */
 export const pinnedKindOf = (read: TaskRead): TaskKind | null => read?.pinnedKind ?? null;
 
@@ -130,6 +140,7 @@ function toRow(ship: Ship, read: TaskRead): FleetRow {
     pinnedKind: pinnedKindOf(read),
     unable: read?.pinnedKind ? read.unable : [],
     phase: phaseOf(read),
+    failures: failureCountOf(read),
     fuel: gauge(ship.fuel.current, ship.fuel.capacity),
     cargo: gauge(ship.cargo.units, ship.cargo.capacity),
   };

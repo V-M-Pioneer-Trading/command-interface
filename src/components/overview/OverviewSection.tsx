@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { Ship } from "../../api/agentService";
 import { NotStoredError } from "../../api/client";
 import { useShipTaskReads, useSystemWaypointsQuery } from "../../hooks/queries";
-import { navigateRoute, type Route } from "../../routing/route";
+import { navigateRoute, replaceRoute, type Route } from "../../routing/route";
 import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { type QueryStateSource } from "../common/QueryState";
 import { dataOnly } from "../ship/dataOnly";
@@ -32,9 +32,10 @@ const systemOfHit = (fleet: readonly Ship[] | undefined, target: NonNullable<Hit
  * It owns the strip, the right panel's frame, the tab and the fold, and the no-data answers. A system with waypoints
  * goes to `MapScreen`, keyed by the symbol, so a different system drops the pick and the filters; the galaxy is
  * `GalaxyScreen`. The tab starts on Activity and goes back to it whenever the level or the shown system changes; the
- * fold is a module value (`panelHidden.ts`), so it outlives the section but not the page.
+ * fold is a module value (`panelHidden.ts`), so it outlives the section but not the page. `ship` is the one a system
+ * link names (meta#405): the map of that system takes it as its first pick, the panel unfolds and the hash drops it.
  */
-export function OverviewSection({ system }: { system: string | null }) {
+export function OverviewSection({ system, ship }: { system: string | null; ship?: string | undefined }) {
   const { shown, known, shipSystems, home, systemsQuery, shipsQuery, fleet, list } = useOverviewLevel(system);
 
   const openSystem = (symbol: string) => { navigateRoute({ kind: "system", symbol }); };
@@ -80,6 +81,14 @@ export function OverviewSection({ system }: { system: string | null }) {
   // A row of Activity or Problems on the galaxy opens the system of its ship or waypoint, when that system is known.
   const galaxyRows = useMemo(() => galaxyPickable((target) => systemOfHit(fleet, target), (symbol) => known.has(symbol)), [fleet, known]);
 
+  // The map of the linked system is up with its pick: show the panel, and leave the plain system in the hash.
+  const shipOpened = () => {
+    if (system === null) return;
+    writePanelHidden(false);
+    setPanelHidden(false);
+    replaceRoute({ kind: "system", symbol: system });
+  };
+
   let body: ReactNode;
   if (shown === null) {
     body = (
@@ -115,6 +124,8 @@ export function OverviewSection({ system }: { system: string | null }) {
         onTab={setTab}
         panelHidden={panelHidden}
         onBackToGalaxy={backToGalaxy}
+        openingShip={shown === system ? ship : undefined}
+        onShipOpened={shipOpened}
       />
     );
   } else {

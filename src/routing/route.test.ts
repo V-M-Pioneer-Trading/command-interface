@@ -368,3 +368,19 @@ describe("BUILT_SECTIONS", () => {
     expect(BUILT_SECTIONS).toEqual(["overview", "fleet", "autopilot", "contracts"]);
   });
 });
+
+describe("a system link that names a ship (meta#405)", () => {
+  it("round-trips through parseHash, reserved characters included", () => {
+    expect(systemHref("X1-PZ26", "S-1")).toBe("#/system/X1-PZ26/ship/S-1");
+    for (const symbol of ["S-1", "A/B #1", "100%"]) {
+      expect(parseHash(systemHref("X1/A", symbol))).toEqual({ kind: "system", symbol: "X1/A", ship: symbol });
+    }
+  });
+
+  it.each(["#/system/X1-A/ship", "#/system/X1-A/ship/", "#/system/X1-A/ship/%E0%A4%A", "#/system/X1-A/S-1", "#/system/X1-A/shipx/S-1"])(
+    "%j is the plain system",
+    (hash) => {
+      expect(parseHash(hash)).toStrictEqual({ kind: "system", symbol: "X1-A" });
+    },
+  );
+});

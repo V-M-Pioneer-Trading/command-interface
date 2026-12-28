@@ -107,7 +107,7 @@ describe("the bar", () => {
     tick("S-2");
     tick("S-3");
     const region = within(screen.getByRole("region", { name: "Fleet actions" }));
-    expect(region.getByText("3 ticked")).toBeTruthy();
+    expect(region.getByText("3 ships ticked")).toBeTruthy();
     expect(btn("Take manual control (2)")).toBeTruthy();
     expect(btn("Back to autopilot (1)")).toBeTruthy();
     expect(btn(/^Set course… \(3\)$/)).toBeTruthy();
@@ -127,7 +127,7 @@ describe("the bar", () => {
     await screen.findByRole("table");
     await waitFor(() => { expect(getShipTasks()).toHaveBeenCalled(); });
     tick("S-1");
-    expect(screen.getByText("1 ticked")).toBeTruthy();
+    expect(screen.getByText("1 ship ticked")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Take manual control/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Back to autopilot/ })).toBeNull();
   });
@@ -153,7 +153,7 @@ describe("the bar", () => {
     tick("S-1");
     expect(header().indeterminate).toBe(true);
     fireEvent.click(header());
-    expect(screen.getByText("3 ticked")).toBeTruthy();
+    expect(screen.getByText("3 ships ticked")).toBeTruthy();
     expect(header().checked).toBe(true);
     expect(header().indeterminate).toBe(false);
     fireEvent.click(header());
@@ -165,11 +165,11 @@ describe("the bar", () => {
     await ready();
     tick("S-1");
     tick("S-3");
-    expect(screen.getByText("2 ticked")).toBeTruthy();
+    expect(screen.getByText("2 ships ticked")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "Kind of work" })).getByRole("button", { name: /Manual/ }));
-    expect(screen.getByText("1 ticked")).toBeTruthy();
+    expect(screen.getByText("1 ship ticked")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "Kind of work" })).getByRole("button", { name: /^All/ }));
-    expect(screen.getByText("1 ticked")).toBeTruthy();
+    expect(screen.getByText("1 ship ticked")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Select S-1" }).checked).toBe(false);
   });
 });

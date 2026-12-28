@@ -38,6 +38,7 @@ const press = async (name: string | RegExp) => {
 const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["overview", "#/overview"],
   ["system", "#/system/X1-A"],
+  ["system, a link that names a ship", "#/system/X1-A/ship/S-1"],
   ["galaxy", "#/system/X1-A", async () => { await press(/Back to galaxy/); }],
   ["overview Problems tab", "#/overview", async () => { await press(/^Problems/); }],
   ["overview Ships tab", "#/system/X1-A", async () => { await press("Ships"); }],

@@ -1,4 +1,4 @@
-/* The section cell gives this a definite height (Frame.css); the filters stay put and the table scrolls in the Panel body. */
+/* The section cell gives this a definite height (Frame.css); the head stays put, the table and the card scroll on their own. */
 .lcars-fleet {
   min-height: 0;
   padding: var(--gap-md);
@@ -28,57 +28,27 @@
   color: var(--lcars-tan);
 }
 
-.lcars-fleet__mix {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.lcars-fleet__bar {
-  display: flex;
-  height: 8px;
-  gap: 2px;
-}
-
-.lcars-fleet__legend {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  font-size: 0.8rem;
-}
-
-.lcars-fleet__legend-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  white-space: nowrap;
-}
-
-/* One colour per kind of work as a bar segment (the small square is KindDot). */
-.lcars-fleet__seg--mining { --kind-color: var(--kind-mining); }
-.lcars-fleet__seg--contract { --kind-color: var(--kind-contract); }
-.lcars-fleet__seg--scout { --kind-color: var(--kind-scout); }
-.lcars-fleet__seg--manual { --kind-color: var(--kind-manual); }
-.lcars-fleet__seg--none { --kind-color: var(--kind-none); }
-.lcars-fleet__seg--unknown { --kind-color: var(--kind-unknown); }
-
-.lcars-fleet__seg {
-  background: var(--kind-color);
-}
-
-.lcars-fleet__legend-item .lcars-kind-dot {
-  margin-right: 0;
-}
-
-/* The Panel fills what is left of the section; it is not a 100% child (design.md "Height contract"). */
-.lcars-fleet__panel {
+/* The table's panel is only as wide as its columns, the card sits directly beside it and the spare room stays empty. */
+.lcars-fleet__columns {
   flex: 1;
-  height: auto;
+  min-height: 0;
+  display: flex;
+  gap: var(--gap-sm);
   margin-top: 0.6rem;
+}
+
+.lcars-fleet__side {
+  flex: 0 0 340px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* A column of the row above, not a 100% child (design.md "Height contract"). */
+.lcars-fleet__panel {
+  flex: 0 1 940px;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
 }
 
 .lcars-fleet__panel > .lcars-panel__body {
@@ -95,11 +65,34 @@
   gap: 0.75rem;
 }
 
+/* The system drop-down, at the right end of the row. Its list scrolls, so a long one stays inside the panel. */
+.lcars-fleet__systems {
+  --band-menu-accent: var(--lcars-lavender);
+  margin-left: auto;
+}
+
+.lcars-fleet__systems > .lcars-band-menu__popover {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.lcars-fleet__systems-trigger {
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-lavender-dark);
+  color: var(--lcars-lavender);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.9rem;
+}
+
 .lcars-fleet__table {
   flex: 1;
   min-height: 0;
   display: block;
-  overflow-y: auto;
+  overflow: auto;
   border-spacing: 0 3px;
   border-collapse: separate;
 }
@@ -109,6 +102,7 @@
   display: table;
   width: 100%;
   table-layout: fixed;
+  min-width: 760px;
 }
 
 .lcars-fleet__table th {
@@ -127,40 +121,81 @@
   white-space: nowrap;
 }
 
-/* The redesign mock's columns (fleet.html): ship 140, where 150, status, task takes the spare width, fuel 90, cargo 90,
-   with a 12px gap (6px each side) and 12px at the row's ends. The same on the head and the body, which are two table
-   boxes (above), so the columns line up. Earned and Flag have no data source and are not columns. */
+/* The mock's columns (fleet.html) without Earned: tick box (meta#295), ship, where (status word and place), work takes
+   the spare width, fuel, cargo. The same on the head and the body, which are two table boxes (above), so the columns
+   line up. */
 .lcars-fleet__table th,
 .lcars-fleet__table td {
   box-sizing: border-box;
 }
-/* The first column is the tick box (meta#295); the mock's columns follow it. */
 .lcars-fleet__table :is(th, td):nth-child(1) { width: 40px; padding-left: 12px; }
 .lcars-fleet__table :is(th, td):nth-child(2) { width: 118px; }
-.lcars-fleet__table :is(th, td):nth-child(3) { width: 162px; }
-.lcars-fleet__table :is(th, td):nth-child(4) { width: 112px; }
-.lcars-fleet__table :is(th, td):nth-child(6) { width: 102px; }
-.lcars-fleet__table :is(th, td):nth-child(7) { width: 108px; padding-right: 12px; }
+.lcars-fleet__table :is(th, td):nth-child(3) { width: 210px; }
+.lcars-fleet__table :is(th, td):nth-child(5) { width: 102px; }
+.lcars-fleet__table :is(th, td):nth-child(6) { width: 108px; padding-right: 12px; }
+
+.lcars-fleet__table tbody tr {
+  cursor: pointer;
+}
+
+.lcars-fleet__table tbody tr.lcars-fleet__row--ticked td {
+  background: color-mix(in srgb, var(--lcars-tan) 16%, var(--lcars-row));
+}
+
+.lcars-fleet__table tbody tr.lcars-fleet__row--picked td {
+  background: color-mix(in srgb, var(--lcars-blue) 24%, var(--lcars-row));
+}
+
+.lcars-fleet__table tbody tr.lcars-fleet__row--picked td:first-child {
+  box-shadow: inset 4px 0 var(--lcars-blue);
+}
+
+.lcars-fleet__where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .lcars-fleet__table .lcars-status-pill {
   font-size: 12px;
 }
 
 .lcars-fleet__ship {
+  border: none;
+  background: none;
+  padding: 0;
   font-size: 15px;
   font-weight: 700;
   color: var(--lcars-tan);
-  text-decoration: none;
 }
 
 .lcars-fleet__ship:hover {
   text-decoration: underline;
 }
 
+/* The failure and "pinned" wrap rather than lose a letter; only the phase is cut off. */
+.lcars-fleet__work {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+.lcars-fleet__work > .lcars-fleet__pin,
+.lcars-fleet__work > .lcars-fleet__pause {
+  margin-left: 0;
+}
+
 .lcars-fleet__phase {
-  margin-left: 0.5rem;
+  flex: 1 1 4rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: var(--lcars-text-dim);
+}
+
+.lcars-fleet__failed {
+  color: var(--lcars-red-text);
 }
 
 .lcars-fleet__gauge {
@@ -205,19 +240,65 @@
   padding-right: 0;
 }
 
-.lcars-fleet__actions {
+/* The card of the picked ship, or of the ticked ships. */
+.lcars-fleet__card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.5rem 0;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: var(--gap-md);
+  background: var(--lcars-row);
+  font-size: 0.85rem;
 }
 
-.lcars-fleet__actions-count {
-  color: var(--lcars-text-dim);
-  font-size: 0.8rem;
+.lcars-fleet__card p {
+  margin: 0;
+}
+
+.lcars-fleet__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lcars-fleet__card-title {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--lcars-tan);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+}
+
+.lcars-fleet__card-pin {
+  color: var(--lcars-blue);
+}
+
+.lcars-fleet__card-gauges {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  gap: 0.3rem 0.5rem;
+  margin: 0;
+}
+
+.lcars-fleet__card-gauges dd {
+  margin: 0;
+}
+
+.lcars-fleet__names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 8rem;
+  overflow-y: auto;
+  font-size: 0.75rem;
+}
+
+.lcars-fleet__names li {
+  padding: 0.1rem 0.5rem;
+  background: color-mix(in srgb, var(--lcars-tan) 16%, var(--lcars-bg));
+  color: var(--lcars-tan);
 }
 
 .lcars-fleet__actions-result {

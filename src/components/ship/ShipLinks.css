@@ -1,0 +1,13 @@
+/* Two links that look like a joined block group (JoinedButtons.css): both bright, sharing the width. */
+.lcars-ship-links {
+  display: flex;
+}
+
+.lcars-ship-links .lcars-joined__block {
+  flex: 1;
+  text-align: center;
+  text-decoration: none;
+  padding: 0.5rem 0.4rem;
+  background: var(--joined-color);
+  color: var(--lcars-text-on-light);
+}
