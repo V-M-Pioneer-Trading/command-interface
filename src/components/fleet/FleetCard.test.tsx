@@ -97,6 +97,39 @@ describe("the picked ship", () => {
     expect(picked()).toBe("S-1");
   });
 
+  it("sends no write for a click on a row's cell or name", async () => {
+    await mount();
+    await answered();
+    const writes = [
+      vi.spyOn(automationService, "takeManualControl").mockResolvedValue({} as never),
+      vi.spyOn(automationService, "returnToAutopilot").mockResolvedValue({} as never),
+      vi.spyOn(automationService, "pinShip").mockResolvedValue({} as never),
+      vi.spyOn(automationService, "unpinShip").mockResolvedValue({} as never),
+      vi.spyOn(fleetService, "navigate").mockResolvedValue({}),
+      vi.spyOn(fleetService, "orbit").mockResolvedValue({}),
+    ];
+    fireEvent.click(within(rowOf("S-1")).getByTitle("10/40"));
+    fireEvent.click(nameButton("S-2"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    for (const write of writes) expect(write).not.toHaveBeenCalled();
+  });
+
+  it("is not marked while ships are ticked; a click then moves it silently and Clear shows it", async () => {
+    await mount();
+    await answered();
+    const marked = () => within(screen.getByRole("table")).queryAllByRole("button", { pressed: true });
+    const markedRows = () => document.querySelectorAll(".lcars-fleet__row--picked");
+    tick("S-3");
+    expect(marked()).toHaveLength(0);
+    expect(markedRows()).toHaveLength(0);
+    fireEvent.click(nameButton("S-1"));
+    expect(marked()).toHaveLength(0);
+    expect(markedRows()).toHaveLength(0);
+    fireEvent.click(group().getByRole("button", { name: "Clear" }));
+    expect(marked()).toEqual([nameButton("S-1")]);
+    expect([...markedRows()]).toEqual([rowOf("S-1")]);
+  });
+
   it("does not move for a tick, on the box or in its cell", async () => {
     await mount();
     await answered();

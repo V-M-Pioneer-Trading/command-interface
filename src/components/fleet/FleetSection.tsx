@@ -78,6 +78,8 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   if (nextPicked !== picked) setPicked(nextPicked);
   const pickedRow = view.rows.find((r) => r.symbol === (nextPicked ?? first));
   const pickedShip = ships?.find((s) => s.symbol === pickedRow?.symbol);
+  // With ticks the card is the group and no row is marked; a click still moves the pick, which shows after Clear.
+  const markedRow = tickedRows.length === 0 ? pickedRow : undefined;
   const takeShips = tickedRows.filter((r) => tasks.get(r.symbol) !== undefined && tasks.get(r.symbol)?.manual !== true);
   const backShips = tickedRows.filter((r) => tasks.get(r.symbol)?.manual === true);
   const courseShips = tickedRows.filter((r) => !handLocked(snapshot, tasks.get(r.symbol)));
@@ -201,7 +203,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                           return (
                           <tr
                             key={row.symbol}
-                            className={[row === pickedRow && "lcars-fleet__row--picked", ticked.has(row.symbol) && "lcars-fleet__row--ticked"].filter(Boolean).join(" ")}
+                            className={[row === markedRow && "lcars-fleet__row--picked", ticked.has(row.symbol) && "lcars-fleet__row--ticked"].filter(Boolean).join(" ")}
                             onClick={() => { setPicked(row.symbol); }}
                           >
                             <td className="lcars-fleet__tick" onClick={(e) => { e.stopPropagation(); }}>
@@ -214,7 +216,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                             </td>
                             <td>
                               {/* Its click bubbles to the row, which picks: the button is the keyboard's way there. */}
-                              <button type="button" className="lcars-fleet__ship" aria-pressed={row === pickedRow}>{row.symbol}</button>
+                              <button type="button" className="lcars-fleet__ship" aria-pressed={row === markedRow}>{row.symbol}</button>
                             </td>
                             <td className="lcars-fleet__where">
                               <StatusPill status={row.status} /> · {row.where}
