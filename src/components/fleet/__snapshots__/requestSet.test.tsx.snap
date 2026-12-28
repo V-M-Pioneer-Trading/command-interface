@@ -1,0 +1,17 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Fleet section's request set on open (meta#405) > #/fleet 1`] = `
+[
+  "agentService.getShips([])",
+  "automationService.getShipTasks([])",
+  "automationService.getStatus([])",
+]
+`;
+
+exports[`the Fleet section's request set on open (meta#405) > #/fleet/<waypoint> 1`] = `
+[
+  "agentService.getShips([])",
+  "automationService.getShipTasks([])",
+  "automationService.getStatus([])",
+]
+`;
