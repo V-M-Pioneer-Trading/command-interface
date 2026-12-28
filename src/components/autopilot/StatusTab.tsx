@@ -129,7 +129,7 @@ export function StatusTab() {
       <TopLine />
       <div className="lcars-autopilot-status__columns">
         <section className="lcars-autopilot-status__list" aria-label="Problems and plan">
-          <Panel title="Problems first, then the plan by ship" accent="green">
+          <Panel title="Problems first, then the plan by ship" accent="orange">
             <QueryState query={digest} notConfigured={ANOMALIES_NOT_CONFIGURED} empty={ANOMALIES_NOT_CONFIGURED}>
               {() => (
                 <>

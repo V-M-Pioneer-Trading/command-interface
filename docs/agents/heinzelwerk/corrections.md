@@ -73,3 +73,8 @@ Append-only history of in-place fixes to this repo's original docs; the docs the
 - 2026-12-28 docs/agents/heinzelwerk/design.md:44: was "StatusTab.css:81" → now "new line of is-delivered", see src/components/autopilot/StatusTab.css:1; why: meta#441 Autopilot Status list and card
 - 2026-12-28 docs/agents/heinzelwerk/design.md:46: was "height contract without the Status tab" → now "Status tab scrolls list and card", see src/components/autopilot/StatusTab.css:1; why: meta#441 Autopilot Status list and card
 - 2026-12-28 docs/agents/heinzelwerk/design.md:53: was "StatusTab.tsx:49,79,128" → now "new QueryState lines", see src/components/autopilot/StatusTab.tsx:110; why: meta#441 Autopilot Status list and card
+- 2026-12-28 CLAUDE.md:81: was "Autopilot section row without ShipLinks, EvaluationWords, nonEmpty" → now "listed", see src/components/autopilot/WhyThisWork.tsx:1; why: meta#441 fix 1
+- 2026-12-28 CLAUDE.md:80: was "useAutopilotFacts row without automationService" → now "api/automationService (types) listed", see src/components/autopilot/useAutopilotFacts.ts:1; why: meta#441 fix 1
+- 2026-12-28 docs/agents/heinzelwerk/design.md:23: was "Status Panel (green)" → now "(orange)", see src/components/autopilot/StatusTab.tsx:132; why: meta#441 fix 1
+- 2026-12-28 docs/agents/heinzelwerk/design.md:38: was "green Panel, green picked row" → now "orange Panel, usual picked-row mark", see src/components/autopilot/StatusTab.css:110; why: meta#441 fix 1
+- 2026-12-28 docs/agents/heinzelwerk/design.md:44: was "StatusTab.css:172" → now "StatusTab.css:169", see src/components/autopilot/StatusTab.css:169; why: meta#441 fix 1

@@ -271,7 +271,7 @@ describe("Status tab", () => {
     vi.spyOn(automationService, "getShipTasks").mockRejectedValue(new ApiError(500, "boom"));
     mount("status");
     await vi.waitFor(() => { expect(screen.queryAllByText(/Task unknown/, { selector: "button *" })).toHaveLength(2); });
-    expect(screen.queryByText("Idle pool")).toBeNull();
+    expect(screen.queryByText(/Idle pool/)).toBeNull();
   });
 
   it("never says 'Idle pool' while the task read has not answered", async () => {
@@ -280,7 +280,7 @@ describe("Status tab", () => {
     mount("status");
     await vi.waitFor(() => { expect(list().getAllByRole("listitem")).toHaveLength(1); });
     expect(rowOf("S-1").textContent).toContain("Task unknown");
-    expect(screen.queryByText("Idle pool")).toBeNull();
+    expect(screen.queryByText(/Idle pool/)).toBeNull();
   });
 
   it("shows a signed-out visitor the fleet's plan, with the ships read sent with no token", async () => {

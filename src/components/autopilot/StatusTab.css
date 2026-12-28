@@ -99,24 +99,21 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-content: center;
   column-gap: 0.75rem;
-  padding: 0.25rem 0.6rem;
+  padding: 0.25rem 0.6rem 0.25rem 0.75rem;
   border: none;
-  border-left: 4px solid transparent;
   background: var(--lcars-row);
   color: var(--lcars-text);
   text-align: left;
 }
 
 .lcars-autopilot-status__row--problem {
-  border-left-color: var(--lcars-red-alert);
+  box-shadow: inset 3px 0 0 var(--lcars-red-alert);
 }
 
+/* The usual picked-row mark (design.md): the selected row's tint and the orange bar. */
 .lcars-autopilot-status__row[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--lcars-green) 16%, var(--lcars-row));
-}
-
-.lcars-autopilot-status__row:not(.lcars-autopilot-status__row--problem)[aria-pressed="true"] {
-  border-left-color: var(--lcars-green);
+  background: var(--lcars-row-selected);
+  box-shadow: inset 3px 0 0 var(--lcars-orange);
 }
 
 .lcars-autopilot-status__name {
@@ -201,19 +198,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 0.5rem;
-}
-
-.lcars-autopilot-status__why-button {
-  border: none;
-  border-radius: var(--radius-pill);
-  background: var(--lcars-bar-track);
-  color: var(--lcars-text);
-  font-weight: 700;
-  padding: 0.4rem 1rem;
-}
-
-.lcars-autopilot-status__why-button:disabled {
-  opacity: 0.5;
 }
 
 .lcars-autopilot-status__evaluation {

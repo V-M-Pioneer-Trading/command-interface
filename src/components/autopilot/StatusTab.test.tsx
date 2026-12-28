@@ -86,6 +86,7 @@ describe("Status tab: the pick", () => {
     expect(heading("Ship")).toBe("S-1");
     read.mockResolvedValue(digest(anomaly("a", "2026-12-10T10:00:00Z"), anomaly("b", "2026-12-10T09:00:00Z", { type: "ship_idle" })));
     await pollDigest();
+    expect(heading("Problem")).toBe("Earnings stalled");
     fireEvent.click(row("Ship idle"));
     read.mockRejectedValue(new Error("down"));
     await pollDigest();
