@@ -6,110 +6,62 @@ import { useAlerts } from "../../context/AlertContext";
 import { SCOPE_PLANNER_ADVISE, gateReason, useOperator } from "../../context/OperatorContext";
 import { useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
-import type { Accent } from "../common/accent";
+import { JoinedButtons, JoinedToggles } from "../common/JoinedButtons";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
-import { KnobRow } from "../knobs/KnobRow";
-import { catalogueKnobs, type KnobGroup } from "./knobCatalogue";
+import { KnobCard } from "../knobs/KnobCard";
+import { useKnobDrafts } from "../knobs/knobDraft";
+import { catalogueKnobs, holdsAssumption, isChanged, type KnobGroup } from "./knobCatalogue";
 import "./KnobsTab.css";
 
-/** Brackets are orange, tan, peach, lavender and blue only; red and the other states are not for classes. */
-const CLASS_ACCENT: Record<KnobClass, Accent> = { policy: "orange", alert: "tan", model: "blue" };
+const CLASS_KEYS: readonly KnobClass[] = ["policy", "alert", "model"];
 
-interface Editing {
-  busy: boolean;
-  reason: string | undefined;
-  onSave: (name: string, value: number) => void;
+/**
+ * What the list shows and which knob the card holds. The pick is a knob name, stored as soon as a knob is shown, so a
+ * poll that reorders or adds knobs cannot move the card; only a stored knob that is gone gives way to the first row.
+ */
+function useKnobView(knobs: readonly Knob[] | undefined) {
+  const [cls, setCls] = useState<KnobClass>("policy");
+  const [changedOn, setChangedOn] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const { sections, changed } = catalogueKnobs(knobs ?? []);
+  const groups: KnobGroup[] = changedOn ? changed : (sections.find((s) => s.key === cls)?.groups ?? []);
+  const knob = knobs?.find((k) => k.name === picked) ?? groups[0]?.knobs[0];
+  if (knob && knob.name !== picked) setPicked(knob.name);
+
+  return {
+    sections,
+    groups,
+    knob,
+    cls,
+    changedOn,
+    changedCount: changed.reduce((n, g) => n + g.knobs.length, 0),
+    pick: setPicked,
+    chooseClass: (next: KnobClass) => {
+      setCls(next);
+      setChangedOn(false);
+      setPicked(sections.find((s) => s.key === next)?.groups[0]?.knobs[0]?.name ?? null);
+    },
+    toggleChanged: () => {
+      // Back from "Changed", the class shown is the picked knob's, so its row is visible.
+      if (changedOn && knob) setCls(knob.class);
+      setChangedOn(!changedOn);
+    },
+  };
 }
 
-function Group({ group, editing }: { group: KnobGroup; editing: Editing }) {
-  const list = (
-    <ul className={`lcars-autopilot-knobs__list${group.sideBySide ? " lcars-autopilot-knobs__list--side-by-side" : ""}`}>
-      {group.knobs.map((knob) => (
-        <KnobRow key={knob.name} knob={knob} busy={editing.busy} reason={editing.reason} onSave={editing.onSave} />
-      ))}
-    </ul>
-  );
-  if (group.title === null) return list;
-  return (
-    <section role="group" aria-label={group.title} className="lcars-autopilot-knobs__group">
-      <h3 className="lcars-autopilot-knobs__group-title">
-        {group.title}
-        {group.blurb && <span className="lcars-autopilot-knobs__group-blurb">{group.blurb}</span>}
-      </h3>
-      {list}
-    </section>
-  );
-}
-
-function KnobsBody({ knobs, editing, gate }: { knobs: readonly Knob[]; editing: Editing; gate: string | undefined }) {
-  // All three classes stay mounted and the inactive ones are `hidden`: a switch must not unmount a KnobRow, or an
-  // unsaved draft in it would be lost (the old panel showed all three at once and never lost one).
-  const [active, setActive] = useState<KnobClass>("policy");
-  const { sections, changed } = catalogueKnobs(knobs);
-
-  return (
-    <div className="lcars-autopilot-knobs">
-      <div role="group" aria-label="Knob class" className="lcars-autopilot-knobs__switch">
-        {sections.map((section) => (
-          <button
-            key={section.key}
-            type="button"
-            aria-pressed={section.key === active}
-            className={`lcars-autopilot-knobs__class lcars-autopilot-knobs__class--${section.key}`}
-            onClick={() => { setActive(section.key); }}
-          >
-            <span className="lcars-autopilot-knobs__class-head">
-              <span className="lcars-autopilot-knobs__class-name">{section.title}</span>
-              <span className="lcars-autopilot-knobs__class-count">{section.count}</span>
-            </span>
-            <span className="lcars-autopilot-knobs__class-text">{section.text}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="lcars-autopilot-knobs__main">
-        {gate && <p className="lcars-autopilot-knobs__gated">{gate}</p>}
-        {sections.map((section) => (
-          <div key={section.key} hidden={section.key !== active} className="lcars-autopilot-knobs__class-view">
-            <Panel title={section.title} accent={CLASS_ACCENT[section.key]}>
-              {section.groups.length === 0 ? (
-                <p className="lcars-autopilot-section__note">No knobs in this class</p>
-              ) : (
-                section.groups.map((group) => <Group key={group.key} group={group} editing={editing} />)
-              )}
-            </Panel>
-          </div>
-        ))}
-      </div>
-
-      <aside className="lcars-autopilot-knobs__changed" aria-label="Knobs not at their default">
-        <div className="lcars-autopilot-section__bar lcars-autopilot-section__bar--yellow">
-          <span>Not at default</span>
-          <span>{changed.length}</span>
-        </div>
-        {changed.length === 0 ? (
-          <p className="lcars-autopilot-section__note">Every knob is at its default</p>
-        ) : (
-          <ul className="lcars-autopilot-knobs__changed-list">
-            {changed.map(({ knob, classTitle }) => (
-              <li key={knob.name} className="lcars-autopilot-section__card lcars-autopilot-section__card--yellow lcars-autopilot-knobs__changed-row">
-                <span className="lcars-autopilot-knobs__changed-name">{knob.name}</span>
-                <span className="lcars-autopilot-knobs__changed-value">{knob.value}</span>
-                <span className="lcars-autopilot-knobs__changed-meta">default {knob.default} · {classTitle}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </aside>
-    </div>
-  );
+/** A knob's mark: an open draft wins over a value that is off its default. */
+function Mark({ knob, open }: { knob: Knob; open: boolean }) {
+  if (open) return <span className="lcars-autopilot-knobs__mark is-open">not saved</span>;
+  if (isChanged(knob)) return <span className="lcars-autopilot-knobs__mark is-changed">changed</span>;
+  return null;
 }
 
 /**
- * The Knobs tab: the three classes as a left switch, the knobs of the chosen class in groups, the knobs not at their
- * default on the right. Editing, validation and gating are the old Knobs panel's: values stay public to read, a write
- * needs `planner:advise` and its controls render disabled with the reason, never hidden.
+ * The Knobs tab: the three classes and the "Changed" filter over one list of knobs in groups, with the card of the
+ * picked knob beside it. Values stay public to read; a write needs `planner:advise` and its controls render disabled
+ * with the reason, never hidden. The drafts, the pick and the filter live here, above `QueryState`, so a failed read
+ * loses none of them.
  */
 export function KnobsTab() {
   const { pushAlert } = useAlerts();
@@ -118,6 +70,8 @@ export function KnobsTab() {
   const operator = useOperator();
   const { getToken } = operator;
   const gate = gateReason(operator, SCOPE_PLANNER_ADVISE);
+  const drafts = useKnobDrafts(knobsQuery.data);
+  const view = useKnobView(knobsQuery.data);
 
   const invalidateAfterSave = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.knobs() });
@@ -130,17 +84,44 @@ export function KnobsTab() {
   const setMutation = useMutation({
     mutationFn: async ({ name, value }: { name: string; value: number }) =>
       automationService.setKnob(name, value, await getToken()),
-    onSuccess: invalidateAfterSave,
+    onSuccess: (saved) => {
+      // Before the refetch answers: otherwise the card still says "not saved" and Save would send a second time.
+      queryClient.setQueryData<Knob[]>(queryKeys.knobs(), (old) => old?.map((k) => (k.name === saved.name ? saved : k)));
+      invalidateAfterSave();
+    },
     onError: (err: Error) => {
       refreshIfTimedOut(err, invalidateAfterSave);
       pushAlert(err.message || "Failed to update knob");
     },
   });
 
-  const editing: Editing = {
-    busy: setMutation.isPending || gate !== undefined,
-    reason: gate,
-    onSave: (name, value) => { setMutation.mutate({ name, value }); },
+  const row = (knob: Knob) => (
+    <li key={knob.name}>
+      <button
+        type="button"
+        className="lcars-autopilot-knobs__row"
+        aria-pressed={knob.name === view.knob?.name}
+        onClick={() => { view.pick(knob.name); }}
+      >
+        <span className="lcars-autopilot-knobs__what">{knob.description || knob.name}</span>
+        {knob.description && <span className="lcars-autopilot-knobs__name">{knob.name}</span>}
+        <span className="lcars-autopilot-knobs__end">
+          <Mark knob={knob} open={drafts.isOpen(knob)} />
+          <b className="lcars-autopilot-knobs__value">{knob.value}</b>
+        </span>
+      </button>
+    </li>
+  );
+
+  const group = ({ key, title, knobs }: KnobGroup) => {
+    const rows = <ul className="lcars-autopilot-knobs__rows">{knobs.map(row)}</ul>;
+    if (title === null) return <div key={key}>{rows}</div>;
+    return (
+      <section key={key} role="group" aria-label={title} className="lcars-autopilot-knobs__group">
+        <h3 className="lcars-autopilot-knobs__group-title">{title}</h3>
+        {rows}
+      </section>
+    );
   };
 
   return (
@@ -149,7 +130,53 @@ export function KnobsTab() {
         knobs.length === 0 ? (
           <p className="lcars-autopilot-section__note">No knobs</p>
         ) : (
-          <KnobsBody knobs={knobs} editing={editing} gate={gate} />
+          <div className="lcars-autopilot-knobs">
+            <section className="lcars-autopilot-knobs__list" aria-label="Knob list">
+              <Panel title="Knobs">
+                <div className="lcars-autopilot-knobs__head">
+                  <JoinedButtons
+                    label="Knob class"
+                    options={CLASS_KEYS}
+                    value={view.changedOn ? undefined : view.cls}
+                    onChange={view.chooseClass}
+                    labelOf={(key) => {
+                      const section = view.sections.find((s) => s.key === key);
+                      return `${section?.title ?? key} ${String(section?.count ?? 0)}`;
+                    }}
+                  />
+                  <JoinedToggles
+                    label="Filter"
+                    items={[{ key: "changed", label: `Changed · ${String(view.changedCount)}`, pressed: view.changedOn }]}
+                    onToggle={view.toggleChanged}
+                  />
+                </div>
+                <div className="lcars-autopilot-knobs__groups">
+                  {view.groups.length === 0 ? (
+                    <p className="lcars-autopilot-section__note">
+                      {view.changedOn ? "Every knob is at its default" : "No knobs in this class"}
+                    </p>
+                  ) : (
+                    view.groups.map(group)
+                  )}
+                </div>
+              </Panel>
+            </section>
+            <div className="lcars-autopilot-knobs__side">
+              {view.knob && (
+                <KnobCard
+                  key={view.knob.name}
+                  knob={view.knob}
+                  text={drafts.textOf(view.knob)}
+                  open={drafts.isOpen(view.knob)}
+                  assumption={holdsAssumption(view.knob.name)}
+                  reason={gate}
+                  saving={setMutation.isPending}
+                  onText={(text) => { if (view.knob) drafts.setText(view.knob, text); }}
+                  onSave={(name, value) => { setMutation.mutate({ name, value }); }}
+                />
+              )}
+            </div>
+          </div>
         )
       }
     </QueryState>

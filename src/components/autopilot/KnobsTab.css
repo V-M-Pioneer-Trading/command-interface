@@ -1,179 +1,136 @@
-/* Left: the class switch; middle: the chosen class's knobs; right: what is not at its default. */
+/* The list beside the card of the picked knob. The list and the card scroll on their own. */
 .lcars-autopilot-knobs {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 18rem minmax(0, 1fr) 20rem;
-  grid-template-rows: minmax(0, 1fr);
+  display: flex;
   gap: var(--gap-md);
 }
 
-.lcars-autopilot-knobs__switch {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-sm);
-  align-content: start;
-  overflow-y: auto;
-}
-
-.lcars-autopilot-knobs__class {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  text-align: left;
-  padding: 0.7rem 0.8rem;
-  background: var(--lcars-row);
-  border: none;
-  border-left: 4px solid var(--class-color);
-  color: var(--lcars-text);
-}
-
-.lcars-autopilot-knobs__class[aria-pressed="true"] {
-  background: var(--lcars-row-selected);
-}
-
-.lcars-autopilot-knobs__class--policy { --class-color: var(--lcars-orange); }
-.lcars-autopilot-knobs__class--alert { --class-color: var(--lcars-tan); }
-.lcars-autopilot-knobs__class--model { --class-color: var(--lcars-blue); }
-
-.lcars-autopilot-knobs__class-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-
-.lcars-autopilot-knobs__class-name {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--class-color);
-}
-
-.lcars-autopilot-knobs__class-count {
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.lcars-autopilot-knobs__class-text {
-  font-size: 0.75rem;
-  line-height: 1.35;
-  color: var(--lcars-text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.lcars-autopilot-knobs__main {
+/* At most as wide as the mock draws it; the card sits beside it and the spare room stays empty. */
+.lcars-autopilot-knobs__list {
+  flex: 0 1 520px;
+  min-width: 0;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-sm);
-}
-
-.lcars-autopilot-knobs__gated {
-  flex: none;
-  margin: 0;
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  color: var(--lcars-yellow);
-}
-
-.lcars-autopilot-knobs__class-view {
-  flex: 1;
-  min-height: 0;
+  padding-top: 0.6rem;
   display: flex;
   flex-direction: column;
 }
 
-.lcars-autopilot-knobs__class-view[hidden] {
-  display: none;
-}
-
-/* A Panel is not a 100% child inside a flex column (design.md "Height contract"). */
-.lcars-autopilot-knobs__class-view > .lcars-panel {
+/* A column of the row above, not a 100% child (design.md "Height contract"). */
+.lcars-autopilot-knobs__list > .lcars-panel {
   flex: 1;
   height: auto;
 }
 
-.lcars-autopilot-knobs__class-view > .lcars-panel > .lcars-panel__body {
+/* The head stays; only the groups under it scroll. */
+.lcars-autopilot-knobs__list .lcars-panel__body {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-md);
+  gap: var(--gap-sm);
+  overflow: hidden;
 }
 
-.lcars-autopilot-knobs__group {
+.lcars-autopilot-knobs__head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+}
+
+.lcars-autopilot-knobs__groups {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--gap-sm);
 }
 
 .lcars-autopilot-knobs__group-title {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  font-size: 0.9rem;
+  margin: 0 0 3px;
+  font-size: 0.8rem;
   color: var(--lcars-orange);
 }
 
-.lcars-autopilot-knobs__group-blurb {
-  font-size: 0.7rem;
-  font-weight: 400;
-  color: var(--lcars-text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.lcars-autopilot-knobs__list {
+.lcars-autopilot-knobs__rows {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--gap-sm);
+  gap: 3px;
 }
 
-/* Balance of work: the task weights next to each other. */
-.lcars-autopilot-knobs__list--side-by-side {
+.lcars-autopilot-knobs__row {
+  width: 100%;
+  min-height: 2.9rem;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border: none;
+  border-left: 4px solid transparent;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  text-align: left;
 }
 
-.lcars-autopilot-knobs__changed {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-sm);
+/* The usual picked-row mark (design.md): the selected row's tint and the orange bar. */
+.lcars-autopilot-knobs__row[aria-pressed="true"] {
+  background: var(--lcars-row-selected);
+  border-left-color: var(--lcars-orange);
 }
 
-.lcars-autopilot-knobs__changed-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  overflow-y: auto;
-}
-
-.lcars-autopilot-knobs__changed-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.1rem 0.75rem;
-}
-
-.lcars-autopilot-knobs__changed-name {
+.lcars-autopilot-knobs__what {
+  grid-column: 1;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lcars-autopilot-knobs__name {
+  grid-column: 1;
+  font-size: 0.7rem;
+  color: var(--lcars-text-dim);
   overflow-wrap: anywhere;
 }
 
-.lcars-autopilot-knobs__changed-value {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+.lcars-autopilot-knobs__end {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
-.lcars-autopilot-knobs__changed-meta {
-  grid-column: 1 / -1;
+.lcars-autopilot-knobs__mark {
   font-size: 0.7rem;
-  color: var(--lcars-text-dim);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lcars-autopilot-knobs__mark.is-open {
+  color: var(--lcars-blue-light);
+}
+
+.lcars-autopilot-knobs__mark.is-changed {
+  color: var(--lcars-yellow);
+}
+
+.lcars-autopilot-knobs__value {
+  min-width: 4.5rem;
+  text-align: right;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lcars-autopilot-knobs__side {
+  flex: 0 0 440px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 0.6rem;
 }

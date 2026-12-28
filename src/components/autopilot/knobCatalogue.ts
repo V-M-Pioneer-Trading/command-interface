@@ -7,19 +7,14 @@ import type { CalibratedModel, Knob, KnobClass } from "../../api/automationServi
 
 export interface KnobGroup {
   key: string;
-  /** `null` for a class that is a flat list (Alerts, Model priors). */
+  /** `null` for a class that is a flat list (Alerts, Model). */
   title: string | null;
-  blurb: string | null;
-  /** The group's knobs are drawn next to each other (Balance of work: the task weights). */
-  sideBySide: boolean;
   knobs: Knob[];
 }
 
 export interface KnobSection {
   key: KnobClass;
   title: string;
-  /** The one-line text of the class, from the redesign spec. */
-  text: string;
   /** Every knob of the class: the count next to its name. */
   count: number;
   /** Each knob of the class in exactly one group; an empty group is not here. */
@@ -29,57 +24,36 @@ export interface KnobSection {
 export interface KnobCatalogue {
   /** Always policy, alert, model, in that order. */
   sections: KnobSection[];
-  /** Every knob of every class whose value is not its default, in section order. */
-  changed: { knob: Knob; classTitle: string }[];
+  /**
+   * The groups of every class cut down to the knobs whose value is not their default, empty ones dropped. A group of
+   * Alerts or Model carries its class in the title, so there are never two "Timing".
+   */
+  changed: KnobGroup[];
 }
 
-const CLASSES: readonly { key: KnobClass; title: string; text: string }[] = [
-  { key: "policy", title: "Policy", text: "Fleet preferences. You and the supervisor may change them." },
-  { key: "alert", title: "Alerts", text: "What counts as something being wrong. Only you may change them." },
-  {
-    key: "model",
-    title: "Model priors",
-    text: "Assumptions used until the fleet has measured the real value. Only you may change them.",
-  },
+const CLASSES: readonly { key: KnobClass; title: string }[] = [
+  { key: "policy", title: "Policy" },
+  { key: "alert", title: "Alerts" },
+  { key: "model", title: "Model" },
 ];
 
 /** The Policy groups, in the order they are drawn, with the knobs that belong to each in the order they are drawn. */
-const POLICY_GROUPS: readonly { key: string; title: string; blurb: string; sideBySide: boolean; names: readonly string[] }[] = [
-  {
-    key: "balance",
-    title: "Balance of work",
-    blurb: "How strongly the planner favours each kind of work, side by side",
-    sideBySide: true,
-    names: ["mine.taskWeight", "contract.taskWeight"],
-  },
+const POLICY_GROUPS: readonly { key: string; title: string; names: readonly string[] }[] = [
+  { key: "balance", title: "Balance of work", names: ["mine.taskWeight", "contract.taskWeight"] },
   {
     key: "thresholds",
     title: "Thresholds",
-    blurb: "When something is worth doing",
-    sideBySide: false,
     names: ["contract.minProfitThreshold", "scout.stalenessThresholdHours", "scout.creditsPerRefresh"],
   },
-  {
-    key: "safety",
-    title: "Safety",
-    blurb: "Limits the planner never crosses",
-    sideBySide: false,
-    names: ["credit.reserveFloor", "mine.failureRetryLimit"],
-  },
-  {
-    key: "timing",
-    title: "Timing",
-    blurb: "How often it reconsiders",
-    sideBySide: false,
-    names: ["replan.debounceSeconds"],
-  },
+  { key: "safety", title: "Safety", names: ["credit.reserveFloor", "mine.failureRetryLimit"] },
+  { key: "timing", title: "Timing", names: ["replan.debounceSeconds"] },
 ];
 
 /** The one Alerts knob that is not a threshold: how often the stored copy is checked against the game (meta#297). */
-const ALERT_TIMING = { key: "alert-timing", title: "Timing", blurb: "How often the stored copy is checked against the game", names: ["reconcile.intervalMinutes"] } as const;
+const ALERT_TIMING = { key: "alert-timing", title: "Timing", names: ["reconcile.intervalMinutes"] } as const;
 
 /** Where a policy knob the map does not know is drawn: last, and only when there is one. */
-const OTHER_GROUP = { key: "other", title: "Other", blurb: null, sideBySide: false } as const;
+const OTHER_GROUP = { key: "other", title: "Other" } as const;
 
 function policyGroups(policy: readonly Knob[]): KnobGroup[] {
   const known = new Set(POLICY_GROUPS.flatMap((g) => g.names));
@@ -94,14 +68,29 @@ function policyGroups(policy: readonly Knob[]): KnobGroup[] {
 /** Alerts: the thresholds as one untitled flat group, then Timing; an empty group is not here. */
 function alertGroups(alerts: readonly Knob[]): KnobGroup[] {
   const timing = alerts.filter((k) => (ALERT_TIMING.names as readonly string[]).includes(k.name));
-  const flat: KnobGroup = { key: "alert", title: null, blurb: null, sideBySide: false, knobs: alerts.filter((k) => !timing.includes(k)) };
-  const timed: KnobGroup = { key: ALERT_TIMING.key, title: ALERT_TIMING.title, blurb: ALERT_TIMING.blurb, sideBySide: false, knobs: timing };
+  const flat: KnobGroup = { key: "alert", title: null, knobs: alerts.filter((k) => !timing.includes(k)) };
+  const timed: KnobGroup = { key: ALERT_TIMING.key, title: ALERT_TIMING.title, knobs: timing };
   return [flat, timed].filter((g) => g.knobs.length > 0);
+}
+
+/** The one definition of "changed": the value is not the default. */
+export function isChanged(knob: Knob): boolean {
+  return knob.value !== knob.default;
+}
+
+function changedGroups(section: KnobSection): KnobGroup[] {
+  const heading = (title: string | null) => {
+    if (section.key === "policy") return title;
+    return title === null ? section.title : `${section.title} · ${title}`;
+  };
+  return section.groups
+    .map((g) => ({ key: g.key, title: heading(g.title), knobs: g.knobs.filter(isChanged) }))
+    .filter((g) => g.knobs.length > 0);
 }
 
 /** The three classes with their groups and the changed knobs, from one read of the knobs. */
 export function catalogueKnobs(knobs: readonly Knob[]): KnobCatalogue {
-  const sections = CLASSES.map(({ key, title, text }): KnobSection => {
+  const sections = CLASSES.map(({ key, title }): KnobSection => {
     const inClass = knobs.filter((k) => k.class === key);
     const groups: KnobGroup[] =
       key === "policy"
@@ -109,14 +98,11 @@ export function catalogueKnobs(knobs: readonly Knob[]): KnobCatalogue {
         : key === "alert"
           ? alertGroups(inClass)
           : inClass.length > 0
-            ? [{ key, title: null, blurb: null, sideBySide: false, knobs: inClass }]
+            ? [{ key, title: null, knobs: inClass }]
             : [];
-    return { key, title, text, count: inClass.length, groups };
+    return { key, title, count: inClass.length, groups };
   });
-  const changed = sections.flatMap((section) =>
-    section.groups.flatMap((g) => g.knobs).filter((k) => k.value !== k.default).map((knob) => ({ knob, classTitle: section.title })),
-  );
-  return { sections, changed };
+  return { sections, changed: sections.flatMap(changedGroups) };
 }
 
 export type BeliefKey = "creditsPerCycle" | "speed" | "overhead" | "fuel";
@@ -147,6 +133,11 @@ const BELIEFS: readonly { key: BeliefKey; label: string; unit: string; sampleUni
   { key: "overhead", label: "Fixed time per cycle besides travel", unit: "h", sampleUnit: "cycles", priorKnob: "cycle.overheadHoursPrior" },
   { key: "fuel", label: "Fuel cost per unit of distance", unit: "cr", sampleUnit: "refuels", priorKnob: "fuel.creditsPerUnitDistancePrior" },
 ];
+
+/** Whether a belief falls back to this knob: its value is an assumption, which a measured value may replace. */
+export function holdsAssumption(name: string): boolean {
+  return BELIEFS.some((b) => b.priorKnob === name);
+}
 
 /** The knob the Shipyard tab's cash-floor rule and the arm dialog's warning read: credits the autopilot keeps in hand. */
 export const RESERVE_FLOOR_KNOB = "credit.reserveFloor";
