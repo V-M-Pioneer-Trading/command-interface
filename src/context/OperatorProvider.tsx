@@ -6,7 +6,7 @@ import { OperatorContext, scopesFromToken } from "./OperatorContext";
 const SCOPE_REFRESH_MS = 60_000;
 
 export function OperatorProvider({ children }: { children: ReactNode }) {
-  const { isLoaded, isSignedIn, getToken, signOut } = useClerkAuth();
+  const { isLoaded, isSignedIn, userId, getToken, signOut } = useClerkAuth();
   const [scopes, setScopes] = useState<string[]>([]);
 
   // Signing out forgets the scopes, so the next account to sign in never
@@ -55,13 +55,14 @@ export function OperatorProvider({ children }: { children: ReactNode }) {
     () => ({
       isLoaded,
       isSignedIn: Boolean(isSignedIn),
+      ...(isSignedIn && userId ? { userId } : {}),
       signOut,
       /** Fresh token for an authenticated call. Clerk tokens are short-lived,
        *  so this is called per request rather than cached. */
       getToken,
       can: (scope: string) => Boolean(isSignedIn) && scopes.includes(scope),
     }),
-    [isLoaded, isSignedIn, signOut, getToken, scopes],
+    [isLoaded, isSignedIn, userId, signOut, getToken, scopes],
   );
 
   return <OperatorContext.Provider value={value}>{children}</OperatorContext.Provider>;

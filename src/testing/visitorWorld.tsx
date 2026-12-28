@@ -153,8 +153,16 @@ const KNOBS = [
   { name: "credit.reserveFloor", class: "policy", value: 1000, default: 1000, min: 0, max: 1e6, description: "d" },
   { name: "contract.minProfitThreshold", class: "policy", value: 5000, default: 5000, min: 0, max: 1e6, description: "d" },
   { name: "contract.taskWeight", class: "policy", value: 1, default: 1, min: 0, max: 10, description: "d" },
-  { name: "travel.speedUnitsPerHourPrior", class: "prior", value: 30, default: 30, min: 0, max: 1e3, description: "d" },
+  { name: "travel.speedUnitsPerHourPrior", class: "model", value: 30, default: 30, min: 0, max: 1e3, description: "d" },
 ];
+
+/** One change of the reserve floor, so Knobs draws a Revert for it: the old value is allowed and not the one in use. */
+const KNOB_EVENT = {
+  id: "knob-1",
+  type: "knob_changed",
+  occurredAt: "2026-12-10T10:00:00Z",
+  detail: { name: "credit.reserveFloor", previousValue: 500, newValue: 1000, actor: "user_other" },
+};
 
 const MODEL = {
   creditsPerCycleByWaypoint: {},
@@ -211,7 +219,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
       })),
     });
   if (path === `${automation}/autopilot/contracts`) return json({ contracts: decisions(options.acceptedRow === true) });
-  if (path === `${automation}/autopilot/events`) return json({ events: [] });
+  if (path === `${automation}/autopilot/events`) return json({ events: [KNOB_EVENT] });
   if (path === `${automation}/planner/knobs`) return json({ knobs: KNOBS });
   if (path === `${automation}/planner/model`) return json({ model: MODEL });
   if (path === `${automation}/planner/evaluation`) return json({ evaluations: [EVALUATION] });

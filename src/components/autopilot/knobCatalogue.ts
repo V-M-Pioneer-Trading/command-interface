@@ -1,7 +1,7 @@
 import type { CalibratedModel, Knob, KnobClass } from "../../api/automationService";
 
 /**
- * What the Knobs and Model tabs know about knob names, in one place. The API carries no groups yet (meta#194), so the
+ * What the Knobs tab knows about knob names, in one place. The API carries no groups yet (meta#194), so the
  * frontend maps names to groups here; when the API does, only the policy branch of `catalogueKnobs` changes.
  */
 
@@ -126,7 +126,7 @@ export interface ModelBeliefs {
   measured: number;
 }
 
-/** The four beliefs in the order the Model tab lists them; each names the knob it falls back to. */
+/** The four beliefs; each names the knob that holds its assumption. */
 const BELIEFS: readonly { key: BeliefKey; label: string; unit: string; sampleUnit: string; priorKnob: string }[] = [
   { key: "creditsPerCycle", label: "Credits one mining cycle earns", unit: "cr", sampleUnit: "cycles", priorKnob: "mine.creditsPerCyclePrior" },
   { key: "speed", label: "Ship speed", unit: "units/h", sampleUnit: "flights", priorKnob: "travel.speedUnitsPerHourPrior" },
@@ -134,15 +134,15 @@ const BELIEFS: readonly { key: BeliefKey; label: string; unit: string; sampleUni
   { key: "fuel", label: "Fuel cost per unit of distance", unit: "cr", sampleUnit: "refuels", priorKnob: "fuel.creditsPerUnitDistancePrior" },
 ];
 
-/** Whether a belief falls back to this knob: its value is an assumption, which a measured value may replace. */
-export function holdsAssumption(name: string): boolean {
-  return BELIEFS.some((b) => b.priorKnob === name);
+/** The belief that falls back to this knob, known without a model read; `undefined` for every other knob. */
+export function beliefOfKnob(name: string): { key: BeliefKey; label: string; unit: string } | undefined {
+  return BELIEFS.find((b) => b.priorKnob === name);
 }
 
 /** The knob the Shipyard tab's cash-floor rule and the arm dialog's warning read: credits the autopilot keeps in hand. */
 export const RESERVE_FLOOR_KNOB = "credit.reserveFloor";
 
-/** The knob that holds the half-life of an observation; the Model tab quotes its value, never a number of its own. */
+/** The knob that holds the half-life of an observation; a belief's card quotes its value, never a number of its own. */
 export const HALF_LIFE_KNOB = "observation.halfLifeHours";
 
 /** The planner's four beliefs with their provenance, evidence and prior knob. Always four entries. */

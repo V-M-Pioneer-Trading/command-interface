@@ -7,7 +7,9 @@ vi.mock("../overview/OverviewSection", () => ({
   OverviewSection: ({ system }: { system: string | null }) => <div>overview section{system === null ? "" : ` on ${system}`}</div>,
 }));
 vi.mock("../autopilot/AutopilotSection", () => ({
-  AutopilotSection: ({ tab }: { tab: string }) => <div>autopilot section {tab}</div>,
+  AutopilotSection: ({ tab, modelAsked }: { tab: string; modelAsked: boolean }) => (
+    <div>autopilot section {tab}{modelAsked && " on Model"}</div>
+  ),
 }));
 vi.mock("../contracts/ContractsSection", () => ({ ContractsSection: () => <div>contracts section</div> }));
 vi.mock("../fleet/FleetSection", () => ({ FleetSection: ({ waypoint }: { waypoint?: string }) => <div>fleet section {waypoint}</div> }));
@@ -53,7 +55,12 @@ describe("SectionCell", () => {
     expect(screen.getByText("ship section S-1 on parts")).toBeTruthy();
   });
 
-  it.each(["status", "knobs", "model", "log"] as const)("shows the Autopilot section on the %s tab", (tab) => {
+  it("asks the Knobs tab for the Model class on the model route", () => {
+    render(<SectionCell route={{ kind: "autopilot", tab: "knobs", knobClass: "model" }} />);
+    expect(screen.getByText("autopilot section knobs on Model")).toBeTruthy();
+  });
+
+  it.each(["status", "knobs", "log"] as const)("shows the Autopilot section on the %s tab", (tab) => {
     render(<SectionCell route={{ kind: "autopilot", tab }} />);
     expect(screen.getByText(`autopilot section ${tab}`)).toBeTruthy();
     expect(screen.queryByText("overview section")).toBeNull();

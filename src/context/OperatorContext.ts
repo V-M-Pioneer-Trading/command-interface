@@ -46,6 +46,8 @@ export const LOG_IN_REASON = "Log in to do this";
 export interface Operator {
   isLoaded: boolean;
   isSignedIn: boolean;
+  /** The session's own user id (the token's `sub`); absent while signed out. */
+  userId?: string;
   signOut: () => Promise<void>;
   /** Fresh session token, or null when signed out. */
   getToken: () => Promise<string | null>;

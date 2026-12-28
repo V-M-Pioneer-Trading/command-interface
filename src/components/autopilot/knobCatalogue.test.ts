@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalibratedModel, Knob, KnobClass } from "../../api/automationService";
-import { catalogueKnobs, holdsAssumption, modelBeliefs } from "./knobCatalogue";
+import { catalogueKnobs, beliefOfKnob, modelBeliefs } from "./knobCatalogue";
 
 const knob = (name: string, cls: KnobClass = "policy", value = 1, def = 1): Knob =>
   ({ name, class: cls, value, default: def, min: 0, max: 100, description: "" });
@@ -67,8 +67,8 @@ describe("catalogueKnobs", () => {
   });
 
   it("says which knobs hold an assumption", () => {
-    expect(holdsAssumption("travel.speedUnitsPerHourPrior")).toBe(true);
-    expect(holdsAssumption("observation.halfLifeHours")).toBe(false);
+    expect(beliefOfKnob("travel.speedUnitsPerHourPrior")).toMatchObject({ key: "speed", label: "Ship speed", unit: "units/h" });
+    expect(beliefOfKnob("observation.halfLifeHours")).toBeUndefined();
   });
 
   it("has no groups and nothing changed for no knobs", () => {

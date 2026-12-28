@@ -18,6 +18,11 @@
   color: var(--lcars-tan);
 }
 
+.lcars-knob-card__key {
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
 .lcars-knob-card__description {
   line-height: 1.45;
 }

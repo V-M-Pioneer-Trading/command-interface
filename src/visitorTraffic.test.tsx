@@ -92,6 +92,8 @@ const MUST_ASK: Record<string, string> = {
   "autopilot status, Why this": "/planner/evaluation",
   "services menu": "/api/agent/v1/copy?",
   "contracts": "/autopilot/contracts",
+  "autopilot knobs": "/autopilot/events",
+  "autopilot model": "/planner/model",
   "ship Cargo, good picked": "/waypoints/X1-A-C3/market",
   "system, the Shipyard tab of a waypoint": "/waypoints/X1-A-C3/shipyard",
   "ship in orbit Fly, Other systems, a system picked": "/systems/X1-FAR/waypoints",

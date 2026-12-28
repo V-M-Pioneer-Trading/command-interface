@@ -11,11 +11,31 @@ import {
 import { queryKeys } from "../../hooks/queryKeys";
 import { AlertBanner } from "../layout/AlertBanner";
 import { automationService } from "../../api/automationService";
-import type { Knob, KnobClass } from "../../api/automationService";
+import type { CalibratedModel, EventLogEntry, Knob, KnobClass } from "../../api/automationService";
+import { ApiError } from "../../api/client";
 import { KnobsTab } from "./KnobsTab";
 
 const knob = (name = "minMargin", cls: KnobClass = "policy", value = 3, def = 3): Knob =>
   ({ name, class: cls, value, min: 0, max: 10, default: def, description: "d" });
+
+const planner = (over: Partial<CalibratedModel["provenance"]> = {}, byWaypoint: Record<string, number> = {}): CalibratedModel => ({
+  creditsPerCycleByWaypoint: byWaypoint,
+  fleetCreditsPerCycle: 5000,
+  speedUnitsPerHour: 34,
+  overheadHours: 0.4,
+  fuelCreditsPerUnitDistance: 6,
+  provenance: {
+    waypointsWithOwnAverage: [],
+    refuelSampleCount: 0,
+    flightSampleCount: 0,
+    miningSampleCount: 0,
+    fuel: "prior",
+    overhead: "prior",
+    speed: "prior",
+    creditsPerCycle: "prior",
+    ...over,
+  },
+});
 
 const signedIn = (scopes: string[]): Operator => ({
   isLoaded: true,
@@ -26,16 +46,19 @@ const signedIn = (scopes: string[]): Operator => ({
 });
 const signedOut: Operator = { ...signedIn([]), isSignedIn: false, getToken: () => Promise.resolve(null) };
 
-function show(who: string[] | Operator, knobs: Knob[] = [knob()]) {
+function show(who: string[] | Operator, knobs: Knob[] = [knob()], modelAsked = false) {
   const getKnobs = vi.spyOn(automationService, "getKnobs").mockResolvedValue(knobs);
+  // A test that wants other answers spies before `show`.
+  if (!vi.isMockFunction(automationService.getPlannerModel)) vi.spyOn(automationService, "getPlannerModel").mockResolvedValue(planner());
+  if (!vi.isMockFunction(automationService.getEvents)) vi.spyOn(automationService, "getEvents").mockResolvedValue([]);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  const ui = (w: string[] | Operator) => (
+  const ui = (w: string[] | Operator, asked = modelAsked) => (
     <QueryClientProvider client={client}>
       <AlertProvider>
         <AlertBanner />
         <OperatorContext.Provider value={Array.isArray(w) ? signedIn(w) : w}>
-          <KnobsTab />
+          <KnobsTab modelAsked={asked} />
         </OperatorContext.Provider>
       </AlertProvider>
     </QueryClientProvider>
@@ -46,7 +69,10 @@ function show(who: string[] | Operator, knobs: Knob[] = [knob()]) {
     input: () => screen.findByRole<HTMLInputElement>("spinbutton"),
     invalidate,
     getKnobs,
+    client,
     as: (w: string[] | Operator) => { view.rerender(ui(w)); },
+    /** The route turns to (or away from) `#/autopilot/model` while the tab stays mounted. */
+    askModel: (asked: boolean) => { view.rerender(ui(who, asked)); },
     /** What a 15 s poll brings. */
     poll: (next: Knob[]) => act(async () => { client.setQueryData(queryKeys.knobs(), next); await tick(); }),
     refetch: () => act(async () => { await client.refetchQueries({ queryKey: queryKeys.knobs() }); await tick(); }),
@@ -69,7 +95,7 @@ const submit = () => {
   if (!form) throw new Error("no form");
   fireEvent.submit(form);
 };
-const picked = () => card().getByRole("heading").textContent;
+const picked = () => card().getByRole("heading", { level: 3 }).textContent;
 /** A save reaches `setKnob` only after `await getToken()`: let a wrong one arrive before asserting there is none. */
 const flush = () => act(() => new Promise<void>((r) => setTimeout(r, 20)));
 
@@ -150,7 +176,7 @@ describe("Knobs tab class switch", () => {
     expect(blocks.map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
       ["Policy 1", "true"],
       ["Alerts 1", "false"],
-      ["Model 1", "false"],
+      ["Model 1 \u00b7 0 measured", "false"],
     ]);
   });
 
@@ -520,7 +546,7 @@ describe("Knobs tab Changed", () => {
     expect(rows).toEqual([
       ["replan.debounceSeconds", "60"],
       ["reconcile.intervalMinutes", "9"],
-      ["fuel.creditsPerUnitDistancePrior", "9"],
+      ["fuel.creditsPerUnitDistancePrior", "9 cr"],
     ]);
     expect(list().queryByText("anomaly.shipIdleMinutes")).toBeNull();
   });
@@ -551,17 +577,391 @@ describe("Knobs tab no-data answers", () => {
 
   it("shows the error of a failed read, not 'No knobs'", async () => {
     vi.spyOn(automationService, "getKnobs").mockRejectedValue(new Error("down"));
+    vi.spyOn(automationService, "getPlannerModel").mockResolvedValue(planner());
+    vi.spyOn(automationService, "getEvents").mockResolvedValue([]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
         <AlertProvider>
           <OperatorContext.Provider value={signedIn([])}>
-            <KnobsTab />
+            <KnobsTab modelAsked={false} />
           </OperatorContext.Provider>
         </AlertProvider>
       </QueryClientProvider>,
     );
     expect(await screen.findByText("down")).toBeTruthy();
     expect(screen.queryByText("No knobs")).toBeNull();
+  });
+});
+
+// The values are formatted with the reader's locale, so the expectations are too.
+const n = (x: number) => x.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+const SPEED = "travel.speedUnitsPerHourPrior";
+const CREDITS = "mine.creditsPerCyclePrior";
+const OVERHEAD = "cycle.overheadHoursPrior";
+const FUEL = "fuel.creditsPerUnitDistancePrior";
+const prior = (name: string, value: number): Knob => ({ ...knob(name, "model", value, value), max: 10000 });
+const beliefKnobs = [prior(CREDITS, 4500), prior(SPEED, 30), prior(OVERHEAD, 0.3), prior(FUEL, 5)];
+const MEASURED = { speed: "measured" as const, flightSampleCount: 12, miningSampleCount: 2, refuelSampleCount: 3 };
+
+const modelAnswers = (model: CalibratedModel) => vi.spyOn(automationService, "getPlannerModel").mockResolvedValue(model);
+const eventsAre = (events: EventLogEntry[]) => vi.spyOn(automationService, "getEvents").mockResolvedValue(events);
+const ready = () => screen.findByRole("spinbutton");
+const line = (label: string) => card().getByText(label).nextElementSibling?.textContent;
+const pickRow = (name: string) => { fireEvent.click(row(name)); };
+
+describe("Knobs tab beliefs", () => {
+  it("shows each belief's row with what the planner uses, its unit and assumed or measured", async () => {
+    modelAnswers(planner(MEASURED));
+    show(["planner:advise"], beliefKnobs, true);
+    await vi.waitFor(() => { expect(row(SPEED).textContent).toContain("measured"); });
+    expect([CREDITS, SPEED, OVERHEAD, FUEL].map((name) => [...(row(name).lastElementChild?.children ?? [])].map((c) => c.textContent))).toEqual([
+      ["assumed", `${n(4500)} cr`],
+      ["measured", "34 units/h"],
+      ["assumed", `${n(0.3)} h`],
+      ["assumed", "5 cr"],
+    ]);
+    expect(button(/^Model/).textContent).toBe("Model 4 \u00b7 1 measured");
+  });
+
+  it("heads each belief's card with the belief's name, and says what the planner uses, from what, and the assumption", async () => {
+    modelAnswers(planner(MEASURED));
+    show(["planner:advise"], beliefKnobs, true);
+    await vi.waitFor(() => { expect(row(SPEED).textContent).toContain("measured"); });
+    const cards = [CREDITS, SPEED, OVERHEAD, FUEL].map((name) => {
+      pickRow(name);
+      expect(card().getByText(name)).toBeTruthy();
+      const source = card().queryByText("Measured from") ? "Measured from" : "Observed so far";
+      return [picked(), line("The planner uses"), source, line(source), line("Assumption")];
+    });
+    expect(cards).toEqual([
+      ["Credits one mining cycle earns", `${n(4500)} cr \u00b7 assumed`, "Observed so far", "2 cycles", "4500 cr"],
+      ["Ship speed", "34 units/h \u00b7 measured", "Measured from", "12 flights", "30 units/h"],
+      ["Fixed time per cycle besides travel", `${n(0.3)} h \u00b7 assumed`, "Observed so far", "2 cycles", "0.3 h"],
+      ["Fuel cost per unit of distance", "5 cr \u00b7 assumed", "Observed so far", "3 refuels", "5 cr"],
+    ]);
+  });
+
+  it("lists credits per cycle by field in the credits card only, 'own average' only for a field with its own measurement", async () => {
+    modelAnswers(planner({ waypointsWithOwnAverage: ["X1-A-B2"] }, { "X1-A-B10": 4200, "X1-A-B2": 11800 }));
+    show(["planner:advise"], beliefKnobs, true);
+    await screen.findByText(`1 of 2 fields measured \u00b7 fleet average ${n(5000)} cr`);
+    const table = card().getByRole("table");
+    expect(within(table).getAllByRole("row").map((r) => [...r.children].map((c) => c.textContent))).toEqual([
+      ["Field", "Credits per cycle", "Scored on"],
+      ["X1-A-B2", `${n(11800)} cr`, "own average"],
+      ["X1-A-B10", `${n(4200)} cr`, "fleet average"],
+    ]);
+    pickRow(SPEED);
+    expect(card().queryByRole("table")).toBeNull();
+    expect(card().queryByText(/fields measured/)).toBeNull();
+  });
+
+  it("says no field is known yet", async () => {
+    show(["planner:advise"], beliefKnobs, true);
+    expect(await screen.findByText("No field is known to the planner yet")).toBeTruthy();
+  });
+
+  it("says that a measured value replaces the assumption, and quotes the half-life from its knob", async () => {
+    show(["planner:advise"], [...beliefKnobs, prior("observation.halfLifeHours", 6)], true);
+    await ready();
+    expect(card().getByText(/This knob is the assumption\. A measured value replaces it by itself as ships finish cycles, flights and refuels\./).textContent).toContain(
+      "An observation 6 h old counts half as much as a fresh one.",
+    );
+  });
+
+  it("leaves the half-life sentence out when the knob read does not have the knob", async () => {
+    show(["planner:advise"], beliefKnobs, true);
+    await ready();
+    expect(card().getByText(/This knob is the assumption/)).toBeTruthy();
+    expect(card().queryByText(/An observation/)).toBeNull();
+  });
+
+  it("keeps a model knob that pairs with no belief an ordinary row and card", async () => {
+    show(["planner:advise"], [prior("cycle.transactOverheadHoursPrior", 2), ...beliefKnobs], true);
+    await ready();
+    expect(picked()).toBe("cycle.transactOverheadHoursPrior");
+    expect(card().getByText("In use now")).toBeTruthy();
+    expect(card().queryByText("The planner uses")).toBeNull();
+    expect(card().queryByText(/This knob is the assumption/)).toBeNull();
+    expect(row("cycle.transactOverheadHoursPrior").textContent).not.toMatch(/assumed|measured/);
+  });
+
+  const unanswered = [
+    ["is pending", () => vi.spyOn(automationService, "getPlannerModel").mockReturnValue(new Promise(() => undefined)), "loading\u2026", "Loading\u2026"],
+    ["failed", () => vi.spyOn(automationService, "getPlannerModel").mockRejectedValue(new ApiError(500, "model down")), "read failed", "model down"],
+    ["answered null", () => vi.spyOn(automationService, "getPlannerModel").mockResolvedValue(null as unknown as CalibratedModel), "unavailable", "The planner model is unavailable."],
+  ] as const;
+
+  const saysNothing = () => {
+    expect(row(SPEED).textContent).not.toMatch(/assumed|measured|34|units\/h/);
+    expect(row(SPEED).textContent).toContain("\u2014");
+    expect(button(/^Model/).textContent).toBe("Model 4");
+    for (const label of ["The planner uses", "Measured from", "Observed so far"]) expect(card().queryByText(label)).toBeNull();
+    expect(card().queryByText(/fields measured/)).toBeNull();
+    expect(card().queryByText(/\u00b7 (assumed|measured)/)).toBeNull();
+  };
+
+  it.each(unanswered)("states nothing as fact while the model read %s, and editing still saves", async (_, answer, mark, inCard) => {
+    answer();
+    const setKnob = vi.spyOn(automationService, "setKnob").mockResolvedValue(prior(SPEED, 31));
+    show(["planner:advise"], beliefKnobs, true);
+    await ready();
+    pickRow(SPEED);
+    await vi.waitFor(() => { expect(row(SPEED).textContent).toContain(mark); });
+    expect(card().getByText(inCard)).toBeTruthy();
+    saysNothing();
+    expect(line("Assumption")).toBe("30 units/h");
+    type("31");
+    press("Save");
+    await vi.waitFor(() => { expect(setKnob).toHaveBeenCalledWith(SPEED, 31, "t"); });
+  });
+
+  it("drops the answer it had when a refetch of the model fails", async () => {
+    const get = modelAnswers(planner(MEASURED));
+    const { client } = show(["planner:advise"], beliefKnobs, true);
+    await vi.waitFor(() => { expect(row(SPEED).textContent).toContain("measured"); });
+    pickRow(SPEED);
+    get.mockRejectedValue(new ApiError(500, "model down"));
+    await act(async () => { await client.refetchQueries({ queryKey: queryKeys.plannerModel() }); await new Promise((r) => setTimeout(r, 0)); });
+    await vi.waitFor(() => { expect(row(SPEED).textContent).toContain("read failed"); });
+    saysNothing();
+  });
+
+  it("shows a saved assumption at once, and no old author, while the model and event reads lag", async () => {
+    const model = modelAnswers(planner());
+    const events = eventsAre([changed("1", SPEED, 20, 30)]);
+    vi.spyOn(automationService, "setKnob").mockResolvedValue(prior(SPEED, 40));
+    const { getKnobs } = show(["planner:advise"], beliefKnobs, true);
+    await ready();
+    pickRow(SPEED);
+    await screen.findByText(/^Last changed by/);
+    model.mockReturnValue(new Promise(() => undefined));
+    events.mockReturnValue(new Promise(() => undefined));
+    getKnobs.mockReturnValue(new Promise<Knob[]>(() => undefined));
+    type("40");
+    press("Save");
+    await vi.waitFor(() => { expect(line("The planner uses")).toBe("40 units/h \u00b7 assumed"); });
+    expect(line("Assumption")).toBe("40 units/h");
+    expect(row(SPEED).textContent).toContain("40 units/h");
+    expect(card().queryByText(/^Last changed by/)).toBeNull();
+  });
+
+  it("marks not saved over the belief mark, and counts a changed belief knob under Changed with its belief mark", async () => {
+    show(["planner:advise"], [{ ...prior(SPEED, 40), default: 30 }], true);
+    await vi.waitFor(() => { expect(row(SPEED).textContent).toContain("assumed"); });
+    expect(row(SPEED).textContent).not.toContain("changed");
+    expect(button(/Changed/).textContent).toBe("Changed \u00b7 1");
+    press(/Changed/);
+    expect(row(SPEED).textContent).toContain("assumed");
+    type("41");
+    expect(row(SPEED).textContent).toContain("not saved");
+    expect(row(SPEED).textContent).not.toContain("assumed");
+  });
+
+  it("starts on Model when the route asks for it, and turns to it later without losing a draft", async () => {
+    const { askModel } = show(["planner:advise"], [knob("replan.debounceSeconds"), ...beliefKnobs]);
+    await ready();
+    expect(button(/^Policy/).getAttribute("aria-pressed")).toBe("true");
+    type("7");
+    press(/Changed/);
+    askModel(true);
+    expect(button(/^Model/).getAttribute("aria-pressed")).toBe("true");
+    expect(button(/Changed/).getAttribute("aria-pressed")).toBe("false");
+    expect(picked()).toBe("Credits one mining cycle earns");
+    press(/^Policy/);
+    expect(value()).toBe("7");
+    expect(button(/^Policy/).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("starts on the Model class on mount", async () => {
+    show(["planner:advise"], [knob("replan.debounceSeconds"), ...beliefKnobs], true);
+    await ready();
+    expect(button(/^Model/).getAttribute("aria-pressed")).toBe("true");
+    expect(picked()).toBe("Credits one mining cycle earns");
+  });
+});
+
+function changed(id: string, name: string, previousValue: number, newValue: number, actor = "user_other"): EventLogEntry {
+  return { id, type: "knob_changed", occurredAt: "2026-12-10T10:00:00Z", detail: { name, previousValue, newValue, actor } };
+}
+
+const me: Operator = { ...signedIn(["planner:advise"]), userId: "user_me" };
+const changes = () => card().getByRole("list", { name: "Changes of this knob" });
+const entries = () => within(changes()).getAllByRole("listitem");
+const reverts = () => within(changes()).getAllByRole<HTMLButtonElement>("button");
+const revert = (i = 0) => {
+  const button = reverts()[i];
+  if (!button) throw new Error(`no Revert ${String(i)}`);
+  return button;
+};
+
+describe("Knobs tab changes of the picked knob", () => {
+  const at = (value: number) => [knob("minMargin", "policy", value)];
+
+  it("lists the picked knob's changes newest first with from, to and when, and who changed it last", async () => {
+    eventsAre([changed("2", "minMargin", 2, 3), changed("9", "other", 1, 8), changed("1", "minMargin", 1, 2)]);
+    show(me, at(3));
+    await screen.findByRole("list", { name: "Changes of this knob" });
+    const when = new Date("2026-12-10T10:00:00Z").toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    expect(entries().map((e) => e.textContent)).toEqual([
+      `Operator \u00b7 ${when}2 \u2192 3Revert to 2`,
+      `Operator \u00b7 ${when}1 \u2192 2Revert to 1`,
+    ]);
+    expect(card().getByText(`Last changed by Operator \u00b7 ${when}`)).toBeTruthy();
+  });
+
+  it("says nothing about who changed it last when the newest entry's value is not the one in use", async () => {
+    eventsAre([changed("2", "minMargin", 2, 3)]);
+    show(me, at(5));
+    await screen.findByRole("list", { name: "Changes of this knob" });
+    expect(card().queryByText(/^Last changed by/)).toBeNull();
+  });
+
+  it.each([
+    ["the session's own user", me, "knob_changed", "user_me", "You"],
+    ["another user", me, "knob_changed", "user_other", "Operator"],
+    ["a user, read signed out", signedOut, "knob_changed", "user_me", "Operator"],
+    ["a machine", me, "knob_changed", "mch_abc", "Supervisor"],
+    ["a deploy's clamp", me, "knob_clamped", undefined, "Deploy"],
+    ["no actor", me, "knob_changed", undefined, "Unknown"],
+    ["anything else", me, "knob_changed", "org_42", "Unknown"],
+  ])("names %s", async (_, who, eventType, actor, name) => {
+    eventsAre([{ id: "1", type: eventType, occurredAt: "2026-12-10T10:00:00Z", detail: { name: "minMargin", previousValue: 1, newValue: 3, actor } }]);
+    show(who, at(3));
+    await screen.findByRole("list", { name: "Changes of this knob" });
+    expect(entries()[0]?.textContent).toContain(`${name} \u00b7 `);
+    expect(card().getByText(new RegExp(`^Last changed by ${name} \u00b7 `))).toBeTruthy();
+    if (actor !== undefined) expect(document.body.textContent).not.toContain(actor);
+  });
+
+  const answered = async (client: QueryClient) => {
+    await vi.waitFor(() => { expect(client.getQueryState(queryKeys.autopilotEvents())?.status).not.toBe("pending"); });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+  };
+
+  it("draws nothing when no change is known", async () => {
+    eventsAre([changed("9", "other", 1, 8)]);
+    const { client } = show(me, at(3));
+    await ready();
+    await answered(client);
+    expect(card().queryByText(/Changes of this knob|Changes could not|Last changed/)).toBeNull();
+  });
+
+  it("draws nothing while the events read is pending", async () => {
+    vi.spyOn(automationService, "getEvents").mockReturnValue(new Promise(() => undefined));
+    show(me, at(3));
+    await ready();
+    expect(card().queryByText(/Changes of this knob|Changes could not|Last changed/)).toBeNull();
+  });
+
+  it("says that changes could not be read, also after a refetch of an answer fails", async () => {
+    const get = eventsAre([changed("2", "minMargin", 2, 3)]);
+    const { client } = show(me, at(3));
+    await screen.findByRole("list", { name: "Changes of this knob" });
+    get.mockRejectedValue(new Error("down"));
+    await act(async () => { await client.refetchQueries({ queryKey: queryKeys.autopilotEvents() }); await new Promise((r) => setTimeout(r, 0)); });
+    await screen.findByText("Changes could not be read");
+    expect(card().queryByRole("list", { name: "Changes of this knob" })).toBeNull();
+    expect(card().queryByText(/^Last changed by/)).toBeNull();
+  });
+});
+
+describe("Knobs tab Revert", () => {
+  const at = (value: number) => [knob("minMargin", "policy", value), knob("zz.other")];
+  const open = async (who: Operator | string[], value = 3, events = [changed("2", "minMargin", 2, 3)]) => {
+    const get = eventsAre(events);
+    const view = show(who, at(value));
+    await screen.findByRole("list", { name: "Changes of this knob" });
+    return { ...view, get };
+  };
+
+  it("sends one save of the old value with the session token, and keeps an open draft", async () => {
+    const setKnob = vi.spyOn(automationService, "setKnob").mockResolvedValue(knob("minMargin", "policy", 2));
+    const { getKnobs } = await open(me);
+    getKnobs.mockReturnValue(new Promise<Knob[]>(() => undefined));
+    type("7");
+    fireEvent.click(revert());
+    await vi.waitFor(() => { expect(revert().title).toBe("The knob already has this value"); });
+    expect(setKnob.mock.calls).toEqual([["minMargin", 2, "t"]]);
+    expect(value()).toBe("7");
+  });
+
+  // Two clicks before the pending state has rendered (meta#466): the button is still enabled for the second one.
+  it("sends one save for two clicks in the same instant", async () => {
+    const setKnob = vi.spyOn(automationService, "setKnob").mockReturnValue(new Promise(() => undefined));
+    await open(me);
+    const button = revert();
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await act(() => new Promise<void>((r) => setTimeout(r, 20)));
+    expect(setKnob.mock.calls).toEqual([["minMargin", 2, "t"]]);
+  });
+
+  it("alerts a failed Revert and keeps the draft", async () => {
+    vi.spyOn(automationService, "setKnob").mockRejectedValue(new Error("Knob is out of range"));
+    await open(me);
+    type("7");
+    fireEvent.click(revert());
+    expect((await screen.findByText("Knob is out of range")).closest(".lcars-alert--error")).toBeTruthy();
+    expect(value()).toBe("7");
+  });
+
+  it.each([
+    ["a visitor", signedOut, 3, 2, LOG_IN_REASON],
+    ["an operator without planner:advise", signedIn(["fleet:control"]), 3, 2, NO_ADVISE_SCOPE_REASON],
+    ["a value above the range", me, 3, 11, "11 is outside the allowed range"],
+    ["a value below the range", me, 3, -1, "-1 is outside the allowed range"],
+    ["the value in use", me, 3, 3, "The knob already has this value"],
+  ])("is disabled for %s, with the reason, and sends nothing", async (_, who, current, from, reason) => {
+    const setKnob = vi.spyOn(automationService, "setKnob");
+    await open(who, current, [changed("2", "minMargin", from, 3)]);
+    expect([revert().disabled, revert().title]).toEqual([true, reason]);
+    fireEvent.click(revert());
+    expect(setKnob).not.toHaveBeenCalled();
+  });
+
+  it("is disabled while a save is out", async () => {
+    vi.spyOn(automationService, "setKnob").mockReturnValue(new Promise(() => undefined));
+    await open(me);
+    fireEvent.click(revert());
+    await vi.waitFor(() => { expect(revert().title).toBe("Saving\u2026"); });
+    expect(revert().disabled).toBe(true);
+  });
+
+  it("stays shut for a second after the newest entry changes, then works", async () => {
+    const setKnob = vi.spyOn(automationService, "setKnob").mockResolvedValue(knob("minMargin", "policy", 1));
+    const { client } = await open(me);
+    expect(revert().disabled).toBe(false);
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        client.setQueryData(queryKeys.autopilotEvents(), [changed("3", "minMargin", 1, 3), changed("2", "minMargin", 2, 3)]);
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(reverts().map((b) => [b.disabled, b.title])).toEqual([[true, "The list just changed"], [true, "The list just changed"]]);
+      fireEvent.click(revert());
+      await act(() => vi.advanceTimersByTimeAsync(900));
+      expect(revert().disabled).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(200));
+      expect(setKnob).not.toHaveBeenCalled();
+      expect(revert().disabled).toBe(false);
+      fireEvent.click(revert());
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(setKnob.mock.calls).toEqual([["minMargin", 1, "t"]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lists only the picked knob's changes after another pick", async () => {
+    eventsAre([changed("2", "minMargin", 2, 3), changed("3", "zz.other", 6, 3)]);
+    show(me, at(3));
+    await screen.findByRole("list", { name: "Changes of this knob" });
+    pickRow("zz.other");
+    expect(reverts().map((b) => b.textContent)).toEqual(["Revert to 6"]);
   });
 });
