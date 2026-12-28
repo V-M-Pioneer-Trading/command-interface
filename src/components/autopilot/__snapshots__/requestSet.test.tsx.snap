@@ -1,0 +1,19 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Status tab's request set on open (meta#441) > with a problem 1`] = `
+[
+  "agentService.getShips([])",
+  "automationService.getAnomaliesDigest([null])",
+  "automationService.getMetricsContext([{"rollupLimit":20}])",
+  "automationService.getShipTasks([])",
+]
+`;
+
+exports[`the Status tab's request set on open (meta#441) > with no problem 1`] = `
+[
+  "agentService.getShips([])",
+  "automationService.getAnomaliesDigest([null])",
+  "automationService.getMetricsContext([{"rollupLimit":20}])",
+  "automationService.getShipTasks([])",
+]
+`;
