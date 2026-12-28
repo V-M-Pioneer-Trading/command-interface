@@ -45,6 +45,7 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["fleet", "#/fleet"],
   ["fleet at a waypoint", "#/fleet/X1-A-A1"],
   ["autopilot status", "#/autopilot/status"],
+  ["autopilot status, Why this", "#/autopilot/status", async () => { await press("Why this and not something else?"); }],
   ["autopilot knobs", "#/autopilot/knobs"],
   ["autopilot model", "#/autopilot/model"],
   ["autopilot log", "#/autopilot/log"],
@@ -88,6 +89,7 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
 // Screens whose state is only reached by a press must show the request that press causes, so the list cannot go vacuous.
 const MUST_ASK: Record<string, string> = {
   "Replan dialog, Evaluate": "/planner/evaluation",
+  "autopilot status, Why this": "/planner/evaluation",
   "services menu": "/api/agent/v1/copy?",
   "contracts": "/autopilot/contracts",
   "ship Cargo, good picked": "/waypoints/X1-A-C3/market",

@@ -3,9 +3,10 @@ import type { MetricsRollup } from "../../api/automationService";
 import { formatTime, timeLabels } from "./timeLabels";
 import "./CreditsPerHourChart.css";
 
-const VIEW_WIDTH = 480;
-const VIEW_HEIGHT = 160;
-const PADDING = { top: 12, right: 12, bottom: 20, left: 44 };
+/** About the size it is drawn at (the CSS width of `.lcars-credits-chart`), so the text is not shrunk. */
+const VIEW_WIDTH = 360;
+const VIEW_HEIGHT = 88;
+const PADDING = { top: 16, right: 20, bottom: 18, left: 40 };
 
 function formatCredits(value: number): string {
   const abs = Math.abs(value);
@@ -116,7 +117,7 @@ export function CreditsPerHourChart({ rollups }: { rollups: MetricsRollup[] | un
         </text>
 
         {ticks.map((t) => (
-          <text key={t.text} x={t.x} y={VIEW_HEIGHT - 4} textAnchor="middle" className="lcars-credits-chart__axis-label lcars-credits-chart__axis-label--time">
+          <text key={t.text} x={t.x} y={VIEW_HEIGHT - 4} textAnchor="middle" className="lcars-credits-chart__axis-label">
             {t.text}
           </text>
         ))}
