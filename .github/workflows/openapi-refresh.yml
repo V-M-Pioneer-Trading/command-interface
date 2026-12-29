@@ -281,7 +281,7 @@ jobs:
           PR: ${{ steps.push.outputs.pr }}
           SHA: ${{ steps.push.outputs.sha }}
         run: |
-          for attempt in $(seq 20); do
+          for _ in $(seq 20); do
             # The branch, not the PR's head, which lags right after a push.
             ref=$(git ls-remote --heads origin openapi-refresh)
             if [ "${ref%%[[:space:]]*}" != "$SHA" ]; then
