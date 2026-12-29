@@ -1,5 +1,5 @@
-import type { MetricsContextParams } from "../../api/automationService";
-import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useMetricsContextQuery } from "../../hooks/queries";
+import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useFleetEarningsQuery } from "../../hooks/queries";
+import { countingSince, knownMoney } from "../../utils/earnings";
 import { formatNumber } from "../../utils/formatNumber";
 import { autopilotView, type AutopilotView } from "./autopilotView";
 import { openProblemCount } from "./openProblems";
@@ -7,51 +7,49 @@ import { openProblemCount } from "./openProblems";
 /** What a number shows when its read has not answered: never 0. */
 export const NO_ANSWER = "—";
 
-/** How many of the newest rollups the average spans: automation-service's default read (`DEFAULT_CONTEXT_ROLLUP_LIMIT`). */
-const AVERAGED_ROLLUPS = 10;
-
-export function formatCreditsPerHour(value: number): string {
-  return `${formatNumber(Math.round(value))} cr/h`;
+export function formatCreditsPerHour(value: number | null): string {
+  return value === null ? NO_ANSWER : `${formatNumber(Math.round(value))} cr/h`;
 }
 
 export interface AutopilotFacts {
-  /** The newest rollup's credits per hour, as shown. */
+  /** The newest hour's net, as shown. */
   creditsPerHour: string;
-  /** The mean over the newest 10 rollups of that read, as shown. */
+  /** The mean net of the covered hours of the same read, as shown. */
   windowAverage: string;
-  /** How many rollups the average spans; `null` where there is no average. */
-  rollupCount: number | null;
+  /** How many hours the average spans. */
+  coveredHours: number;
+  /** Since when the ledger counts, while the window is not fully covered; else `null`. */
+  note: string | null;
   /** Distinct `dedupeKey`s in the digest, as shown. */
   openProblems: string;
 }
 
 /**
- * The numbers the band's autopilot menu, the Overview map's strip and the Status tab's top line show. The menu and the
- * strip read with no params (the keys `["metricsContext"]` and `["anomaliesDigest"]`), so they never differ; the Status
- * tab passes its chart's read (20 rollups): same rule, not the same read, so it can differ from them for up to one
- * poll. A value exists
- * only while its read's `status` is success with an answer: pending, failed (a failed refetch too, which keeps old
- * data), "not configured" (`null`) and no rollups are all "—", never 0.
+ * The numbers the band's autopilot menu, the Overview map's strip and the Status tab's top line show: one earnings read
+ * and one digest read with no params, so they never differ. A value exists only while its read's `status` is success:
+ * pending and failed (a failed refetch too, which keeps old data) are "—", never 0.
  */
-export function useAutopilotFacts(params?: MetricsContextParams): AutopilotFacts {
-  const metrics = useMetricsContextQuery(params);
+export function useAutopilotFacts(): AutopilotFacts {
+  const earnings = useFleetEarningsQuery();
   const digest = useAnomaliesDigestQuery();
 
-  const rollups = metrics.status === "success" && metrics.data ? metrics.data.rollups.slice(0, AVERAGED_ROLLUPS) : [];
-  const latest = rollups[0];
-  const average = rollups.reduce((sum, r) => sum + r.creditsPerHour, 0) / (rollups.length || 1);
+  const data = earnings.status === "success" ? earnings.data : undefined;
+  const latest = data?.buckets[0];
+  const covered = (data?.buckets ?? []).flatMap((b) => (b.covered && b.money ? [b.money.net] : []));
+  const average = covered.length === 0 ? null : covered.reduce((sum, net) => sum + net, 0) / covered.length;
 
   return {
-    creditsPerHour: latest ? formatCreditsPerHour(latest.creditsPerHour) : NO_ANSWER,
-    windowAverage: latest ? formatCreditsPerHour(average) : NO_ANSWER,
-    rollupCount: latest ? rollups.length : null,
+    creditsPerHour: formatCreditsPerHour(knownMoney(latest?.money?.net, latest?.covered ?? false)),
+    windowAverage: formatCreditsPerHour(average),
+    coveredHours: covered.length,
+    note: data && !data.total.covered ? countingSince(data.countsSince) : null,
     openProblems: digest.status === "success" && digest.data ? String(openProblemCount(digest.data.anomalies)) : NO_ANSWER,
   };
 }
 
-/** The average and how many rollups it spans, in words ("Average —" without an answer). */
-export function averageWords({ rollupCount, windowAverage }: AutopilotFacts): string {
-  return rollupCount === null ? "Average —" : `Average of ${String(rollupCount)} rollup${rollupCount === 1 ? "" : "s"}: ${windowAverage}`;
+/** The average and how many hours it spans, in words ("Average —" with no covered hour). */
+export function averageWords({ coveredHours, windowAverage }: AutopilotFacts): string {
+  return coveredHours === 0 ? "Average —" : `Average over ${String(coveredHours)} h: ${windowAverage}`;
 }
 
 /**

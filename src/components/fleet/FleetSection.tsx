@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { handLocked } from "../../hooks/handLock";
-import { useAutopilotStatusQuery, useShipsQuery, useShipTaskReads } from "../../hooks/queries";
+import { useAutopilotStatusQuery, useShipEarningsQuery, useShipsQuery, useShipTaskReads } from "../../hooks/queries";
+import { countingSince, knownMoney } from "../../utils/earnings";
 import { PillButton } from "../common/PillButton";
 import { BACK_LABEL, TAKE_LABEL } from "../ship/ManualControlButton";
 import { JoinedButtons } from "../common/JoinedButtons";
@@ -14,6 +15,7 @@ import { ReplanDialog } from "./ReplanDialog";
 import { KindDot } from "./KindDot";
 import { GaugeCell } from "./GaugeCell";
 import { ShipCard } from "./ShipCard";
+import { EARNED_LIMIT, earnedWords } from "./earnedWords";
 import { pauseWords } from "./pauseWords";
 import { BUSY_REASON, useFleetBatch } from "./useFleetBatch";
 import type { Ship } from "../../api/agentService";
@@ -48,6 +50,11 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
   const shipsQuery = useShipsQuery();
   const ships = shipsQuery.data;
   const tasks = useShipTaskReads(ships);
+  const earnings = useShipEarningsQuery();
+  // A failed refetch keeps old data: not shown.
+  const earned = earnings.status === "success" ? earnings.data : undefined;
+  const earnedBy = (symbol: string) =>
+    earned && knownMoney(earned.ships.find((s) => s.shipSymbol === symbol)?.money.net ?? 0, earned.covered);
   const [chosen, setChosen] = useState<Chosen>({ kind: ALL, system: ALL, waypoint });
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const operator = useOperator();
@@ -117,6 +124,9 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
             <>
               <div className="lcars-fleet__head">
                 <h2 className="lcars-fleet__title">Fleet · {view.total} ships</h2>
+                {earned && !earned.covered && (
+                  <span className="lcars-fleet__since">{countingSince(earned.countsSince)}</span>
+                )}
               </div>
               <div className="lcars-fleet__columns">
                 <Panel title="Ships" accent="blue" className="lcars-fleet__panel">
@@ -195,6 +205,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                           <th scope="col">Work</th>
                           <th scope="col">Fuel</th>
                           <th scope="col">Cargo</th>
+                          <th scope="col" className="lcars-fleet__earned" title={EARNED_LIMIT}>Earned</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -235,6 +246,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                             </td>
                             <td><GaugeCell gauge={row.fuel} name="fuel" /></td>
                             <td><GaugeCell gauge={row.cargo} name="cargo" /></td>
+                            <td className="lcars-fleet__earned">{earnedWords(earnedBy(row.symbol))}</td>
                           </tr>
                           );
                         })}
@@ -303,7 +315,9 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                       )}
                     </section>
                   ) : (
-                    pickedRow && pickedShip && <ShipCard ship={pickedShip} row={pickedRow} pause={pauseWords(snapshot, tasks.get(pickedRow.symbol))} />
+                    pickedRow && pickedShip && (
+                      <ShipCard ship={pickedShip} row={pickedRow} pause={pauseWords(snapshot, tasks.get(pickedRow.symbol))} earned={earnedBy(pickedRow.symbol)} />
+                    )
                   )}
                 </div>
               </div>

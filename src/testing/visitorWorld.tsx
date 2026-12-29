@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../context/AlertProvider";
 import { ANONYMOUS_OPERATOR, OperatorContext, type Operator } from "../context/OperatorContext";
+import { contractEarnings, contractMoney, fleetEarnings, shipEarnings } from "./earnings";
 import { Frame } from "../components/layout/Frame";
 
 /**
@@ -203,6 +204,11 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${agent}/copy/contracts`) return json(CONTRACTS);
   if (path === `${agent}/copy`) return json({ lastReconciledAt: "2026-12-14T10:00:00Z", reconciling: false, startedAt: "2026-12-14T09:00:00Z" });
 
+  // The money ledger: a counted hour, one ship with money, one contract with spending.
+  if (path === `${agent}/earnings`) return json(fleetEarnings([[true, 1200], [false, 0]]));
+  if (path === `${agent}/earnings/ships`) return json(shipEarnings(true, { "S-1": 800 }));
+  if (path === `${agent}/earnings/contracts`) return json(contractEarnings(contractMoney(CONTRACTS[0]?.id ?? "", -100, null)));
+
   if (path === `${automation}/autopilot/status`) return json(autopilot);
   if (path === `${automation}/autopilot/ships`)
     return json({
@@ -223,7 +229,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${automation}/planner/knobs`) return json({ knobs: KNOBS });
   if (path === `${automation}/planner/model`) return json({ model: MODEL });
   if (path === `${automation}/planner/evaluation`) return json({ evaluations: [EVALUATION] });
-  if (path === `${automation}/metrics/context` || path === `${automation}/anomalies/digest`) return json({ error: "not configured" }, 404);
+  if (path === `${automation}/anomalies/digest`) return json({ error: "not configured" }, 404);
 
   if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: ["X1-FAR"], gate: `${YARD_WP}-G` }, { symbol: "X1-FAR", charted: true, x: 30, y: 40, type: "RED_STAR", connections: [], gate: "X1-FAR-I1" }] });
   if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS });

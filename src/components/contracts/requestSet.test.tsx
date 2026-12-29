@@ -5,6 +5,7 @@ import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Contract } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
+import { contractEarnings } from "../../testing/earnings";
 import { ContractsSection } from "./ContractsSection";
 
 /**
@@ -51,6 +52,7 @@ beforeEach(() => {
       });
     }
   }
+  vi.spyOn(agentService, "getContractEarnings").mockImplementation(() => { calls.push("agentService.getContractEarnings([])"); return Promise.resolve(contractEarnings()); });
 });
 afterEach(() => {
   cleanup();

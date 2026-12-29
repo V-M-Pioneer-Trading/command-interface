@@ -36,6 +36,10 @@ describe("agentService requests", () => {
     { name: "getShips", run: () => agentService.getShips(), method: "GET", path: "/copy/ships", anonymous: true },
     { name: "getContracts", run: () => agentService.getContracts(), method: "GET", path: "/copy/contracts", anonymous: true },
     { name: "getCopyStatus", run: () => agentService.getCopyStatus(), method: "GET", path: "/copy", anonymous: true },
+    // The earnings reads name their window (meta#477).
+    { name: "getFleetEarnings", run: () => agentService.getFleetEarnings(), method: "GET", path: "/earnings?hours=24", anonymous: true },
+    { name: "getShipEarnings", run: () => agentService.getShipEarnings(), method: "GET", path: "/earnings/ships?hours=6", anonymous: true },
+    { name: "getContractEarnings", run: () => agentService.getContractEarnings(), method: "GET", path: "/earnings/contracts", anonymous: true },
     { name: "reconcile", run: () => agentService.reconcile("t"), method: "POST", path: "/copy/reconcile" },
     {
       name: "acceptContract",
@@ -78,7 +82,8 @@ describe("agentService requests", () => {
     expect(seen).toHaveLength(1);
     const req = seen[0];
     if (!req) throw new Error("no request was made");
-    expect(new URL(req.url).pathname).toBe(`${MOUNT}${path}`);
+    const url = new URL(req.url);
+    expect(`${url.pathname}${url.search}`).toBe(`${MOUNT}${path}`);
     expect(req.method).toBe(method);
     if (anonymous) expect([...req.headers.keys()]).toEqual([]);
     else expect(req.headers.get("Authorization")).toBe("Bearer t");

@@ -9,6 +9,7 @@ import { automationService } from "../../api/automationService";
 import { healthService } from "../../api/healthService";
 import { queryKeys } from "../../hooks/queryKeys";
 import { Frame } from "./Frame";
+import { fleetEarnings } from "../../testing/earnings";
 
 // The frame's own pieces are under test: the map and the fleet need ResizeObserver and a lot of data, and Clerk
 // is replaced like in OperatorBadge.test.tsx.
@@ -48,7 +49,7 @@ beforeEach(() => {
   vi.spyOn(agentService, "getAgent").mockRejectedValue(new Error("no agent"));
   vi.spyOn(agentService, "getContracts").mockResolvedValue([contract("a", true, false), contract("b", true, true)]);
   vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "disarmed", mode: null });
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
   window.location.hash = "#/overview";
 });

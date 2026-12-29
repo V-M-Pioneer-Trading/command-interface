@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../context/AlertProvider";
 import { OperatorContext, type Operator } from "../context/OperatorContext";
+import { shipEarnings } from "../testing/earnings";
 import { agentService, type Ship } from "../api/agentService";
 import { navigationService } from "../api/navigationService";
 import { ActivityTab } from "../components/overview/ActivityTab";
@@ -53,6 +54,7 @@ const bulkCalls = () => seen.filter((p) => p === BULK).length;
 const singleCalls = () => seen.filter((p) => p.startsWith(`${BULK}/`)).length;
 
 beforeEach(() => {
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
   seen = [];
   bulk = () => json({ tasks: [] });
   vi.stubGlobal("fetch", (req: Request) => {

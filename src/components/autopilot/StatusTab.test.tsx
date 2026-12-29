@@ -5,6 +5,7 @@ import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type Anomaly, type ShipEvaluation } from "../../api/automationService";
 import { queryKeys } from "../../hooks/queryKeys";
 import { StatusTab } from "./StatusTab";
+import { fleetEarnings } from "../../testing/earnings";
 
 const ship = (symbol: string) =>
   ({
@@ -56,7 +57,7 @@ const heading = (name: "Problem" | "Ship") => within(card(name)).getByRole("head
 const why = () => screen.getByRole("button", { name: "Why this and not something else?" });
 
 beforeEach(() => {
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue({ rollups: [], events: [] });
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([]));
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
   getDigest().mockResolvedValue(digest());
   getShips().mockResolvedValue([ship("S-1"), ship("S-2")]);

@@ -3,6 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../context/AlertProvider";
 import { OperatorContext, type Operator } from "../context/OperatorContext";
+import { shipEarnings } from "../testing/earnings";
 import { agentService } from "../api/agentService";
 import { FleetSection } from "./fleet/FleetSection";
 
@@ -32,6 +33,7 @@ describe("empty list answers from agent-service", () => {
   afterEach(cleanup);
 
   it("renders the empty fleet state for an empty /ships", async () => {
+    vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
     vi.spyOn(agentService, "getShips").mockResolvedValue([]);
     renderPanel(<FleetSection />);
     expect(await screen.findByText("No ships")).toBeTruthy();

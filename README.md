@@ -34,7 +34,7 @@ flowchart LR
         agent["agent-service :8080<br/>agent · ships · contracts · trade"]
         nav["navigation-service :8081<br/>waypoints · market · shipyard"]
         fleet["fleet-service :3001<br/>ship actions"]
-        auto["automation-service :3003<br/>autopilot · knobs · metrics"]
+        auto["automation-service :3003<br/>autopilot · knobs"]
     end
 
     app --> agent & nav & fleet & auto
@@ -53,7 +53,7 @@ on screen is polled and thrown away.
 | **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
 | **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
 | **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, jettison, negotiate contract, siphon, refine, scan (systems, waypoints, ships), chart, repair, scrap (and the repair and scrap price reads), flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
-| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest, contract decisions, Evaluate and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
+| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, anomaly digest, contract decisions, Evaluate and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
 | **auth-service** `:8082` | Nothing directly — health probe only. Every authenticated request to the services above is verified through it | Health probe is public |
 | **st-gateway** `:3002` | Nothing directly — health probe only. It is the rate-limited chokepoint the four services above share | Health probe is public |
 | **ai-service** `:3004` | Nothing yet — health probe only, and only in local development | See [known limitations](#known-limitations) |
@@ -137,7 +137,7 @@ time as workflow env, which is why a new one has to be added there as well as to
 
 ## What is on screen
 
-A band runs across the top (services button, autopilot button, operator block) with the agent's stats under it and a menu of sections down the left. The start screen, Overview (`#/overview`), is the one map: a strip (the system and its counts, credits per hour with the average of the latest rollups, open problems, and the button that hides the right panel), the map of the system with the most of your ships among the systems the app knows (`#/system/<symbol>` opens the same screen on that system; "‹ Back to galaxy", the Zoom out button and one zoom-out past the fit lead to the galaxy, a map of every known system with your ships by it, and a click on a charted system opens it; a system not charted yet is dim and cannot be opened), and a right panel with four tabs, Activity (the ships worth a look), Problems (one card per open problem), Ships and Waypoints (on the galaxy: Activity, Problems and Systems). A click on the map or on a row picks a ship or a waypoint in place (the right panel shows it, a ship gets a course and "Fly there"); nothing on the map leads to another page. The Fleet and Ship sections hold the ship list and one ship.
+A band runs across the top (services button, autopilot button, operator block) with the agent's stats under it and a menu of sections down the left. The start screen, Overview (`#/overview`), is the one map: a strip (the system and its counts, credits per hour (net, from agent-service's money ledger) with the average of the covered hours, open problems, and the button that hides the right panel), the map of the system with the most of your ships among the systems the app knows (`#/system/<symbol>` opens the same screen on that system; "‹ Back to galaxy", the Zoom out button and one zoom-out past the fit lead to the galaxy, a map of every known system with your ships by it, and a click on a charted system opens it; a system not charted yet is dim and cannot be opened), and a right panel with four tabs, Activity (the ships worth a look), Problems (one card per open problem), Ships and Waypoints (on the galaxy: Activity, Problems and Systems). A click on the map or on a row picks a ship or a waypoint in place (the right panel shows it, a ship gets a course and "Fly there"); nothing on the map leads to another page. The Fleet and Ship sections hold the ship list and one ship.
 The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to, and the Contracts section (`#/contracts`) what the Contracts overlay panel did. The band itself holds the services button, the autopilot button and the operator block.
 
 | Section | Reads | Writes | Gated on |
@@ -196,8 +196,8 @@ Three tabs of the Autopilot section read automation-service's aggregate endpoint
 SVG credits/hour chart (no charting library — same convention as the map), the open problems (one row per anomaly `dedupeKey`, with webhook-delivery state) and the plan by ship. Model: the planner's four beliefs, measured or assumed, and the credits per cycle by field. Log: the 200 newest autopilot events, filtered by type. Every value the chart shows on hover is also listed
 as plain text beneath it; nothing is hover-only.
 
-Metrics rollups and anomaly detection are both *optional* backend features. A 404
-from either means the operator never enabled it — the tab says so, which is a
+Anomaly detection is an *optional* backend feature. A 404
+from it means the operator never enabled it — the tab says so, which is a
 different sentence from "this failed" and from "there is nothing to show".
 
 ## System map

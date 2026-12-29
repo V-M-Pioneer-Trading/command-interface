@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
+import { shipEarnings } from "../../testing/earnings";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
 import { NotStoredError } from "../../api/client";
@@ -12,6 +13,7 @@ import { readPanelHidden, resetPanelHidden, writePanelHidden } from "./panelHidd
 import { resetStartDecision } from "./startDecision";
 import { SectionCell } from "../layout/SectionCell";
 import { normalizeHash, systemHref, useRoute } from "../../routing/route";
+import { fleetEarnings } from "../../testing/earnings";
 
 // meta#405: a system link that names a ship, from the hash to the map (the seam meta#441 reuses).
 
@@ -47,6 +49,7 @@ let fleet: Ship[];
 let markets: Record<string, Market | Error>;
 
 beforeEach(() => {
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
   resetPanelHidden();
   resetStartDecision();
   installMapSize();
@@ -63,7 +66,7 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getShipyard").mockResolvedValue({ shipTypes: [{ type: "SHIP_MINING_DRONE" }], ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }] });
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
 });
 afterEach(() => {

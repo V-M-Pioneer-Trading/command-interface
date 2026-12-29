@@ -6,6 +6,8 @@ import { LOG_IN_REASON, OperatorContext, SCOPE_FLEET_CONTROL, type Operator } fr
 import { automationService } from "../../api/automationService";
 import type { Anomaly, AutopilotSnapshot, CalibratedModel, Knob } from "../../api/automationService";
 import { AutopilotButton } from "./AutopilotButton";
+import { agentService } from "../../api/agentService";
+import { fleetEarnings } from "../../testing/earnings";
 
 const signedIn: Operator = {
   isLoaded: true,
@@ -48,13 +50,7 @@ function stubReads(over: { status?: AutopilotSnapshot | Promise<AutopilotSnapsho
         ? Promise.reject(new Error("down"))
         : Promise.resolve(digest === null ? null : { anomalies: digest.map((k, i) => anomaly(k, String(i))), events: [] }),
     ),
-    getMetricsContext: vi.spyOn(automationService, "getMetricsContext").mockImplementation(() =>
-      Promise.resolve(
-        rollups === null
-          ? null
-          : ({ rollups: rollups.map((creditsPerHour) => ({ creditsPerHour })), events: [] } as never),
-      ),
-    ),
+    getFleetEarnings: vi.spyOn(agentService, "getFleetEarnings").mockImplementation(() => Promise.resolve(fleetEarnings(rollups === null ? [[false, null]] : rollups.length === 0 ? [[false, 0]] : rollups.map((net): [boolean, number] => [true, net]), {}, rollups === null ? null : undefined))),
     arm: vi.spyOn(automationService, "arm").mockResolvedValue(snap("armed", "live")),
     pause: vi.spyOn(automationService, "pause").mockResolvedValue(snap("paused", "live")),
     abort: vi.spyOn(automationService, "abort").mockResolvedValue(snap("aborted", "live")),
@@ -152,7 +148,7 @@ describe("AutopilotButton states", () => {
 });
 
 describe("AutopilotButton menu facts", () => {
-  it("shows the newest rollup's credits per hour and the distinct open problems", async () => {
+  it("shows the newest hour's credits per hour and the distinct open problems", async () => {
     stubReads({ rollups: [1234.4, 99], digest: ["a", "a", "b"] });
     mount();
     await open("off");
@@ -161,8 +157,8 @@ describe("AutopilotButton menu facts", () => {
   });
 
   it.each([
-    ["no rollups", { rollups: [], digest: null }],
-    ["a null answer", { rollups: null, digest: null }],
+    ["nothing covered", { rollups: [], digest: null }],
+    ["no ledger", { rollups: null, digest: null }],
     ["failed reads", { rollups: null, digest: "fail" as const }],
   ])("reads “—” for earnings and problems on %s", async (_name, over) => {
     const spies = stubReads(over);
@@ -170,7 +166,7 @@ describe("AutopilotButton menu facts", () => {
     await open("off");
     await vi.waitFor(() => { expect(spies.getAnomaliesDigest).toHaveBeenCalled(); });
     const dds = [...document.querySelectorAll(".lcars-autopilot__facts dd")].map((d) => d.textContent);
-    expect(dds).toEqual(["—", "—"]);
+    expect(dds.filter((d) => d === "—")).toEqual(["—", "—"]);
   });
 
   it("reads “—” again when a refetch fails after an answer, not the old number", async () => {
@@ -178,7 +174,7 @@ describe("AutopilotButton menu facts", () => {
     mount();
     await open("off");
     await vi.waitFor(() => { expect(screen.getByText(`${(1234).toLocaleString()} cr/h`)).toBeTruthy(); });
-    spies.getMetricsContext.mockRejectedValue(new Error("down"));
+    spies.getFleetEarnings.mockRejectedValue(new Error("down"));
     spies.getAnomaliesDigest.mockRejectedValue(new Error("down"));
     await act(() => client.refetchQueries());
     await vi.waitFor(() => {
@@ -191,7 +187,7 @@ describe("AutopilotButton menu facts", () => {
     const spies = stubReads();
     mount();
     await vi.waitFor(() => { expect(spies.getStatus).toHaveBeenCalled(); });
-    expect(spies.getMetricsContext).not.toHaveBeenCalled();
+    expect(spies.getFleetEarnings).not.toHaveBeenCalled();
     expect(spies.getAnomaliesDigest).not.toHaveBeenCalled();
   });
 });

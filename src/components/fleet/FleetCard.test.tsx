@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
+import { shipEarnings } from "../../testing/earnings";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { fleetService } from "../../api/fleetService";
@@ -29,6 +30,7 @@ let held: boolean;
 let client: QueryClient;
 
 beforeEach(() => {
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
   held = false;
   answer = () => undefined;
   fleet = [ship("S-1"), ship("S-2", "X1-B", "IN_TRANSIT"), ship("S-3", "X1-B")];

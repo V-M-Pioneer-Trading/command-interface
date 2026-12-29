@@ -3,7 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../../context/AlertProvider";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
-import { agentService, type Ship } from "../../api/agentService";
+import { agentService, type Ship, type ShipsEarnings } from "../../api/agentService";
+import { shipEarnings } from "../../testing/earnings";
+import { formatTime } from "../autopilot/timeLabels";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError } from "../../api/client";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -71,6 +73,7 @@ beforeEach(() => {
   tasks = { "S-1": task("mining"), "S-2": task("mining"), "S-3": task("scout", "TRAVEL"), "S-4": null, "S-5": null };
   readFails = false;
   vi.spyOn(agentService, "getShips").mockResolvedValue(FLEET);
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
   // The bar's course count reads the autopilot snapshot (the same cache entry the band polls).
   vi.spyOn(automationService, "getStatus").mockResolvedValue({ mode: "shadow", status: "armed" });
   vi.spyOn(automationService, "getShipTasks").mockImplementation(() =>
@@ -348,5 +351,66 @@ describe("FleetSection filters", () => {
     expect(systemBlock(/^All systems$/).getAttribute("aria-pressed")).toBe("true");
     expect(systemBlock(/^X1-B 2$/).getAttribute("aria-pressed")).toBe("false");
     expect(rowsOf()).toHaveLength(5);
+  });
+});
+
+describe("Earned, the last 6 h (meta#477)", () => {
+  const earned = () => vi.spyOn(agentService, "getShipEarnings");
+  const LIMIT = /Contract payments belong to no ship/;
+  const since = `counting since ${formatTime("2026-12-29T09:05:00Z")}`;
+  /** The Earned cell of each row, by ship. */
+  const column = () => {
+    const table = screen.getByRole("table");
+    const at = within(table).getAllByRole("columnheader").findIndex((h) => h.textContent === "Earned");
+    return Object.fromEntries(
+      rowsOf().map((r) => [within(r).getByRole("button").textContent, within(r).getAllByRole("cell")[at]?.textContent]),
+    );
+  };
+  const card = () => within(screen.getByRole("region", { name: "Ship" }));
+  const cardValue = () => card().getByText("Earned, 6 h").nextElementSibling?.textContent;
+  const open = async (data: ShipsEarnings) => {
+    earned().mockResolvedValue(data);
+    mount();
+    await screen.findByRole("table");
+    await waitFor(() => { expect(client.getQueryState(queryKeys.shipEarnings())?.status).toBe("success"); });
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+  };
+
+  it("shows a listed ship's net, and 0 for an unlisted one of a covered window", async () => {
+    await open(shipEarnings(true, { "S-1": 12_500, "S-2": -340 }));
+    expect(column()).toMatchObject({ "S-1": (12_500).toLocaleString(), "S-2": "-340", "S-3": "0" });
+    expect(screen.queryByText(since)).toBeNull();
+    expect(within(screen.getByRole("table")).getByRole("columnheader", { name: "Earned" }).getAttribute("title")).toMatch(LIMIT);
+    expect(card().getByText("Earned, 6 h").getAttribute("title")).toMatch(LIMIT);
+  });
+
+  it("is a dash for an unlisted ship of an uncovered window, with the note once", async () => {
+    await open(shipEarnings(false, { "S-1": 5 }));
+    expect(column()).toMatchObject({ "S-1": "5", "S-3": "—" });
+    expect(screen.getAllByText(since)).toHaveLength(1);
+    expect(cardValue()).toMatch(/^(5|—)$/);
+  });
+
+  it("says nothing is counted yet without a ledger", async () => {
+    await open({ ...shipEarnings(false), countsSince: null, labelledSince: null });
+    expect(new Set(Object.values(column()))).toEqual(new Set(["—"]));
+    expect(screen.getAllByText("nothing counted yet")).toHaveLength(1);
+    expect(cardValue()).toBe("—");
+  });
+
+  it("is a dash while unanswered and after a failed refetch, never the old number", async () => {
+    earned().mockReturnValue(new Promise(() => undefined));
+    mount();
+    await screen.findByRole("table");
+    expect(new Set(Object.values(column()))).toEqual(new Set(["—"]));
+    cleanup();
+
+    await open(shipEarnings(true, { "S-1": 900 }));
+    expect(column()["S-1"]).toBe("900");
+    earned().mockRejectedValue(new ApiError(503, "busy"));
+    await act(() => client.refetchQueries({ queryKey: queryKeys.shipEarnings() }));
+    await waitFor(() => { expect(column()["S-1"]).toBe("—"); });
+    expect(column()["S-3"]).toBe("—");
+    expect(cardValue()).toBe("—");
   });
 });

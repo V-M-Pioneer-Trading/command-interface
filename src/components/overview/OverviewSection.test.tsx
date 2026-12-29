@@ -18,6 +18,7 @@ import { StatusTab } from "../autopilot/StatusTab";
 import { OverviewSection } from "./OverviewSection";
 import { resetPanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
+import { fleetEarnings } from "../../testing/earnings";
 
 const signedIn: Operator = {
   isLoaded: true,
@@ -118,11 +119,10 @@ function stub() {
   vi.spyOn(automationService, "getStatus").mockImplementation(() =>
     world.status === "fail" ? Promise.reject(new Error("down")) : Promise.resolve(world.status as never),
   );
-  vi.spyOn(automationService, "getMetricsContext").mockImplementation(() =>
-    world.rollups === "fail"
-      ? Promise.reject(new Error("down"))
-      : Promise.resolve(world.rollups === null ? null : ({ rollups: world.rollups.map((creditsPerHour, i) => ({ creditsPerHour, windowEnd: `2026-12-10T${String(12 - i).padStart(2, "0")}:00:00Z` })), events: [] } as never)),
-  );
+  vi.spyOn(agentService, "getFleetEarnings").mockImplementation(() => {
+    const hours = world.rollups;
+    return hours === "fail" ? Promise.reject(new Error("earnings down")) : Promise.resolve(fleetEarnings(hours === null ? [[false, null]] : hours.length === 0 ? [[false, 0]] : hours.map((net): [boolean, number] => [true, net]), {}, hours === null ? null : undefined));
+  });
   vi.spyOn(automationService, "getAnomaliesDigest").mockImplementation(() =>
     world.digest === "fail"
       ? Promise.reject(new Error("down"))
@@ -209,10 +209,10 @@ const withSystem = (system: string | null, operator: Operator = signedIn) => (
 );
 
 describe("OverviewSection strip", () => {
-  it("shows the system and its counts at the left, the latest rollup with the mean of that read's rollups and the open problems at the right", async () => {
+  it("shows the system and its counts at the left, the newest hour with the mean of the covered hours and the open problems at the right", async () => {
     mount();
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
-    expect(band().textContent).toContain(`Average of 3 rollups: ${credits(478)}`);
+    expect(band().textContent).toContain(`Average over 3 h: ${credits(478)}`);
     expect(within(band()).getByRole("heading", { name: "X1-A" })).toBeTruthy();
     await waitFor(() => { expect(band().textContent).toContain("Waypoints 3"); });
     expect(band().textContent).toContain("Markets 0");
@@ -235,14 +235,14 @@ describe("OverviewSection strip", () => {
     expect(bandValues()).toEqual(["—", "—"]);
   });
 
-  it("reads the metrics and the digest with no params, and adds no other key for them", async () => {
+  it("reads the earnings and the digest, and adds no other key for them", async () => {
     mount();
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     const keys = client.getQueryCache().getAll().map((q) => q.queryKey);
-    expect(keys.filter((k) => k[0] === "metricsContext")).toEqual([["metricsContext"]]);
+    expect(keys.filter((k) => k[0] === "earnings")).toEqual([["earnings"]]);
     expect(keys.filter((k) => k[0] === "anomaliesDigest")).toEqual([["anomaliesDigest"]]);
     expect(keys.filter((k) => k[0] === "autopilotStatus")).toEqual([]);
-    expect(automationService.getMetricsContext).toHaveBeenCalledWith(undefined);
+    expect(agentService.getFleetEarnings).toHaveBeenCalledWith();
     expect(automationService.getAnomaliesDigest).toHaveBeenCalledWith(undefined);
   });
 
@@ -255,24 +255,24 @@ describe("OverviewSection strip", () => {
     expect(await screen.findByText("2 open")).toBeTruthy();
   });
 
-  it("shows the latest credits per hour the Status chart draws as its newest point, for the same rollups", async () => {
+  it("shows the latest credits per hour the Status chart draws as its newest point, for the same read", async () => {
     const { container } = mount(<><OverviewSection system={null} /><StatusTab /></>);
     await waitFor(() => { expect(bandValues()[0]).toBe(credits(1234)); });
-    // The chart reads the rollups newest first and draws them oldest first: its newest point is the last one, and the strip's number is that point.
+    // The chart reads the hours newest first and draws them oldest first: its newest point is the last one, and the strip's number is that point.
     const chart = await waitFor(() => first(container, ".lcars-credits-chart"));
     expect(chart.querySelector(".lcars-credits-chart__end-label")?.textContent).toBe("1.2K");
     expect(chart.querySelector("svg")?.getAttribute("aria-label")).toMatch(/latest 1\.2K$/);
   });
 
   it.each([
-    ["no rollups", { rollups: [], digest: null }],
-    ["a null answer", { rollups: null, digest: null }],
+    ["nothing covered", { rollups: [], digest: null }],
+    ["no ledger", { rollups: null, digest: null }],
     ["failed reads", { rollups: "fail" as const, digest: "fail" as const }],
   ])("shows dashes, never 0, for %s", async (_name, over) => {
     world = { ...world, ...over };
     mount();
     await waitFor(() => { expect(client.getQueryState(queryKeys.anomaliesDigest())?.status).not.toBe("pending"); });
-    await waitFor(() => { expect(client.getQueryState(queryKeys.metricsContext())?.status).not.toBe("pending"); });
+    await waitFor(() => { expect(client.getQueryState(queryKeys.earnings())?.status).not.toBe("pending"); });
     expect(bandValues()).toEqual(["—", "—"]);
     expect(band().textContent).toContain("Average —");
     expect(band().textContent).not.toContain("None in the digest");
@@ -676,7 +676,7 @@ describe("OverviewSection routes", () => {
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
     expect(keys()).toEqual([
-      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["knownSystems"]', '["metricsContext"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
+      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["earnings"]', '["knownSystems"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
     ]);
   });
 });

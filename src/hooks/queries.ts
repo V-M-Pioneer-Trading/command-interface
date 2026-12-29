@@ -11,7 +11,7 @@ import { useOperator, type Operator } from "../context/OperatorContext";
 import { queryKeys } from "./queryKeys";
 import { shipsByContract, type ShipsByContract } from "./contractShips";
 import { readSucceeded, startRead } from "./pressGuard";
-import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../api/automationService";
+import type { AnomaliesDigestParams, ShipTask } from "../api/automationService";
 
 const SYSTEM_HEALTH_POLL_MS = 10_000;
 const SHIPS_POLL_MS = 12_000;
@@ -20,7 +20,9 @@ const CONTRACTS_POLL_MS = 30_000;
 const MARKET_POLL_MS = 30_000;
 const AUTOPILOT_STATUS_POLL_MS = 5_000;
 const SHIP_TASK_POLL_MS = 5_000;
-const METRICS_CONTEXT_POLL_MS = 15_000;
+const EARNINGS_POLL_MS = 15_000;
+const SHIP_EARNINGS_POLL_MS = 30_000;
+const CONTRACT_EARNINGS_POLL_MS = 30_000;
 const ANOMALIES_DIGEST_POLL_MS = 15_000;
 const KNOBS_POLL_MS = 15_000;
 const PLANNER_MODEL_POLL_MS = 15_000;
@@ -359,18 +361,20 @@ export function useContractShips(enabled: boolean): ShipsByContract {
   return useMemo(() => shipsByContract(data, status), [status, data]);
 }
 
-// `null` means metrics rollups aren't configured on this deployment (the
-// route doesn't exist), not an error, like the task read's 404.
-export function useMetricsContextQuery(params?: MetricsContextParams) {
-  return useQuery({
-    queryKey: queryKeys.metricsContext(params),
-    queryFn: () => automationService.getMetricsContext(params),
-    refetchInterval: METRICS_CONTEXT_POLL_MS,
-  });
+// agent-service's money ledger. A screen uses a value only while its read's `status` is success.
+export function useFleetEarningsQuery() {
+  return useQuery({ queryKey: queryKeys.earnings(), queryFn: () => agentService.getFleetEarnings(), refetchInterval: EARNINGS_POLL_MS });
 }
 
-// `null` means anomaly detection isn't configured (no webhook set) — same
-// "feature not enabled" treatment as useMetricsContextQuery.
+export function useShipEarningsQuery() {
+  return useQuery({ queryKey: queryKeys.shipEarnings(), queryFn: () => agentService.getShipEarnings(), refetchInterval: SHIP_EARNINGS_POLL_MS });
+}
+
+export function useContractEarningsQuery() {
+  return useQuery({ queryKey: queryKeys.contractEarnings(), queryFn: () => agentService.getContractEarnings(), refetchInterval: CONTRACT_EARNINGS_POLL_MS });
+}
+
+// `null` means anomaly detection isn't configured (no webhook set): "feature not enabled", not an error.
 export function useAnomaliesDigestQuery(params?: AnomaliesDigestParams) {
   return useQuery({
     queryKey: queryKeys.anomaliesDigest(params),
