@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { fleetEarnings, shipEarnings, contractEarnings } from "./testing/earnings";
+import { agentService } from "./api/agentService";
 import { LOG_IN_REASON } from "./context/OperatorContext";
 import { queryKeys } from "./hooks/queryKeys";
 import { installMapSize, uninstallMapSize } from "./testing/mapSize";
@@ -217,6 +219,9 @@ let seen: Seen[];
 const dialog: Record<string, unknown> = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
 const original = { showModal: dialog.showModal, close: dialog.close };
 beforeEach(() => {
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([]));
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
+  vi.spyOn(agentService, "getContractEarnings").mockResolvedValue(contractEarnings());
   installMapSize();
   dialog.showModal = function (this: HTMLDialogElement) { this.open = true; };
   dialog.close = function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };

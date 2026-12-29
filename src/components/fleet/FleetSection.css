@@ -23,6 +23,12 @@
   border-radius: 1.25rem 0 0 1.25rem;
 }
 
+.lcars-fleet__since {
+  margin-left: auto;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
 .lcars-fleet__title {
   font-size: 1.2rem;
   color: var(--lcars-tan);
@@ -102,7 +108,7 @@
   display: table;
   width: 100%;
   table-layout: fixed;
-  min-width: 760px;
+  min-width: 844px;
 }
 
 .lcars-fleet__table th {
@@ -121,8 +127,8 @@
   white-space: nowrap;
 }
 
-/* The mock's columns (fleet.html) without Earned: tick box (meta#295), ship, where (status word and place), work takes
-   the spare width, fuel, cargo. The same on the head and the body, which are two table boxes (above), so the columns
+/* The mock's columns (fleet.html): tick box (meta#295), ship, where (status word and place), work takes the spare
+   width, fuel, cargo, earned. The same on the head and the body, which are two table boxes (above), so the columns
    line up. */
 .lcars-fleet__table th,
 .lcars-fleet__table td {
@@ -132,7 +138,8 @@
 .lcars-fleet__table :is(th, td):nth-child(2) { width: 118px; }
 .lcars-fleet__table :is(th, td):nth-child(3) { width: 210px; }
 .lcars-fleet__table :is(th, td):nth-child(5) { width: 102px; }
-.lcars-fleet__table :is(th, td):nth-child(6) { width: 108px; padding-right: 12px; }
+.lcars-fleet__table :is(th, td):nth-child(6) { width: 108px; }
+.lcars-fleet__table :is(th, td):nth-child(7) { width: 84px; padding-right: 12px; text-align: right; }
 
 .lcars-fleet__table tbody tr {
   cursor: pointer;
@@ -274,7 +281,7 @@
 
 .lcars-fleet__card-gauges {
   display: grid;
-  grid-template-columns: 4rem 1fr;
+  grid-template-columns: 5.5rem 1fr;
   gap: 0.3rem 0.5rem;
   margin: 0;
 }

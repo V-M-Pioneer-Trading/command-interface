@@ -8,6 +8,7 @@ import {
   OperatorContext,
   type Operator,
 } from "../../context/OperatorContext";
+import { fleetEarnings } from "../../testing/earnings";
 import { agentService, type Ship } from "../../api/agentService";
 import {
   automationService,
@@ -96,7 +97,7 @@ const card = (name: "Problem" | "Ship") => screen.getByRole("region", { name });
 
 
 beforeEach(() => {
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue({ rollups: [], events: [] });
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue({ anomalies: [], events: [] });
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getPlannerModel").mockResolvedValue(model());
@@ -120,7 +121,7 @@ describe("AutopilotSection tabs", () => {
     ]);
     await screen.findByText("No events yet");
     expect(automationService.getEvents).toHaveBeenCalledWith(200);
-    expect(automationService.getMetricsContext).not.toHaveBeenCalled();
+    expect(agentService.getFleetEarnings).not.toHaveBeenCalled();
     expect(automationService.getKnobs).not.toHaveBeenCalled();
     expect(automationService.getPlannerModel).not.toHaveBeenCalled();
   });
@@ -246,11 +247,9 @@ describe("Status tab", () => {
     expect(automationService.getAnomaliesDigest).toHaveBeenCalledWith(undefined);
   });
 
-  it("asks the chart's read for 20 rollups, and says so when metrics are not configured", async () => {
-    vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  it("says so in the chart's place while no hour is covered", async () => {
     mount("status");
-    expect(await screen.findByText(/Metrics rollups aren't configured/)).toBeTruthy();
-    expect(automationService.getMetricsContext).toHaveBeenCalledWith({ rollupLimit: 20 });
+    expect(await screen.findByText("No covered hour yet")).toBeTruthy();
   });
 
   it("shows the plan by ship: link, task, phase and target; 'Idle pool' only for a 404, 'Task unknown' for a read that failed", async () => {

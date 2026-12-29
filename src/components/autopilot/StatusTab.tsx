@@ -1,10 +1,13 @@
 import { useState } from "react";
-import type { Ship } from "../../api/agentService";
-import { useAnomaliesDigestQuery, useMetricsContextQuery, useShipsQuery, useShipTaskReads, type TaskRead } from "../../hooks/queries";
+
+import { useAnomaliesDigestQuery, useFleetEarningsQuery, useShipsQuery, useShipTaskReads, type TaskRead } from "../../hooks/queries";
+import { knownMoney } from "../../utils/earnings";
 import { formatEventTime } from "../../utils/eventLog";
+import { formatNumber } from "../../utils/formatNumber";
 import { ProblemDetails } from "../common/Disclosure";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
+import { FLEET_EARNINGS_HOURS, type Ship } from "../../api/agentService";
 import { KindDot } from "../fleet/KindDot";
 import { pinWords, whereSentence, workKindLabel } from "../fleet/fleetView";
 import { ShipLinks } from "../ship/ShipLinks";
@@ -12,13 +15,11 @@ import { deliveryWords, problemWords } from "./anomalyWording";
 import { CreditsPerHourChart } from "./CreditsPerHourChart";
 import { ANOMALIES_NOT_CONFIGURED, groupProblems, problemPlace, type OpenProblem } from "./openProblems";
 import { planRows, type PlanRow } from "./planRows";
-import { averageWords, useAutopilotFacts } from "./useAutopilotFacts";
+import { NO_ANSWER, averageWords, useAutopilotFacts } from "./useAutopilotFacts";
 import { WhyThisWork } from "./WhyThisWork";
 import "./StatusTab.css";
 
-const METRICS_NOT_CONFIGURED = "Metrics rollups aren't configured on this deployment.";
-/** The chart's read; the top line's numbers come from the same one. */
-const CHART_READ = { rollupLimit: 20 };
+const credits = (value: number | null) => (value === null ? NO_ANSWER : `${formatNumber(value)} cr`);
 
 const problemKey = (p: OpenProblem) => `p:${p.dedupeKey}`;
 const shipKey = (r: PlanRow) => `s:${r.symbol}`;
@@ -41,18 +42,40 @@ function usePick(keys: readonly string[], digestAnswered: boolean, shipsAnswered
   return { shown: held ? stored : first, pick: setStored };
 }
 
+/** Cr/h with the average and the note, what was invested (never inside the earnings), and the chart: one earnings read. */
 function TopLine() {
-  const facts = useAutopilotFacts(CHART_READ);
-  const metrics = useMetricsContextQuery(CHART_READ);
+  const facts = useAutopilotFacts();
+  const earnings = useFleetEarningsQuery();
+  // A value exists only while the read is success: a failed refetch keeps old data, which is not shown.
+  const total = earnings.status === "success" ? earnings.data.total : undefined;
+  const unexplained = total?.money?.unexplained ?? 0;
   return (
     <div className="lcars-autopilot-status__top">
       <p className="lcars-autopilot-status__fact">
         <span>Credits per hour</span>
         <b>{facts.creditsPerHour}</b>
       </p>
-      <p className="lcars-autopilot-status__average">{averageWords(facts)}</p>
-      <QueryState query={metrics} notConfigured={METRICS_NOT_CONFIGURED} empty={METRICS_NOT_CONFIGURED}>
-        {(data) => <CreditsPerHourChart rollups={data.rollups} />}
+      <p className="lcars-autopilot-status__average">
+        {averageWords(facts)}
+        {facts.note !== null && <span className="lcars-autopilot-status__since">{facts.note}</span>}
+      </p>
+      <p className="lcars-autopilot-status__fact lcars-autopilot-status__fact--beside">
+        <span>Investments, {FLEET_EARNINGS_HOURS} h</span>
+        <b>{credits(knownMoney(total?.money?.investment, total?.covered ?? false))}</b>
+      </p>
+      {unexplained !== 0 && (
+        <p className="lcars-autopilot-status__fact lcars-autopilot-status__fact--beside">
+          <span>Unexplained, {FLEET_EARNINGS_HOURS} h</span>
+          <b>{credits(unexplained)}</b>
+        </p>
+      )}
+      <QueryState query={earnings}>
+        {(data) => (
+          <CreditsPerHourChart
+            // Not `knownMoney`: an uncovered hour is a gap even when it has money.
+            hours={data.buckets.map((b) => ({ end: b.end, perHour: b.covered && b.money ? b.money.net : null }))}
+          />
+        )}
       </QueryState>
     </div>
   );

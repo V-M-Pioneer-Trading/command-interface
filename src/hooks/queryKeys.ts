@@ -16,7 +16,7 @@
  * whole cache several times an hour. Signing out clears it explicitly instead.
 
  */
-import type { AnomaliesDigestParams, MetricsContextParams } from "../api/automationService";
+import type { AnomaliesDigestParams } from "../api/automationService";
 
 /** Signed-out or not-yet-known symbols are passed through as-is, as before. */
 type SymbolArg = string | null | undefined;
@@ -72,8 +72,10 @@ export const queryKeys = {
   contractHandAccept: () => ["contractHandAccept"] as const,
   /** What the autopilot decided about each contract (the Contracts section; needs `fleet:control`). */
   contractDecisions: () => ["contractDecisions"] as const,
-  metricsContext: (params?: MetricsContextParams) =>
-    params ? (["metricsContext", params] as const) : (["metricsContext"] as const),
+  /** The fleet's earnings over time: one entry for the autopilot menu, the Overview strip and the Status tab, so they cannot differ. */
+  earnings: () => ["earnings"] as const,
+  shipEarnings: () => ["shipEarnings"] as const,
+  contractEarnings: () => ["contractEarnings"] as const,
   anomaliesDigest: (params?: AnomaliesDigestParams) =>
     params ? (["anomaliesDigest", params] as const) : (["anomaliesDigest"] as const),
   /** The Log tab's read of every autopilot event (a fixed limit, so one key). */

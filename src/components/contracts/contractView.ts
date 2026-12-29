@@ -107,7 +107,7 @@ export interface HistoryFacts {
   expectedProfit: number | string;
 }
 
-/** What a finished contract paid and delivered, and the expected profit only where a row stores one (nothing stores a real profit). */
+/** What a finished contract paid and delivered, and the expected profit only where a row stores one (the real difference comes from the money ledger, not from here). */
 export function historyFacts({ contract, paid }: HistoryRow, decisions: DecisionsById): HistoryFacts {
   const profit = decisions?.get(contract.id)?.expectedProfit;
   return {

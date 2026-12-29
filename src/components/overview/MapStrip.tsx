@@ -39,7 +39,7 @@ export function MapStrip({
   onTogglePanel: () => void;
 }) {
   const facts = useAutopilotFacts();
-  const { creditsPerHour, openProblems } = facts;
+  const { creditsPerHour, openProblems, note } = facts;
 
   const answered = openProblems !== NO_ANSWER;
   // Red means a problem, not "no answer": an unanswered digest is grey.
@@ -72,7 +72,10 @@ export function MapStrip({
           <span className="lcars-overview-strip__value">{creditsPerHour}</span>
           <span className="lcars-overview-strip__text">
             <span>Credits per hour</span>
-            <span className="lcars-overview-strip__sub">{averageWords(facts)}</span>
+            <span className="lcars-overview-strip__sub">
+              {averageWords(facts)}
+              {note !== null && ` · ${note}`}
+            </span>
           </span>
         </div>
         <div className={`lcars-overview-strip__cell lcars-overview-strip__cell--${problemsTone}`}>

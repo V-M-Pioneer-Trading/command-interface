@@ -9,7 +9,6 @@ const knob = { name: "minMargin", class: "policy", value: 3, default: 3, min: 0,
 const bodies: Record<string, unknown> = {
   status: { status: "armed", mode: "live" },
   tasks: { tasks: [{ shipSymbol: "SHIP-1", taskKind: "mining", phase: "extracting" }] },
-  metrics: { rollups: [], events: [] },
   anomalies: { anomalies: [], events: [] },
   model: { model: { provenance: { fuel: "prior", overhead: "prior", speed: "prior", creditsPerCycle: "prior" } } },
   knobs: { knobs: [knob] },
@@ -58,7 +57,6 @@ describe("automationService Authorization", () => {
   const reads: [string, () => Promise<unknown>, unknown][] = [
     ["getStatus", () => automationService.getStatus(), bodies.status],
     ["getShipTasks", () => automationService.getShipTasks(), bodies.tasks],
-    ["getMetricsContext", () => automationService.getMetricsContext({ rollupLimit: 5 }), bodies.metrics],
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest({ windowMinutes: 30 }), bodies.anomalies],
     ["getKnobs", () => automationService.getKnobs(), bodies.knobs],
     ["getPlannerModel", () => automationService.getPlannerModel(), bodies.model],
@@ -189,7 +187,6 @@ describe("automationService answers", () => {
 
   const absentable: [string, () => Promise<unknown>][] = [
     ["getShipTasks", () => automationService.getShipTasks()],
-    ["getMetricsContext", () => automationService.getMetricsContext()],
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest()],
   ];
 

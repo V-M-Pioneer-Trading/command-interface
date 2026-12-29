@@ -11,6 +11,7 @@ import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden, writePanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
 import { OverviewSection } from "./OverviewSection";
+import { fleetEarnings } from "../../testing/earnings";
 
 /**
  * meta#401: mounting Overview and picking a place costs no request it did not cost before, signed in. The set is written
@@ -66,7 +67,7 @@ beforeEach(() => {
     record("navigationService.getShipyard", a);
     return Promise.resolve({ shipTypes: [{ type: "SHIP_MINING_DRONE" }], ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }] } as unknown as Shipyard);
   });
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
 });
 afterEach(() => {

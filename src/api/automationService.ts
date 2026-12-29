@@ -12,7 +12,7 @@ export type UnableKind = Schemas["UnableKind"];
 export type Knob = Schemas["Knob"];
 export type KnobClass = Schemas["KnobClass"];
 export type EventLogEntry = Schemas["EventLogEntry"];
-export type MetricsRollup = Schemas["MetricsRollup"];
+
 export type Anomaly = Schemas["Anomaly"];
 export type CalibratedModel = Schemas["CalibratedModel"];
 export type PinKind = Schemas["TaskKind"];
@@ -24,10 +24,6 @@ export type WaitingReason = Schemas["WaitingReason"];
 
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
-export interface MetricsContextParams {
-  rollupLimit?: number;
-  eventLimit?: number;
-}
 
 export interface AnomaliesDigestParams {
   windowMinutes?: number;
@@ -47,7 +43,7 @@ function query<K extends string>(params: Partial<Record<K, number | undefined>>)
 
 const client = serviceClient<paths>(config.automationServiceUrl);
 
-// Reads are public: the observability surface — status, event log, metrics,
+// Reads are public: the observability surface — status, event log,
 // knob values, per-ship task state — is meant to be watchable without
 // credentials. Mutating calls carry a **Clerk** session token, not the
 // SpaceTraders one: automation-service verifies it through auth-service and requires the
@@ -141,15 +137,9 @@ export const automationService = {
         ...bearer(authToken),
       }),
     ),
-  // Both routes below only exist if the operator configured the relevant
-  // scheduler (metricsRollupIntervalMs / an anomaly webhook) — otherwise
-  // automation-service never registers them and a call 404s. That's a normal
-  // "feature not enabled on this deployment" state here, not an error.
-  getMetricsContext: ({ rollupLimit, eventLimit }: MetricsContextParams = {}) =>
-    unwrapOrNull(
-      client.GET("/api/automation/v1/metrics/context", { params: { query: query({ rollupLimit, eventLimit }) } }),
-      404,
-    ),
+  // The route below only exists if the operator configured an anomaly webhook: otherwise
+  // automation-service never registers it and a call 404s. That is a normal "feature not
+  // enabled on this deployment" state here, not an error.
   getAnomaliesDigest: ({ windowMinutes, anomalyLimit, eventLimit }: AnomaliesDigestParams = {}) =>
     unwrapOrNull(
       client.GET("/api/automation/v1/anomalies/digest", {
@@ -160,7 +150,7 @@ export const automationService = {
   // What the planner believes and whether each belief was measured or assumed. A public read that is always
   // served (no scheduler gates it); the answer wraps the model as `{ model }`.
   getPlannerModel: async () => (await unwrap(client.GET("/api/automation/v1/planner/model"))).model,
-  // The newest events, newest first: the whole log, not the metrics read's slice. Public, no headers; the
+  // The newest events, newest first: the whole log, not a slice. Public, no headers; the
   // spec types `limit` as a string, so the number is converted here like the other query params.
   getEvents: async (limit: number) =>
     (await unwrap(client.GET("/api/automation/v1/autopilot/events", { params: { query: query({ limit }) } }))).events,
@@ -169,7 +159,7 @@ export const automationService = {
   // "this deployment has none" answer, `null`. Needs `planner:advise`.
   replan: (authToken: AuthToken) =>
     unwrapOrNull(client.POST("/api/automation/v1/planner/replan", bearer(authToken)), 404),
-  // Unlike metrics/anomalies, the knob API always exists — no operator config
+  // Unlike anomalies, the knob API always exists — no operator config
   // gates it, so a call here never 404s for "feature not enabled."
   getKnobs: async () => (await unwrap(client.GET("/api/automation/v1/planner/knobs"))).knobs,
   setKnob: async (name: string, value: number, authToken: AuthToken) =>

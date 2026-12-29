@@ -205,3 +205,14 @@
   flex-direction: column;
   gap: 0.2rem;
 }
+
+.lcars-autopilot-status__since {
+  display: block;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+/* Beside the earnings, never part of them: not the earnings green. */
+.lcars-autopilot-status__fact--beside b {
+  color: var(--lcars-text);
+}

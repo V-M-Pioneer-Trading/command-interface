@@ -11,6 +11,7 @@ import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden, writePanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
 import { OverviewSection } from "./OverviewSection";
+import { fleetEarnings } from "../../testing/earnings";
 
 // meta#401: the panel of a picked place (tags, three rows), what each row puts in the middle, and the Market tool's card.
 
@@ -62,7 +63,7 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getShipyard").mockResolvedValue({ shipTypes: [{ type: "SHIP_MINING_DRONE" }], ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }] });
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
 });
 afterEach(() => {

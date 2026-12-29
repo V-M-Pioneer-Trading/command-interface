@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type Anomaly } from "../../api/automationService";
+import { fleetEarnings } from "../../testing/earnings";
 import { fleetService } from "../../api/fleetService";
 import { navigationService } from "../../api/navigationService";
 import { StatusTab } from "./StatusTab";
@@ -38,7 +39,7 @@ beforeEach(() => {
     }
   }
   vi.spyOn(agentService, "getShips").mockImplementation(() => { calls.push("agentService.getShips([])"); return Promise.resolve([ship("S-1"), ship("S-2")]); });
-  vi.spyOn(automationService, "getMetricsContext").mockImplementation((...args) => { calls.push(`automationService.getMetricsContext(${JSON.stringify(args)})`); return Promise.resolve({ rollups: [], events: [] }); });
+  vi.spyOn(agentService, "getFleetEarnings").mockImplementation(() => { calls.push("agentService.getFleetEarnings([])"); return Promise.resolve(fleetEarnings([[true, 1]])); });
 });
 afterEach(() => {
   cleanup();

@@ -10,7 +10,7 @@ vi.mock("@clerk/clerk-react", () => ({
 }));
 
 // What a signed-out visitor's page may ask for, whatever screen it is on and however long it stays open (meta#199): the
-// stored copy, the automation reads, the navigation reads and every service's health probe. Anything else is a failure.
+// stored copy, the money ledger, the automation reads, the navigation reads and every service's health probe. Anything else is a failure.
 const AGENT = "/api/agent/v1/copy";
 const AUTOMATION = "/api/automation/v1";
 const NAVIGATION = "/api/navigation/v1";
@@ -18,7 +18,8 @@ const PUBLIC_READS: RegExp[] = [
   new RegExp(`^${AGENT}(/agent|/ships|/contracts)?$`),
   new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
   new RegExp(`^${AUTOMATION}/planner/(knobs|model|evaluation)$`),
-  new RegExp(`^${AUTOMATION}/(metrics/context|anomalies/digest)$`),
+  new RegExp(`^${AUTOMATION}/anomalies/digest$`),
+  /^\/api\/agent\/v1\/earnings(\/ships|\/contracts)?$/,
   new RegExp(`^${NAVIGATION}/systems$`),
   new RegExp(`^${NAVIGATION}/systems/[^/]+/waypoints$`),
   new RegExp(`^${NAVIGATION}/waypoints/[^/]+/(market|shipyard)$`),
@@ -92,6 +93,9 @@ const MUST_ASK: Record<string, string> = {
   "autopilot status, Why this": "/planner/evaluation",
   "services menu": "/api/agent/v1/copy?",
   "contracts": "/autopilot/contracts",
+  overview: "/api/agent/v1/earnings?",
+  fleet: "/api/agent/v1/earnings/ships",
+  "contracts History": "/api/agent/v1/earnings/contracts",
   "autopilot knobs": "/autopilot/events",
   "autopilot model": "/planner/model",
   "ship Cargo, good picked": "/waypoints/X1-A-C3/market",
@@ -137,6 +141,9 @@ describe("a signed-out visitor's traffic (meta#199)", () => {
     expect(seen.filter((r) => r.path.includes("forceRefresh"))).toEqual([]);
     expect(seen.filter((r) => r.authorization !== null)).toEqual([]);
     const paths = seen.map((r) => r.path.split("?")[0] ?? "");
+    // Contracts asks for what each one made; Overview asks for neither the ships' nor the contracts' earnings (meta#477).
+    if (name === "contracts") expect(paths).toContain("/api/agent/v1/earnings/contracts");
+    if (name === "overview") expect(paths.filter((p) => p.startsWith("/api/agent/v1/earnings/"))).toEqual([]);
     expect(paths.filter((p) => OLD_LIVE_AGENT.test(p))).toEqual([]);
     expect(paths.filter((p) => p.startsWith(FLEET_API))).toEqual([]);
     expect(paths.filter((p) => !PUBLIC_READS.some((re) => re.test(p)))).toEqual([]);

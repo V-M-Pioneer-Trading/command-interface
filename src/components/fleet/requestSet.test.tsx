@@ -5,6 +5,7 @@ import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
+import { shipEarnings } from "../../testing/earnings";
 import { fleetService } from "../../api/fleetService";
 import { navigationService } from "../../api/navigationService";
 import { FleetSection } from "./FleetSection";
@@ -46,6 +47,7 @@ beforeEach(() => {
     }
   }
   vi.spyOn(agentService, "getShips").mockImplementation(() => { calls.push("agentService.getShips([])"); return Promise.resolve([ship("S-1"), ship("S-2")]); });
+  vi.spyOn(agentService, "getShipEarnings").mockImplementation(() => { calls.push("agentService.getShipEarnings([])"); return Promise.resolve(shipEarnings(true)); });
 });
 afterEach(() => {
   cleanup();

@@ -65,11 +65,12 @@ function useAutopilotControls() {
 
 /** What the open menu reads: earnings and open problems, as the Overview band shows them. Mounted only while the menu is open. */
 function MenuFacts() {
-  const { creditsPerHour, openProblems } = useAutopilotFacts();
+  const { creditsPerHour, openProblems, note } = useAutopilotFacts();
   return (
     <dl className="lcars-autopilot__facts">
       <dt>Earnings</dt>
       <dd>{creditsPerHour}</dd>
+      {note !== null && <dd className="lcars-autopilot__since">{note}</dd>}
       <dt>Open problems</dt>
       <dd>{openProblems}</dd>
     </dl>

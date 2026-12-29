@@ -14,6 +14,7 @@ import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
 import { OverviewSection } from "./OverviewSection";
+import { fleetEarnings } from "../../testing/earnings";
 
 // The one map on the recorded home system (what the System section's tests covered, moved with its code): every pick path, the course, the filters and the keyboard.
 
@@ -139,7 +140,7 @@ beforeEach(() => {
     { name: RESERVE_FLOOR_KNOB, class: "policy", value: 0, default: 0, min: 0, max: 1e6, description: "" },
   ]);
   // The strip's two reads: not the point of these tests, answered 404 ("not configured").
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
   vi.spyOn(fleetService, "orbit").mockResolvedValue({});
   vi.spyOn(fleetService, "dock").mockResolvedValue({});

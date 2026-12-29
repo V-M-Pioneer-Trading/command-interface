@@ -11,6 +11,7 @@ import {
 import { agentService, type Contract } from "../../api/agentService";
 import { ApiError } from "../../api/client";
 import { automationService, type ContractDecision, type Knob, type ShipTask } from "../../api/automationService";
+import { contractEarnings, contractMoney } from "../../testing/earnings";
 import { resetPressGuard } from "../../hooks/pressGuard";
 import { queryKeys } from "../../hooks/queryKeys";
 import { AlertBanner } from "../layout/AlertBanner";
@@ -72,6 +73,7 @@ function mount(
   decisions: ContractDecision[] | null | Promise<never> = [],
   tasks: ShipTask[] | null = [],
 ) {
+  if (!vi.isMockFunction(agentService.getContractEarnings)) vi.spyOn(agentService, "getContractEarnings").mockResolvedValue(contractEarnings());
   vi.spyOn(automationService, "getShipTasks").mockImplementation(() => Promise.resolve(tasks));
   vi.spyOn(automationService, "getContractDecisions").mockImplementation(() => Promise.resolve<ContractDecision[] | null>(decisions as ContractDecision[] | null));
   vi.spyOn(agentService, "getContracts").mockImplementation(() => contracts as Promise<Contract[]>);
@@ -879,7 +881,59 @@ describe("the list and the card (meta#403)", () => {
     pick("OLD00001");
     expect(within(card()).getByText("Ran out")).toBeTruthy();
     expect(within(card()).getByText(`${n(100)} cr`)).toBeTruthy();
-    expect(within(card()).getByText("—")).toBeTruthy();
+    expect(within(card()).getByText("Expected profit").nextElementSibling?.textContent).toBe("—");
     expect(within(card()).queryByText(/profit.*real/i)).toBeNull();
+  });
+});
+
+describe("what a contract really made (meta#477)", () => {
+  const earned = () => vi.spyOn(agentService, "getContractEarnings");
+  const value = (name: string) => within(card()).getByText(name).nextElementSibling?.textContent;
+  const done = contract("DONE0001", { accepted: true, fulfilled: true });
+  const answer = async (...rows: ReturnType<typeof contractMoney>[]) => {
+    earned().mockResolvedValue(contractEarnings(...rows));
+    const rendered = mount(resolved([done]));
+    await screen.findByText("No contract is running or offered");
+    history();
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+    return rendered;
+  };
+
+  it("shows paid, spent without a sign and the difference with its sign, beside the expected profit", async () => {
+    await answer(contractMoney("DONE0001", -1500, -500));
+    expect([value("Paid"), value("Spent"), value("Difference"), value("Expected profit")]).toEqual([`${n(1000)} cr`, `${n(1500)} cr`, "-500 cr", "—"]);
+  });
+
+  it("shows 0 spent as 0", async () => {
+    await answer(contractMoney("DONE0001", 0, 1000));
+    expect([value("Spent"), value("Difference")]).toEqual(["0 cr", `${n(1000)} cr`]);
+  });
+
+  it.each([
+    ["spending unknown", [contractMoney("DONE0001", null, null)]],
+    ["a contract the read does not list", [contractMoney("OTHER001", -5, 5)]],
+  ])("is a dash for %s", async (_name, rows) => {
+    await answer(...rows);
+    expect([value("Paid"), value("Spent"), value("Difference")]).toEqual([`${n(1000)} cr`, "—", "—"]);
+  });
+
+  it("goes to a dash when a refetch fails, on History", async () => {
+    const { client } = await answer(contractMoney("DONE0001", -1500, -500));
+    expect(value("Spent")).toBe(`${n(1500)} cr`);
+    earned().mockRejectedValue(new Error("503"));
+    await act(() => client.refetchQueries({ queryKey: queryKeys.contractEarnings() }));
+    await waitFor(() => { expect(value("Spent")).toBe("—"); });
+    expect(value("Difference")).toBe("—");
+  });
+
+  it("shows what a running contract has spent so far, no difference, and a dash after a failed refetch", async () => {
+    earned().mockResolvedValue(contractEarnings(contractMoney("RUN00001", -250, null)));
+    const { client } = mount(resolved([running("RUN00001")]));
+    await screen.findByLabelText("Picked contract");
+    await waitFor(() => { expect(value("Spent so far")).toBe("250 cr"); });
+    expect(within(card()).queryByText("Difference")).toBeNull();
+    earned().mockRejectedValue(new Error("503"));
+    await act(() => client.refetchQueries({ queryKey: queryKeys.contractEarnings() }));
+    await waitFor(() => { expect(value("Spent so far")).toBe("—"); });
   });
 });
