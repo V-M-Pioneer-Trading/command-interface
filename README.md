@@ -4,7 +4,7 @@ The bridge display for the V&M SpaceTraders mining POC: a React/Vite single-page
 app, styled after LCARS, that shows one star system as a live map and lets an
 operator fly the fleet by hand or watch the autopilot fly it for them.
 
-It has no server of its own. It is a browser client for six sibling backends,
+It has no server of its own. It is a browser client for its sibling backends,
 deployed as static files to S3 behind CloudFront.
 
 **The part that actually matters is the map**, and the reason it is unusual is
@@ -33,10 +33,12 @@ flowchart LR
     subgraph backends["Sibling services — see the meta repo"]
         agent["agent-service :8080<br/>agent · ships · contracts · trade"]
         nav["navigation-service :8081<br/>waypoints · market · shipyard"]
+        market["market-service :3006<br/>markets, empty so far"]
         fleet["fleet-service :3001<br/>ship actions"]
         auto["automation-service :3003<br/>autopilot · knobs · metrics"]
     end
 
+    app -. "health probe only" .-> market
     app --> agent & nav & fleet & auto
     agent & nav & fleet & auto --> gw["st-gateway :3002<br/>rate limit + priority queue"]
     gw --> st["SpaceTraders API"]
@@ -52,6 +54,7 @@ on screen is polled and thrown away.
 | --- | --- | --- |
 | **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
 | **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
+| **market-service** `:3006` | Nothing yet — health probe only | Health probe is public |
 | **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, jettison, negotiate contract, siphon, refine, scan (systems, waypoints, ships), chart, repair, scrap (and the repair and scrap price reads), flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
 | **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest, contract decisions, Evaluate and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
 | **auth-service** `:8082` | Nothing directly — health probe only. Every authenticated request to the services above is verified through it | Health probe is public |
@@ -115,6 +118,7 @@ origin. Copy `.env.example` to `.env.local` to point at non-default URLs.
 | `VITE_CLERK_PUBLISHABLE_KEY` | *none* | **Required.** Public by design — it names the instance and authorizes nothing. Without it the app renders a setup message instead of the dashboard. The backends' committed dev keypair does not cover the browser: minting a session needs a real Clerk development instance. |
 | `VITE_AGENT_SERVICE_URL` | `http://localhost:8080/api/agent/v1` | |
 | `VITE_NAVIGATION_SERVICE_URL` | `http://localhost:8081/api/navigation/v1` | |
+| `VITE_MARKET_SERVICE_URL` | `http://localhost:3006/api/market/v1` | Health probe only |
 | `VITE_FLEET_SERVICE_URL` | `http://localhost:3001/api/fleet/v1` | |
 | `VITE_AUTOMATION_SERVICE_URL` | `http://localhost:3003/api/automation/v1` | |
 | `VITE_AUTH_SERVICE_URL` | `http://localhost:8082` | Health probe only |
