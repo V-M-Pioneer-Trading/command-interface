@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Calls SpaceTraders' purchase-ship, then records the transaction in the history. */
+        /**
+         * @description Calls SpaceTraders' purchase-ship, then records the transaction in the history.
+         *     A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional; each 1-64 printable ASCII characters 0x20-0x7E, sent once) is stored with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400.
+         */
         post: operations["PurchaseShip"];
         delete?: never;
         options?: never;
@@ -30,7 +33,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Calls SpaceTraders' purchase-cargo, then records the transaction in the history. */
+        /**
+         * @description Calls SpaceTraders' purchase-cargo, then records the transaction in the history.
+         *     A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional; each 1-64 printable ASCII characters 0x20-0x7E, sent once) is stored with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400.
+         */
         post: operations["PurchaseCargo"];
         delete?: never;
         options?: never;
@@ -47,7 +53,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Calls SpaceTraders' sell-cargo, then records the transaction in the history. */
+        /**
+         * @description Calls SpaceTraders' sell-cargo, then records the transaction in the history.
+         *     A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional; each 1-64 printable ASCII characters 0x20-0x7E, sent once) is stored with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400.
+         */
         post: operations["SellCargo"];
         delete?: never;
         options?: never;
@@ -139,6 +148,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/v1/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The fleet over time: `hours` one-hour buckets, newest first, the newest ending now, and their total. */
+        get: operations["GetEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/v1/earnings/ships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Per ship over a window: every ship with an entry in it. A ship that is not listed earned 0 when the window is `covered`, else it
+         *     is unknown. `noShip` is what belongs to no ship (contract payments).
+         */
+        get: operations["GetShipEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/v1/earnings/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Per kind of work over a window, the kinds as the labels name them; `byHand` and `unattributed` are beside them. */
+        get: operations["GetKindEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/v1/earnings/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Every contract with an entry: what accepting and fulfilling paid (null: no such entry), its labelled sales, and `spent` (0 or
+         *     less; labelled cargo purchases and fuel). `spent` is null unless the accept is in the ledger and labelled, and the fulfil, if
+         *     there is one, labelled too: a contract worked by hand has spending tied to no contract. `net` is null unless `accepted`,
+         *     `fulfilled` and `spent` are all there.
+         */
+        get: operations["GetContractEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agent/v1/earnings/cycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What one cycle label earned and spent. An unknown cycle has `money` and both times null. */
+        get: operations["GetCycleEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent/v1/copy": {
         parameters: {
             query?: never;
@@ -207,6 +309,9 @@ export interface paths {
          *
          *     The body is read by the handler: the first JSON value, member names in any case, at most 1 MiB. A path of no action
          *     family of ours is accepted and ignored (the copy is corrected by the next reconcile).
+         *
+         *     An action that moved credits also makes a ledger entry (meta#474).
+         *     A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional; each 1-64 printable ASCII characters 0x20-0x7E, sent once) is stored with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400.
          */
         post: operations["Apply"];
         delete?: never;
@@ -295,6 +400,7 @@ export interface paths {
         /**
          * @description Calls SpaceTraders' accept-contract, then persists the resulting contract state (best effort:
          *     a failed write is logged and the answer is still the gateway's).
+         *     A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional; each 1-64 printable ASCII characters 0x20-0x7E, sent once) is stored with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400.
          */
         post: operations["AcceptContract"];
         delete?: never;
@@ -312,7 +418,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Calls SpaceTraders' fulfill-contract, then persists the resulting contract state. */
+        /**
+         * @description Calls SpaceTraders' fulfill-contract, then persists the resulting contract state.
+         *     A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional; each 1-64 printable ASCII characters 0x20-0x7E, sent once) is stored with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400.
+         */
         post: operations["FulfillContract"];
         delete?: never;
         options?: never;
@@ -582,6 +691,127 @@ export interface components {
             /** @enum {string} */
             status: "ok";
         };
+        FleetMoney: {
+            /** Format: int64 */
+            income: number;
+            /**
+             * Format: int64
+             * @description 0 or less
+             */
+            costs: number;
+            /** Format: int64 */
+            net: number;
+            /** Format: int64 */
+            investment: number;
+            /** Format: int64 */
+            byHandNet: number;
+            /** Format: int64 */
+            unattributedNet: number;
+            /** Format: int64 */
+            unexplained: number;
+        };
+        EarningsBucket: {
+            /** @description RFC 3339, UTC */
+            start: string;
+            /** @description RFC 3339, UTC; not part of the window */
+            end: string;
+            covered: boolean;
+            money: components["schemas"]["FleetMoney"] | null;
+        };
+        FleetEarnings: {
+            countsSince: string | null;
+            labelledSince: string | null;
+            total: components["schemas"]["EarningsBucket"];
+            /** @description Newest first */
+            buckets: components["schemas"]["EarningsBucket"][];
+        };
+        /** @description Earnings, with the part of `net` that carries no label. */
+        Split: {
+            /** Format: int64 */
+            income: number;
+            /**
+             * Format: int64
+             * @description 0 or less
+             */
+            costs: number;
+            /** Format: int64 */
+            net: number;
+            /** Format: int64 */
+            investment: number;
+            /** Format: int64 */
+            byHandNet: number;
+            /** Format: int64 */
+            unattributedNet: number;
+        };
+        ShipMoney: {
+            shipSymbol: string;
+            money: components["schemas"]["Split"];
+        };
+        ShipsEarnings: {
+            countsSince: string | null;
+            labelledSince: string | null;
+            start: string;
+            end: string;
+            covered: boolean;
+            ships: components["schemas"]["ShipMoney"][];
+            noShip: components["schemas"]["Split"] | null;
+        };
+        /** @description Earnings from the money ledger (meta#475). */
+        Earned: {
+            /** Format: int64 */
+            income: number;
+            /**
+             * Format: int64
+             * @description 0 or less
+             */
+            costs: number;
+            /** Format: int64 */
+            net: number;
+            /** Format: int64 */
+            investment: number;
+        };
+        KindMoney: {
+            kind: string;
+            money: components["schemas"]["Earned"];
+        };
+        KindsEarnings: {
+            countsSince: string | null;
+            labelledSince: string | null;
+            start: string;
+            end: string;
+            covered: boolean;
+            kinds: components["schemas"]["KindMoney"][];
+            byHand: components["schemas"]["Earned"] | null;
+            unattributed: components["schemas"]["Earned"] | null;
+        };
+        ContractMoney: {
+            contractId: string;
+            /** Format: int64 */
+            accepted: number | null;
+            /** Format: int64 */
+            fulfilled: number | null;
+            /** Format: int64 */
+            sales: number;
+            /**
+             * Format: int64
+             * @description 0 or less
+             */
+            spent: number | null;
+            /** Format: int64 */
+            net: number | null;
+        };
+        ContractsEarnings: {
+            countsSince: string | null;
+            labelledSince: string | null;
+            contracts: components["schemas"]["ContractMoney"][];
+        };
+        CycleEarnings: {
+            countsSince: string | null;
+            cycle: string;
+            money: components["schemas"]["Earned"] | null;
+            firstEntryAt: string | null;
+            lastEntryAt: string | null;
+        };
         /** @description How the copy stands. */
         CopyStatus: {
             /** @description RFC 3339, UTC; null until the first reconcile has finished. */
@@ -684,7 +914,11 @@ export interface operations {
     PurchaseShip: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -762,7 +996,11 @@ export interface operations {
     PurchaseCargo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+            };
             path: {
                 /** @description Ship symbol */
                 shipSymbol: string;
@@ -852,7 +1090,11 @@ export interface operations {
     SellCargo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+            };
             path: {
                 /** @description Ship symbol */
                 shipSymbol: string;
@@ -1146,6 +1388,244 @@ export interface operations {
             };
         };
     };
+    GetEarnings: {
+        parameters: {
+            query?: {
+                /** @description 1 to 168 (default 24) */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetEarnings"];
+                };
+            };
+            /** @description hours is not a whole number from 1 to 168 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description no verified session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description auth-service could not be asked, or too many earnings reads are waiting: then Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    GetShipEarnings: {
+        parameters: {
+            query?: {
+                /** @description 1 to 168 (default 6) */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipsEarnings"];
+                };
+            };
+            /** @description hours is not a whole number from 1 to 168 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description no verified session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description auth-service could not be asked, or too many earnings reads are waiting: then Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    GetKindEarnings: {
+        parameters: {
+            query?: {
+                /** @description 1 to 168 (default 6) */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KindsEarnings"];
+                };
+            };
+            /** @description hours is not a whole number from 1 to 168 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description no verified session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description auth-service could not be asked, or too many earnings reads are waiting: then Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    GetContractEarnings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractsEarnings"];
+                };
+            };
+            /** @description no verified session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description auth-service could not be asked, or too many earnings reads are waiting: then Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    GetCycleEarnings: {
+        parameters: {
+            query: {
+                /** @description The `X-Work-Cycle` label: 1 to 64 printable ASCII characters */
+                cycle: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CycleEarnings"];
+                };
+            };
+            /** @description cycle is missing, or not 1 to 64 printable ASCII characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description no verified session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description auth-service could not be asked, or too many earnings reads are waiting: then Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
     GetCopy: {
         parameters: {
             query?: never;
@@ -1301,7 +1781,11 @@ export interface operations {
     Apply: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1523,7 +2007,11 @@ export interface operations {
     AcceptContract: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+            };
             path: {
                 /** @description Contract ID */
                 contractId: string;
@@ -1539,6 +2027,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractAndAgent"];
+                };
+            };
+            /** @description invalid or half work label */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description no verified session */
@@ -1591,7 +2088,11 @@ export interface operations {
     FulfillContract: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+            };
             path: {
                 /** @description Contract ID */
                 contractId: string;
@@ -1607,6 +2108,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractAndAgent"];
+                };
+            };
+            /** @description invalid or half work label */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description no verified session */
