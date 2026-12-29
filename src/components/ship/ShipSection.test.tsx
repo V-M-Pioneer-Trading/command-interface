@@ -2310,7 +2310,8 @@ describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
     await screen.findByText("10cr");
     expect(getMarket).not.toHaveBeenCalledWith(OTHER_MARKET);
     await pick("IRON_ORE");
-    await screen.findByText(`Elsewhere: ${OTHER_MARKET} pay 12cr · get 7cr`);
+    await screen.findByText(`Elsewhere: ${OTHER_MARKET} sells at 12cr · buys at 7cr`);
+    expect(document.querySelector(".lcars-cargo__head")?.textContent).toBe("GoodSells atBuys atIn hold");
     expect(getMarket).toHaveBeenCalledWith(OTHER_MARKET);
     expect(getMarket.mock.calls.filter(([s]) => s === WP).every((c) => c.length === 2)).toBe(true);
   });
@@ -2342,7 +2343,7 @@ describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
     await pick("IRON_ORE");
     expect(screen.queryByText("Also on this market")).toBeNull();
     await screen.findByText("Buying and selling need a market dock.");
-    await screen.findByText(`Elsewhere: ${WP} pay 10cr · get 5cr`);
+    await screen.findByText(`Elsewhere: ${WP} sells at 10cr · buys at 5cr`);
     fireEvent.click(btn("Jettison"));
     fireEvent.click(btn("Jettison 5 IRON_ORE — lost for good"));
     await waitFor(() => { expect(jettison).toHaveBeenCalledWith("S-1", "IRON_ORE", 5, "tok"); });
