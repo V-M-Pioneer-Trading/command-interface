@@ -556,11 +556,19 @@ export interface components {
             speedUnitsPerHour: number;
             /** Format: double */
             overheadHours: number;
+            /**
+             * Format: double
+             * @description The non-flying hours of a scout or contract task (meta#132). Optional only on the wire type, so a consumer's
+             *     older types still fit; `calibrate` always sets it (`ScoringModel`), as with the two provenance fields.
+             */
+            transactOverheadHours?: number;
             /** Format: double */
             fuelCreditsPerUnitDistance: number;
             provenance: {
                 /** @description Fields with enough history to be scored on their own measured revenue, not the fleet average. */
                 waypointsWithOwnAverage: string[];
+                /** Format: double */
+                dwellSampleCount?: number;
                 /** Format: double */
                 refuelSampleCount: number;
                 /** Format: double */
@@ -568,6 +576,7 @@ export interface components {
                 /** Format: double */
                 miningSampleCount: number;
                 fuel: components["schemas"]["Provenance"];
+                transactOverhead?: components["schemas"]["Provenance"];
                 overhead: components["schemas"]["Provenance"];
                 speed: components["schemas"]["Provenance"];
                 creditsPerCycle: components["schemas"]["Provenance"];
