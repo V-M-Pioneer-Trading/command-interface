@@ -7,13 +7,13 @@ name: OpenAPI refresh
 # starts the normal deploy. Nobody reads the diff, so the run fails if anything
 # but the spec copies, the pin and the generated types is staged.
 #
-# PREREQUISITE (settings, not code): a GitHub App of the org, installed on this
-# repository only, with "Contents" and "Pull requests" read and write, and in the
-# environment `openapi-refresh` (deployment branches: protected only) the
-# variable OPENAPI_REFRESH_APP_CLIENT_ID (the App's Client ID) and the secret
-# OPENAPI_REFRESH_APP_PRIVATE_KEY. While one is missing the run goes red before
-# it touches anything. An App token, not GITHUB_TOKEN: a PR pushed by
-# GITHUB_TOKEN starts no checks, and a merge by it starts no deploy.
+# PREREQUISITE (settings, not code): the org's GitHub App vmpt-openapi-sync
+# installed on this repository, and the org secrets OPENAPI_SYNC_CLIENT_ID and
+# OPENAPI_SYNC_PRIVATE_KEY with repository access that includes it. While one is
+# missing the run goes red before it pushes anything. The key is not limited to
+# `main`: any workflow run of this repository can read it. An App token, not
+# GITHUB_TOKEN: a PR pushed by GITHUB_TOKEN starts no checks, and a merge by it
+# starts no deploy.
 #
 # It does not merge when a check is red, when the branch moved after the push, or
 # when the checks take longer than the wait. The PR stays open, the run is red,
@@ -89,11 +89,10 @@ jobs:
   # Holds the App key and the App token and runs no repo or npm code: it only
   # moves the artifact into a commit and merges it once the checks are green. The
   # token is passed to gh and git alone, never to a script or package from this
-  # repository. The environment keeps the key readable from `main` only.
+  # repository.
   propose:
     needs: generate
     runs-on: ubuntu-latest
-    environment: openapi-refresh
     # The wait below is at most 10 minutes; the App token lives for an hour.
     timeout-minutes: 15
     permissions:
@@ -107,11 +106,11 @@ jobs:
     steps:
       - name: Require the App settings
         env:
-          CLIENT_ID: ${{ vars.OPENAPI_REFRESH_APP_CLIENT_ID }}
-          HAS_KEY: ${{ secrets.OPENAPI_REFRESH_APP_PRIVATE_KEY != '' }}
+          HAS_ID: ${{ secrets.OPENAPI_SYNC_CLIENT_ID != '' }}
+          HAS_KEY: ${{ secrets.OPENAPI_SYNC_PRIVATE_KEY != '' }}
         run: |
-          if [ -z "$CLIENT_ID" ] || [ "$HAS_KEY" != true ]; then
-            echo "::error::Set the variable OPENAPI_REFRESH_APP_CLIENT_ID and the secret OPENAPI_REFRESH_APP_PRIVATE_KEY in the environment openapi-refresh; see the header of openapi-refresh.yml."
+          if [ "$HAS_ID" != true ] || [ "$HAS_KEY" != true ]; then
+            echo "::error::Give this repository access to the org secrets OPENAPI_SYNC_CLIENT_ID and OPENAPI_SYNC_PRIVATE_KEY; see the header of openapi-refresh.yml."
             exit 1
           fi
           [[ "$META_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::generate gave no meta sha"; exit 1; }
@@ -120,10 +119,14 @@ jobs:
       - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         id: app
         with:
-          client-id: ${{ vars.OPENAPI_REFRESH_APP_CLIENT_ID }}
-          private-key: ${{ secrets.OPENAPI_REFRESH_APP_PRIVATE_KEY }}
+          client-id: ${{ secrets.OPENAPI_SYNC_CLIENT_ID }}
+          private-key: ${{ secrets.OPENAPI_SYNC_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+
+      - name: Say why there is no App token
+        if: failure() && steps.app.outcome == 'failure'
+        run: echo "::error::No App token. Is the App vmpt-openapi-sync installed on this repository, with contents and pull requests write, and do the two OPENAPI_SYNC secrets belong to it?"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

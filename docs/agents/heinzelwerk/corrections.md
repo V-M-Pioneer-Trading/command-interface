@@ -110,6 +110,6 @@ Append-only history of in-place fixes to this repo's original docs; the docs the
 - 2026-12-29 docs/agents/heinzelwerk/team.md:28: was "evaluation is a fleet:control read with the token" → now "public read, two press triggers", see src/api/automationService.ts:118; why: meta#199, meta#441
 - 2026-12-29 docs/agents/heinzelwerk/design.md:45: was "tabs status, knobs, model, log" → now "three tabs, model hash, system ship link", see src/routing/route.ts:75; why: meta#405, meta#443
 - 2026-12-29 docs/agents/heinzelwerk/design.md:58: was "knob gating cites KnobRow and a tab reason line" → now "KnobCard, KnobHistory", see src/components/knobs/KnobCard.tsx:54; why: meta#442, meta#443
-- 2026-12-29 CLAUDE.md:34: was "the refresh PR is merged and unblocked by a person" → now "the workflow merges its own PR", see .github/workflows/openapi-refresh.yml:273; why: meta#471
+- 2026-12-29 CLAUDE.md:34: was "the refresh PR is merged and unblocked by a person" → now "the workflow merges its own PR", see .github/workflows/openapi-refresh.yml:276; why: meta#471
 - 2026-12-29 CLAUDE.md:35: was "escape hatch: merge the refresh PR" → now "dispatch the refresh", see .github/workflows/openapi-refresh.yml:31; why: meta#471
-- 2026-12-29 README.md:131: was "one PR to merge by hand" → now "merged once its checks are green", see .github/workflows/openapi-refresh.yml:273; why: meta#471
+- 2026-12-29 README.md:131: was "one PR to merge by hand" → now "merged once its checks are green", see .github/workflows/openapi-refresh.yml:276; why: meta#471
