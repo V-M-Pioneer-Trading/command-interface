@@ -5,17 +5,17 @@ name: Spec drift
 # signal on the PR, never stop a deploy. The job id `spec-drift` is the status
 # context to require on main (after this workflow has landed on main).
 #
-# A red check here is fixed by merging the refresh PR (openapi-refresh.yml), or
-# by `npm run openapi:refresh -- <sha>` by hand. Nothing here needs a secret:
+# A red check here is fixed by the refresh PR (openapi-refresh.yml, which merges
+# it once the checks are green), or by `npm run openapi:refresh -- <sha>`.
+# Nothing here needs a secret:
 # meta is public.
 on:
   # No branch filter, like deploy.yml: a stacked PR needs the same check.
   pull_request:
   push:
     branches: [main]
-  # Manual run. It does not start the check on a refresh PR: a run dispatched
-  # on a branch does not count toward required checks, so a person closes and
-  # reopens that PR instead (see openapi-refresh.yml).
+  # Manual run. A run dispatched on a branch does not count toward required
+  # checks; the refresh PR gets this one from its own `pull_request` event.
   workflow_dispatch:
 
 permissions:
