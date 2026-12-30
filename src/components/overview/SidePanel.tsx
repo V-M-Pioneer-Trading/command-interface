@@ -25,7 +25,7 @@ const GALAXY_TABS: readonly Tab[] = ["activity", "problems", "systems"];
  * (or `note`, why there are none yet) and opens one with `onOpen`.
  */
 export type Lists =
-  | { kind: "ready"; ships: QueryStateSource<readonly Ship[]>; tasks: ReadonlyMap<string, TaskRead>; rows: readonly HelmRow[] }
+  | { kind: "ready"; ships: QueryStateSource<readonly Ship[]>; tasks: ReadonlyMap<string, TaskRead>; rows: readonly HelmRow[]; marks: ReadonlyMap<string, string> }
   | { kind: "note"; note: ReactNode }
   | { kind: "galaxy"; rows: readonly SystemRow[]; note: ReactNode; onOpen: (symbol: string) => void };
 
@@ -83,6 +83,7 @@ export function SidePanel({
       <WaypointsList
         systemSymbol={systemSymbol}
         rows={lists.rows}
+        marks={lists.marks}
         onPickWaypoint={(symbol) => { onPick({ kind: "waypoint", symbol }); }}
       />
     );

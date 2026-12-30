@@ -16,97 +16,120 @@ import { usePurchaseHoldCopyQuery } from "./queries";
  * purchase has landed in our store. Agent, ships and yard are read again and only then is the hold dropped, so no Buy
  * is offered on an agent read from before that reconcile. The browser clock only measures elapsed time here: a server
  * timestamp is never compared with it.
+ *
+ * A supply to a construction site that got no clear answer holds the same way (meta#521): the goods may be gone from the
+ * hold, and only a reconcile after the margin says so. `createHold` is the one rule; each kind has its own hold.
  */
 
 /** The ADR margin (meta docs/adr/0007): a reconcile settled this long after the failure has seen the purchase. Fixed, no knob. */
 export const HOLD_MARGIN_MS = 135_000;
 
-const STORAGE_KEY = "purchaseHoldFailedAt";
+function createHold(storageKey: string, kind: "purchase" | "supply") {
+  let failedAt: number | null = null;
+  let hydrated = false;
+  /** `undefined` until the first successful read after the margin; then that read's `lastReconciledAt`. Not persisted. */
+  let baseline: string | null | undefined;
+  /** What the caller noted at the last failure; kept past the release, gone with the page. */
+  let noted: string | undefined;
+  const listeners = new Set<() => void>();
 
-let failedAt: number | null = null;
-let hydrated = false;
-/** `undefined` until the first successful read after the margin; then that read's `lastReconciledAt`. Not persisted. */
-let baseline: string | null | undefined;
-const listeners = new Set<() => void>();
-
-const store = (): Storage | null => {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-};
-
-function snapshot(): number | null {
-  if (!hydrated) {
-    hydrated = true;
-    const raw = store()?.getItem(STORAGE_KEY);
-    const n = raw === null || raw === undefined ? NaN : Number(raw);
-    failedAt = Number.isFinite(n) ? n : null;
-  }
-  return failedAt;
-}
-
-function set(next: number | null) {
-  hydrated = true;
-  failedAt = next;
-  baseline = undefined;
-  try {
-    if (next === null) store()?.removeItem(STORAGE_KEY);
-    else store()?.setItem(STORAGE_KEY, String(next));
-  } catch {
-    // shortcut: a full or blocked sessionStorage only loses the reload survival, upgrade if that ever matters.
-  }
-  listeners.forEach((l) => { l(); });
-}
-
-/** A purchase ended with no clear answer: hold Buy from now. */
-export function holdPurchase(): void {
-  set(Date.now());
-}
-
-/** Only for tests: the hold is a module value (and sessionStorage, which a reload test seeds). */
-export function resetPurchaseHold(): void {
-  hydrated = false;
-  failedAt = null;
-  baseline = undefined;
-  try {
-    store()?.removeItem(STORAGE_KEY);
-  } catch {
-    // nothing to clear
-  }
-  listeners.forEach((l) => { l(); });
-}
-
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => { listeners.delete(l); };
-};
-
-/** The time the last unanswered purchase failed, `null` when Buy is not held. */
-export function usePurchaseHold(): number | null {
-  return useSyncExternalStore(subscribe, snapshot);
-}
-
-/**
- * Releases the hold (see the module doc). Mount where the hold is shown. The read runs only while held; its function
- * sends nothing before failure + margin, so there is no clock gate to tick. The key sits under `copyStatus()`, so the
- * services menu's Reconcile press refetches it, and carries the failure time, so a copy status cached before the hold
- * is never used.
- */
-export function usePurchaseHoldRelease(heldAt: number | null, reread: () => Promise<unknown>): void {
-  usePurchaseHoldCopyQuery(heldAt, async ({ signal }) => {
-    if (heldAt === null || Date.now() < heldAt + HOLD_MARGIN_MS) return null;
-    const status = await agentService.getCopyStatus();
-    if (signal.aborted || failedAt !== heldAt) return status;
-    const at = status.lastReconciledAt ?? null;
-    if (at === null) return status;
-    if (baseline === undefined) {
-      baseline = at;
-    } else if (at !== baseline) {
-      await reread();
-      if (failedAt === heldAt) set(null);
+  const store = (): Storage | null => {
+    try {
+      return window.sessionStorage;
+    } catch {
+      return null;
     }
-    return status;
-  });
+  };
+
+  function snapshot(): number | null {
+    if (!hydrated) {
+      hydrated = true;
+      const raw = store()?.getItem(storageKey);
+      const n = raw === null || raw === undefined ? NaN : Number(raw);
+      failedAt = Number.isFinite(n) ? n : null;
+    }
+    return failedAt;
+  }
+
+  function set(next: number | null) {
+    hydrated = true;
+    failedAt = next;
+    baseline = undefined;
+    try {
+      if (next === null) store()?.removeItem(storageKey);
+      else store()?.setItem(storageKey, String(next));
+    } catch {
+      // shortcut: a full or blocked sessionStorage only loses the reload survival, upgrade if that ever matters.
+    }
+    listeners.forEach((l) => { l(); });
+  }
+
+  const subscribe = (l: () => void) => {
+    listeners.add(l);
+    return () => { listeners.delete(l); };
+  };
+
+  const useHeld = (): number | null => useSyncExternalStore(subscribe, snapshot);
+
+  /**
+   * Releases the hold (see the module doc). Mount where the hold is shown. The read runs only while held; its function
+   * sends nothing before failure + margin, so there is no clock gate to tick. The key sits under `copyStatus()`, so the
+   * services menu's Reconcile press refetches it, and carries the failure time, so a copy status cached before the hold
+   * is never used.
+   */
+  function useRelease(heldAt: number | null, reread: () => Promise<unknown>): void {
+    usePurchaseHoldCopyQuery(kind, heldAt, async ({ signal }) => {
+      if (heldAt === null || Date.now() < heldAt + HOLD_MARGIN_MS) return null;
+      const status = await agentService.getCopyStatus();
+      if (signal.aborted || failedAt !== heldAt) return status;
+      const at = status.lastReconciledAt ?? null;
+      if (at === null) return status;
+      if (baseline === undefined) {
+        baseline = at;
+      } else if (at !== baseline) {
+        await reread();
+        if (failedAt === heldAt) set(null);
+      }
+      return status;
+    });
+  }
+
+  return {
+    /** A press ended with no clear answer: hold from now. */
+    hold: (note?: string) => { noted = note; set(Date.now()); },
+    note: () => noted,
+    useHeld,
+    useRelease,
+    /** Only for tests: the hold is a module value (and sessionStorage, which a reload test seeds). */
+    reset: () => {
+      hydrated = false;
+      failedAt = null;
+      baseline = undefined;
+      noted = undefined;
+      try {
+        store()?.removeItem(storageKey);
+      } catch {
+        // nothing to clear
+      }
+      listeners.forEach((l) => { l(); });
+    },
+  };
 }
+
+const purchase = createHold("purchaseHoldFailedAt", "purchase");
+/** A purchase ended with no clear answer: hold Buy from now. */
+export const holdPurchase = () => { purchase.hold(); };
+/** The time the last unanswered purchase failed, `null` when Buy is not held. */
+export const usePurchaseHold = purchase.useHeld;
+export const usePurchaseHoldRelease = purchase.useRelease;
+/** Only for tests. */
+export const resetPurchaseHold = purchase.reset;
+
+/** The same for a construction supply (one hold for every ship: the site's numbers are in doubt too). */
+const supply = createHold("supplyHoldFailedAt", "supply");
+export const holdSupply = supply.hold;
+export const useSupplyHold = supply.useHeld;
+export const useSupplyHoldRelease = supply.useRelease;
+/** The site the last unclear supply was made on (`<waypoint> <readAt>`): while it is still the one stored, it is out of doubt only after a new read. */
+export const supplyNote = supply.note;
+export const resetSupplyHold = supply.reset;

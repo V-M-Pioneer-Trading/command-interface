@@ -68,6 +68,15 @@ export const fleetService = {
         body: survey as Schemas["Survey"],
       }),
     ),
+  // Give units in the hold to the construction site the ship is at (meta#521): one game call, nothing is spent. After a
+  // 5xx or no answer the goods may have been taken.
+  supplyConstruction: (shipSymbol: string, waypointSymbol: string, tradeSymbol: string, units: number, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/fleet/v1/ships/{shipSymbol}/construction/supply", {
+        ...shipParams(shipSymbol, authToken),
+        body: { waypointSymbol, tradeSymbol, units },
+      }),
+    ),
   survey: (shipSymbol: string, authToken: AuthToken) =>
     unwrap(client.POST("/api/fleet/v1/ships/{shipSymbol}/survey", shipParams(shipSymbol, authToken))),
   refuel: (shipSymbol: string, authToken: AuthToken) =>

@@ -71,6 +71,7 @@ export function SystemCanvas({
   onPick,
   kindOf,
   manual,
+  construction,
   hiddenTypes,
   onZoomOutPastFit,
   bar,
@@ -82,6 +83,8 @@ export function SystemCanvas({
   marks: CanvasMarks;
   onPick?: (pick: CanvasPick | null) => void;
   kindOf?: (shipSymbol: string) => string;
+  /** The words of each waypoint under construction (meta#521): a line under its label, so it shows at every zoom the label does. */
+  construction?: ReadonlyMap<string, string>;
   /** Whether a ship is flown by hand: such a ship is never folded into a crowd, it is named in full at any zoom (`arrangeShips`). */
   manual?: (shipSymbol: string) => boolean;
   hiddenTypes?: ReadonlySet<string>;
@@ -218,6 +221,7 @@ export function SystemCanvas({
               scale={view.scale}
               selectedSymbol={marks.waypoint}
               destinationSymbol={destinationShown}
+              {...(construction && { marks: construction })}
               {...(onPick && {
                 onSelect: (node) => {
                   setMapPick({ kind: "waypoint", symbol: node.symbol });
@@ -251,6 +255,7 @@ export function SystemCanvas({
               hovered={hovered}
               selectedWaypoint={marks.waypoint}
               destination={destinationShown}
+              {...(construction && { marks: construction })}
             />
           </g>
         </svg>

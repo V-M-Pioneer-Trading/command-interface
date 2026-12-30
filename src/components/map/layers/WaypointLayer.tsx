@@ -43,6 +43,7 @@ export function WaypointLayer({
   scale,
   selectedSymbol,
   destinationSymbol = null,
+  marks,
   onSelect,
   onHover,
   onBadgeHover,
@@ -52,6 +53,8 @@ export function WaypointLayer({
   selectedSymbol: string | null;
   /** The waypoint a drawn course ends at: a blue ring. */
   destinationSymbol?: string | null;
+  /** The construction words of a waypoint, part of its accessible name. */
+  marks?: ReadonlyMap<string, string>;
   onSelect?: (node: LayoutNode<Waypoint>) => void;
   onHover?: (symbol: string | null) => void;
   onBadgeHover?: (tip: BadgeTip | null) => void;
@@ -76,7 +79,7 @@ export function WaypointLayer({
             key={node.symbol}
             className={`lcars-map__waypoint${onSelect ? "" : " is-static"}`}
             transform={`translate(${String(node.x)}, ${String(node.y)})`}
-            {...(press && pressAttributes(press, `${node.symbol} · ${node.type}`, isSelected))}
+            {...(press && pressAttributes(press, [node.symbol, node.type, marks?.get(node.symbol)].filter((w) => w !== undefined).join(" · "), isSelected))}
             onPointerEnter={() => { onHover?.(node.symbol); }}
             onPointerLeave={() => { onHover?.(null); }}
           >

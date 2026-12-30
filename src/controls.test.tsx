@@ -5,7 +5,7 @@ import { agentService } from "./api/agentService";
 import { LOG_IN_REASON, SCOPE_FLEET_CONTROL, type Operator } from "./context/OperatorContext";
 import { queryKeys } from "./hooks/queryKeys";
 import { installMapSize, uninstallMapSize } from "./testing/mapSize";
-import { installWorld, mountApp, SHIPS, type Autopilot, type Seen, type WorldOptions } from "./testing/visitorWorld";
+import { installWorld, mountApp, MARKET_WP, SHIPS, type Autopilot, type Seen, type WorldOptions } from "./testing/visitorWorld";
 
 vi.mock("@clerk/clerk-react", () => ({
   useSignIn: () => ({ isLoaded: true, signIn: { firstFactorVerification: { status: "idle" } } }),
@@ -191,6 +191,8 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2/work", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2/work", find: () => lastButton("Extract") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Survey/), find: () => button("Survey") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/construction/supply": [{ hash: "#/ship/S-1/cargo", world: { building: true }, reach: cargoTicket, find: () => button("Supply") }],
+  "POST /api/navigation/v1/waypoints/{symbol}/construction/refresh": [{ hash: `#/system/X1-A/place/${MARKET_WP}`, world: { building: true }, find: () => button("Read again") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/jettison": [{ hash: "#/ship/S-1", reach: cargoTicket, find: () => button("Jettison") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/negotiate/contract": [
     { hash: "#/ship/S-1/work", reach: pickJob(/^Negotiate/), find: () => button("Negotiate contract") },

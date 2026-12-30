@@ -134,6 +134,7 @@ export function Middle({ facts, actions, course }: ToolProps) {
       />
       <DestinationList
         rows={shown}
+        marks={facts.construction.marks}
         prefix={prefix}
         chosen={chosen?.symbol ?? null}
         onChoose={(symbol) => { pickPlace(symbol); setListOpen(false); }}
@@ -157,9 +158,10 @@ export function Middle({ facts, actions, course }: ToolProps) {
         <OtherSystems facts={facts} actions={actions} onGate={toGate} />
       ) : (
         <QueryState query={facts.waypointsQuery} empty="No waypoints">
-          {(data) => (
+          {() => (
             <SystemCanvas
-              waypoints={data.data}
+              waypoints={facts.construction.waypoints}
+              construction={facts.construction.marks}
               ships={[ship]}
               marks={{ ship: ship.symbol, waypoint: chosen?.symbol ?? null, destination: chosen?.symbol ?? null }}
               onPick={onPick}

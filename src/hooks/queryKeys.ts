@@ -28,7 +28,7 @@ export const queryKeys = {
   /** When the stored copy was last reconciled (the services menu). */
   copyStatus: () => ["copyStatus"] as const,
   /** The purchase hold's copy-status read, one per hold; under `copyStatus()` so a Reconcile press refetches it. */
-  purchaseHoldCopyStatus: (heldAt: number | null) => ["copyStatus", "purchaseHold", heldAt] as const,
+  purchaseHoldCopyStatus: (kind: "purchase" | "supply", heldAt: number | null) => ["copyStatus", "purchaseHold", kind, heldAt] as const,
   /** The one reconcile in flight (a mutation key: a remounted menu still sees it). */
   reconcile: () => ["reconcile"] as const,
   contracts: () => ["contracts"] as const,
@@ -41,6 +41,11 @@ export const queryKeys = {
   systemWaypoints: (systemSymbol: SymbolArg) => ["systemWaypoints", systemSymbol] as const,
   market: (waypointSymbol: SymbolArg) => ["market", waypointSymbol] as const,
   shipyard: (waypointSymbol: SymbolArg) => ["shipyard", waypointSymbol] as const,
+  /** Every stored construction site (the prefix), and one of them (meta#521): read with no token. */
+  constructions: () => ["construction"] as const,
+  construction: (waypointSymbol: SymbolArg) => ["construction", waypointSymbol] as const,
+  /** The one press of "Read site" / "Read again" in flight for a site (a mutation key). */
+  readSite: (waypointSymbol: SymbolArg) => ["readSite", waypointSymbol] as const,
   /** The yard as navigation-service has it stored, read with no token (a miss answers 401, never an upstream call): the Parts tool's fee. Not `shipyard`: that read sends the session. */
   storedShipyard: (waypointSymbol: SymbolArg) => ["storedShipyard", waypointSymbol] as const,
   /** A market as navigation-service has it stored, read with no token (a miss answers 401): the Cargo tool's "elsewhere" line. Not `market`: that read sends the session and polls. */
