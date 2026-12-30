@@ -15,7 +15,7 @@ const ship = (symbol: string) =>
     cargo: { units: 0, capacity: 1 },
   }) as Ship;
 const anomaly = (dedupeKey: string, detectedAt = "2026-12-10T10:00:00Z", over: Partial<Anomaly> = {}) =>
-  ({ id: `${dedupeKey}-${detectedAt}`, type: "earnings_stalled", dedupeKey, detectedAt, detail: { minutes: 60 }, deliveredAt: null, deliveryAttempts: 0, ...over }) as Anomaly;
+  ({ id: `${dedupeKey}-${detectedAt}`, type: "earnings_stalled", dedupeKey, detectedAt, detail: { minutes: 60 }, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null, ...over }) as Anomaly;
 const digest = (...anomalies: Anomaly[]) => ({ anomalies, events: [] });
 const evaluation = (shipSymbol: string) =>
   ({

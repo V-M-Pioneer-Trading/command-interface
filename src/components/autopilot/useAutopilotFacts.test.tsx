@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const anomaly = (dedupeKey: string): Anomaly =>
-  ({ id: dedupeKey, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "2026-12-10T10:00:00Z", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
+  ({ id: dedupeKey, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "2026-12-10T10:00:00Z", detail: {}, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null });
 const digest = (...keys: string[]) => ({ anomalies: keys.map(anomaly), events: [] }) as never;
 const answers = (data: FleetEarnings) => vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(data);
 const SINCE = `counting since ${formatTime("2026-12-29T09:05:00Z")}`;

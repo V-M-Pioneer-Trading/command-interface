@@ -21,7 +21,7 @@ const ship = (symbol: string) =>
     cargo: { units: 10, capacity: 40 },
   }) as Ship;
 
-const problem = { id: "a", type: "ship_idle", dedupeKey: "a", detectedAt: "2026-12-10T10:00:00Z", detail: { shipSymbol: "S-1" }, deliveredAt: null, deliveryAttempts: 0 } as unknown as Anomaly;
+const problem = { id: "a", type: "ship_idle", dedupeKey: "a", detectedAt: "2026-12-10T10:00:00Z", detail: { shipSymbol: "S-1" }, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null } as unknown as Anomaly;
 
 const SERVICES = { agentService, automationService, fleetService, navigationService };
 
