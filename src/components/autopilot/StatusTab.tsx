@@ -16,7 +16,7 @@ import { CreditsPerHourChart } from "./CreditsPerHourChart";
 import { ANOMALIES_NOT_CONFIGURED, groupProblems, problemPlace, type OpenProblem } from "./openProblems";
 import { planRows, type PlanRow } from "./planRows";
 import { NO_ANSWER, averageWords, useAutopilotFacts } from "./useAutopilotFacts";
-import { WhyThisWork } from "./WhyThisWork";
+import { ShipAssign } from "./ShipAssign";
 import "./StatusTab.css";
 
 const credits = (value: number | null) => (value === null ? NO_ANSWER : `${formatNumber(value)} cr`);
@@ -118,7 +118,7 @@ function ShipPlanCard({ ship, row, read }: { ship: Ship; row: PlanRow; read: Tas
         <dd>{noTarget ? "—" : (row.target ?? "No target yet")}</dd>
       </dl>
       {read?.pinnedKind && <p className="lcars-autopilot-status__pin">{pinWords(read.pinnedKind, row.kind === "manual", read.unable)}</p>}
-      <WhyThisWork symbol={row.symbol} />
+      <ShipAssign symbol={row.symbol} list />
       <ShipLinks ship={ship} />
     </section>
   );

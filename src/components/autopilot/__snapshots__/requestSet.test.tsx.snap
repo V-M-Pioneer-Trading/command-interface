@@ -15,5 +15,6 @@ exports[`the Status tab's request set on open (meta#441) > with no problem 1`] =
   "agentService.getShips([])",
   "automationService.getAnomaliesDigest([null])",
   "automationService.getShipTasks([])",
+  "automationService.getStatus([])",
 ]
 `;

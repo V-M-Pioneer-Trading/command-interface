@@ -1,5 +1,5 @@
 import type { Ship } from "../../api/agentService";
-import type { ShipTask, UnableKind } from "../../api/automationService";
+import type { ShipEvaluation, ShipTask, UnableKind } from "../../api/automationService";
 import type { TaskRead } from "../../hooks/queries";
 import { parkedWaypoint } from "../../map/shipCrowds";
 import { statusWhere } from "../common/statusWords";
@@ -190,3 +190,10 @@ export function fleetView(ships: readonly Ship[], tasks: ReadonlyMap<string, Tas
 
   return { total: ships.length, rows, kinds, systems, kind, system, waypoint, waypointShips: [...placeOf.values()].filter((p) => p === waypoint).length };
 }
+
+/** Why an evaluation has no options for a ship. */
+export const STATUS_WORDS: Record<Exclude<ShipEvaluation["status"], "evaluated">, string> = {
+  manual: "In manual control, not evaluated",
+  "unknown-ship": "Not in the stored copy",
+  "system-not-charted": "No map of this system yet",
+};

@@ -1,10 +1,11 @@
+import { ShipAssign } from "../autopilot/ShipAssign";
 import { useShipTaskQuery } from "../../hooks/queries";
 import type { Ship } from "../../api/agentService";
 import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
 
-/** This ship's autopilot task, read only (task, phase, target, deliver to). */
+/** This ship's autopilot task (task, phase, target, deliver to), and in Shadow the proposal with "Assign" (meta#485). */
 export function ShipTaskPanel({ ship }: { ship: Ship }) {
   const task = useShipTaskQuery(ship.symbol);
   return (
@@ -27,6 +28,7 @@ export function ShipTaskPanel({ ship }: { ship: Ship }) {
           </dl>
         )}
       </QueryState>
+      <ShipAssign symbol={ship.symbol} />
     </Panel>
   );
 }
