@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { fleetEarnings, shipEarnings, contractEarnings } from "./testing/earnings";
 import { agentService } from "./api/agentService";
-import { LOG_IN_REASON } from "./context/OperatorContext";
+import { LOG_IN_REASON, SCOPE_FLEET_CONTROL, type Operator } from "./context/OperatorContext";
 import { queryKeys } from "./hooks/queryKeys";
 import { installMapSize, uninstallMapSize } from "./testing/mapSize";
 import { installWorld, mountApp, SHIPS, type Autopilot, type Seen, type WorldOptions } from "./testing/visitorWorld";
@@ -102,6 +102,8 @@ const pickFarSystemByWarp = async () => {
 const DISARMED: Autopilot = { status: "disarmed", mode: null };
 const ARMED: Autopilot = { status: "armed", mode: "shadow" };
 const PAUSED: Autopilot = { status: "paused", mode: "shadow" };
+const LIVE: Autopilot = { status: "armed", mode: "live" };
+const PAUSED_LIVE: Autopilot = { status: "paused", mode: "live" };
 const FLEET_PICK = async () => { fireEvent.click(await screen.findByLabelText("Select all shown ships")); };
 
 /** One entry per write call site (several controls where more than one screen sends it). */
@@ -121,6 +123,8 @@ const CONTROLS: Record<string, Control[]> = {
     menuEntry(DISARMED, "Arm…"),
     menuEntry(ARMED, "Go live…"),
     menuEntry(PAUSED, "Resume"),
+    menuEntry(LIVE, "To shadow"),
+    menuEntry(PAUSED_LIVE, "To shadow"),
   ],
   "POST /api/automation/v1/autopilot/pause": [menuEntry(ARMED, "Pause")],
   "POST /api/automation/v1/autopilot/abort": [menuEntry(ARMED, "Abort")],
@@ -215,6 +219,13 @@ const CONTROLS: Record<string, Control[]> = {
 };
 
 let seen: Seen[];
+const OPERATOR: Operator = {
+  isLoaded: true,
+  isSignedIn: true,
+  signOut: () => Promise.resolve(),
+  getToken: () => Promise.resolve("t"),
+  can: (scope) => scope === SCOPE_FLEET_CONTROL,
+};
 // jsdom has no <dialog>.showModal (CLAUDE.md, traps): the replan dialog opens by setting `open`.
 const dialog: Record<string, unknown> = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
 const original = { showModal: dialog.showModal, close: dialog.close };
@@ -231,6 +242,28 @@ afterEach(() => {
   uninstallMapSize();
   dialog.showModal = original.showModal;
   dialog.close = original.close;
+});
+
+// An operator's two presses before the pending state has rendered (meta#466): one call.
+describe("the autopilot menu sends one call for a double press (meta#535)", () => {
+  it.each([
+    ["To shadow", LIVE, "arm"],
+    ["To shadow", PAUSED_LIVE, "arm"],
+    ["Resume", PAUSED_LIVE, "arm"],
+    ["Pause", LIVE, "pause"],
+    ["Abort", LIVE, "abort"],
+  ] as const)("%s (%j)", async (name, autopilot, path) => {
+    seen = installWorld(autopilot);
+    window.location.hash = "#/overview";
+    mountApp(OPERATOR);
+    await click(AUTOPILOT_MENU);
+    const [el] = await button(name);
+    if (el === undefined) throw new Error("no button");
+    act(() => { el.click(); el.click(); });
+    await vi.waitFor(() => { expect(seen.some((r) => r.method === "POST")).toBe(true); });
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(seen.filter((r) => r.method !== "GET").map((r) => `${r.method} ${r.path}`)).toEqual([`POST /api/automation/v1/autopilot/${path}`]);
+  });
 });
 
 describe("every write call site has a control a visitor sees disabled (meta#199)", () => {
