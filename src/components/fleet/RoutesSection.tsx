@@ -11,7 +11,7 @@ import { QueryState } from "../common/QueryState";
 import { FleetViews } from "./FleetViews";
 import { KindDot } from "./KindDot";
 import { RouteCard } from "./RouteCard";
-import { creditsPerHour, netClass, rowKey, rowWords, shipsByRow, sortedRows } from "./routesView";
+import { creditsPerHour, netClass, roundCredits, rowKey, rowWords, shipsByRow, sortedRows } from "./routesView";
 import "./FleetSection.css";
 import "./RoutesSection.css";
 
@@ -30,10 +30,13 @@ export function RoutesSection() {
   const [window, setWindow] = useState<RoutesWindow>("6h");
   const query = useRouteEarningsQuery(window);
   const tasks = useAllShipTasks();
+  // Held here: a window not read yet unmounts the list, and the pick must outlast that.
+  const [picked, setPicked] = useState<string | null>(null);
   const busy = query.error instanceof ApiError && query.error.status === 503;
   const read = query.status === "success" || busy ? query.data : undefined;
 
-  const routes = read?.rows.filter((r) => r.row === "route").length;
+  // No total and no row: nothing was read, so no count either.
+  const routes = read && (read.total !== null || read.rows.length > 0) ? read.rows.filter((r) => r.row === "route").length : undefined;
   const net = read?.total?.netPerHour ?? null;
 
   return (
@@ -58,13 +61,18 @@ export function RoutesSection() {
           onChange={setWindow}
         />
       </div>
-      {read ? <Routes key={window} read={read} tasks={tasks} windowWords={WINDOWS[window].words} /> : <QueryState query={query}>{() => null}</QueryState>}
+      {read ? <Routes read={read} tasks={tasks} windowWords={WINDOWS[window].words} picked={picked} onPick={setPicked} /> : <QueryState query={query}>{() => null}</QueryState>}
     </div>
   );
 }
 
-function Routes({ read, tasks, windowWords }: { read: RoutesEarnings; tasks: readonly ShipTask[] | undefined; windowWords: string }) {
-  const [picked, setPicked] = useState<string | null>(null);
+function Routes({ read, tasks, windowWords, picked, onPick }: {
+  read: RoutesEarnings;
+  tasks: readonly ShipTask[] | undefined;
+  windowWords: string;
+  picked: string | null;
+  onPick: (key: string) => void;
+}) {
   const rows = sortedRows(read.rows);
   const ships = shipsByRow(rows, tasks ?? []);
   const shown = rows.find((r) => rowKey(r) === picked) ?? rows[0];
@@ -95,10 +103,10 @@ function Routes({ read, tasks, windowWords }: { read: RoutesEarnings; tasks: rea
                 const words = rowWords(row);
                 const count = row.row === "route" ? shipsOf(key)?.length : undefined;
                 const rowNet = row.money?.netPerHour ?? null;
-                const perShip = rowNet === null || !count ? null : Math.round(rowNet / count);
+                const perShip = rowNet === null || !count ? null : roundCredits(rowNet / count);
                 return (
                   <li key={key}>
-                    <button type="button" className="lcars-routes__row" aria-pressed={row === shown} onClick={() => { setPicked(key); }}>
+                    <button type="button" className="lcars-routes__row" aria-pressed={row === shown} onClick={() => { onPick(key); }}>
                       <span className="lcars-routes__work">
                         <KindDot kind={words.dot} />
                         {words.work}
@@ -123,7 +131,7 @@ function Routes({ read, tasks, windowWords }: { read: RoutesEarnings; tasks: rea
       </Panel>
       {shown && (
         <div className="lcars-routes__side">
-          <RouteCard key={rowKey(shown)} read={read} row={shown} ships={shipsOf(rowKey(shown))} windowWords={windowWords} />
+          <RouteCard key={`${rowKey(shown)}${windowWords}`} read={read} row={shown} ships={shipsOf(rowKey(shown))} windowWords={windowWords} />
         </div>
       )}
     </div>

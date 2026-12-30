@@ -2,7 +2,7 @@ import type { RoutesEarnings } from "../../api/agentService";
 import { shipHref, systemHref } from "../../routing/route";
 import { CreditsPerHourChart } from "../autopilot/CreditsPerHourChart";
 import { KindDot } from "./KindDot";
-import { countedHours, creditsPerHour, durationWords, netClass, rowWords, systemOf, type RouteRow, type ShipOnRoute } from "./routesView";
+import { countedHours, creditsPerHour, durationWords, netClass, roundCredits, rowWords, systemOf, type RouteRow, type ShipOnRoute } from "./routesView";
 
 const lossWords = (row: RouteRow) =>
   row.kind === "scout"
@@ -19,9 +19,9 @@ export function RouteCard({ read, row, ships, windowWords }: {
   const words = rowWords(row);
   const route = row.row === "route";
   const hours = countedHours(read);
-  const perHour = (value: number | undefined) => (value === undefined || hours === null ? null : Math.round(value / hours));
+  const perHour = (value: number | undefined) => (value === undefined || hours === null ? null : roundCredits(value / hours));
   const net = row.money?.netPerHour ?? null;
-  const perShip = net === null || !ships?.length ? null : Math.round(net / ships.length);
+  const perShip = net === null || !ships?.length ? null : roundCredits(net / ships.length);
   const place = row.from ?? row.to;
   const lines: [label: string, value: string, className?: string][] = [
     ["Came in", creditsPerHour(perHour(row.money?.income))],

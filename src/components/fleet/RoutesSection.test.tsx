@@ -5,7 +5,7 @@ import { agentService, type RoutesEarnings } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError } from "../../api/client";
 import { queryKeys } from "../../hooks/queryKeys";
-import { routeEarnings, routeRow } from "../../testing/earnings";
+import { hourEnd, routeEarnings, routeRow } from "../../testing/earnings";
 import { RoutesSection } from "./RoutesSection";
 
 const n = (v: number) => v.toLocaleString();
@@ -90,9 +90,35 @@ describe("RoutesSection", () => {
     fireEvent.click(row(1));
     expect(card().textContent).toContain("Scouting earns nothing by itself");
     fireEvent.click(row(2));
-    expect(card().textContent).toContain("What you bought and sold yourself");
+    expect(card().textContent).toContain("contracts you accepted or fulfilled yourself");
     expect(within(card()).queryByRole("link")).toBeNull();
     expect(within(card()).queryByText("Cycles finished")).toBeNull();
+  });
+
+  it("keeps the pick when the window is switched, a window not read before included", async () => {
+    await open();
+    fireEvent.click(row(1));
+    for (const name of ["Last hour", "6 h"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      await settle();
+      expect(rows().map((r) => r.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+      expect(card().textContent).toContain("Markets of X1-A");
+    }
+  });
+
+  it("words By hand with the contract payments made by hand", async () => {
+    await open(routeEarnings([HAND]));
+    expect(row(0).textContent).toContain("your own trades and contract payments");
+    expect(card().textContent).toContain("contracts you accepted or fulfilled yourself");
+  });
+
+  it("never writes -0, and rounds halves away from zero as the service does", async () => {
+    const small = routeRow({ row: "by-hand" }, -2);
+    await open(routeEarnings([small], { countsSince: hourEnd(30), start: hourEnd(6) }));
+    expect(line("Went out (goods, fuel)")).toBe("0 cr/h");
+    cleanup();
+    await open(routeEarnings([routeRow({ row: "by-hand" }, -5)], { countsSince: hourEnd(30), start: hourEnd(2) }));
+    expect(line("Went out (goods, fuel)")).toBe("-3 cr/h");
   });
 
   it("asks for the picked window only", async () => {
@@ -118,7 +144,7 @@ describe("RoutesSection", () => {
     await open(routeEarnings([routeRow({ row: "by-hand" }, -4_992)]));
     expect(strip().textContent).toContain(`0 routes · net ${n(-4992)} cr/h`);
     expect(text()).toContain("No route in this window");
-    expect(card().textContent).toContain("What you bought and sold yourself");
+    expect(card().textContent).toContain("contracts you accepted or fulfilled yourself");
   });
 
   it.each([
@@ -128,6 +154,8 @@ describe("RoutesSection", () => {
   ])("%s", async (_name, data, words, net) => {
     await open(data);
     expect(text()).toContain(words);
+    // Nothing read is no count of routes either; a covered empty window has none.
+    expect(strip().textContent).toContain(data.total === null ? "— routes" : "0 routes");
     expect(strip().textContent).toContain(`net ${net}`);
     expect(screen.queryByRole("region", { name: "Route" })).toBeNull();
   });

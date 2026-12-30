@@ -73,8 +73,8 @@ export function rowWords(r: RouteRow): RowWords {
   switch (r.row) {
     case "by-hand":
       return {
-        work: "By hand", dot: "manual", path: "Not a route", goods: "what you bought and sold yourself",
-        what: "What you bought and sold yourself, and chart rewards. It has no route, but it is part of the fleet's number.",
+        work: "By hand", dot: "manual", path: "Not a route", goods: "your own trades and contract payments",
+        what: "What you bought and sold yourself, contracts you accepted or fulfilled yourself, and chart rewards. It has no route, but it is part of the fleet's number.",
       };
     case "unattributed":
       return {
@@ -108,6 +108,9 @@ export function countedHours(read: Pick<RoutesEarnings, "countsSince" | "start" 
   const hours = (Date.parse(read.end) - from) / 3_600_000;
   return hours > 0 ? hours : null;
 }
+
+/** Whole credits as agent-service rounds them (halves away from zero), and never -0. */
+export const roundCredits = (value: number): number => Math.sign(value) * Math.round(Math.abs(value)) || 0;
 
 export function durationWords(seconds: number | null): string {
   if (seconds === null) return "—";

@@ -92,7 +92,7 @@ describe("rowWords", () => {
     [routeRow({ kind: "contract", from: "X1-A-H1", to: "X1-A-D1", good: "IRON_ORE" }, 1), "Contract", "X1-A-H1 → X1-A-D1", "Iron ore"],
     [routeRow({ kind: "scout", from: "X1-A" }, 1), "Scout", "Markets of X1-A", "prices"],
     [routeRow({ row: "not-named", kind: "contract" }, 1), "Contract", "Route not named", "work sent without its route"],
-    [routeRow({ row: "by-hand" }, 1), "By hand", "Not a route", "what you bought and sold yourself"],
+    [routeRow({ row: "by-hand" }, 1), "By hand", "Not a route", "your own trades and contract payments"],
     [routeRow({ row: "unattributed" }, 1), "Unattributed", "Not a route", "from before work was labelled"],
   ])("%#: %s", (row, work, path, goods) => {
     expect(rowWords(row)).toMatchObject({ work, path, goods });

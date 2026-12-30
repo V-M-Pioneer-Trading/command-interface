@@ -106,11 +106,24 @@ describe("FleetSection no-data states", () => {
     expect(screen.queryByText(/Sign in/)).toBeNull();
   });
 
+  it.each([
+    ["loading", () => getShips().mockReturnValue(new Promise(() => undefined))],
+    ["failed", () => getShips().mockRejectedValue(new Error("agent-service down"))],
+    ["empty", () => getShips().mockResolvedValue([])],
+  ])("offers the Ships | Routes switch while the ship list is %s", async (_name, arrange) => {
+    arrange();
+    mount();
+    await act(() => Promise.resolve());
+    const views = screen.getByRole("group", { name: "View" });
+    expect(within(views).getByRole("button", { name: "Routes" })).toBeTruthy();
+    expect(screen.queryByText(/Fleet · \d/)).toBeNull();
+  });
+
   it("shows No ships, with no bar and no filters, for an empty fleet", async () => {
     getShips().mockResolvedValue([]);
     mount();
     expect(await screen.findByText("No ships")).toBeTruthy();
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Kind of work" })).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
   });
 });
