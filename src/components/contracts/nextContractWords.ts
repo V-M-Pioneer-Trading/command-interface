@@ -29,7 +29,7 @@ const WAITING_FOR_SHIP: Record<string, (ship: string, place: string) => string> 
   "on-the-way": (ship, place) => `${NO_SHIP} ${ship} is on the way to ${place}.`,
   "after-its-stop": (ship, place) => `${NO_SHIP} ${ship} goes to ${place} after its current stop.`,
   "needs-detour": (ship, place) => `${NO_SHIP} ${ship} would have to fly to ${place}; in Shadow the autopilot does not send it.`,
-  "no-free-ship": () => `${NO_SHIP} No ship is free to fly to one.`,
+  "no-free-ship": () => `${NO_SHIP} No ship can be sent to one.`,
   "no-faction-waypoint": () => "Waiting: no place with a faction is known in the fleet's systems.",
 };
 
@@ -80,6 +80,8 @@ export const isAnswered = (next: NextContract | undefined): boolean => nextContr
 
 const READ_AGAIN = "The contracts were read again.";
 
+const MAYBE_SENT = "The game may or may not have made an offer; check Offered before pressing again.";
+
 const ASK_ERRORS: Record<string, string> = {
   disarmed: "Nothing was sent: the autopilot is switched off.",
   paused: "Nothing was sent: the autopilot is paused.",
@@ -87,14 +89,17 @@ const ASK_ERRORS: Record<string, string> = {
   "already-sent": `Nothing was sent: this press was already used. ${READ_AGAIN}`,
   changed: `Nothing was sent: things changed since this was read. ${READ_AGAIN}`,
   refused: `The game refused the request. ${READ_AGAIN}`,
-  "outcome-unknown": "The game may or may not have made an offer; check Offered before pressing again.",
+  "outcome-unknown": MAYBE_SENT,
   "a store the press reads did not answer": "Nothing was sent: the stored data did not answer.",
+  "the stored copy does not exist yet; try again shortly": "Nothing was sent: the stored copy is not filled yet.",
+  "the authentication service could not process this request": "Nothing was sent: the authentication service could not process this request.",
 };
 
 /** What an alert says after a failed press. */
 export function askErrorWords(err: Error): string {
   const known = own(ASK_ERRORS, err.message);
   if (known !== undefined) return known;
-  if (err instanceof ApiError && err.status === 503) return "Nothing was sent: the stored copy is not filled yet.";
+  // The service words its own 502 and 503 (above). Any other is a gateway or a deploy: the request may have gone out.
+  if (err instanceof ApiError && [502, 503, 504].includes(err.status)) return MAYBE_SENT;
   return err.message || "Failed to ask for a contract";
 }

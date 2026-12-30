@@ -25,7 +25,7 @@ describe("nextContractLine (meta#512): every state and reason the service sends"
     [{ state: "waiting-for-ship", reason: "on-the-way", shipSymbol: "S-1", waypoint: "X1-A-B2" }, "Waiting: no ship at a place with a faction. S-1 is on the way to X1-A-B2."],
     [{ state: "waiting-for-ship", reason: "after-its-stop", shipSymbol: "S-1", waypoint: "X1-A-B2" }, "Waiting: no ship at a place with a faction. S-1 goes to X1-A-B2 after its current stop."],
     [{ state: "waiting-for-ship", reason: "needs-detour", shipSymbol: "S-1", waypoint: "X1-A-B2" }, "Waiting: no ship at a place with a faction. S-1 would have to fly to X1-A-B2; in Shadow the autopilot does not send it."],
-    [{ state: "waiting-for-ship", reason: "no-free-ship" }, "Waiting: no ship at a place with a faction. No ship is free to fly to one."],
+    [{ state: "waiting-for-ship", reason: "no-free-ship" }, "Waiting: no ship at a place with a faction. No ship can be sent to one."],
     [{ state: "waiting-for-ship", reason: "no-faction-waypoint" }, "Waiting: no place with a faction is known in the fleet's systems."],
     [{ state: "waiting-after-request", reason: "refused", until: UNTIL }, `The game refused the last request. The next contract can be requested after ${formatWhen(UNTIL)}.`],
     [{ state: "waiting-after-request", reason: "outcome-unknown", until: UNTIL }, `The last request got no clear answer. Waiting until ${formatWhen(UNTIL)} and for the next copy check.`],
@@ -81,6 +81,17 @@ describe("askErrorWords", () => {
     [502, "a store the press reads did not answer", "Nothing was sent: the stored data did not answer."],
     [503, "the stored copy does not exist yet; try again shortly", "Nothing was sent: the stored copy is not filled yet."],
   ])("%d %s", (status, message, words) => {
+    expect(askErrorWords(new ApiError(status, message))).toBe(words);
+  });
+
+  const UNCLEAR = "The game may or may not have made an offer; check Offered before pressing again.";
+  it.each([
+    [503, "the authentication service could not process this request", "Nothing was sent: the authentication service could not process this request."],
+    [503, "Service Unavailable", UNCLEAR],
+    [502, "", UNCLEAR],
+    [502, "<html><body>Bad Gateway</body></html>", UNCLEAR],
+    [504, "Gateway Timeout", UNCLEAR],
+  ])("%d %j never names a cause or a certainty it cannot know", (status, message, words) => {
     expect(askErrorWords(new ApiError(status, message))).toBe(words);
   });
 
