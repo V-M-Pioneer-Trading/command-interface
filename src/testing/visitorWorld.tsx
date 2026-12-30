@@ -203,7 +203,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   const navigation = "/api/navigation/v1";
   if (path === `${agent}/copy/agent`) return json({ symbol: "AGENT", headquarters: MARKET_WP, credits: 5000, startingFaction: "COSMIC", shipCount: 2 });
   if (path === `${agent}/copy/ships`) return json(SHIPS);
-  if (path === `${agent}/copy/contracts`) return json(CONTRACTS);
+  if (path === `${agent}/copy/contracts`) return json(options.askable === true ? [] : CONTRACTS);
   if (path === `${agent}/copy`) return json({ lastReconciledAt: "2026-12-14T10:00:00Z", reconciling: false, startedAt: "2026-12-14T09:00:00Z" });
 
   // The money ledger: a counted hour, one ship with money, one contract with spending.
@@ -227,7 +227,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
         unable: s.symbol === "S-2" ? [{ kind: "mining", reason: "cannot mine: no mining mount" }] : [],
       })),
     });
-  if (path === `${automation}/autopilot/contracts`) return json({ contracts: decisions(options.acceptedRow === true) });
+  if (path === `${automation}/autopilot/contracts`) return json(options.askable === true ? { contracts: [], nextContract: ASKABLE } : { contracts: decisions(options.acceptedRow === true) });
   if (path === `${automation}/autopilot/events`) return json({ events: [KNOB_EVENT] });
   if (path === `${automation}/planner/knobs`) return json({ knobs: KNOBS });
   if (path === `${automation}/planner/model`) return json({ model: MODEL });
@@ -255,7 +255,11 @@ export interface Seen {
 }
 
 /** Variants of the world: `acceptedRow` adds the decision row of a press that landed (Accept stays closed, the list is refreshing). */
+const ASKABLE = { state: "asking", reason: null, until: null, shipSymbol: "S-1", waypoint: "X1-A-B2", stamp: "1", pressable: true };
+
 export interface WorldOptions {
+  /** No contract, and the decisions read offers the press that asks for one (meta#512). */
+  askable?: boolean;
   acceptedRow?: boolean;
   /** Navigation has no stored market (a visitor's 401): the Ship screen's Market tab says "Not stored yet". */
   marketMiss?: boolean;

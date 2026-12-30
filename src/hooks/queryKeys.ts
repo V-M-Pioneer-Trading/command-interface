@@ -77,6 +77,8 @@ export const queryKeys = {
   shipTasks: () => ["shipTasks"] as const,
   /** The one hand accept in flight (a mutation key: a press that gets past a disabled button still finds it). */
   contractHandAccept: () => ["contractHandAccept"] as const,
+  /** The one press that asks for a new contract in flight (meta#512). */
+  contractAsk: () => ["contractAsk"] as const,
   /** What the autopilot decided about each contract (the Contracts section; needs `fleet:control`). */
   contractDecisions: () => ["contractDecisions"] as const,
   /** The fleet's earnings over time: one entry for the autopilot menu, the Overview strip and the Status tab, so they cannot differ. */
