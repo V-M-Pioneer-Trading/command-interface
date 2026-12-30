@@ -2,18 +2,25 @@ name: OpenAPI refresh
 
 # Once a day (and on dispatch) copies every openapi/*.json from meta main,
 # regenerates src/generated, moves the pin, and opens or updates ONE pull
-# request from the fixed branch `openapi-refresh`. A person merges it: nothing
-# here merges, auto-merges or approves anything.
+# request from the fixed branch `openapi-refresh`. It then waits for `test` and
+# `spec-drift` and merges exactly the commit it pushed (meta#471); the merge
+# starts the normal deploy. Nobody reads the diff, so the run fails if anything
+# but the spec copies, the pin and the generated types is staged.
 #
-# PREREQUISITE (a setting, not code): "Allow GitHub Actions to create and
-# approve pull requests", under Settings > Actions > General of this repository
-# (and of the organisation, if it is off there). While it is off, `gh pr create`
-# fails and this run goes red with GitHub's message. Nothing else is needed: no
-# secret beyond the run's GITHUB_TOKEN, because meta is public.
+# PREREQUISITE (settings, not code): the org's GitHub App vmpt-openapi-sync
+# installed on this repository, and the org secrets OPENAPI_SYNC_CLIENT_ID and
+# OPENAPI_SYNC_PRIVATE_KEY with repository access that includes it. While one is
+# missing the run goes red before it pushes anything. The key is not limited to
+# `main`: any workflow run of this repository can read it. An App token, not
+# GITHUB_TOKEN: a PR pushed by GITHUB_TOKEN starts no checks, and a merge by it
+# starts no deploy.
 #
-# Checks do not start on a PR pushed or opened with GITHUB_TOKEN, and a workflow_dispatch
-# run does not count toward the required checks either (meta#174, PR #53 proof).
-# A person closes and reopens the PR to start `test` and `spec-drift`.
+# It does not merge when a check is red, when the branch moved after the push, or
+# when the checks take longer than the wait. The PR stays open, the run is red,
+# and the next run rewrites the branch and tries again. A commit on the branch by
+# anyone but the App holds the refresh: nothing is pushed, closed or merged.
+# To stop a refresh, push a commit or close the PR (while meta still differs, a
+# later run opens a new one).
 #
 # shortcut: GitHub disables scheduled workflows after 60 days without activity
 # in the repository, upgrade by a keep-alive commit or a manual dispatch if the
@@ -23,7 +30,8 @@ on:
     - cron: "17 4 * * *"
   workflow_dispatch:
 
-# One refresh at a time; a second run queues instead of cancelling a push.
+# One refresh at a time; a second run queues instead of cancelling a push or a
+# wait, so it cannot rewrite the branch under a run that is waiting to merge.
 concurrency:
   group: openapi-refresh
   cancel-in-progress: false
@@ -78,47 +86,87 @@ jobs:
             src/generated
           if-no-files-found: error
 
-  # Holds the write token and runs no repo or npm code: it only moves the
-  # artifact into a commit. The token is passed to gh and git alone, never to a
-  # script or package from this repository.
+  # Holds the App key and the App token and runs no repo or npm code: it only
+  # moves the artifact into a commit and merges it once the checks are green. The
+  # token is passed to gh and git alone, never to a script or package from this
+  # repository.
   propose:
     needs: generate
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The wait below is at most 10 minutes; the App token lives for an hour.
+    timeout-minutes: 15
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      # Only to see a red check and stop waiting.
+      checks: read
     env:
       GH_REPO: ${{ github.repository }}
       CHANGED: ${{ needs.generate.outputs.changed }}
       META_SHA: ${{ needs.generate.outputs.sha }}
     steps:
+      - name: Require the App settings
+        env:
+          HAS_ID: ${{ secrets.OPENAPI_SYNC_CLIENT_ID != '' }}
+          HAS_KEY: ${{ secrets.OPENAPI_SYNC_PRIVATE_KEY != '' }}
+        run: |
+          if [ "$HAS_ID" != true ] || [ "$HAS_KEY" != true ]; then
+            echo "::error::Give this repository access to the org secrets OPENAPI_SYNC_CLIENT_ID and OPENAPI_SYNC_PRIVATE_KEY; see the header of openapi-refresh.yml."
+            exit 1
+          fi
+          [[ "$META_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::generate gave no meta sha"; exit 1; }
+
+      # No `owner` or `repositories`: the token covers this repository only.
+      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        id: app
+        with:
+          client-id: ${{ secrets.OPENAPI_SYNC_CLIENT_ID }}
+          private-key: ${{ secrets.OPENAPI_SYNC_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Say why there is no App token
+        if: failure() && steps.app.outcome == 'failure'
+        run: echo "::error::No App token. Is the App vmpt-openapi-sync installed on this repository, with contents and pull requests write, and do the two OPENAPI_SYNC secrets belong to it?"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history: the hold check below counts commits in
+          # Full history: the hold check below reads the commits in
           # origin/main..origin/openapi-refresh, which a depth-1 clone cuts short
           # (it listed main's old commits as the branch's own).
           fetch-depth: 0
 
+      # The commit identity of the App: what the hold check calls its own.
+      - name: Set the commit identity
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          id=$(gh api "users/${SLUG}[bot]" --jq .id)
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::no user id for ${SLUG}[bot]"; exit 1; }
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
+
       - name: Look up the open refresh PR and the branch
         id: state
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           # Same-repository PRs only: `gh pr list --head` also matches a
           # fork's branch of the same name.
-          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:openapi-refresh&state=open" --jq '.[0].number // empty')
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?head=${GITHUB_REPOSITORY_OWNER}:openapi-refresh&base=main&state=open" --jq '.[0].number // empty')
           echo "open=$open" >> "$GITHUB_OUTPUT"
           # ls-remote --exit-code returns 2 for "no such ref" and another
           # non-zero for a real error. Only the first means "no branch"; an
           # error fails the run, so it can never read as "no branch" and let
-          # the close step delete a person's work.
+          # a person's work be closed or overwritten.
           rc=0
           git ls-remote --exit-code --heads origin openapi-refresh > /dev/null || rc=$?
           if [ "$rc" -eq 0 ]; then
             git fetch --no-tags origin openapi-refresh:refs/remotes/origin/openapi-refresh
             echo "branch=true" >> "$GITHUB_OUTPUT"
+            # The commit looked at: the push below is leased on it.
+            echo "tip=$(git rev-parse origin/openapi-refresh)" >> "$GITHUB_OUTPUT"
           elif [ "$rc" -eq 2 ]; then
             echo "branch=false" >> "$GITHUB_OUTPUT"
           else
@@ -126,36 +174,45 @@ jobs:
             exit 1
           fi
 
-      # While a refresh PR is open and its branch carries a commit by anyone
-      # but this workflow, a person is fixing it: do not push, do not close.
+      # While the refresh branch carries a commit whose author or committer is
+      # not the App (an amend keeps the author), a person is fixing it: do not
+      # push, do not close, do not merge.
       - name: Hold when a person has pushed to the refresh branch
         id: hold
-        if: steps.state.outputs.open != '' && steps.state.outputs.branch == 'true'
+        if: steps.state.outputs.branch == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           OPEN: ${{ steps.state.outputs.open }}
         run: |
           git fetch --no-tags origin main:refs/remotes/origin/main
-          human=$(git log --format='%ae' origin/main..origin/openapi-refresh | grep -vxF 'github-actions[bot]@users.noreply.github.com' || true)
-          if [ -z "$human" ]; then
+          emails=$(git log --format='%ae%n%ce' origin/main..origin/openapi-refresh)
+          others=$(printf '%s\n' "$emails" | grep -vxF -e "$(git config user.email)" -e '' || true)
+          if [ -z "$others" ]; then
             echo "hold=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "hold=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$OPEN" ]; then
+            echo "::warning::Refresh held: the branch openapi-refresh carries a commit not made by this workflow and has no open PR. Delete the branch to hand control back; nothing was pushed."
+            # Red only when there is a refresh this leftover branch blocks.
+            [ "$CHANGED" != true ] || exit 1
+            exit 0
+          fi
           echo "::warning::Refresh held: openapi-refresh carries a commit not made by this workflow (PR #$OPEN). Merge or close the PR; nothing was pushed or closed."
           marker='<!-- openapi-refresh-held -->'
           if ! gh api "repos/$GITHUB_REPOSITORY/issues/$OPEN/comments" --paginate --jq '.[].body' | grep -qF "$marker"; then
-            printf '%s\n%s\n' "$marker" "The daily refresh is held: this branch carries a commit that was not made by the refresh workflow, and the workflow will not overwrite or close it. Merge this PR, or close it and delete the branch, to hand control back." > "$RUNNER_TEMP/held.md"
+            printf '%s\n%s\n' "$marker" "The daily refresh is held: this branch carries a commit that was not made by the refresh workflow, and the workflow will not overwrite, close or merge it. Merge this PR, or close it and delete the branch, to hand control back." > "$RUNNER_TEMP/held.md"
             gh pr comment "$OPEN" --body-file "$RUNNER_TEMP/held.md"
           fi
 
+      # No --delete-branch: it has no lease. The next push overwrites the branch.
       - name: Close a stale refresh PR
         if: steps.hold.outputs.hold != 'true' && env.CHANGED == 'false' && steps.state.outputs.open != ''
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           OPEN: ${{ steps.state.outputs.open }}
         run: |
-          gh pr close "$OPEN" --delete-branch --comment "Superseded: meta main @ $META_SHA matches the committed spec copies."
+          gh pr close "$OPEN" --comment "Superseded: meta main @ $META_SHA matches the committed spec copies."
 
       - name: Nothing to do
         if: steps.hold.outputs.hold != 'true' && env.CHANGED == 'false' && steps.state.outputs.open == ''
@@ -165,44 +222,93 @@ jobs:
         if: steps.hold.outputs.hold != 'true' && env.CHANGED == 'true'
         with:
           name: openapi-refresh
-          path: .
+          path: ${{ runner.temp }}/refresh
 
+      # Always commit and push, also for the same tree: the new commit reruns the
+      # checks, so one flaky red run does not leave the PR red for good.
       - name: Commit, push, open or update the PR
+        id: push
         if: steps.hold.outputs.hold != 'true' && env.CHANGED == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           OPEN: ${{ steps.state.outputs.open }}
-          HAS_BRANCH: ${{ steps.state.outputs.branch }}
+          LEASE: ${{ steps.state.outputs.tip }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
           git switch -C openapi-refresh
+          # Only these two directories are taken from the artifact.
+          cp -R "$RUNNER_TEMP/refresh/openapi/." openapi/
+          cp -R "$RUNNER_TEMP/refresh/src/generated/." src/generated/
           git add openapi src/generated
+          staged=$(git diff --cached --name-only --no-renames)
+          stray=$(printf '%s\n' "$staged" | grep -vxE 'openapi/[A-Za-z0-9._-]+\.json|openapi/meta-commit\.txt|src/generated/[A-Za-z0-9._-]+\.ts' || true)
+          if [ -n "$stray" ]; then
+            echo "::error::the refresh staged files that do not belong to it; nothing was pushed:"
+            printf '%s\n' "$stray"
+            exit 1
+          fi
           git commit -q -m "chore: refresh openapi copies from meta @ ${META_SHA:0:7}"
           services=$(git diff --name-only HEAD~1 HEAD -- 'openapi/*.json' | sed 's|^openapi/||; s|\.json$||' | paste -sd, - | sed 's/,/, /g')
 
-          # Same tree as the branch already has: drift persists unchanged, so
-          # no push and no new check runs.
-          if [ "$HAS_BRANCH" = true ] && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'origin/openapi-refresh^{tree}')" ]; then
-            echo "openapi-refresh already holds this refresh; no push."
-          else
-            git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/openapi-refresh
-          fi
+          # An empty lease means "the branch must not exist".
+          git push --force-with-lease="refs/heads/openapi-refresh:${LEASE}" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/openapi-refresh
 
           {
             echo "Spec copies refreshed from meta main @ ${META_SHA} (https://github.com/V-M-Pioneer-Trading/meta/commit/${META_SHA})."
             echo
             echo "Changed: ${services}. Regenerated \`src/generated/\` and moved the pin."
             echo
-            echo "Checks do not start on a PR pushed by GITHUB_TOKEN: close and reopen this PR to start \`test\` and \`spec-drift\`."
-            echo
-            echo "Opened by the openapi-refresh workflow. It is never auto-merged: review the generated-type diff and merge by hand. The workflow rewrites this branch while meta moves, unless a person pushes to it."
+            echo "Opened by the openapi-refresh workflow, which merges it by itself once \`test\` and \`spec-drift\` are green; the merge deploys. To stop it, push a commit to this branch (the workflow then holds: it neither rewrites nor merges it) or close this PR (a later run opens a new one while meta differs)."
           } > "$RUNNER_TEMP/body.md"
           if [ -z "$OPEN" ]; then
-            gh pr create --base main --head openapi-refresh \
+            pr=$(gh pr create --base main --head openapi-refresh \
               --title "chore: refresh openapi copies from meta main" \
-              --body-file "$RUNNER_TEMP/body.md"
+              --body-file "$RUNNER_TEMP/body.md")
           else
             # Keep the sha and the service list current after a later push.
             gh pr edit "$OPEN" --body-file "$RUNNER_TEMP/body.md"
+            pr=$OPEN
           fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # The only merge of this PR. Branch protection refuses it until `test` and
+      # `spec-drift` are green, and --match-head-commit refuses any other head.
+      - name: Wait for the checks and merge the pushed commit
+        if: steps.push.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          CHECKS_TOKEN: ${{ github.token }}
+          PR: ${{ steps.push.outputs.pr }}
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          for _ in $(seq 20); do
+            # The branch, not the PR's head, which lags right after a push.
+            ref=$(git ls-remote --heads origin openapi-refresh)
+            if [ "${ref%%[[:space:]]*}" != "$SHA" ]; then
+              echo "::error::openapi-refresh is no longer at $SHA; not merged."
+              exit 1
+            fi
+            state=$(gh pr view "$PR" --json state --jq .state)
+            if [ "$state" = MERGED ]; then
+              echo "The PR is already merged."
+              exit 0
+            fi
+            if [ "$state" != OPEN ]; then
+              echo "::error::the PR was closed; not merged."
+              exit 1
+            fi
+            if gh pr merge "$PR" --merge --match-head-commit "$SHA"; then
+              echo "Merged $SHA."
+              exit 0
+            fi
+            # Stop early on a red check. A failed lookup only means: keep waiting.
+            red=$(GH_TOKEN="$CHECKS_TOKEN" gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+              --jq '.check_runs[] | select((.name == "test" or .name == "spec-drift") and (.conclusion == "failure" or .conclusion == "timed_out")) | .name') || red=""
+            if [ -n "$red" ]; then
+              echo "::error::red on $SHA: ${red//$'\n'/, }; not merged, the PR stays open."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::not mergeable after 10 minutes; the PR stays open and the next run tries again."
+          exit 1
