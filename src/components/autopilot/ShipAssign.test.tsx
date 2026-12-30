@@ -235,3 +235,62 @@ describe("ShipAssign: the press", () => {
     await assign();
   });
 });
+
+describe("ShipAssign: an answer read while nothing was offered is not current (meta#485)", () => {
+  const pollStatus = () => act(() => client.refetchQueries({ queryKey: queryKeys.autopilotStatus() }));
+  const nothing = { proposal: null, stamp: "6" };
+  const readWhileNotOffering = async (answer: Partial<ShipEvaluation>) => {
+    api.read.mockResolvedValueOnce([evaluation(answer)]);
+    mount();
+    await pause(400);
+    fireEvent.click(why());
+    await vi.waitFor(() => { expect(api.read).toHaveBeenCalledTimes(1); });
+    await pause();
+  };
+  const offeredAfresh = async () => {
+    fireEvent.click(await assign());
+    await vi.waitFor(() => { expect(api.press).toHaveBeenCalledWith("S-1", { kind: "mining", target: "X1-A-B1", proposal: true, stamp: "7" }, "t"); });
+    expect(api.read).toHaveBeenCalledTimes(2);
+  };
+
+  it("a running cycle that ends", async () => {
+    tasks = [task({ confirmedCycle: "running" })];
+    await readWhileNotOffering(nothing);
+    tasks = [];
+    await poll();
+    await offeredAfresh();
+  });
+
+  it.each([
+    ["Live", { status: "armed", mode: "live" }],
+    ["paused", { status: "paused", mode: "shadow" }],
+  ] as const)("%s, then armed Shadow", async (_name, state) => {
+    snapshot = state;
+    await readWhileNotOffering(nothing);
+    snapshot = SHADOW;
+    await pollStatus();
+    await offeredAfresh();
+  });
+
+  it("a manual ship handed back", async () => {
+    tasks = [task({ manual: true })];
+    await readWhileNotOffering({ status: "manual", proposal: null, options: [], offOptions: [] });
+    tasks = [];
+    await poll();
+    await offeredAfresh();
+    expect(screen.queryByText("In manual control, not evaluated")).toBeNull();
+  });
+
+  it("armed Shadow, away and back: read anew, once", async () => {
+    mount();
+    await assign();
+    snapshot = { status: "armed", mode: "live" };
+    await pollStatus();
+    await vi.waitFor(() => { expect(screen.queryByRole("button", { name: "Assign" })).toBeNull(); });
+    snapshot = SHADOW;
+    await pollStatus();
+    await assign();
+    await pause(400);
+    expect(api.read).toHaveBeenCalledTimes(2);
+  });
+});

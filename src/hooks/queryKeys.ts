@@ -66,8 +66,8 @@ export const queryKeys = {
   workResults: (shipSymbol: SymbolArg) => ["workResults", shipSymbol] as const,
 
   autopilotStatus: () => ["autopilotStatus"] as const,
-  /** One ship's evaluation for its Assign buttons, read once per open (never invalidated, never polled). */
-  assignEvaluation: (shipSymbol: string) => ["assignEvaluation", shipSymbol] as const,
+  /** One ship's evaluation for its Assign buttons, read once per open and per change of whether assigning is possible (`changes`); never polled. */
+  assignEvaluation: (shipSymbol: string, changes: number) => ["assignEvaluation", shipSymbol, changes] as const,
   /** The one confirm press of a ship in flight (a mutation key). */
   assign: (shipSymbol: string) => ["assign", shipSymbol] as const,
   /** The confirmed cycle this browser saw on a ship (written by the Assign block, never fetched), and how it ended. */

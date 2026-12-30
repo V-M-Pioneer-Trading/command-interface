@@ -84,11 +84,15 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
   const running = task?.confirmedCycle === "running";
   const offer = shadow && !running && task?.manual !== true && !taskRead.isPending;
   const reason = gateReason(operator, SCOPE_FLEET_CONTROL);
-  const eligible = offer && reason === undefined && opened;
+  const possible = offer && reason === undefined;
+  const eligible = possible && opened;
 
-  const key = queryKeys.assignEvaluation(symbol);
+  // Counts the changes of `possible`: an answer is current only if it was read since the last one (a "Why this…" read
+  // made during a cycle, in Live or on a manual ship is not offered afterwards).
+  const [since, setSince] = useState({ possible, changes: 0 });
+  if (since.possible !== possible) setSince({ possible, changes: since.changes + 1 });
   const evaluation = useQuery({
-    queryKey: key,
+    queryKey: queryKeys.assignEvaluation(symbol, since.changes),
     queryFn: async () => (await automationService.getEvaluation([symbol])).find((e) => e.shipSymbol === symbol) ?? null,
     enabled: eligible,
     staleTime: Infinity,
@@ -97,12 +101,6 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  // An answer from before a cycle, or from before a switch of mode, is not offered again: it is read anew.
-  const stale = !shadow || running;
-  useEffect(() => {
-    if (stale) void queryClient.resetQueries({ queryKey: queryKeys.assignEvaluation(symbol), exact: true });
-  }, [queryClient, symbol, stale]);
-
   const refreshTasks = () => queryClient.invalidateQueries({ queryKey: queryKeys.shipTasks() });
   const press = useMutation({
     mutationKey: queryKeys.assign(symbol),
