@@ -1,0 +1,47 @@
+/* The rank is a stat that opens: it looks like its neighbours, with a marker. */
+.lcars-rank__trigger {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* It sits near the left edge of the stats, so its popover opens to the right. */
+.lcars-rank .lcars-band-menu__popover {
+  right: auto;
+  left: 0;
+  /* As wide as the longest line; on a phone it stops at the right edge (menu column plus padding taken off). */
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 9.5rem));
+}
+
+.lcars-rank__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lcars-rank__line {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: var(--gap-sm);
+  overflow-wrap: anywhere;
+}
+
+.lcars-rank__line[aria-current] {
+  color: var(--lcars-orange);
+}
+
+/* Our line under the three. */
+.lcars-rank__line--own {
+  margin-top: var(--gap-sm);
+  border-top: 1px solid var(--lcars-pill-ring);
+  padding-top: var(--gap-sm);
+}
+
+.lcars-rank__when {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}

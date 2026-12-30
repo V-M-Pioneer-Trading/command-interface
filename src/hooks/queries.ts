@@ -16,6 +16,7 @@ import type { AnomaliesDigestParams, ShipTask } from "../api/automationService";
 const SYSTEM_HEALTH_POLL_MS = 10_000;
 const SHIPS_POLL_MS = 12_000;
 const AGENT_POLL_MS = 20_000;
+const RANK_POLL_MS = 10 * 60_000;
 const CONTRACTS_POLL_MS = 30_000;
 const MARKET_POLL_MS = 30_000;
 const CONSTRUCTION_POLL_MS = 60_000;
@@ -57,6 +58,18 @@ export function useAgentQuery({ enabled = true }: { enabled?: boolean } = {}) {
     queryFn: () => agentService.getAgent(),
     refetchInterval: AGENT_POLL_MS,
     retry: retryOnce,
+  });
+}
+
+// Rank and next reset (meta#526): read when the frame mounts and then every 10 minutes, nothing in between, so no retry
+// and no refetch when the network returns.
+export function useRankQuery() {
+  return useQuery({
+    queryKey: queryKeys.rank(),
+    queryFn: () => agentService.getRank(),
+    refetchInterval: RANK_POLL_MS,
+    retry: false,
+    refetchOnReconnect: false,
   });
 }
 
