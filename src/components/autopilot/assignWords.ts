@@ -37,6 +37,9 @@ export function endWords(outcome: string | null, kind: TaskKind): string {
     case "ship-gone":
       return "The confirmed cycle ended: the ship is gone.";
     default:
-      return "The confirmed cycle ended.";
+      // The outcome could not be read: a contract cycle may have failed with a purchase unknown.
+      return kind === "contract"
+        ? "The confirmed cycle ended. Assigning again may buy again: check the ship's cargo and the credits first."
+        : "The confirmed cycle ended.";
   }
 }

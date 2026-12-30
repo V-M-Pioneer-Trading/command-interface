@@ -231,7 +231,7 @@ describe("ShipAssign: the press", () => {
   it("an interrupted task says it is kept, and Assign continues it", async () => {
     tasks = [task({ confirmedCycle: "interrupted" })];
     mount();
-    await screen.findByText("Interrupted: the task is kept and nothing is sent until it is assigned again.");
+    await screen.findByText("Interrupted: the task is kept. In Shadow nothing is sent for it until it is assigned again; arming Live resumes it. Assigning other work ends it.");
     await assign();
   });
 });
@@ -291,6 +291,63 @@ describe("ShipAssign: an answer read while nothing was offered is not current (m
     await pollStatus();
     await assign();
     await pause(400);
+    expect(api.read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("ShipAssign: fix round 2", () => {
+  it("a tasks read that never answers: one evaluation read over several polls", { timeout: 20_000 }, async () => {
+    vi.spyOn(automationService, "getShipTasks").mockRejectedValue(new Error("down"));
+    mount();
+    await vi.waitFor(() => { expect(api.read).toHaveBeenCalled(); }, { timeout: 5000 });
+    for (let polls = 0; polls < 2; polls++) {
+      act(() => { void client.refetchQueries({ queryKey: queryKeys.shipTasks() }); });
+      // Short waits: one long act would batch the pending render away.
+      for (let i = 0; i < 30; i++) await pause(50);
+    }
+    expect(api.read).toHaveBeenCalledTimes(1);
+  });
+
+  const failedEvent = [{ id: 1, type: "cycle_ended", detail: { shipSymbol: "S-1", cycle: "c-1", outcome: "failed" }, createdAt: "" } as never];
+  const warning = /check the ship's cargo and the credits first/;
+  const endContractCycle = async () => {
+    tasks = [task({ taskKind: "contract", confirmedCycle: "running" })];
+    const view = mount();
+    await screen.findByText(/^Running one confirmed cycle/);
+    tasks = [];
+    await poll();
+    await screen.findByText(warning);
+    return view;
+  };
+
+  it("an unreadable event log still warns about the cargo", async () => {
+    api.events.mockRejectedValue(new Error("down"));
+    await endContractCycle();
+  });
+
+  it("the warning goes with the next press", async () => {
+    api.events.mockResolvedValue(failedEvent);
+    api.press.mockRejectedValue(new ApiError(503, "the database is busy"));
+    await endContractCycle();
+    fireEvent.click(await assign());
+    await screen.findByText("the database is busy");
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
+  it("the warning goes with the next opening, not before it was shown", async () => {
+    api.events.mockResolvedValue(failedEvent);
+    const view = await endContractCycle();
+    view.show("S-2");
+    view.show("S-1");
+    await assign();
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+
+  it("the ship screen reads again after a failed read", async () => {
+    api.read.mockRejectedValueOnce(new ApiError(502, "a store did not answer"));
+    mount(operator, false);
+    fireEvent.click(await screen.findByRole("button", { name: "Read the proposal again" }));
+    await assign();
     expect(api.read).toHaveBeenCalledTimes(2);
   });
 });

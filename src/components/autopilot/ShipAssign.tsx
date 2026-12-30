@@ -62,7 +62,14 @@ function useCycleEnd(symbol: string, task: ShipTask | null | undefined, answered
     enabled: over,
     staleTime: Infinity,
   });
-  return over && !end.isPending ? endWords(end.data ?? null, seen.kind) : null;
+  const words = over && !end.isPending ? endWords(end.data ?? null, seen.kind) : null;
+  // Once shown, the outcome goes with this opening of the card (a press drops it too).
+  const shown = words !== null;
+  useEffect(() => {
+    if (!shown) return undefined;
+    return () => { queryClient.removeQueries({ queryKey: queryKeys.seenCycle(symbol) }); };
+  }, [queryClient, symbol, shown]);
+  return words;
 }
 
 /**
@@ -82,7 +89,7 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
 
   const shadow = status?.status === "armed" && status.mode === "shadow";
   const running = task?.confirmedCycle === "running";
-  const offer = shadow && !running && task?.manual !== true && !taskRead.isPending;
+  const offer = shadow && !running && task?.manual !== true && taskRead.isFetched;
   const reason = gateReason(operator, SCOPE_FLEET_CONTROL);
   const possible = offer && reason === undefined;
   const eligible = possible && opened;
@@ -121,7 +128,9 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
   const pressing = useIsMutating({ mutationKey: queryKeys.assign(symbol) }) > 0;
   const send = (body: Press) => {
     // The buttons shut only after a render; the mutation cache knows at once (meta#466).
-    if (queryClient.isMutating({ mutationKey: queryKeys.assign(symbol) }) === 0) press.mutate(body);
+    if (queryClient.isMutating({ mutationKey: queryKeys.assign(symbol) }) !== 0) return;
+    void queryClient.resetQueries({ queryKey: queryKeys.seenCycle(symbol) });
+    press.mutate(body);
   };
   const ended = useCycleEnd(symbol, task, taskRead.isSuccess);
 
@@ -184,7 +193,10 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
         </p>
       )}
       {task?.confirmedCycle === "interrupted" && (
-        <p>Interrupted: the task is kept and nothing is sent until it is assigned again.</p>
+        <p>
+          Interrupted: the task is kept. In Shadow nothing is sent for it until it is assigned again; arming Live resumes
+          it. Assigning other work ends it.
+        </p>
       )}
       {ended !== null && !running && <p role="status">{ended}</p>}
       {offer && proposalBlock()}
@@ -202,6 +214,12 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
         </PillButton>
       )}
       {failed !== null && (asked || offer) && <p role="alert">{offer && reason === undefined ? `The proposal could not be read: ${failed}` : failed}</p>}
+      {/* The card retries with "Why this…"; the ship screen has no such button. */}
+      {!list && offer && reason === undefined && failed !== null && (
+        <PillButton accent="tan" onClick={() => { void evaluation.refetch({ cancelRefetch: false }); }}>
+          Read the proposal again
+        </PillButton>
+      )}
       {asked && answer && (
         <div className="lcars-assign__evaluation">
           <EvaluationWords evaluation={answer} />
