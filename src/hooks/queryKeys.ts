@@ -24,6 +24,7 @@ type SymbolArg = string | null | undefined;
 export const queryKeys = {
   systemHealth: () => ["systemHealth"] as const,
   agent: () => ["agent"] as const,
+  rank: () => ["rank"] as const,
   ships: () => ["ships"] as const,
   /** When the stored copy was last reconciled (the services menu). */
   copyStatus: () => ["copyStatus"] as const,

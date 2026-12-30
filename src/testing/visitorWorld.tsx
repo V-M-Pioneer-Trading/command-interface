@@ -207,6 +207,8 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${agent}/copy`) return json({ lastReconciledAt: "2026-12-14T10:00:00Z", reconciling: false, startedAt: "2026-12-14T09:00:00Z" });
 
   // The money ledger: a counted hour, one ship with money, one contract with spending.
+  if (path === `${agent}/rank`)
+    return json({ ranking: { rank: 37, agents: 127, top: [{ symbol: "FIRST", credits: 9000 }], computedAt: "2026-12-14T10:00:00Z" }, nextResetAt: "2099-01-01T00:00:00Z" });
   if (path === `${agent}/earnings`) return json(fleetEarnings([[true, 1200], [false, 0]]));
   if (path === `${agent}/earnings/ships`) return json(shipEarnings(true, { "S-1": 800 }));
   if (path === `${agent}/earnings/routes`) return json(routeEarnings([routeRow({ kind: "mining", from: YARD_WP, to: MARKET_WP }, 800)]));

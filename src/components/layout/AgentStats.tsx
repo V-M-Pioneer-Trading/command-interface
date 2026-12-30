@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useAgentQuery } from "../../hooks/queries";
+import { RankStats } from "./RankStats";
 import "./AgentStats.css";
 
 /** An unavailable stat reads as "—", never as a blank space that looks broken. */
@@ -11,7 +12,7 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-/** Agent name, credits, faction and ship count, under the frame's band. */
+/** Agent name, credits, rank, time to reset, faction and ship count, under the frame's band. */
 export function AgentStats() {
   const { data: agent, isLoading } = useAgentQuery();
 
@@ -23,6 +24,7 @@ export function AgentStats() {
     <div className="lcars-agent-stats">
       <span className="lcars-agent-stats__symbol">{pending ?? agent?.symbol ?? "NO AGENT"}</span>
       <Stat label="CREDITS" value={pending ?? agent?.credits.toLocaleString()} />
+      <RankStats />
       <Stat label="FACTION" value={pending ?? agent?.startingFaction} />
       <Stat label="SHIPS" value={pending ?? agent?.shipCount} />
     </div>

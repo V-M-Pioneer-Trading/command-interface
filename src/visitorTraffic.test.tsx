@@ -19,6 +19,7 @@ const PUBLIC_READS: RegExp[] = [
   new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
   new RegExp(`^${AUTOMATION}/planner/(knobs|model|evaluation)$`),
   new RegExp(`^${AUTOMATION}/anomalies/digest$`),
+  /^\/api\/agent\/v1\/rank$/,
   /^\/api\/agent\/v1\/earnings(\/ships|\/contracts|\/routes)?$/,
   new RegExp(`^${NAVIGATION}/systems$`),
   new RegExp(`^${NAVIGATION}/systems/[^/]+/waypoints$`),

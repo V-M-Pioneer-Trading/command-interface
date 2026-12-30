@@ -6,6 +6,7 @@ import type { components, paths } from "../generated/agent-service";
 // Types keep the spec's schema names. Call sites import them from here.
 type Schemas = components["schemas"];
 export type Agent = Schemas["Agent"];
+export type AgentRank = Schemas["AgentRank"];
 export type Ship = Schemas["Ship"];
 export type ShipCargo = Schemas["ShipCargo"];
 export type ShipNav = Schemas["ShipNav"];
@@ -41,6 +42,8 @@ export const agentService = {
   getShipEarnings: () => unwrap(client.GET(`/api/agent/v1/earnings/ships`, { params: { query: { hours: SHIP_EARNINGS_HOURS } } })),
   getRouteEarnings: (window: RoutesWindow) => unwrap(client.GET(`/api/agent/v1/earnings/routes`, { params: { query: { window } } })),
   getContractEarnings: () => unwrap(client.GET(`/api/agent/v1/earnings/contracts`)),
+  /** Our rank and the next reset time (meta#525): stored, public, no headers, no game call. */
+  getRank: () => unwrap(client.GET(`/api/agent/v1/rank`)),
   /** When the copy was last reconciled with the game; answered from our own store. */
   getCopyStatus: () => storedRead(unwrap(client.GET(`/api/agent/v1/copy`)), 503),
   /** The one call that reaches the game for a full compare. Sent only by a press of the button; answers when done. Needs fleet:control. */
