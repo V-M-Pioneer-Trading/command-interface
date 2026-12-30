@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 import { useAnomaliesDigestQuery, useFleetEarningsQuery, useShipsQuery, useShipTaskReads, type TaskRead } from "../../hooks/queries";
+import { useOperator } from "../../context/OperatorContext";
+import { actorName } from "../../utils/actorName";
 import { knownMoney } from "../../utils/earnings";
 import { formatEventTime } from "../../utils/eventLog";
 import { formatNumber } from "../../utils/formatNumber";
@@ -11,9 +13,10 @@ import { FLEET_EARNINGS_HOURS, type Ship } from "../../api/agentService";
 import { KindDot } from "../fleet/KindDot";
 import { pinWords, whereSentence, workKindLabel } from "../fleet/fleetView";
 import { ShipLinks } from "../ship/ShipLinks";
+import { AcknowledgeButton } from "./AcknowledgeButton";
 import { deliveryWords, problemWords } from "./anomalyWording";
 import { CreditsPerHourChart } from "./CreditsPerHourChart";
-import { ANOMALIES_NOT_CONFIGURED, groupProblems, problemPlace, type OpenProblem } from "./openProblems";
+import { ANOMALIES_NOT_CONFIGURED, noneOpenWords, problemPlace, splitProblems, type OpenProblem } from "./openProblems";
 import { planRows, type PlanRow } from "./planRows";
 import { NO_ANSWER, averageWords, useAutopilotFacts } from "./useAutopilotFacts";
 import { ShipAssign } from "./ShipAssign";
@@ -27,19 +30,22 @@ const kindWords = (row: PlanRow) => `${workKindLabel(row.kind)} · ${row.phase ?
 
 /**
  * The key of the picked row, and the click that picks one. Until a click the first row is shown, and it is stored once
- * the digest has answered (before that a problem may still arrive above it). A stored row that is gone gives the pick to
- * the first row, but only if its own read answered: a failed poll shows the first row and keeps the pick.
+ * the digest has answered (before that a problem may still arrive above it). A picked problem keeps the pick: once
+ * acknowledged it is still its card (`acknowledged`, listed or not), and once gone from an answered digest the card says
+ * so, never another problem in silence. A picked ship that is gone gives the pick to the first row, but only if the ships
+ * read answered: a failed poll shows the first row and keeps the pick.
  */
-function usePick(keys: readonly string[], digestAnswered: boolean, shipsAnswered: boolean) {
+function usePick(keys: readonly string[], acknowledged: readonly string[], digestAnswered: boolean, shipsAnswered: boolean) {
   const [stored, setStored] = useState<string | null>(null);
   const first = keys[0];
-  const held = stored !== null && keys.includes(stored);
+  const held = stored !== null && (keys.includes(stored) || acknowledged.includes(stored));
+  const gone = !held && digestAnswered && stored?.startsWith("p:") === true;
   if (stored === null) {
     if (digestAnswered && first !== undefined) setStored(first);
-  } else if (!held && (stored.startsWith("p:") ? digestAnswered : shipsAnswered)) {
+  } else if (!held && stored.startsWith("s:") && shipsAnswered) {
     setStored(first ?? null);
   }
-  return { shown: held ? stored : first, pick: setStored };
+  return { shown: held || gone ? stored : first, pick: setStored };
 }
 
 /** Cr/h with the average and the note, what was invested (never inside the earnings), and the chart: one earnings read. */
@@ -81,13 +87,25 @@ function TopLine() {
   );
 }
 
+/** Who acknowledged it and when. The service sends the account's id and no name; an id is never shown. */
+function AcknowledgedBy({ actor, at }: { actor: string | null; at: string }) {
+  const { userId } = useOperator();
+  const who = actorName(actor, userId) ?? "an unknown account";
+  const when = Number.isNaN(Date.parse(at)) ? "time not known" : new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <p className="lcars-autopilot-status__meta">
+      Acknowledged by {who} · {when}
+    </p>
+  );
+}
+
 function ProblemCard({ problem, ships }: { problem: OpenProblem; ships: readonly Ship[] }) {
   const { title, sentence, detail } = problemWords(problem.type, problem.detail);
   const { where, shipSymbol } = problemPlace(problem.detail, ships);
   const ship = ships.find((s) => s.symbol === shipSymbol);
   return (
     <section className="lcars-autopilot-status__card" aria-label="Problem">
-      <h3 className="lcars-autopilot-status__card-title is-problem">{title}</h3>
+      <h3 className={`lcars-autopilot-status__card-title${problem.acknowledgement ? "" : " is-problem"}`}>{title}</h3>
       <p>{where}</p>
       {sentence && <p>{sentence}</p>}
       <p className="lcars-autopilot-status__meta">
@@ -96,8 +114,10 @@ function ProblemCard({ problem, ships }: { problem: OpenProblem; ships: readonly
       <p className={`lcars-autopilot-status__delivery ${problem.deliveredAt ? "is-delivered" : "is-pending"}`}>
         {deliveryWords(problem.deliveredAt, problem.deliveryAttempts)}
       </p>
+      {problem.acknowledgement && <AcknowledgedBy {...problem.acknowledgement} />}
       {detail && <ProblemDetails title={title} detail={detail} />}
       {ship && <ShipLinks ship={ship} />}
+      <AcknowledgeButton dedupeKey={problem.dedupeKey} acknowledged={Boolean(problem.acknowledgement)} />
     </section>
   );
 }
@@ -124,10 +144,41 @@ function ShipPlanCard({ ship, row, read }: { ship: Ship; row: PlanRow; read: Tas
   );
 }
 
+/** The rows of the open or of the acknowledged problems; a click picks one. */
+function ProblemRows({
+  problems,
+  ships,
+  shown,
+  onPick,
+}: {
+  problems: readonly OpenProblem[];
+  ships: readonly Ship[];
+  shown: string | null | undefined;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <ul className="lcars-autopilot-status__rows">
+      {problems.map((p) => (
+        <li key={p.dedupeKey}>
+          <button
+            type="button"
+            className={`lcars-autopilot-status__row${p.acknowledgement ? "" : " lcars-autopilot-status__row--problem"}`}
+            aria-pressed={problemKey(p) === shown}
+            onClick={() => { onPick(problemKey(p)); }}
+          >
+            <span className="lcars-autopilot-status__name">{problemWords(p.type, p.detail).title}</span>
+            <span className="lcars-autopilot-status__sub">{problemPlace(p.detail, ships).where}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * The Status tab: one line of earnings with the chart, then one list (open problems, the plan by ship) with the card of
- * the picked row beside it. One problem per `dedupeKey` of the digest the band reads (no params, so this count is the
- * band's count); "fired n×" counts inside that digest's window and row cap, so it is a floor. A task read that has not
+ * the picked row beside it, and under the open problems one closed line with the acknowledged ones (meta#514). One
+ * problem per `dedupeKey` of the digest the band reads (no params, so the open count is the band's count); "fired n×" counts inside that digest's window and row cap, so it is a floor. A task read that has not
  * answered is "Task unknown", never "Idle pool" (only a 404 says that).
  */
 export function StatusTab() {
@@ -136,14 +187,17 @@ export function StatusTab() {
   const tasks = useShipTaskReads(shipsQuery.data);
   const ships = shipsQuery.data ?? [];
   // A failed read gives no rows of its own: the list shows its error instead.
-  const problems = digest.status === "success" && digest.data ? groupProblems(digest.data.anomalies) : [];
+  const { open, acknowledged } =
+    digest.status === "success" && digest.data ? splitProblems(digest.data.anomalies) : { open: [], acknowledged: [] };
+  const [listed, setListed] = useState(false);
   const rows = shipsQuery.status === "success" ? planRows(ships, tasks) : [];
   const { shown, pick } = usePick(
-    [...problems.map(problemKey), ...rows.map(shipKey)],
-    digest.status === "success",
+    [...open.map(problemKey), ...rows.map(shipKey)],
+    acknowledged.map(problemKey),
+    digest.status === "success" && Boolean(digest.data),
     shipsQuery.status === "success",
   );
-  const problem = problems.find((p) => problemKey(p) === shown);
+  const problem = [...open, ...acknowledged].find((p) => problemKey(p) === shown);
   const row = rows.find((r) => shipKey(r) === shown);
   const ship = ships.find((s) => s.symbol === row?.symbol);
 
@@ -158,26 +212,25 @@ export function StatusTab() {
                 <>
                   <div className="lcars-autopilot-section__bar lcars-autopilot-section__bar--red">
                     <span>Problems</span>
-                    <span>{problems.length} open</span>
+                    <span>{open.length} open</span>
                   </div>
-                  {problems.length === 0 ? (
-                    <p className="lcars-autopilot-section__note">No open problems</p>
+                  {open.length === 0 ? (
+                    <p className="lcars-autopilot-section__note">{noneOpenWords(acknowledged.length)}</p>
                   ) : (
-                    <ul className="lcars-autopilot-status__rows">
-                      {problems.map((p) => (
-                        <li key={p.dedupeKey}>
-                          <button
-                            type="button"
-                            className="lcars-autopilot-status__row lcars-autopilot-status__row--problem"
-                            aria-pressed={problemKey(p) === shown}
-                            onClick={() => { pick(problemKey(p)); }}
-                          >
-                            <span className="lcars-autopilot-status__name">{problemWords(p.type, p.detail).title}</span>
-                            <span className="lcars-autopilot-status__sub">{problemPlace(p.detail, ships).where}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                    <ProblemRows problems={open} ships={ships} shown={shown} onPick={pick} />
+                  )}
+                  {acknowledged.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        className="lcars-autopilot-status__acknowledged"
+                        aria-expanded={listed}
+                        onClick={() => { setListed((l) => !l); }}
+                      >
+                        Acknowledged · {acknowledged.length}
+                      </button>
+                      {listed && <ProblemRows problems={acknowledged} ships={ships} shown={shown} onPick={pick} />}
+                    </>
                   )}
                 </>
               )}
@@ -217,6 +270,11 @@ export function StatusTab() {
         </section>
         <div className="lcars-autopilot-status__side">
           {problem && <ProblemCard key={problem.dedupeKey} problem={problem} ships={ships} />}
+          {!problem && shown?.startsWith("p:") && (
+            <section className="lcars-autopilot-status__card" aria-label="Problem">
+              <p>This problem is no longer in the digest.</p>
+            </section>
+          )}
           {row && ship && <ShipPlanCard key={row.symbol} ship={ship} row={row} read={tasks.get(row.symbol)} />}
         </div>
       </div>

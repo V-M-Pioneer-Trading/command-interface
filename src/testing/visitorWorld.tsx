@@ -197,6 +197,18 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /** The answer for a GET, by the path with its origin dropped; `undefined` is a path the world does not serve. */
+/** One problem in the digest, open or acknowledged. */
+const anomaly = (problem: "open" | "acknowledged") => ({
+  id: "1",
+  type: "error_rate",
+  dedupeKey: "errors",
+  detectedAt: "2026-12-10T10:00:00Z",
+  detail: {},
+  deliveredAt: null,
+  deliveryAttempts: 0,
+  acknowledgement: problem === "open" ? null : { actor: "user_1", at: "2026-12-10T10:05:00Z" },
+});
+
 function answer(path: string, autopilot: Autopilot, options: WorldOptions): Response | undefined {
   const agent = "/api/agent/v1";
   const automation = "/api/automation/v1";
@@ -232,7 +244,8 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${automation}/planner/knobs`) return json({ knobs: KNOBS });
   if (path === `${automation}/planner/model`) return json({ model: MODEL });
   if (path === `${automation}/planner/evaluation`) return json({ evaluations: [EVALUATION] });
-  if (path === `${automation}/anomalies/digest`) return json({ error: "not configured" }, 404);
+  if (path === `${automation}/anomalies/digest`)
+    return options.problem ? json({ anomalies: [anomaly(options.problem)], events: [] }) : json({ error: "not configured" }, 404);
 
   if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: ["X1-FAR"], gate: `${YARD_WP}-G` }, { symbol: "X1-FAR", charted: true, x: 30, y: 40, type: "RED_STAR", connections: [], gate: "X1-FAR-I1" }] });
   if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS });
@@ -260,6 +273,8 @@ const ASKABLE = { state: "asking", reason: null, until: null, shipSymbol: "S-1",
 export interface WorldOptions {
   /** No contract, and the decisions read offers the press that asks for one (meta#512). */
   askable?: boolean;
+  /** The digest lists one problem (without it the digest is not configured). */
+  problem?: "open" | "acknowledged";
   acceptedRow?: boolean;
   /** Navigation has no stored market (a visitor's 401): the Ship screen's Market tab says "Not stored yet". */
   marketMiss?: boolean;

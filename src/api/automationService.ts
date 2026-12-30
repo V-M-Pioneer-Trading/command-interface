@@ -170,6 +170,12 @@ export const automationService = {
       }),
       404,
     ),
+  // Marks a problem as seen, and takes that back (meta#513). Needs `fleet:control`; the answer is the mark, but the
+  // screens read it from the digest.
+  acknowledgeAnomaly: (dedupeKey: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/automation/v1/anomalies/acknowledge", { body: { dedupeKey }, ...bearer(authToken) })),
+  unacknowledgeAnomaly: (dedupeKey: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/automation/v1/anomalies/unacknowledge", { body: { dedupeKey }, ...bearer(authToken) })),
   // What the planner believes and whether each belief was measured or assumed. A public read that is always
   // served (no scheduler gates it); the answer wraps the model as `{ model }`.
   getPlannerModel: async () => (await unwrap(client.GET("/api/automation/v1/planner/model"))).model,

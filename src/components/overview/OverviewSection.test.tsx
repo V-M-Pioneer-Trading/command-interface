@@ -1194,3 +1194,26 @@ describe("OverviewSection hide and show the panel", () => {
     expect(setItem).not.toHaveBeenCalled();
   });
 });
+
+describe("OverviewSection acknowledged problems (meta#514)", () => {
+  const mark = { actor: "user_1", at: "2026-12-10T10:05:00Z" };
+
+  it("leaves them out of the strip, the tab label and the list, and says that none is open", async () => {
+    world.digest = [{ ...anomaly("ship-1", "2026-12-10T10:00:00Z", { shipSymbol: "S-1" }), acknowledgement: mark }];
+    mount();
+    await waitFor(() => { expect(tab(/^Problems/).textContent).toBe("Problems · 0"); });
+    expect(band().textContent).toContain("None open · 1 acknowledged");
+    expect(band().textContent).not.toContain("None in the digest");
+    fireEvent.click(tab(/^Problems/));
+    expect(await screen.findByText("None open · 1 acknowledged", { selector: "p" })).toBeTruthy();
+    expect(screen.queryByText("No open problems")).toBeNull();
+  });
+
+  it("has Acknowledge on a problem's card", async () => {
+    world.digest = [anomaly("ship-1", "2026-12-10T10:00:00Z", { shipSymbol: "S-1" })];
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: /^Problems/ }));
+    const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Acknowledge" });
+    expect(button.disabled).toBe(false);
+  });
+});

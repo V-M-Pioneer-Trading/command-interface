@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { AutopilotMode } from "../../api/automationService";
 import { useAnomaliesDigestQuery, useKnobsQuery, usePlannerModelQuery } from "../../hooks/queries";
 import { RESERVE_FLOOR_KNOB } from "./knobCatalogue";
-import { openProblemCount } from "./openProblems";
+import { splitProblems } from "./openProblems";
 import "./ArmDialog.css";
 
 const BELIEFS = ["fuel", "overhead", "speed", "creditsPerCycle"] as const;
@@ -29,7 +29,7 @@ function useLiveWarnings(): string[] {
 
   if (!digest.data) lines.push("Could not check open problems");
   else {
-    const open = openProblemCount(digest.data.anomalies);
+    const open = splitProblems(digest.data.anomalies).open.length;
     if (open > 0) lines.push(`${String(open)} open problem${open === 1 ? "" : "s"}`);
   }
   return lines;
