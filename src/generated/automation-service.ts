@@ -398,7 +398,7 @@ export interface paths {
         /**
          * @description May an operator act on this ship by hand right now? fleet-service and agent-service ask before every gated hand
          *     action, so the rule lives only here (`handControlVerdict`). Waits for the restore like `status`; never creates a
-         *     row (no row reads as not manual) and calls no upstream service.
+         *     row (no row reads as not manual) and calls no upstream service. A public read of it waits its turn; a service's does not.
          */
         get: operations["HandControl"];
         put?: never;
@@ -1199,6 +1199,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     PlannerModel: {
@@ -1217,6 +1226,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelAnswer"];
+                };
+            };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1259,7 +1277,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description the stored copy does not exist yet */
+            /** @description the stored copy does not exist yet, or too many reads are waiting: then Retry-After says when to ask again */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1311,6 +1329,15 @@ export interface operations {
                     "application/json": components["schemas"]["MetricsContextAnswer"];
                 };
             };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     AnomaliesDigest: {
@@ -1333,6 +1360,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnomalyDigestAnswer"];
+                };
+            };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1504,6 +1540,15 @@ export interface operations {
                     "application/json": components["schemas"]["EventsAnswer"];
                 };
             };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     Ships: {
@@ -1522,6 +1567,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShipTasksAnswer"];
+                };
+            };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
@@ -1548,6 +1602,15 @@ export interface operations {
             };
             /** @description no task for this ship yet */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1731,7 +1794,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description the stored copy does not exist yet */
+            /** @description the stored copy does not exist yet, or too many reads are waiting: then Retry-After says when to ask again */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1827,6 +1890,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HandControlAnswer"];
+                };
+            };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };
