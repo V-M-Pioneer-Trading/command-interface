@@ -7,6 +7,7 @@ import { contractGroups } from "../../contracts/contractView";
 import { useStoredMarketsQuery } from "../../../hooks/queries";
 import { supplyNote, useSupplyHold, useSupplyHoldRelease } from "../../../hooks/purchaseHold";
 import { placeHref } from "../../../routing/route";
+import { systemSymbolFromWaypoint } from "../../../utils/spaceTraders";
 import { stillNeeded } from "../../../utils/construction";
 import { queryKeys } from "../../../hooks/queryKeys";
 import { useNow } from "../../../hooks/useNow";
@@ -63,6 +64,11 @@ export function Middle({ facts, actions }: ToolProps) {
     Promise.all([queryKeys.ships(), queryKeys.constructions()].map((queryKey) => queryClient.refetchQueries({ queryKey }, { throwOnError: true }))),
   );
   const doubted = heldAt === null && site?.state === "stored" && supplyNote() === `${siteAt ?? ""} ${site.site.readAt}`;
+
+  // The pointer goes to the site that was supplied (one hold for all ships, so this ship may be somewhere else). With
+  // nothing noted (a reload during the hold) only a ship at a site knows one.
+  const pointAt = supplyNote()?.split(" ")[0] ?? (site === undefined ? undefined : siteAt);
+  const pointSystem = systemSymbolFromWaypoint(pointAt);
 
   const marketOnly = (market?.tradeGoods ?? []).filter((g) => !inventory.some((i) => i.symbol === g.symbol));
   // A pick that left the list (all of it sold, jettisoned or moved) is no pick.
@@ -220,8 +226,14 @@ export function Middle({ facts, actions }: ToolProps) {
           )}
           {siteAt !== undefined && (heldAt !== null || doubted) && (
             <p className="lcars-ship__hint" role="status">
-              {heldAt !== null ? SUPPLY_HELD : "The site may be out of date after the unanswered supply."} Then press Read again on{" "}
-              <a className="lcars-system__link" href={placeHref(ship.nav.systemSymbol, siteAt)}>the site's panel ›</a>
+              {heldAt !== null ? SUPPLY_HELD : "The site may be out of date after the unanswered supply."}
+              {pointAt !== undefined && pointSystem !== null && (
+                <>
+                  {" "}
+                  {heldAt !== null ? "Then press" : "Press"} Read again on{" "}
+                  <a className="lcars-system__link" href={placeHref(pointSystem, pointAt)}>the site's panel ›</a>
+                </>
+              )}
             </p>
           )}
           {siteAt !== undefined && site !== undefined && site.state !== "stored" && pick !== null && (o?.aboard ?? 0) > 0 && (

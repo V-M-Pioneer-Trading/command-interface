@@ -302,4 +302,17 @@ describe("Supply in Cargo (meta#521)", () => {
     expect(screen.getByText(/may be out of date/)).toBeTruthy();
     expect(fleetService.supplyConstruction).toHaveBeenCalledTimes(1);
   });
+
+  it("while held, points at the site that was supplied, also from a ship that is somewhere else", async () => {
+    vi.spyOn(fleetService, "supplyConstruction").mockRejectedValue(new ApiError(502, "bad gateway"));
+    await cargo();
+    await press("Supply");
+    await press("Supply 1 FAB_MATS");
+    await screen.findByText(/Supply stays shut/);
+    cleanup();
+    fleet = [ship("S-1", "DOCKED", M1, [{ symbol: "FAB_MATS", units: 8 }])];
+    mount(<ShipSection symbol="S-1" tool="cargo" />);
+    await screen.findByText(/Supply stays shut/);
+    expect(screen.getByRole("link", { name: "the site's panel ›" }).getAttribute("href")).toBe(`#/system/${SYSTEM}/place/${GATE}`);
+  });
 });
