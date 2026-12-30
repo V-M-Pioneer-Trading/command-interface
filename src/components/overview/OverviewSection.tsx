@@ -34,8 +34,9 @@ const systemOfHit = (fleet: readonly Ship[] | undefined, target: NonNullable<Hit
  * `GalaxyScreen`. The tab starts on Activity and goes back to it whenever the level or the shown system changes; the
  * fold is a module value (`panelHidden.ts`), so it outlives the section but not the page. `ship` is the one a system
  * link names (meta#405): the map of that system takes it as its first pick, the panel unfolds and the hash drops it.
+ * `place` is the same for a waypoint (meta#521).
  */
-export function OverviewSection({ system, ship }: { system: string | null; ship?: string | undefined }) {
+export function OverviewSection({ system, ship, place }: { system: string | null; ship?: string | undefined; place?: string | undefined }) {
   const { shown, known, shipSystems, home, systemsQuery, shipsQuery, fleet, list } = useOverviewLevel(system);
 
   const openSystem = (symbol: string) => { navigateRoute({ kind: "system", symbol }); };
@@ -125,6 +126,7 @@ export function OverviewSection({ system, ship }: { system: string | null; ship?
         panelHidden={panelHidden}
         onBackToGalaxy={backToGalaxy}
         openingShip={shown === system ? ship : undefined}
+        openingPlace={shown === system ? place : undefined}
         onShipOpened={shipOpened}
       />
     );

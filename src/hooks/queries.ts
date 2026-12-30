@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { queryOptions, type QueryFunction, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService, type RoutesWindow, type Ship } from "../api/agentService";
 import { fleetService } from "../api/fleetService";
-import { navigationService } from "../api/navigationService";
+import { navigationService, type ConstructionSiteResponse } from "../api/navigationService";
 import { ApiError } from "../api/client";
 import { retryOnce } from "../api/retry";
 import { automationService } from "../api/automationService";
@@ -19,6 +19,7 @@ const AGENT_POLL_MS = 20_000;
 const RANK_POLL_MS = 10 * 60_000;
 const CONTRACTS_POLL_MS = 30_000;
 const MARKET_POLL_MS = 30_000;
+const CONSTRUCTION_POLL_MS = 60_000;
 const AUTOPILOT_STATUS_POLL_MS = 5_000;
 const SHIP_TASK_POLL_MS = 5_000;
 const EARNINGS_POLL_MS = 15_000;
@@ -140,9 +141,9 @@ export function useCopyStatusQuery() {
  * The purchase hold's release read (meta#238): the stored copy's status every 20 s, only while held. The key carries the
  * failure time, so a copy status cached before the hold is never used; `queryFn` holds the release logic (purchaseHold.ts).
  */
-export function usePurchaseHoldCopyQuery(heldAt: number | null, queryFn: QueryFunction) {
+export function usePurchaseHoldCopyQuery(kind: "purchase" | "supply", heldAt: number | null, queryFn: QueryFunction) {
   return useQuery({
-    queryKey: queryKeys.purchaseHoldCopyStatus(heldAt),
+    queryKey: queryKeys.purchaseHoldCopyStatus(kind, heldAt),
     enabled: heldAt !== null,
     retry: false,
     refetchOnWindowFocus: false,
@@ -297,6 +298,25 @@ export function useStoredMarketsQuery(waypointSymbols: readonly string[], { enab
       retryOnMount: false,
       refetchOnWindowFocus: false,
       staleTime: 60_000,
+    })),
+  });
+}
+
+/**
+ * The stored construction sites of `waypointSymbols` (the waypoints under construction that a screen shows): one GET
+ * each, never a game call, no token. Read on mount and every `CONSTRUCTION_POLL_MS`, so a site someone else finishes
+ * loses its mark by itself; a finished site is not read again.
+ */
+export function useStoredConstructionQueries(waypointSymbols: readonly string[]) {
+  return useQueries({
+    queries: waypointSymbols.map((waypointSymbol) => ({
+      queryKey: queryKeys.construction(waypointSymbol),
+      queryFn: () => navigationService.getConstructionSite(waypointSymbol),
+      retry: false,
+      refetchOnWindowFocus: false,
+      staleTime: CONSTRUCTION_POLL_MS,
+      refetchInterval: (query: { state: { data?: ConstructionSiteResponse | undefined } }) =>
+        query.state.data?.site?.isComplete === true ? (false as const) : CONSTRUCTION_POLL_MS,
     })),
   });
 }

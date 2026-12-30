@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import type { TaskRead } from "../../hooks/queries";
+import { useConstructionSites } from "../../hooks/useConstructionSites";
 import { useShipActions } from "../../hooks/useShipActions";
 import { JoinedToggles } from "../common/JoinedButtons";
 import type { QueryStateSource } from "../common/QueryState";
@@ -48,6 +49,7 @@ export function MapScreen({
   panelHidden,
   onBackToGalaxy,
   openingShip,
+  openingPlace,
   onShipOpened,
 }: {
   symbol: string;
@@ -66,15 +68,23 @@ export function MapScreen({
   onBackToGalaxy: () => void;
   /** The ship a system link names, picked when the map opens. */
   openingShip?: string | undefined;
+  /** The waypoint a place link names (meta#521), picked likewise. */
+  openingPlace?: string | undefined;
   onShipOpened: () => void;
 }) {
   const kindOfShip = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)), [tasks]);
   const isManual = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)) === "manual", [tasks]);
 
-  const [pick, setPick] = useState<Pick>(() => (openingShip === undefined ? null : { kind: "ship", symbol: openingShip, course: null }));
+  const [pick, setPick] = useState<Pick>(() => {
+    if (openingPlace !== undefined) return { kind: "waypoint", symbol: openingPlace };
+    return openingShip === undefined ? null : { kind: "ship", symbol: openingShip, course: null };
+  });
+  const linked = openingShip ?? openingPlace;
   useEffect(() => {
-    if (openingShip !== undefined) onShipOpened();
-  }, [openingShip, onShipOpened]);
+    if (linked !== undefined) onShipOpened();
+  }, [linked, onShipOpened]);
+  // The sites of the waypoints under construction: a finished one is drawn and listed as a normal waypoint.
+  const construction = useConstructionSites(waypoints);
   // The middle's tool belongs to one pick: `symbol` is the place it was chosen for, `yard` that its Shipyard row was opened.
   const [placeTool, setPlaceTool] = useState<{ symbol: string | null; tool: PlaceTool; yard: boolean }>({ symbol: null, tool: "map", yard: false });
   // Types hidden on the map. Filters draw the map only: the lists keep their rows, and a pick survives its type being hidden.
@@ -142,6 +152,7 @@ export function MapScreen({
         systemSymbol={symbol}
         waypoint={pickedWaypoint}
         waypoints={waypoints}
+        site={construction.sites.get(pickedWaypoint.symbol)}
         ships={shipsView}
         tool={tool}
         onTool={chooseTool}
@@ -156,7 +167,7 @@ export function MapScreen({
         tab={tab}
         onTab={onTab}
         systemSymbol={symbol}
-        lists={{ kind: "ready", ships: shipsView, tasks, rows }}
+        lists={{ kind: "ready", ships: shipsView, tasks, rows, marks: construction.marks }}
         pickable={pickable}
         onPick={choose}
       />
@@ -167,7 +178,8 @@ export function MapScreen({
     <div className={`lcars-overview__body${panelHidden ? " lcars-overview__body--full" : ""}`}>
       <div className="lcars-overview__map">
         <SystemCanvas
-          waypoints={waypoints}
+          waypoints={construction.waypoints}
+          construction={construction.marks}
           ships={ships ?? NO_SHIPS}
           marks={{
             ship: pickedShip?.symbol ?? null,

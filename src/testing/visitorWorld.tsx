@@ -250,7 +250,9 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
     return options.problem ? json({ anomalies: [anomaly(options.problem)], events: [] }) : json({ error: "not configured" }, 404);
 
   if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: ["X1-FAR"], gate: `${YARD_WP}-G` }, { symbol: "X1-FAR", charted: true, x: 30, y: 40, type: "RED_STAR", connections: [], gate: "X1-FAR-I1" }] });
-  if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS });
+  if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS.map((w) => (options.building === true && w.symbol === MARKET_WP ? { ...w, isUnderConstruction: true } : w)) });
+  if (path === `${navigation}/waypoints/${MARKET_WP}/construction`)
+    return json({ symbol: MARKET_WP, site: { isComplete: false, readAt: "2026-12-14T10:00:00Z", materials: [{ tradeSymbol: "IRON_ORE", required: 10, fulfilled: 0 }] } });
   if (path === `${navigation}/waypoints/${MARKET_WP}/market`) return options.marketMiss === true ? json({ error: "No cached data" }, 401) : json(MARKET);
   if (path === `${navigation}/waypoints/${YARD_WP}/shipyard`) return json(YARD);
   if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/shipyard")) return new Response(null, { status: 401 });
@@ -280,6 +282,8 @@ export interface WorldOptions {
   acceptedRow?: boolean;
   /** Navigation has no stored market (a visitor's 401): the Ship screen's Market tab says "Not stored yet". */
   marketMiss?: boolean;
+  /** The market waypoint is under construction and its stored site needs IRON_ORE (meta#521): Supply and "Read again". */
+  building?: boolean;
 }
 
 /** What the autopilot status read answers: the states that draw different menu entries (Arm…, Go live…, Pause, Resume, Abort). */

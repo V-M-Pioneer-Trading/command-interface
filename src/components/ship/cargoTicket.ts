@@ -2,11 +2,11 @@ import type { Contract, Ship } from "../../api/agentService";
 import type { Market } from "../../api/navigationService";
 
 /** The rules of the Cargo tool's ticket: what a picked good can do in this ship's state, and how many units each action takes. Pure; the tool only draws it. */
-export type CargoAction = "buy" | "sell" | "deliver" | "transfer" | "jettison";
+export type CargoAction = "buy" | "sell" | "deliver" | "supply" | "transfer" | "jettison";
 export type TradeGood = NonNullable<Market["tradeGoods"]>[number];
 
 /** The order the actions are offered in, and the order the preselected one is looked for in (Jettison last: it is never the default while another action is open). */
-const ORDER: readonly CargoAction[] = ["sell", "buy", "deliver", "transfer", "jettison"];
+const ORDER: readonly CargoAction[] = ["sell", "buy", "deliver", "supply", "transfer", "jettison"];
 
 /** Why Sell waits for the waypoint list: still loading says so, a failed read says it failed (never "not traded here"). */
 function unansweredReason(hasMarketplace: boolean | "pending" | "failed"): string | undefined {
@@ -44,10 +44,12 @@ export interface OffersInput {
   /** `contractGroups(...).running` at the shared clock. */
   running: readonly Contract[];
   otherShips: readonly Ship[];
+  /** Units of the good the construction site at the ship's waypoint still needs; 0 when there is none or it is not known. */
+  needed?: number;
   blocked: string | null;
 }
 
-export function offersFor({ good, ship, hasMarketplace, market, running, otherShips, blocked }: OffersInput): Offers {
+export function offersFor({ good, ship, hasMarketplace, market, running, otherShips, needed = 0, blocked }: OffersInput): Offers {
   const aboard = (ship.cargo.inventory ?? []).find((i) => i.symbol === good)?.units ?? 0;
   const docked = ship.nav.status === "DOCKED";
   const inTransit = ship.nav.status === "IN_TRANSIT";
@@ -78,6 +80,9 @@ export function offersFor({ good, ship, hasMarketplace, market, running, otherSh
           offers.push({ action, reason: blocked ?? (deliverable.length === 0 ? "No contract needs this cargo delivered here" : undefined) });
         }
         break;
+      case "supply":
+        if (aboard > 0 && !inTransit && needed > 0) offers.push({ action, reason: blocked ?? undefined });
+        break;
       case "transfer":
         if (aboard > 0 && !inTransit) {
           offers.push({ action, reason: blocked ?? (otherShips.length === 0 ? "No other ship at this waypoint" : undefined) });
@@ -106,6 +111,8 @@ export interface QuoteInput {
   blocked: string | null;
   contractPicked: boolean;
   shipPicked: boolean;
+  /** As `OffersInput.needed`. */
+  needed?: number;
 }
 
 export interface Quote {
@@ -120,7 +127,7 @@ export interface Quote {
   reason: string | undefined;
 }
 
-export function quoteFor({ action, amount, ship, tradeGood, credits, aboard, blocked, contractPicked, shipPicked }: QuoteInput): Quote {
+export function quoteFor({ action, amount, ship, tradeGood, credits, aboard, blocked, contractPicked, shipPicked, needed = 0 }: QuoteInput): Quote {
   const free = ship.cargo.capacity - ship.cargo.units;
   // `tradeVolume` is the game's per-trade limit; missing, it sets no bound.
   const perTrade = tradeGood?.tradeVolume;
@@ -128,7 +135,7 @@ export function quoteFor({ action, amount, ship, tradeGood, credits, aboard, blo
   const total = price === undefined ? undefined : price * amount;
   const bound = (n: number) => (perTrade === undefined ? n : Math.min(n, perTrade));
   const affordable = action === "buy" && credits !== undefined && price !== undefined && price > 0 ? Math.floor(credits / price) : Infinity;
-  const max = Math.max(0, action === "buy" ? bound(Math.min(free, affordable)) : action === "sell" ? bound(aboard) : aboard);
+  const max = Math.max(0, action === "buy" ? bound(Math.min(free, affordable)) : action === "sell" ? bound(aboard) : action === "supply" ? Math.min(aboard, needed) : aboard);
 
   let reason: string | undefined;
   if (blocked !== null) reason = blocked;
@@ -140,6 +147,7 @@ export function quoteFor({ action, amount, ship, tradeGood, credits, aboard, blo
   } else {
     if (amount > aboard) reason = `Only ${String(aboard)} in the hold`;
     else if (action === "sell" && perTrade !== undefined && amount > perTrade) reason = `At most ${String(perTrade)} per trade`;
+    else if (action === "supply" && amount > needed) reason = `Only ${String(needed)} still needed`;
   }
   if (reason === undefined && action === "deliver" && !contractPicked) reason = "Select a contract";
   if (reason === undefined && action === "transfer" && !shipPicked) reason = "Select a ship";
