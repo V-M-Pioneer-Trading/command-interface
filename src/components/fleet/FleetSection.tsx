@@ -13,6 +13,7 @@ import { StatusPill } from "../common/StatusPill";
 import { CourseDialog } from "./CourseDialog";
 import { ReplanDialog } from "./ReplanDialog";
 import { KindDot } from "./KindDot";
+import { FleetViews } from "./FleetViews";
 import { GaugeCell } from "./GaugeCell";
 import { ShipCard } from "./ShipCard";
 import { EARNED_LIMIT, earnedWords } from "./earnedWords";
@@ -127,6 +128,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                 {earned && !earned.covered && (
                   <span className="lcars-fleet__since">{countingSince(earned.countsSince)}</span>
                 )}
+                <FleetViews current="ships" />
               </div>
               <div className="lcars-fleet__columns">
                 <Panel title="Ships" accent="blue" className="lcars-fleet__panel">

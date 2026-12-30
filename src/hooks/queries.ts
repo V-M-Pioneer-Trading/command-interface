@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { queryOptions, type QueryFunction, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { agentService, type Ship } from "../api/agentService";
+import { agentService, type RoutesWindow, type Ship } from "../api/agentService";
 import { fleetService } from "../api/fleetService";
 import { navigationService } from "../api/navigationService";
 import { ApiError } from "../api/client";
@@ -368,6 +368,17 @@ export function useFleetEarningsQuery() {
 
 export function useShipEarningsQuery() {
   return useQuery({ queryKey: queryKeys.shipEarnings(), queryFn: () => agentService.getShipEarnings(), refetchInterval: SHIP_EARNINGS_POLL_MS });
+}
+
+/** The routes read of one window. A 503 is "ask later": not retried, and the data of the last answer stays in the cache. */
+export function useRouteEarningsQuery(window: RoutesWindow) {
+  return useQuery({ queryKey: queryKeys.routeEarnings(window), queryFn: () => agentService.getRouteEarnings(window), retry: retryOnce, refetchInterval: EARNINGS_POLL_MS });
+}
+
+/** Every task of the shared all-ships read, without a ship list; `undefined` while not answered or failed. A 404 is no tasks. */
+export function useAllShipTasks(): readonly ShipTask[] | undefined {
+  const { status, data } = useQuery(shipTasksQueryOptions());
+  return useMemo(() => (status === "success" ? (data ?? []) : undefined), [status, data]);
 }
 
 export function useContractEarningsQuery() {

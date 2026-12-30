@@ -14,6 +14,9 @@ export type Contract = Schemas["Contract"];
 export type FleetMoney = Schemas["FleetMoney"];
 export type FleetEarnings = Schemas["FleetEarnings"];
 export type ShipsEarnings = Schemas["ShipsEarnings"];
+export type RoutesEarnings = Schemas["RoutesEarnings"];
+/** The windows of the routes read: the last hour, 6 h, since the reset. */
+export type RoutesWindow = "1h" | "6h" | "reset";
 export type ContractMoney = Schemas["ContractMoney"];
 export type ContractsEarnings = Schemas["ContractsEarnings"];
 
@@ -36,6 +39,7 @@ export const agentService = {
   // The money ledger (meta#475): stored reads, public, no headers, no game call.
   getFleetEarnings: () => unwrap(client.GET(`/api/agent/v1/earnings`, { params: { query: { hours: FLEET_EARNINGS_HOURS } } })),
   getShipEarnings: () => unwrap(client.GET(`/api/agent/v1/earnings/ships`, { params: { query: { hours: SHIP_EARNINGS_HOURS } } })),
+  getRouteEarnings: (window: RoutesWindow) => unwrap(client.GET(`/api/agent/v1/earnings/routes`, { params: { query: { window } } })),
   getContractEarnings: () => unwrap(client.GET(`/api/agent/v1/earnings/contracts`)),
   /** When the copy was last reconciled with the game; answered from our own store. */
   getCopyStatus: () => storedRead(unwrap(client.GET(`/api/agent/v1/copy`)), 503),

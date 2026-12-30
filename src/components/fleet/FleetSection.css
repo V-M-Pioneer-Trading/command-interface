@@ -29,6 +29,14 @@
   font-size: 0.75rem;
 }
 
+.lcars-fleet__views {
+  margin-left: auto;
+}
+
+.lcars-fleet__since + .lcars-fleet__views {
+  margin-left: var(--gap-md);
+}
+
 .lcars-fleet__title {
   font-size: 1.2rem;
   color: var(--lcars-tan);

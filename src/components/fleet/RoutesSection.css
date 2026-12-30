@@ -1,0 +1,277 @@
+/* The Routes view (meta#494, mock fleet-routes.html): a list capped in width with the picked row's card beside it. It
+   narrows by its own width, not the window's: the frame's menu takes a fixed share. */
+.lcars-routes {
+  container-type: inline-size;
+}
+
+.lcars-routes__head {
+  flex-wrap: wrap;
+  gap: var(--gap-sm) var(--gap-md);
+  height: auto;
+  min-height: 2.5rem;
+  padding-block: 0.25rem;
+}
+
+.lcars-routes__head .lcars-fleet__views {
+  margin-left: auto;
+}
+
+.lcars-routes__head .lcars-joined__block {
+  white-space: nowrap;
+}
+
+.lcars-routes__facts,
+.lcars-routes__since {
+  font-size: 0.8rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-routes__facts b {
+  color: var(--lcars-text);
+}
+
+.lcars-routes .lcars-routes__net--gain {
+  color: var(--lcars-green);
+}
+
+.lcars-routes .lcars-routes__net--loss {
+  color: var(--lcars-red-text);
+}
+
+.lcars-routes__panel {
+  flex: 0 1 640px;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+}
+
+.lcars-routes__side {
+  flex: 0 1 440px;
+  min-width: 300px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.lcars-routes__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-routes__row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 44px 80px 72px;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 0.75rem;
+  border: none;
+  border-left: 4px solid transparent;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  font-size: 0.85rem;
+  text-align: left;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.lcars-routes__row > :nth-child(n + 3) {
+  text-align: right;
+}
+
+.lcars-routes__row[aria-pressed="true"] {
+  background: var(--lcars-tan-dark);
+  border-left-color: var(--lcars-tan);
+}
+
+.lcars-routes__columns-head {
+  min-height: 1.5rem;
+  background: none;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-routes__work {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+
+.lcars-routes__path {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lcars-routes__path > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lcars-routes__path > span,
+.lcars-routes__per {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-routes__foot {
+  margin: 0;
+  padding: var(--gap-sm) 0.9rem;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-routes__card-title {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+}
+
+.lcars-routes__card-head b,
+.lcars-routes__card .lcars-fleet__card-head > b {
+  flex: none;
+}
+
+.lcars-routes__chart {
+  background: var(--lcars-panel-fill);
+  padding: var(--gap-sm);
+}
+
+.lcars-routes__chart-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--lcars-text-dim);
+  font-size: 0.7rem;
+}
+
+.lcars-routes__chart .lcars-credits-chart {
+  width: 100%;
+}
+
+/* The card's head already says the current value, and the chart's own end label is cut off at this size. */
+.lcars-routes__chart .lcars-credits-chart__end-label {
+  display: none;
+}
+
+.lcars-routes__chart .lcars-credits-chart__zero {
+  stroke: var(--lcars-grey);
+  stroke-dasharray: 3 3;
+}
+
+.lcars-routes__lines {
+  margin: 0;
+}
+
+.lcars-routes__lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--lcars-bar-track);
+}
+
+.lcars-routes__lines dt {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-routes__lines dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.lcars-routes__ships > p {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-routes__ships ul {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+
+.lcars-routes__ships a {
+  display: block;
+  padding: 0.4rem 0.6rem;
+  color: var(--lcars-tan);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lcars-routes__why {
+  border-left: 4px solid var(--lcars-red-alert);
+  padding-left: 0.6rem;
+}
+
+.lcars-routes__map {
+  display: block;
+  padding: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* Too narrow for two columns: the card goes under the list and the view scrolls as one. */
+@container (max-width: 980px) {
+  .lcars-routes__columns {
+    flex: none;
+    flex-direction: column;
+  }
+
+  .lcars-routes__panel,
+  .lcars-routes__side {
+    flex: none;
+    min-width: 0;
+    max-width: 640px;
+  }
+}
+
+/* A phone: kind and path on their own lines, the three numbers under them with their names. */
+@container (max-width: 520px) {
+  .lcars-routes__columns-head {
+    display: none;
+  }
+
+  /* The bracket's title takes two lines here. */
+  .lcars-routes__panel > .lcars-panel__body {
+    padding-top: 1.6rem;
+  }
+
+  .lcars-routes__card .lcars-fleet__card-head {
+    flex-wrap: wrap;
+  }
+
+  .lcars-routes__row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.15rem 0.5rem;
+    padding-block: 0.4rem;
+    white-space: normal;
+  }
+
+  .lcars-routes__work,
+  .lcars-routes__path {
+    grid-column: 1 / -1;
+  }
+
+  .lcars-routes__row > :nth-child(n + 3) {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .lcars-routes__row > [data-label]::after {
+    content: " " attr(data-label);
+    color: var(--lcars-text-dim);
+    font-size: 0.65rem;
+    font-weight: 400;
+  }
+}

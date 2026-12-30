@@ -112,7 +112,7 @@ describe("Frame menu count of running contracts", () => {
     mount(operator, client);
     await answered(client);
     expect(client.getQueryData(queryKeys.contracts())).toHaveLength(1);
-    expect(menuBlock().textContent).toBe("06Contracts");
+    expect(menuBlock().textContent).toBe("05Contracts");
   });
 
   it("names it signed out too: the contracts read is public and carries no token", async () => {
@@ -127,7 +127,7 @@ describe("Frame menu count of running contracts", () => {
     mount(operator, client);
     await answered(client);
     expect(client.getQueryState(queryKeys.contracts())?.status).toBe("error");
-    expect(menuBlock().textContent).toBe("06Contracts");
+    expect(menuBlock().textContent).toBe("05Contracts");
   });
 
   it("draws nothing for a failed refetch, though the cache still holds a running contract", async () => {
@@ -140,7 +140,7 @@ describe("Frame menu count of running contracts", () => {
     await answered(client);
     expect(client.getQueryState(queryKeys.contracts())?.status).toBe("error");
     expect(client.getQueryData(queryKeys.contracts())).toHaveLength(1);
-    expect(menuBlock().textContent).toBe("06Contracts");
+    expect(menuBlock().textContent).toBe("05Contracts");
   });
 
   it("lights Contracts, enabled, at #/contracts", () => {

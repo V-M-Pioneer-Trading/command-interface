@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../context/AlertProvider";
 import { ANONYMOUS_OPERATOR, OperatorContext, type Operator } from "../context/OperatorContext";
-import { contractEarnings, contractMoney, fleetEarnings, shipEarnings } from "./earnings";
+import { contractEarnings, contractMoney, fleetEarnings, routeEarnings, routeRow, shipEarnings } from "./earnings";
 import { Frame } from "../components/layout/Frame";
 
 /**
@@ -209,6 +209,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   // The money ledger: a counted hour, one ship with money, one contract with spending.
   if (path === `${agent}/earnings`) return json(fleetEarnings([[true, 1200], [false, 0]]));
   if (path === `${agent}/earnings/ships`) return json(shipEarnings(true, { "S-1": 800 }));
+  if (path === `${agent}/earnings/routes`) return json(routeEarnings([routeRow({ kind: "mining", from: YARD_WP, to: MARKET_WP }, 800)]));
   if (path === `${agent}/earnings/contracts`) return json(contractEarnings(contractMoney(CONTRACTS[0]?.id ?? "", -100, null)));
 
   if (path === `${automation}/autopilot/status`) return json(autopilot);
