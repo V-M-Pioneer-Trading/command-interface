@@ -480,6 +480,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/anomalies/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Acknowledges the problem with this `dedupeKey` while the digest lists it. It stays acknowledged as long as it goes on firing. */
+        post: operations["AcknowledgeAnomaly"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/anomalies/unacknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Takes the acknowledgement back. Harmless when there is none. */
+        post: operations["UnacknowledgeAnomaly"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/events": {
         parameters: {
             query?: never;
@@ -762,6 +796,13 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        Acknowledgement: {
+            /** @description The verified `sub` of who acknowledged; null if the center named none. */
+            actor: string | null;
+            at: string;
+        } & {
+            [key: string]: unknown;
+        };
         /**
          * @description Every anomaly type the service emits. Plain string literals (not `typeof` the emitters' constants):
          *     tsoa writes this union into `openapi.json`, so a consumer's wording table can be checked against it.
@@ -769,6 +810,7 @@ export interface components {
          * @enum {string}
          */
         AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow";
+        /** @description A listed anomaly, and the operator's acknowledgement of its problem (the anomalies of one `dedupeKey`), or null. */
         Anomaly: {
             id: string;
             type: components["schemas"]["AnomalyType"];
@@ -778,12 +820,19 @@ export interface components {
             deliveredAt: string | null;
             /** Format: double */
             deliveryAttempts: number;
+            acknowledgement: components["schemas"]["Acknowledgement"] | null;
         } & {
             [key: string]: unknown;
         };
         AnomalyDigestAnswer: {
             anomalies: components["schemas"]["Anomaly"][];
             events: components["schemas"]["EventLogEntry"][];
+        } & {
+            [key: string]: unknown;
+        };
+        AcknowledgementAnswer: {
+            dedupeKey: string;
+            acknowledgement: components["schemas"]["Acknowledgement"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -1972,6 +2021,85 @@ export interface operations {
             };
             /** @description the stored copy does not exist yet, the database is busy, or the service is shutting down */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    AcknowledgeAnomaly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    dedupeKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcknowledgementAnswer"];
+                };
+            };
+            /** @description dedupeKey must be a string of 1 to 1000 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the digest lists no problem with this dedupeKey */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    UnacknowledgeAnomaly: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    dedupeKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcknowledgementAnswer"];
+                };
+            };
+            /** @description dedupeKey must be a string of 1 to 1000 characters */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

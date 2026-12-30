@@ -64,6 +64,7 @@ const anomaly = (dedupeKey: string, over: Partial<Omit<Anomaly, "type">> & { typ
   detail: { minutes: 60 },
   deliveredAt: null,
   deliveryAttempts: 2,
+  acknowledgement: null,
   ...over,
 } as Anomaly);
 const event = (id: string, type: string, occurredAt = "2026-12-10T10:00:00Z"): EventLogEntry => ({ id, type, occurredAt, detail: {} });

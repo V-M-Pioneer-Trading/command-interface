@@ -29,7 +29,7 @@ const model = (assumed: number): CalibratedModel => {
 };
 // The spec types `type` as the eight emitted names; these tests also feed names it does not list, which the UI handles on purpose.
 const anomaly = (dedupeKey: string, id = dedupeKey): Anomaly =>
-  ({ id, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
+  ({ id, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "", detail: {}, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null });
 
 const snap = (status: AutopilotSnapshot["status"], mode: AutopilotSnapshot["mode"]) => ({ status, mode }) as AutopilotSnapshot;
 
