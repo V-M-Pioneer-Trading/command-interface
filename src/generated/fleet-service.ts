@@ -310,6 +310,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fleet/v1/ships/{shipSymbol}/construction/supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Give units of a good in the ship's hold to the construction site it is at: one game call, and the game decides what it accepts. After a 5xx or no answer the goods may have been taken: read the hold and the site again before another press. */
+        post: operations["SupplyConstruction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fleet/v1/ships/{shipSymbol}/negotiate/contract": {
         parameters: {
             query?: never;
@@ -916,6 +933,39 @@ export interface components {
         };
         JettisonRequestBody: {
             symbol: string;
+            /** Format: int32 */
+            units: number;
+        };
+        ConstructionMaterial: {
+            tradeSymbol: string;
+            /** Format: double */
+            required: number;
+            /** Format: double */
+            fulfilled: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSite: {
+            symbol: string;
+            isComplete: boolean;
+            materials: components["schemas"]["ConstructionMaterial"][];
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSupplyResponse: {
+            data?: {
+                cargo?: components["schemas"]["ShipCargo"];
+                construction?: components["schemas"]["ConstructionSite"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSupplyRequestBody: {
+            /** @description The waypoint of the site the ship is at. */
+            waypointSymbol: string;
+            tradeSymbol: string;
             /** Format: int32 */
             units: number;
         };
@@ -1921,6 +1971,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JettisonResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    SupplyConstruction: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionSupplyRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionSupplyResponse"];
                 };
             };
             /** @description The ship is on autopilot: take manual control first. */
