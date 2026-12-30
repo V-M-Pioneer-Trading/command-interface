@@ -16,6 +16,14 @@ export type EventLogEntry = Schemas["EventLogEntry"];
 export type Anomaly = Schemas["Anomaly"];
 export type CalibratedModel = Schemas["CalibratedModel"];
 export type PinKind = Schemas["TaskKind"];
+export type TaskKind = Schemas["TaskKind"];
+/** The confirm press: the work as the evaluation listed it, whether it was its proposal, and its stamp. */
+export interface CyclePress {
+  kind: TaskKind;
+  target: string;
+  proposal: boolean;
+  stamp: string;
+}
 export type ShipEvaluation = Schemas["ShipEvaluation"];
 export type EvaluationOption = Schemas["EvaluationOption"];
 export type ContractDecision = Schemas["ContractDecision"];
@@ -111,8 +119,18 @@ export const automationService = {
         ...bearer(authToken),
       }),
     ),
+  // Confirms one cycle of one ship in armed Shadow (meta#484): the work and the `stamp` as the evaluation gave them.
+  // Operator only. One press, one call; it sends nothing to the game itself. A 409's message is the refusal code.
+  confirmCycle: (shipSymbol: string, body: CyclePress, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/cycle", {
+        params: { path: { shipSymbol } },
+        body,
+        ...bearer(authToken),
+      }),
+    ),
   // What each kind of work is worth to the named ships now (meta#192): a read that changes nothing, public like the
-  // other automation reads (meta#199), so no headers. Only the Evaluate button calls it: no retry, no polling. The
+  // other automation reads (meta#199), so no headers. Read on a press, and once when a ship's card opens for an operator who may Assign: no retry, no polling. The
   // spec types `ships` as one string; the symbols are joined here.
   getEvaluation: async (shipSymbols: readonly string[]) =>
     (

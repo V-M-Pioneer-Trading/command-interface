@@ -193,19 +193,6 @@
   color: var(--lcars-blue);
 }
 
-.lcars-autopilot-status__why {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
-}
-
-.lcars-autopilot-status__evaluation {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
 .lcars-autopilot-status__since {
   display: block;
   color: var(--lcars-text-dim);

@@ -143,6 +143,11 @@ const CONTROLS: Record<string, Control[]> = {
       find: () => button(/^Apply/),
     },
   ],
+  // Assign (meta#485): in armed Shadow, on the Status tab's ship card and in the ship screen's task block.
+  "POST /api/automation/v1/autopilot/ships/{shipSymbol}/cycle": [
+    { hash: "#/autopilot/status", find: () => button("Assign") },
+    { hash: "#/ship/S-1", find: () => button("Assign") },
+  ],
   "POST /api/automation/v1/autopilot/ships/{shipSymbol}/unpin": [{ hash: "#/ship/S-2", find: () => button("Release") }],
   "POST /api/automation/v1/autopilot/contracts/{contractId}/accept": [{ hash: "#/contracts", reach: pickContract("OFF00002"), find: () => button("Accept anyway") }],
   "POST /api/automation/v1/planner/replan": [{ hash: "#/autopilot/status", find: () => button("Replan now") }],

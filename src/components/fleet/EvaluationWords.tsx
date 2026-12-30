@@ -1,12 +1,6 @@
 import type { ShipEvaluation } from "../../api/automationService";
 import { formatNumber } from "../../utils/formatNumber";
-import { pinWords, workKindLabel } from "./fleetView";
-
-const STATUS_WORDS: Record<Exclude<ShipEvaluation["status"], "evaluated">, string> = {
-  manual: "In manual control, not evaluated",
-  "unknown-ship": "Not in the stored copy",
-  "system-not-charted": "No map of this system yet",
-};
+import { STATUS_WORDS, pinWords, workKindLabel } from "./fleetView";
 
 const perHour = (n: number) => `${formatNumber(n)} credits/h`;
 
