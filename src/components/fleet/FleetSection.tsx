@@ -13,6 +13,7 @@ import { StatusPill } from "../common/StatusPill";
 import { CourseDialog } from "./CourseDialog";
 import { ReplanDialog } from "./ReplanDialog";
 import { KindDot } from "./KindDot";
+import { FleetViews } from "./FleetViews";
 import { GaugeCell } from "./GaugeCell";
 import { ShipCard } from "./ShipCard";
 import { EARNED_LIMIT, earnedWords } from "./earnedWords";
@@ -116,18 +117,18 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
 
   return (
     <div className="lcars-fleet">
+      {/* Outside the ship list's states: the switch to Routes, whose read needs no ship, is always there. */}
+      <div className="lcars-fleet__head">
+        <h2 className="lcars-fleet__title">{ships?.length ? `Fleet · ${String(view.total)} ships` : "Fleet"}</h2>
+        {earned && !earned.covered && <span className="lcars-fleet__since">{countingSince(earned.countsSince)}</span>}
+        <FleetViews current="ships" />
+      </div>
       <QueryState query={shipsQuery}>
         {(all) =>
           all.length === 0 ? (
             <p className="lcars-fleet__empty">No ships</p>
           ) : (
             <>
-              <div className="lcars-fleet__head">
-                <h2 className="lcars-fleet__title">Fleet · {view.total} ships</h2>
-                {earned && !earned.covered && (
-                  <span className="lcars-fleet__since">{countingSince(earned.countsSince)}</span>
-                )}
-              </div>
               <div className="lcars-fleet__columns">
                 <Panel title="Ships" accent="blue" className="lcars-fleet__panel">
                   <div className="lcars-fleet__filters">

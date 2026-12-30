@@ -650,11 +650,11 @@ describe("OverviewSection routes", () => {
   });
 
   it("shows the start system for an unknown hash that reaches Overview, leaves the hash alone, and the next #/overview is the galaxy", async () => {
-    window.location.hash = "#/routes";
+    window.location.hash = "#/trading";
     const replace = vi.spyOn(window.history, "replaceState");
     mount(<Routed />);
     expect(await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" })).toBeTruthy();
-    expect(window.location.hash).toBe("#/routes");
+    expect(window.location.hash).toBe("#/trading");
     expect(replace.mock.calls.filter(([, , url]) => String(url).startsWith("#/"))).toHaveLength(0);
     act(() => { window.location.hash = "#/overview"; });
     await waitFor(() => { expect(galaxySvg()).not.toBeNull(); });

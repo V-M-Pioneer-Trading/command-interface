@@ -28,11 +28,16 @@ const fleetAt = (waypoint: string): Route => ({ kind: "fleet", waypoint });
 const autopilot = (tab: (typeof AUTOPILOT_TABS)[number]): Route => ({ kind: "autopilot", tab });
 
 describe("parseHash", () => {
+  it.each(["#/routes", "#/fleet/routes"])("%j → the Routes view of Fleet, never a waypoint, and the menu lights Fleet", (hash) => {
+    expect(parseHash(hash)).toEqual({ kind: "routes" });
+    expect(menuSectionOf(parseHash(hash))).toBe("fleet");
+  });
+
   it.each([
     ["#/overview", section("overview")],
     ["#/fleet", section("fleet")],
     ["#/fleet/x", section("fleet")],
-    ["#/routes", section("routes")],
+    
     ["#/trading", section("trading")],
     ["#/contracts", section("contracts")],
     ["", section("overview")],
@@ -168,8 +173,8 @@ describe("parseHash", () => {
     expect(menuSectionOf(system("X1-PZ26"))).toBe("overview");
   });
 
-  it("knows the six menu sections", () => {
-    expect(SECTIONS).toHaveLength(6);
+  it("knows the five menu sections", () => {
+    expect(SECTIONS).toHaveLength(5);
   });
 });
 

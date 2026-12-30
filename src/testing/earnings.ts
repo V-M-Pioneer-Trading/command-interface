@@ -1,4 +1,4 @@
-import type { ContractMoney, ContractsEarnings, FleetEarnings, FleetMoney, ShipsEarnings } from "../api/agentService";
+import type { ContractMoney, ContractsEarnings, FleetEarnings, FleetMoney, RoutesEarnings, ShipsEarnings } from "../api/agentService";
 
 /** Answers of agent-service's earnings reads, for tests. */
 
@@ -42,4 +42,38 @@ export const contractMoney = (contractId: string, spent: number | null, net: num
 
 export function contractEarnings(...contracts: ContractMoney[]): ContractsEarnings {
   return { countsSince: "2026-12-29T09:05:00Z", labelledSince: "2026-12-29T09:05:00Z", contracts };
+}
+
+export type RouteRow = RoutesEarnings["rows"][number];
+
+/** One row of the routes read; `net` `null`: no money read. Income and costs follow its sign. */
+export function routeRow(rest: Partial<RouteRow>, net: number | null, stepNetPerHour: (number | null)[] = [net, null]): RouteRow {
+  return {
+    row: "route",
+    kind: null,
+    from: null,
+    to: null,
+    good: null,
+    sold: [],
+    money: net === null ? null : { income: Math.max(net, 0), costs: Math.min(net, 0), net, netPerHour: net, stepNet: stepNetPerHour, stepNetPerHour },
+    cycles: null,
+    averageSeconds: null,
+    ...rest,
+  };
+}
+
+/** A 1 h answer of the routes read, fully covered, whose total is the sum of the rows. */
+export function routeEarnings(rows: RouteRow[], rest: Partial<RoutesEarnings> = {}): RoutesEarnings {
+  const sum = (key: "income" | "costs" | "net") => rows.reduce((acc, r) => acc + (r.money?.[key] ?? 0), 0);
+  return {
+    countsSince: "2026-12-29T09:05:00Z",
+    labelledSince: "2026-12-29T09:05:00Z",
+    start: hourEnd(1),
+    end: hourEnd(0),
+    covered: true,
+    steps: [0, 1].map((i) => ({ start: hourEnd((i + 1) / 2), end: hourEnd(i / 2), covered: true })),
+    total: { income: sum("income"), costs: sum("costs"), net: sum("net"), netPerHour: sum("net"), stepNet: [sum("net"), 0], stepNetPerHour: [sum("net"), 0] },
+    rows,
+    ...rest,
+  };
 }

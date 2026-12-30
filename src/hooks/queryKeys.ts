@@ -83,6 +83,7 @@ export const queryKeys = {
   earnings: () => ["earnings"] as const,
   shipEarnings: () => ["shipEarnings"] as const,
   contractEarnings: () => ["contractEarnings"] as const,
+  routeEarnings: (window: string) => ["routeEarnings", window] as const,
   anomaliesDigest: (params?: AnomaliesDigestParams) =>
     params ? (["anomaliesDigest", params] as const) : (["anomaliesDigest"] as const),
   /** The Log tab's read of every autopilot event (a fixed limit, so one key). */

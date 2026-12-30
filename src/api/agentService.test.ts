@@ -38,6 +38,7 @@ describe("agentService requests", () => {
     { name: "getCopyStatus", run: () => agentService.getCopyStatus(), method: "GET", path: "/copy", anonymous: true },
     // The earnings reads name their window (meta#477).
     { name: "getFleetEarnings", run: () => agentService.getFleetEarnings(), method: "GET", path: "/earnings?hours=24", anonymous: true },
+    { name: "getRouteEarnings", run: () => agentService.getRouteEarnings("6h"), method: "GET", path: "/earnings/routes?window=6h", anonymous: true },
     { name: "getShipEarnings", run: () => agentService.getShipEarnings(), method: "GET", path: "/earnings/ships?hours=6", anonymous: true },
     { name: "getContractEarnings", run: () => agentService.getContractEarnings(), method: "GET", path: "/earnings/contracts", anonymous: true },
     { name: "reconcile", run: () => agentService.reconcile("t"), method: "POST", path: "/copy/reconcile" },

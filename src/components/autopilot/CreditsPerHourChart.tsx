@@ -114,7 +114,7 @@ export function CreditsPerHourChart({ hours }: { hours: readonly ChartPoint[] })
       >
         {/* Recessive gridlines at max/zero/min */}
         <line x1={PADDING.left} x2={VIEW_WIDTH - PADDING.right} y1={PADDING.top} y2={PADDING.top} className="lcars-credits-chart__gridline" />
-        <line x1={PADDING.left} x2={VIEW_WIDTH - PADDING.right} y1={plot.zeroY} y2={plot.zeroY} className="lcars-credits-chart__gridline" />
+        <line x1={PADDING.left} x2={VIEW_WIDTH - PADDING.right} y1={plot.zeroY} y2={plot.zeroY} className="lcars-credits-chart__gridline lcars-credits-chart__zero" />
         <line
           x1={PADDING.left}
           x2={VIEW_WIDTH - PADDING.right}
