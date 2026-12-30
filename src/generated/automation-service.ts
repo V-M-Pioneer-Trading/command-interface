@@ -905,6 +905,11 @@ export interface components {
             cycleId: string | null;
             /**
              * Format: date-time
+             * @description When `cycleId` was made (meta#492), null with it, and for a cycle that was running when the column came.
+             */
+            cycleBeganAt: string | null;
+            /**
+             * Format: date-time
              * @description Last time this task's row changed — drives the ship-idle anomaly check.
              */
             updatedAt: string;
@@ -995,6 +1000,11 @@ export interface components {
              *     contract trip with its delivery, one scout assignment. Null until the next step makes one (`ensureCycle`).
              */
             cycleId: string | null;
+            /**
+             * Format: date-time
+             * @description When `cycleId` was made (meta#492), null with it, and for a cycle that was running when the column came.
+             */
+            cycleBeganAt: string | null;
             /**
              * Format: date-time
              * @description Last time this task's row changed — drives the ship-idle anomaly check.
