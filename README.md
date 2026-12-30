@@ -163,8 +163,11 @@ stateDiagram-v2
 
 The autopilot button in the band polls `GET /autopilot/status` every 5s; its colour
 and label are the state (off, shadow, armed, paused, aborted). Its menu offers Arm…
-while disarmed or aborted, Go live…, Pause and Abort while armed in shadow, Pause and
-Abort while armed live, Resume and Abort while paused. Arm… and Go live… open a dialog
+while disarmed or aborted, Go live…, Pause and Abort while armed in shadow, Resume and
+Abort while paused in shadow. Armed live it offers To shadow, Pause and Abort, paused live
+Resume, To shadow and Abort: To shadow arms in Shadow on one press, with no dialog (the safe
+direction). No new orders; a ship that is under way still arrives, and its task is kept for
+the next Live unless you confirm a cycle for that ship (meta#484). Arm… and Go live… open a dialog
 (Shadow or Live, with warnings read from the knobs, the planner model and the anomaly
 digest) so arming live is never one click; Resume re-arms in the mode the status reports.
 Signed out, the actions are disabled with "Log in to do this"; without `fleet:control`, with the scope's reason. `unknown` is the

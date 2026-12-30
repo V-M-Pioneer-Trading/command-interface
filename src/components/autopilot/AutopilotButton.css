@@ -94,6 +94,9 @@
 .lcars-autopilot__action--resume {
   background: var(--lcars-green);
 }
+.lcars-autopilot__action--toShadow {
+  background: var(--lcars-blue);
+}
 .lcars-autopilot__action--pause {
   background: var(--lcars-yellow);
 }

@@ -109,8 +109,9 @@ describe("AutopilotButton states", () => {
   it.each([
     [snap("disarmed", null), "Autopilot · off", ["Arm…"]],
     [snap("armed", "shadow"), "Autopilot · shadow", ["Go live…", "Pause", "Abort"]],
-    [snap("armed", "live"), "Autopilot · armed", ["Pause", "Abort"]],
-    [snap("paused", "live"), "Autopilot · paused", ["Resume", "Abort"]],
+    [snap("armed", "live"), "Autopilot · armed", ["To shadow", "Pause", "Abort"]],
+    [snap("paused", "live"), "Autopilot · paused", ["Resume", "To shadow", "Abort"]],
+    [snap("paused", "shadow"), "Autopilot · paused", ["Resume", "Abort"]],
     [snap("aborted", "live"), "Autopilot · aborted", ["Arm…"]],
   ])("%j: button %s, menu actions %j", async (status, label, actions) => {
     stubReads({ status });
@@ -267,6 +268,21 @@ describe("AutopilotButton dialog and single clicks", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it.each([
+    ["armed", "armed"],
+    ["paused", "paused"],
+  ] as const)("To shadow from %s live arms shadow on one click, without a dialog, and the menu shows Armed · shadow", async (status, label) => {
+    const spies = stubReads({ status: snap(status, "live") });
+    spies.getStatus.mockImplementationOnce(() => Promise.resolve(snap(status, "live"))).mockImplementation(() => Promise.resolve(snap("armed", "shadow")));
+    mount();
+    await open(label);
+    fireEvent.click(button("To shadow"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await vi.waitFor(() => { expect(screen.getByText("Armed · shadow")).toBeTruthy(); });
+    expect(spies.arm.mock.calls).toEqual([["shadow", "t"]]);
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+  });
+
   // Regression guard (carried over from the old autopilot panel): the invalidation is returned, so the mutation stays
   // pending until the status refetch lands; a second click cannot hit a stale status.
   it("keeps Pause disabled until the status refetch resolves", async () => {
@@ -286,7 +302,7 @@ describe("AutopilotButton dialog and single clicks", () => {
     expect(button("Abort").disabled).toBe(true);
 
     await act(async () => { finishRefetch(snap("paused", "live")); await Promise.resolve(); });
-    await vi.waitFor(() => { expect(menuActions()).toEqual(["Resume", "Abort"]); });
+    await vi.waitFor(() => { expect(menuActions()).toEqual(["Resume", "To shadow", "Abort"]); });
     expect(button("Resume").disabled).toBe(false);
   });
 

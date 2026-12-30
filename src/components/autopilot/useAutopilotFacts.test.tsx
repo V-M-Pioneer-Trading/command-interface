@@ -133,6 +133,6 @@ describe("useAutopilotView", () => {
     getStatus.mockRejectedValue(new Error("down"));
     await client.refetchQueries();
     expect(result.current.headline).toBe("Armed · live");
-    expect(result.current.actions).toEqual(["pause", "abort"]);
+    expect(result.current.actions).toEqual(["toShadow", "pause", "abort"]);
   });
 });
