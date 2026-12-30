@@ -75,7 +75,7 @@ export function Middle({ facts, actions }: ToolProps) {
   const stored = useStoredMarketsQuery(marketSymbols, { enabled: pick !== null });
   const elsewhere = marketSymbols.flatMap((symbol, i) => {
     const g = stored[i]?.data?.tradeGoods?.find((t) => t.symbol === pick);
-    return g === undefined ? [] : [`${symbol} pay ${cr(g.purchasePrice)} · get ${cr(g.sellPrice)}`];
+    return g === undefined ? [] : [`${symbol} sells at ${cr(g.purchasePrice)} · buys at ${cr(g.sellPrice)}`];
   });
   const lookingUp = stored.some((s) => s.isLoading);
 
@@ -155,8 +155,8 @@ export function Middle({ facts, actions }: ToolProps) {
           {atMarket && (
             <p className="lcars-cargo__head" aria-hidden="true">
               <span className="lcars-cargo__good">Good</span>
-              <span>You pay</span>
-              <span>You get</span>
+              <span>Sells at</span>
+              <span>Buys at</span>
               <span>In hold</span>
             </p>
           )}
