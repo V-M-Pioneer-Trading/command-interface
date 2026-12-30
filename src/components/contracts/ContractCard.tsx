@@ -15,7 +15,7 @@ const cr = (v: number | string) => (typeof v === "number" ? `${formatNumber(v)} 
 const spentWords = (spent: number | null) => (spent === null ? "—" : cr(Math.abs(spent)));
 
 /** The one button of a card, and under it, as text, why it is disabled (the same words as its `title`). */
-function ActionButton({ accent, label, disabled, reason, onClick }: { accent: "green" | "orange"; label: string; disabled: boolean; reason: string | undefined; onClick?: () => void }) {
+export function ActionButton({ accent, label, disabled, reason, onClick }: { accent: "green" | "orange"; label: string; disabled: boolean; reason: string | undefined; onClick?: () => void }) {
   const reasonId = useId();
   return (
     <div className="lcars-contracts__action">
@@ -112,12 +112,13 @@ export function RunningCard({ contract, actions, ships, spent }: { contract: Con
   );
 }
 
-export function OfferedCard({ contract, actions }: { contract: Contract; actions: Actions }) {
+export function OfferedCard({ contract, actions, saysNext }: { contract: Contract; actions: Actions; saysNext: boolean }) {
   const decision = actions.decisions.get(contract.id);
   const money = <MoneyCells money={moneyOf(contract, actions.decisionsReason === undefined ? actions.decisions : undefined)} />;
+  const acceptBy = decision?.status === "declined" ? (decision.acceptBy ?? contract.deadlineToAccept) : contract.deadlineToAccept;
   const when = (
     <p className="lcars-contracts__when">
-      Accept by {formatWhen(decision?.status === "declined" ? (decision.acceptBy ?? contract.deadlineToAccept) : contract.deadlineToAccept)} · Due {formatWhen(contract.terms.deadline)}
+      Accept by {formatWhen(acceptBy)} · Due {formatWhen(contract.terms.deadline)}
     </p>
   );
   // An offer the autopilot holds a row for never reaches the direct agent-service Accept. A `declined` row goes through the
@@ -141,6 +142,8 @@ export function OfferedCard({ contract, actions }: { contract: Contract; actions
         <Terms contract={contract} />
         {money}
         <p className="lcars-contracts__passed">{passedOverWords(decision.reason)}</p>
+        {/* A passed-over offer holds the one place until it lapses (meta#512). */}
+        {saysNext && <p className="lcars-contracts__passed">The next contract can be requested after {formatWhen(acceptBy)}</p>}
         <ActionButton
           accent="green"
           label="Accept anyway"

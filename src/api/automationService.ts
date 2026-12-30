@@ -27,6 +27,7 @@ export interface CyclePress {
 export type ShipEvaluation = Schemas["ShipEvaluation"];
 export type EvaluationOption = Schemas["EvaluationOption"];
 export type ContractDecision = Schemas["ContractDecision"];
+export type NextContract = Schemas["NextContract"];
 export type NotAcceptableReason = Schemas["NotAcceptableReason"];
 export type WaitingReason = Schemas["WaitingReason"];
 
@@ -139,11 +140,11 @@ export const automationService = {
       )
     ).evaluations,
   // What the autopilot decided about each declined offer and each accepted contract nobody works (meta#193): numbers
-  // from our own store, no game call. Public (meta#199), so no headers. The route exists only with a fleet scheduler;
+  // from our own store, no game call; `nextContract` says what the autopilot does about the next one (meta#511). Public (meta#199), so no headers. The route exists only with a fleet scheduler;
   // a 404 is "no decisions", `null`, not an error.
   getContractDecisions: async () => {
     const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/contracts"), 404);
-    return body ? body.contracts : null;
+    return body;
   },
   // Accepts a declined offer by hand. Operator only (`fleet:control`). The server makes at most one game call per press
   // and none on a repeat; its 409/502 messages are codes (`expired`, `not-workable`, `contracts-off`, `refused`,
@@ -155,6 +156,10 @@ export const automationService = {
         ...bearer(authToken),
       }),
     ),
+  // Asks the game for a new contract in armed Shadow (meta#511), with the ship and the `stamp` of `nextContract`.
+  // Operator only. At most one game call; a stamp works once. A 409's message is the code, a 502 is `outcome-unknown` or a store.
+  askForContract: (shipSymbol: string, stamp: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/automation/v1/autopilot/contracts/negotiate", { body: { shipSymbol, stamp }, ...bearer(authToken) })),
   // The route below only exists if the operator configured an anomaly webhook: otherwise
   // automation-service never registers it and a call 404s. That is a normal "feature not
   // enabled on this deployment" state here, not an error.

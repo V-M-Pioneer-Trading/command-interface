@@ -17,6 +17,8 @@ import { HistoryCard, OfferedCard, RunningCard } from "./ContractCard";
 import { HistoryList, NowList, type NowRow } from "./ContractList";
 import { CHECKING_DECISION_REASON, DECISIONS_UNAVAILABLE_REASON, pressErrorWords } from "./decisionWords";
 import type { ContractGroups } from "./contractView";
+import { NextContract } from "./NextContract";
+import { isAnswered, nextContractLine } from "./nextContractWords";
 import { useContractGroups } from "./useContractGroups";
 import "./ContractsSection.css";
 
@@ -120,7 +122,10 @@ export function ContractsSection() {
   // no row in it: a read in flight, failed or 404 closes it, because the offer may already be passed over and the plain call
   // skips the press endpoint's refusals and the operator entry. Data kept through a failed background refetch still counts.
   const decisionsQuery = useContractDecisionsQuery();
-  const decisionList = decisionsQuery.data;
+  const decisionList = decisionsQuery.data === null ? null : decisionsQuery.data?.contracts;
+  // What the autopilot does about the next contract (meta#512): only from a read that answered, never from old data.
+  const nextContract = decisionsQuery.status === "success" ? decisionsQuery.data?.nextContract : undefined;
+  const nextLine = nextContractLine(nextContract);
   const decisions = useMemo(() => new Map((decisionList ?? []).map((d) => [d.contractId, d])), [decisionList]);
   const decisionsReason =
     Array.isArray(decisionList) ? undefined : decisionsQuery.isLoading ? CHECKING_DECISION_REASON : DECISIONS_UNAVAILABLE_REASON;
@@ -226,16 +231,10 @@ export function ContractsSection() {
               {(answered) =>
                 nowRows.length === 0 ? (
                   <Panel title="Today" accent="lavender" className="lcars-contracts__today">
-                    {answered.total === 0 ? (
-                      <>
-                        <h3 className="lcars-contracts__empty-title">No contracts</h3>
-                        <p className="lcars-contracts__note">
-                          The autopilot looks for new contracts right before every assignment and takes any that clears the minimum profit.
-                        </p>
-                      </>
-                    ) : (
-                      <h3 className="lcars-contracts__empty-title">No contract is running or offered</h3>
-                    )}
+                    <h3 className="lcars-contracts__empty-title">
+                      {answered.total === 0 ? "No contracts" : "No contract is running or offered"}
+                    </h3>
+                    {nextLine && <NextContract line={nextLine} />}
                   </Panel>
                 ) : (
                   <NowList rows={nowRows} picked={picked} onPick={setPicked} ships={ships} decisions={decisions} />
@@ -254,7 +253,7 @@ export function ContractsSection() {
                 spent={madeOf(pickedNow.contract.id)?.spent ?? null}
               />
             ) : (
-              <OfferedCard key={pickedNow.contract.id} contract={pickedNow.contract} actions={actions} />
+              <OfferedCard key={pickedNow.contract.id} contract={pickedNow.contract} actions={actions} saysNext={isAnswered(nextContract)} />
             ))}
         </div>
       ) : (

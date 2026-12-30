@@ -157,6 +157,8 @@ const CONTROLS: Record<string, Control[]> = {
   ],
   "POST /api/automation/v1/autopilot/ships/{shipSymbol}/unpin": [{ hash: "#/ship/S-2", find: () => button("Release") }],
   "POST /api/automation/v1/autopilot/contracts/{contractId}/accept": [{ hash: "#/contracts", reach: pickContract("OFF00002"), find: () => button("Accept anyway") }],
+  // Ask for a new contract (meta#512): drawn only where the decisions read says a press would send the request.
+  "POST /api/automation/v1/autopilot/contracts/negotiate": [{ hash: "#/contracts", world: { askable: true }, find: () => button("Assign") }],
   "POST /api/automation/v1/planner/replan": [{ hash: "#/autopilot/status", find: () => button("Replan now") }],
   "PUT /api/automation/v1/planner/knobs/{name}": [
     { hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] },

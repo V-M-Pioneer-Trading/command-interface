@@ -105,7 +105,7 @@ describe("write timeout (meta#345 item 3)", () => {
       },
     };
     vi.spyOn(agentService, "getContracts").mockResolvedValue([done]);
-    vi.spyOn(automationService, "getContractDecisions").mockResolvedValue([]);
+    vi.spyOn(automationService, "getContractDecisions").mockResolvedValue({ contracts: [] });
     vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
     const invalidate = vi.spyOn(newClient(), "invalidateQueries");
     render(providers(<ContractsSection />));

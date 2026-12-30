@@ -190,6 +190,14 @@
   font-size: 0.8rem;
 }
 
+/* What the autopilot does about the next contract; the empty panel is no wider than the list would be. */
+.lcars-contracts__next {
+  margin: 0;
+  max-width: 24rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
 .lcars-contracts__passed {
   color: var(--lcars-text-dim);
   line-height: 1.4;
