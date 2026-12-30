@@ -375,8 +375,9 @@ export interface paths {
         /**
          * @description Keeps the copy current from one action's answer. Called by fleet-service after each action it sent. Never touches the game.
          *
-         *     The body is read by the handler: the first JSON value, member names in any case, at most 1 MiB. A path of no action
-         *     family of ours is accepted and ignored (the copy is corrected by the next reconcile).
+         *     The body is read by the handler: the first JSON value, member names in any case, at most 1 MiB. A `/my/...` path of no action
+         *     family of ours is accepted and ignored (the copy is corrected by the next reconcile). The one path outside `/my/` is a
+         *     construction supply, `/systems/{s}/waypoints/{w}/construction/supply`; any other is a 400.
          *
          *     An action that moved credits also makes a ledger entry (meta#474).
          *     A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is stored with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400.
@@ -1012,7 +1013,7 @@ export interface components {
             method: "POST" | "PATCH";
             /** @description The SpaceTraders path of the action, e.g. `/my/ships/SHIP-1/navigate`. */
             path: string;
-            /** @description The request body the action was sent with (transfer and deliver need it); null when it had none. */
+            /** @description The request body the action was sent with (transfer, deliver and construction supply need it); null when it had none. */
             body: components["schemas"]["Record_string.unknown_"] | null;
             /** @description The `data` member of the game's answer. */
             data: components["schemas"]["Record_string.unknown_"];
