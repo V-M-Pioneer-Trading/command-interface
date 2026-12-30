@@ -6,6 +6,7 @@ import { automationService, type Anomaly } from "../../api/automationService";
 import { fleetEarnings } from "../../testing/earnings";
 import { fleetService } from "../../api/fleetService";
 import { navigationService } from "../../api/navigationService";
+import { AlertProvider } from "../../context/AlertProvider";
 import { StatusTab } from "./StatusTab";
 
 /**
@@ -51,7 +52,9 @@ async function openRequests(anomalies: Anomaly[]): Promise<string[]> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <StatusTab />
+      <AlertProvider>
+        <StatusTab />
+      </AlertProvider>
     </QueryClientProvider>,
   );
   await screen.findAllByText("S-2");

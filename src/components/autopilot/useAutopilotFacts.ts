@@ -2,7 +2,7 @@ import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useFleetEarningsQuery
 import { countingSince, knownMoney } from "../../utils/earnings";
 import { formatNumber } from "../../utils/formatNumber";
 import { autopilotView, type AutopilotView } from "./autopilotView";
-import { openProblemCount } from "./openProblems";
+import { splitProblems } from "./openProblems";
 
 /** What a number shows when its read has not answered: never 0. */
 export const NO_ANSWER = "—";
@@ -20,8 +20,10 @@ export interface AutopilotFacts {
   coveredHours: number;
   /** Since when the ledger counts, while the window is not fully covered; else `null`. */
   note: string | null;
-  /** Distinct `dedupeKey`s in the digest, as shown. */
+  /** The open problems of the digest (`splitProblems`), as shown. */
   openProblems: string;
+  /** How many problems of the same read are acknowledged; 0 while it has not answered. */
+  acknowledgedProblems: number;
 }
 
 /**
@@ -38,12 +40,15 @@ export function useAutopilotFacts(): AutopilotFacts {
   const covered = (data?.buckets ?? []).flatMap((b) => (b.covered && b.money ? [b.money.net] : []));
   const average = covered.length === 0 ? null : covered.reduce((sum, net) => sum + net, 0) / covered.length;
 
+  const problems = digest.status === "success" && digest.data ? splitProblems(digest.data.anomalies) : null;
+
   return {
     creditsPerHour: formatCreditsPerHour(knownMoney(latest?.money?.net, latest?.covered ?? false)),
     windowAverage: formatCreditsPerHour(average),
     coveredHours: covered.length,
     note: data && !data.total.covered ? countingSince(data.countsSince) : null,
-    openProblems: digest.status === "success" && digest.data ? String(openProblemCount(digest.data.anomalies)) : NO_ANSWER,
+    openProblems: problems ? String(problems.open.length) : NO_ANSWER,
+    acknowledgedProblems: problems?.acknowledged.length ?? 0,
   };
 }
 

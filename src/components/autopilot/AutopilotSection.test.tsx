@@ -5,6 +5,7 @@ import { AlertProvider } from "../../context/AlertProvider";
 import {
   LOG_IN_REASON,
   NO_ADVISE_SCOPE_REASON,
+  NO_CONTROL_SCOPE_REASON,
   OperatorContext,
   type Operator,
 } from "../../context/OperatorContext";
@@ -670,5 +671,97 @@ describe("Status tab layout", () => {
     const [top, problems, ships] = parts;
     expect(top && problems && follows(top, problems)).toBe(true);
     expect(problems && ships && follows(problems, ships)).toBe(true);
+  });
+});
+
+describe("Status tab acknowledge (meta#514)", () => {
+  const mark = { actor: "user_1", at: "2026-12-10T10:05:00Z" };
+  const later = "2026-12-10T10:01:00Z";
+  const digestOf = (anomalies: Anomaly[]) => ({ anomalies, events: [] });
+  const operator = signedIn(["fleet:control"]);
+  const acknowledge = () => within(card("Problem")).getByRole<HTMLButtonElement>("button", { name: "Acknowledge" });
+  const stale = () => anomaly("b", { type: "market_stale", detail: { market: "X1-A-M5", staleMinutes: 90 } });
+
+  it("sends one call, holds a second press, and changes the count only once the digest was read again", async () => {
+    const read = vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digestOf([anomaly("a", { detectedAt: later }), stale()]));
+    let answer: () => void = () => undefined;
+    const send = vi.spyOn(automationService, "acknowledgeAnomaly").mockImplementation(
+      () => new Promise((resolve) => { answer = () => { resolve({ dedupeKey: "a", acknowledgement: mark }); }; }),
+    );
+    mount("status", operator);
+    await screen.findByText("2 open");
+    fireEvent.click(acknowledge());
+    fireEvent.click(acknowledge());
+    await waitFor(() => { expect(acknowledge().disabled).toBe(true); });
+    expect(send.mock.calls).toEqual([["a", "t"]]);
+    expect(screen.getByText("2 open")).toBeTruthy();
+    read.mockResolvedValue(digestOf([anomaly("a", { detectedAt: later, acknowledgement: mark }), stale()]));
+    answer();
+    await screen.findByText("1 open");
+    expect(list().queryByText("Earnings stalled")).toBeNull();
+    // The card stays on the pressed problem, not on the next one.
+    expect(within(card("Problem")).getByRole("heading").textContent).toBe("Earnings stalled");
+    expect(card("Problem").textContent).toContain("Acknowledged by Operator");
+    expect(within(card("Problem")).getByRole("button", { name: "Open again" })).toBeTruthy();
+  });
+
+  it("says a failed press and leaves the problem open", async () => {
+    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digestOf([anomaly("a")]));
+    vi.spyOn(automationService, "acknowledgeAnomaly").mockRejectedValue(new ApiError(500, "store is down"));
+    mount("status", operator);
+    await screen.findByText("1 open");
+    fireEvent.click(acknowledge());
+    await screen.findByText(/store is down/);
+    expect(screen.getByText("1 open")).toBeTruthy();
+    await waitFor(() => { expect(acknowledge().disabled).toBe(false); });
+  });
+
+  it("lists the acknowledged ones under a closed line that stays as it was over a re-read, and takes one back", async () => {
+    const read = vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digestOf([anomaly("a", { acknowledgement: mark })]));
+    const back = vi.spyOn(automationService, "unacknowledgeAnomaly").mockResolvedValue({ dedupeKey: "a", acknowledgement: null });
+    const client = mount("status", operator);
+    await screen.findByText("None open · 1 acknowledged");
+    expect(screen.queryByText("No open problems")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Problem" })).toBeNull();
+    const line = () => list().getByRole("button", { name: "Acknowledged · 1" });
+    expect(line().getAttribute("aria-expanded")).toBe("false");
+    expect(list().queryByText("Earnings stalled")).toBeNull();
+    fireEvent.click(line());
+    await client.invalidateQueries({ queryKey: queryKeys.anomaliesDigest() });
+    expect(line().getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(rowOf("Earnings stalled"));
+    read.mockResolvedValue(digestOf([anomaly("a")]));
+    fireEvent.click(within(card("Problem")).getByRole("button", { name: "Open again" }));
+    await screen.findByText("1 open");
+    expect(back.mock.calls).toEqual([["a", "t"]]);
+    expect(list().queryByRole("button", { name: /^Acknowledged/ })).toBeNull();
+    expect(acknowledge()).toBeTruthy();
+  });
+
+  it("says that a picked problem is gone instead of showing another one", async () => {
+    const read = vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digestOf([anomaly("a", { detectedAt: later }), stale()]));
+    const client = mount("status", operator);
+    await screen.findByText("2 open");
+    read.mockResolvedValue(digestOf([stale()]));
+    await client.invalidateQueries({ queryKey: queryKeys.anomaliesDigest() });
+    await screen.findByText("1 open");
+    expect(card("Problem").textContent).toBe("This problem is no longer in the digest.");
+  });
+
+  it.each([
+    ["a visitor", signedOut, LOG_IN_REASON],
+    ["an account without fleet:control", signedIn([]), NO_CONTROL_SCOPE_REASON],
+  ])("shows %s the state and a disabled button with its reason", async (_, who, reason) => {
+    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(
+      digestOf([anomaly("a", { detectedAt: later }), anomaly("z", { type: "error_rate", acknowledgement: { actor: null, at: "" } })]),
+    );
+    mount("status", who);
+    await screen.findByText("1 open");
+    expect([acknowledge().disabled, acknowledge().title]).toEqual([true, reason]);
+    fireEvent.click(list().getByRole("button", { name: "Acknowledged · 1" }));
+    fireEvent.click(rowOf("Error rate"));
+    expect(card("Problem").textContent).toContain("Acknowledged by an unknown account · time not known");
+    const again = within(card("Problem")).getByRole<HTMLButtonElement>("button", { name: "Open again" });
+    expect([again.disabled, again.title]).toEqual([true, reason]);
   });
 });

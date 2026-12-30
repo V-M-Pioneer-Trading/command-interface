@@ -85,6 +85,8 @@ export const queryKeys = {
   shipEarnings: () => ["shipEarnings"] as const,
   contractEarnings: () => ["contractEarnings"] as const,
   routeEarnings: (window: string) => ["routeEarnings", window] as const,
+  /** The mutation key of one problem's Acknowledge / Open again. */
+  acknowledge: (dedupeKey: string) => ["acknowledge", dedupeKey] as const,
   anomaliesDigest: (params?: AnomaliesDigestParams) =>
     params ? (["anomaliesDigest", params] as const) : (["anomaliesDigest"] as const),
   /** The Log tab's read of every autopilot event (a fixed limit, so one key). */

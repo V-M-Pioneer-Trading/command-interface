@@ -1,4 +1,5 @@
 import { NO_ANSWER, averageWords, useAutopilotFacts } from "../autopilot/useAutopilotFacts";
+import { noneOpenWords } from "../autopilot/openProblems";
 import { PillButton } from "../common/PillButton";
 import "./MapStrip.css";
 
@@ -39,7 +40,7 @@ export function MapStrip({
   onTogglePanel: () => void;
 }) {
   const facts = useAutopilotFacts();
-  const { creditsPerHour, openProblems, note } = facts;
+  const { creditsPerHour, openProblems, acknowledgedProblems, note } = facts;
 
   const answered = openProblems !== NO_ANSWER;
   // Red means a problem, not "no answer": an unanswered digest is grey.
@@ -83,7 +84,7 @@ export function MapStrip({
           <span className="lcars-overview-strip__text">
             <span>Open problems</span>
             <span className="lcars-overview-strip__sub">
-              {!answered ? "Not answered" : openProblems === "0" ? "None in the digest" : "Listed on the Problems tab"}
+              {!answered ? "Not answered" : openProblems !== "0" ? "Listed on the Problems tab" : acknowledgedProblems > 0 ? noneOpenWords(acknowledgedProblems) : "None in the digest"}
             </span>
           </span>
         </div>

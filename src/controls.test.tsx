@@ -126,6 +126,13 @@ const CONTROLS: Record<string, Control[]> = {
     menuEntry(LIVE, "To shadow"),
     menuEntry(PAUSED_LIVE, "To shadow"),
   ],
+  "POST /api/automation/v1/anomalies/acknowledge": [
+    { hash: "#/autopilot/status", world: { problem: "open" }, find: () => button("Acknowledge") },
+    { hash: "#/overview", world: { problem: "open" }, reach: () => click(/^Problems/), find: () => button("Acknowledge") },
+  ],
+  "POST /api/automation/v1/anomalies/unacknowledge": [
+    { hash: "#/autopilot/status", world: { problem: "acknowledged" }, reach: async () => { await click("Acknowledged · 1"); await click(/^Error rate/); }, find: () => button("Open again") },
+  ],
   "POST /api/automation/v1/autopilot/pause": [menuEntry(ARMED, "Pause")],
   "POST /api/automation/v1/autopilot/abort": [menuEntry(ARMED, "Abort")],
   "POST /api/automation/v1/autopilot/ships/{shipSymbol}/manual": [
