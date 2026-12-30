@@ -104,6 +104,9 @@ export interface paths {
          *     with a `;` or a bad escape is dropped, names are case sensitive), so Express' parser is off and
          *     these parameters are documented only: nothing validates them before the handler runs. A bad `type`
          *     is reported before a bad `limit`; both are 400 and need no session.
+         *
+         *     The same limit as the earnings reads, in a queue of its own: one read at a time, at most 20 waiting, then 503 with
+         *     `Retry-After`.
          */
         get: operations["GetTransactions"];
         put?: never;
@@ -1459,7 +1462,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description a token was presented and auth-service could not be asked */
+            /** @description too many transaction reads are waiting (then Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
