@@ -50,7 +50,7 @@ on screen is polled and thrown away.
 
 | Service | What this app asks it for | Reachable without credentials? |
 | --- | --- | --- |
-| **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
+| **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase, earnings from the money ledger (fleet, ships, routes, contracts) | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
 | **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
 | **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, jettison, negotiate contract, siphon, refine, scan (systems, waypoints, ships), chart, repair, scrap (and the repair and scrap price reads), flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
 | **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, anomaly digest, contract decisions, Evaluate, Assign (one confirmed cycle) and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
@@ -142,7 +142,7 @@ The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what
 
 | Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
-| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; public) | Accept (an offer the autopilot has not looked at, once the decisions read answered), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
+| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; public), `GET /earnings/contracts` (agent-service: Spent and Difference; public) | Accept (an offer the autopilot has not looked at, once the decisions read answered), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
 
 ### Autopilot
 
@@ -200,7 +200,8 @@ Saving is last-write-wins. The three classes are a switch on the left (all three
 
 ### Observability
 
-Three tabs of the Autopilot section read automation-service's aggregate endpoints. Status: a hand-rolled inline
+Three tabs of the Autopilot section read automation-service's aggregate endpoints; Status takes its money from
+agent-service's earnings. Status: a hand-rolled inline
 SVG credits/hour chart (no charting library — same convention as the map), the open problems (one row per anomaly `dedupeKey`, with webhook-delivery state) and the plan by ship. Model: the planner's four beliefs, measured or assumed, and the credits per cycle by field. Log: the 200 newest autopilot events, filtered by type. Every value the chart shows on hover is also listed
 as plain text beneath it; nothing is hover-only.
 
