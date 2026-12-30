@@ -92,7 +92,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The recorded deliveries of a contract, oldest first. */
+        /** @description The recorded deliveries of a contract, oldest first. The same queue as `GET /transactions`. */
         get: operations["GetDeliveries"];
         put?: never;
         /**
@@ -126,8 +126,8 @@ export interface paths {
          *     these parameters are documented only: nothing validates them before the handler runs. A bad `type`
          *     is reported before a bad `limit`; both are 400 and need no session.
          *
-         *     The same limit as the earnings reads, in a queue of its own: one read at a time, at most 20 waiting, then 503 with
-         *     `Retry-After`.
+         *     The same limit as the earnings reads, in a queue it shares with the deliveries reads: one read at a time, at most 20
+         *     waiting, then 503 with `Retry-After`.
          */
         get: operations["GetTransactions"];
         put?: never;
@@ -1420,7 +1420,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description a token was presented and auth-service could not be asked */
+            /** @description too many history reads are waiting (then Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1546,7 +1546,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description too many transaction reads are waiting (then Retry-After says when to ask again), or auth-service could not be asked */
+            /** @description too many history reads are waiting (then Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1977,7 +1977,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description auth-service could not be asked */
+            /** @description too many copy reads are waiting (then Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2091,7 +2091,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description auth-service could not be asked */
+            /** @description too many copy reads are waiting (then Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2194,7 +2194,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet: Retry-After says when to ask again */
+            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2232,7 +2232,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet: Retry-After says when to ask again */
+            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2282,7 +2282,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet: Retry-After says when to ask again */
+            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2320,7 +2320,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet: Retry-After says when to ask again */
+            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
