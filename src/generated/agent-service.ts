@@ -64,6 +64,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/v1/rank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Our rank by credits, the number of agents and the first three, as last worked out (once an hour at most), and the next
+         *     reset time as the game last predicted it. `ranking` is null while nothing is stored yet: before the first walk and after a
+         *     reset. Equal credits share a rank.
+         */
+        get: operations["GetRank"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent/v1/contracts/{contractId}/deliveries": {
         parameters: {
             query?: never;
@@ -704,6 +725,30 @@ export interface components {
             /** Format: int64 */
             units: number;
         };
+        RankedAgent: {
+            symbol: string;
+            /** Format: int64 */
+            credits: number;
+        };
+        Ranking: {
+            /**
+             * Format: double
+             * @description 1 is the richest; equal credits share a rank.
+             */
+            rank: number;
+            /** Format: double */
+            agents: number;
+            /** @description The first three by credits. */
+            top: components["schemas"]["RankedAgent"][];
+            /** @description When it was worked out, RFC 3339. */
+            computedAt: string;
+        };
+        AgentRank: {
+            /** @description null: not stored yet. */
+            ranking: components["schemas"]["Ranking"] | null;
+            /** @description The next predicted reset, RFC 3339; null: not known yet. */
+            nextResetAt: string | null;
+        };
         /** @description One delivery against a contract, as recorded. */
         Delivery: {
             contractId: string;
@@ -1297,6 +1342,44 @@ export interface operations {
             };
             /** @description st-gateway did not answer */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    GetRank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRank"];
+                };
+            };
+            /** @description no verified session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description too many rank reads are waiting (then Retry-After says when to ask again), or auth-service could not be asked */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
