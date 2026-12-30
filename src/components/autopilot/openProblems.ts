@@ -6,12 +6,7 @@ import { whereOf } from "../fleet/fleetView";
 /** What a panel says when the digest answered 404: the anomaly scheduler is off here. */
 export const ANOMALIES_NOT_CONFIGURED = "Anomaly detection isn't configured on this deployment (no webhook set).";
 
-/** Open problems = distinct `dedupeKey` among the digest's anomalies (the digest has no open/closed flag). */
-export function openProblemCount(anomalies: readonly { dedupeKey: string }[]): number {
-  return new Set(anomalies.map((a) => a.dedupeKey)).size;
-}
-
-/** One open problem: every anomaly row with one `dedupeKey`, shown as the newest of them. */
+/** One problem: every anomaly row with one `dedupeKey`, shown as the newest of them. */
 export interface OpenProblem {
   dedupeKey: string;
   /** The newest row's type, detail and time. */
@@ -25,11 +20,13 @@ export interface OpenProblem {
   /** The newest row's delivery state: `null` = not delivered yet. */
   deliveredAt: string | null;
   deliveryAttempts: number;
+  /** The newest row's mark: `null` = nobody has acknowledged this problem, so it is open. */
+  acknowledgement: Anomaly["acknowledgement"];
 }
 
 /**
  * The digest's anomalies grouped one per `dedupeKey`, the problem with the newest row first. A group's state is its
- * newest row's (by `detectedAt`; the first listed wins a tie). Its length is `openProblemCount` of the same rows.
+ * newest row's (by `detectedAt`; the first listed wins a tie).
  */
 export function groupProblems(anomalies: readonly Anomaly[]): OpenProblem[] {
   const groups = new Map<string, { newest: Anomaly; firstDetectedAt: string; fired: number }>();
@@ -52,8 +49,23 @@ export function groupProblems(anomalies: readonly Anomaly[]): OpenProblem[] {
       fired,
       deliveredAt: newest.deliveredAt,
       deliveryAttempts: newest.deliveryAttempts,
+      acknowledgement: newest.acknowledgement,
     }))
     .sort((a, b) => Date.parse(b.detectedAt) - Date.parse(a.detectedAt));
+}
+
+/**
+ * The one place that says which problems are open: not acknowledged (meta#514). Every count and every list of open
+ * problems comes from here, so they cannot differ.
+ */
+export function splitProblems(anomalies: readonly Anomaly[]): { open: OpenProblem[]; acknowledged: OpenProblem[] } {
+  const all = groupProblems(anomalies);
+  return { open: all.filter((p) => !p.acknowledgement), acknowledged: all.filter((p) => p.acknowledgement) };
+}
+
+/** What a list of open problems says when it is empty: acknowledged problems are none that are open, not none at all. */
+export function noneOpenWords(acknowledged: number): string {
+  return acknowledged === 0 ? "No open problems" : `None open · ${String(acknowledged)} acknowledged`;
 }
 
 export const WHOLE_FLEET = "Whole fleet";

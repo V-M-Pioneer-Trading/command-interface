@@ -32,7 +32,7 @@ const statuses = (client: QueryClient) => [
   client.getQueryState(queryKeys.anomaliesDigest())?.status,
 ];
 
-const NONE = { creditsPerHour: "—", windowAverage: "—", coveredHours: 0, note: null, openProblems: "—" };
+const NONE = { creditsPerHour: "—", windowAverage: "—", coveredHours: 0, note: null, openProblems: "—", acknowledgedProblems: 0 };
 
 async function facts(data: FleetEarnings) {
   answers(data);

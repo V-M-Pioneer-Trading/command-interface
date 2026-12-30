@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { EventLogEntry, Knob } from "../../api/automationService";
 import type { Operator } from "../../context/OperatorContext";
+import { actorName } from "../../utils/actorName";
 import { PillButton } from "../common/PillButton";
 import { knobChanges, type KnobChange } from "./knobChanges";
 import "./KnobHistory.css";
@@ -14,10 +15,7 @@ const when = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "med
 /** Who made a change, never the raw id. "You" is the session's own user only. */
 function whoOf({ actor, clamped }: KnobChange, userId: string | undefined): string {
   if (clamped) return "Deploy";
-  if (actor === undefined) return "Unknown";
-  if (actor === userId) return "You";
-  if (actor.startsWith("user_")) return "Operator";
-  return actor.startsWith("mch_") ? "Supervisor" : "Unknown";
+  return actorName(actor, userId) ?? "Unknown";
 }
 
 interface Props {
