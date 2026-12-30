@@ -63,7 +63,7 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
                 </li>
               ))}
             </ul>
-            <p className="lcars-place-tool__legend">Columns: good · a ship pays · a ship gets</p>
+            <p className="lcars-place-tool__legend">Columns: good · sells at · buys at</p>
           </>
         )}
       </section>
