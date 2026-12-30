@@ -349,6 +349,8 @@ export interface paths {
          * @description The contracts the autopilot looked at (meta#193): every declined offer still open, with the numbers behind the
          *     decision (payment, expected cost, expected profit, why it was declined, the deadline to accept), and every accepted
          *     contract nobody works yet, with why it waits. Joins Postgres with agent-service's stored copy and makes no game call.
+         *     `nextContract` (meta#511) says what the autopilot is doing about the next contract; it makes no game call either,
+         *     and is `unknown` when a store it needs does not answer.
          *     Public, like every read: it reads stores only and uses this service's own machine token, never the caller's header. Served only when the service has a fleet scheduler.
          */
         get: operations["ContractDecisions"];
@@ -420,6 +422,29 @@ export interface paths {
         put?: never;
         /** @description Arms the autopilot. The body is `{ "mode": "live" | "shadow" }`, live when absent. */
         post: operations["Arm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/autopilot/contracts/negotiate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Asks the game for a new contract in armed shadow (meta#511), where the autopilot only says that it would. The body
+         *     is `{ "shipSymbol", "stamp" }`, both from `nextContract` of the contracts read, while it is `pressable`. At most one
+         *     game call, and a stamp works once: a double press, a second tab or a retry sends nothing. The rule is judged again,
+         *     and nothing is sent unless it still says to ask with that ship. Operator only. The 409 messages are the codes:
+         *     `disarmed`, `paused`, `live`, `already-sent`, `changed` (read again), `refused` (the game refused).
+         */
+        post: operations["NegotiateContractByHand"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1131,9 +1156,36 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        NextContractState: "off" | "running" | "offered" | "asking" | "waiting-for-ship" | "waiting-after-request" | "unknown";
+        /** @enum {string} */
+        NextContractReason: "contracts-off" | "disarmed" | "paused" | "aborted" | "on-the-way" | "after-its-stop" | "needs-detour" | "no-free-ship" | "no-faction-waypoint" | "refused" | "outcome-unknown" | "offer-not-stored" | "stores-unreadable";
+        /** @description What the autopilot is doing about the next contract. Every member is always sent; null means not applicable. */
+        NextContract: {
+            state: components["schemas"]["NextContractState"];
+            reason: components["schemas"]["NextContractReason"] | null;
+            /** @description `running`: the contract's deadline. `offered`: the accept deadline. `waiting-after-request`: the end of the pause; null once only a reconcile is missing. */
+            until: string | null;
+            shipSymbol: string | null;
+            waypoint: string | null;
+            /** @description Opaque: a press sends it back, and it works once. */
+            stamp: string;
+            /** @description True only for `asking` in armed shadow: a press would send the request. */
+            pressable: boolean;
+        } & {
+            [key: string]: unknown;
+        };
         /** @description The Contracts read (meta#193). */
         ContractDecisionsAnswer: {
             contracts: components["schemas"]["ContractDecision"][];
+            /** @description What the autopilot is doing about the next contract (meta#511). Optional in the schema, always sent. */
+            nextContract?: components["schemas"]["NextContract"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What a press answers: the offer the game made. */
+        NegotiateAnswer: {
+            contractId: string;
         } & {
             [key: string]: unknown;
         };
@@ -1933,6 +1985,78 @@ export interface operations {
             };
             /** @description mode must be "live" or "shadow" */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    NegotiateContractByHand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    shipSymbol: string;
+                    stamp: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NegotiateAnswer"];
+                };
+            };
+            /** @description shipSymbol and stamp are required */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description only an operator may ask for a contract */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description disarmed, paused, live, already-sent, changed or refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description outcome-unknown, or a store the press reads did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the stored copy does not exist yet */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
