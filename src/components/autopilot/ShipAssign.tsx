@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { skipToken, useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, refreshIfTimedOut } from "../../api/client";
 import { automationService, type ShipEvaluation, type ShipTask, type TaskKind } from "../../api/automationService";
@@ -64,11 +64,9 @@ function useCycleEnd(symbol: string, task: ShipTask | null | undefined, answered
   });
   const words = over && !end.isPending ? endWords(end.data ?? null, seen.kind) : null;
   // Once shown, the outcome goes with this opening of the card (a press drops it too).
-  const shown = words !== null;
-  useEffect(() => {
-    if (!shown) return undefined;
-    return () => { queryClient.removeQueries({ queryKey: queryKeys.seenCycle(symbol) }); };
-  }, [queryClient, symbol, shown]);
+  const shown = useRef(false);
+  useEffect(() => { if (running) shown.current = false; else if (words !== null) shown.current = true; }, [running, words]);
+  useEffect(() => () => { if (shown.current) queryClient.removeQueries({ queryKey: queryKeys.seenCycle(symbol) }); }, [queryClient, symbol]);
   return words;
 }
 

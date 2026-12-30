@@ -325,6 +325,17 @@ describe("ShipAssign: fix round 2", () => {
     await endContractCycle();
   });
 
+  it("a failed tasks poll does not take the warning away", { timeout: 15_000 }, async () => {
+    api.events.mockResolvedValue(failedEvent);
+    await endContractCycle();
+    const read = vi.mocked(automationService.getShipTasks);
+    read.mockRejectedValue(new Error("down"));
+    await poll();
+    read.mockImplementation(() => Promise.resolve(tasks));
+    await poll();
+    await screen.findByText(warning);
+  });
+
   it("the warning goes with the next press", async () => {
     api.events.mockResolvedValue(failedEvent);
     api.press.mockRejectedValue(new ApiError(503, "the database is busy"));
