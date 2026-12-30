@@ -97,7 +97,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Recent metric rollups and events, as context for the AI supervisor. `rollupLimit` (default 10, max 200) and `eventLimit` (default 20, max 100); anything unusable is the default. */
+        /** @description Recent events, as context for the AI supervisor. `eventLimit` (default 20, max 100); anything unusable is the default. `rollups` is always empty and `rollupLimit` is ignored (meta#476). */
         get: operations["MetricsContext"];
         put?: never;
         post?: never;
@@ -453,6 +453,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/autopilot/ships/{shipSymbol}/cycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Confirms one cycle of one ship in armed shadow (meta#484): the autopilot drives that ship until the cycle ends (a
+         *     mining run, one contract delivery with its fulfil on the last, or one scout read), and no other. The body is
+         *     `{ "kind", "target", "proposal", "stamp" }`: the work as the evaluation listed it, whether it was pressed as the
+         *     proposal, and the evaluation's `stamp` for the ship. On an interrupted task the same kind and target continues it;
+         *     another listed option ends it first. The press sends nothing itself. A repeat of the press that started the running
+         *     cycle answers that cycle. Operator only, like take. The 409 messages are the codes, first match wins: `disarmed`,
+         *     `live`, `paused`, `outdated`, `manual`, `unknown-ship`, `already-running`, `system-not-charted`, `cannot-do`,
+         *     `pinned`, `proposal-changed`, `not-offered`. A refused press writes nothing, except that one for an interrupted
+         *     contract fulfilled by hand ends that cycle.
+         */
+        post: operations["ConfirmCycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/events": {
         parameters: {
             query?: never;
@@ -641,6 +668,26 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description An option of a kind switched off by a weight of 0 (meta#484): an operator may still confirm it. */
+        EvaluationOffOption: {
+            kind: components["schemas"]["TaskKind"];
+            /** @description The field or the contract id. */
+            target: string;
+            /**
+             * Format: double
+             * @description Scored as at weight 1.
+             */
+            creditsPerHour: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What the planner would assign to the ship now (meta#484), in the words of an option. */
+        EvaluationProposal: {
+            kind: components["schemas"]["TaskKind"];
+            target: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** @description A kind of work the stored ship cannot do (meta#320), and why, in the words the pin refusal uses. */
         UnableKind: {
             kind: components["schemas"]["TaskKind"];
@@ -657,6 +704,12 @@ export interface components {
             current: components["schemas"]["EvaluationCurrent"] | null;
             /** @description One per kind of work with something worthwhile, best first, at most three. */
             options: components["schemas"]["EvaluationOption"][];
+            /** @description The options of the kinds switched off by a task weight of 0 (meta#484), best first; not part of `options` or its percentages. Always sent. */
+            offOptions?: components["schemas"]["EvaluationOffOption"][];
+            /** @description Opaque; changes whenever a confirmed cycle of the ship is started, continued, interrupted or ended (meta#484). Always sent. */
+            stamp?: string;
+            /** @description What a press would start as the proposal (meta#484): the interrupted task where a press for it would be accepted, else what the planner would assign to an idle or interrupted ship; null when nothing, for a ship with a running cycle or a Live task, and for one not evaluated. Always sent. */
+            proposal?: components["schemas"]["EvaluationProposal"] | null;
             /** @description The kinds the stored ship cannot do, with the reason; their options are left out. Empty for a ship that can do all and for an unknown ship; set for every ship in the copy, whatever the status. */
             unable: components["schemas"]["UnableKind"][];
         } & {
@@ -674,6 +727,7 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description Nothing computes one any more (meta#476); the shape stays in the spec until its readers stop asking for `rollups`. */
         MetricsRollup: {
             windowStart: string;
             windowEnd: string;
@@ -768,6 +822,11 @@ export interface components {
          * @enum {string}
          */
         PauseState: "finishing" | "waiting";
+        /**
+         * @description A task in shadow: `running` in a confirmed cycle, `interrupted` (kept, nothing is sent until a new press), or neither.
+         * @enum {string}
+         */
+        ConfirmedCycleState: "running" | "interrupted" | "none";
         /** @enum {string} */
         MiningPhase: "TRAVEL_TO_ASTEROID" | "SURVEY" | "EXTRACT" | "TRAVEL_TO_MARKET" | "SELL";
         /** @enum {string} */
@@ -840,6 +899,11 @@ export interface components {
             /** Format: double */
             cycleUnitsExtracted: number;
             /**
+             * @description The identity of the work under way (meta#476), sent with every action as `X-Work-Cycle`: one mining cycle, one
+             *     contract trip with its delivery, one scout assignment. Null until the next step makes one (`ensureCycle`).
+             */
+            cycleId: string | null;
+            /**
              * Format: date-time
              * @description Last time this task's row changed — drives the ship-idle anomaly check.
              */
@@ -858,6 +922,7 @@ export interface components {
              */
             pinnedKind: components["schemas"]["TaskKind"] | null;
             pauseState?: components["schemas"]["PauseState"] | null;
+            confirmedCycle?: components["schemas"]["ConfirmedCycleState"];
             unable: components["schemas"]["UnableKind"][];
         } & {
             [key: string]: unknown;
@@ -926,6 +991,11 @@ export interface components {
             /** Format: double */
             cycleUnitsExtracted: number;
             /**
+             * @description The identity of the work under way (meta#476), sent with every action as `X-Work-Cycle`: one mining cycle, one
+             *     contract trip with its delivery, one scout assignment. Null until the next step makes one (`ensureCycle`).
+             */
+            cycleId: string | null;
+            /**
              * Format: date-time
              * @description Last time this task's row changed — drives the ship-idle anomaly check.
              */
@@ -944,6 +1014,7 @@ export interface components {
              */
             pinnedKind: components["schemas"]["TaskKind"] | null;
             pauseState?: components["schemas"]["PauseState"] | null;
+            confirmedCycle?: components["schemas"]["ConfirmedCycleState"];
         } & {
             [key: string]: unknown;
         };
@@ -1813,6 +1884,83 @@ export interface operations {
                 };
             };
             /** @description the stored copy does not exist yet */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ConfirmCycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "mining" | "contract" | "scout";
+                    target: string;
+                    proposal: boolean;
+                    stamp: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipTaskChangeAnswer"];
+                };
+            };
+            /** @description shipSymbol is not a ship symbol; or the body is not kind, target, proposal and stamp */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description only an operator may confirm a cycle */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description disarmed, live, paused, outdated, manual, unknown-ship, already-running, system-not-charted, cannot-do, pinned, proposal-changed or not-offered */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description a store the press reads did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description the stored copy does not exist yet, the database is busy, or the service is shutting down */
             503: {
                 headers: {
                     [name: string]: unknown;
