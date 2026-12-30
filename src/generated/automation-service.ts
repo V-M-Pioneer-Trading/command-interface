@@ -641,6 +641,26 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description An option of a kind switched off by a weight of 0 (meta#484): an operator may still confirm it. */
+        EvaluationOffOption: {
+            kind: components["schemas"]["TaskKind"];
+            /** @description The field or the contract id. */
+            target: string;
+            /**
+             * Format: double
+             * @description Scored as at weight 1.
+             */
+            creditsPerHour: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What the planner would assign to the ship now (meta#484), in the words of an option. */
+        EvaluationProposal: {
+            kind: components["schemas"]["TaskKind"];
+            target: string;
+        } & {
+            [key: string]: unknown;
+        };
         /** @description A kind of work the stored ship cannot do (meta#320), and why, in the words the pin refusal uses. */
         UnableKind: {
             kind: components["schemas"]["TaskKind"];
@@ -657,6 +677,10 @@ export interface components {
             current: components["schemas"]["EvaluationCurrent"] | null;
             /** @description One per kind of work with something worthwhile, best first, at most three. */
             options: components["schemas"]["EvaluationOption"][];
+            /** @description The options of the kinds switched off by a task weight of 0 (meta#484), best first; not part of `options` or its percentages. Always sent. */
+            offOptions?: components["schemas"]["EvaluationOffOption"][];
+            /** @description What the planner would assign to the ship now (meta#484); null when nothing, and for a ship that has a task or was not evaluated. Always sent. */
+            proposal?: components["schemas"]["EvaluationProposal"] | null;
             /** @description The kinds the stored ship cannot do, with the reason; their options are left out. Empty for a ship that can do all and for an unknown ship; set for every ship in the copy, whatever the status. */
             unable: components["schemas"]["UnableKind"][];
         } & {
@@ -840,6 +864,11 @@ export interface components {
             /** Format: double */
             cycleUnitsExtracted: number;
             /**
+             * @description The identity of the work under way (meta#476), sent with every action as `X-Work-Cycle`: one mining cycle, one
+             *     contract trip with its delivery, one scout assignment. Null until the next step makes one (`ensureCycle`).
+             */
+            cycleId: string | null;
+            /**
              * Format: date-time
              * @description Last time this task's row changed — drives the ship-idle anomaly check.
              */
@@ -925,6 +954,11 @@ export interface components {
             cycleTravelDistance: number;
             /** Format: double */
             cycleUnitsExtracted: number;
+            /**
+             * @description The identity of the work under way (meta#476), sent with every action as `X-Work-Cycle`: one mining cycle, one
+             *     contract trip with its delivery, one scout assignment. Null until the next step makes one (`ensureCycle`).
+             */
+            cycleId: string | null;
             /**
              * Format: date-time
              * @description Last time this task's row changed — drives the ship-idle anomaly check.
