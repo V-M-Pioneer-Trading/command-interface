@@ -4,6 +4,16 @@ import type { KnownSystem } from "../../api/navigationService";
 import { useElementSize } from "../../hooks/useElementSize";
 import { useMapViewport } from "../../hooks/useMapViewport";
 import { cardAnchor } from "../../map/cardAnchor";
+import {
+  NAME_FONT_PX,
+  NAME_HEIGHT_PX,
+  NAME_TOP_PX,
+  NOTE_FONT_PX,
+  NOTE_HEIGHT_PX,
+  nameWidthPx,
+  noteWidthPx,
+  placeGalaxyLabels,
+} from "../../map/galaxyLabels";
 import { GALAXY_NODE_RADIUS_PX, buildGalaxyLayout } from "../../map/galaxyLayout";
 import { galaxyShips } from "../../map/galaxyShips";
 import { CHIP_FONT_PX } from "../../map/shipCrowds";
@@ -14,12 +24,9 @@ import { navigateAttributes } from "./layers/pressKeys";
 import "./SystemCanvas.css";
 import "./GalaxyCanvas.css";
 
-/** The home ring sits this far outside the point, screen px. */
-const HOME_RING_GAP_PX = 5;
+/** The home ring sits this far outside the point, screen px: a 2px ring past a 2px dark edge. */
+const HOME_RING_GAP_PX = 3;
 const HOME_RING_PX = GALAXY_NODE_RADIUS_PX + HOME_RING_GAP_PX;
-const LABEL_GAP_PX = 8;
-/** A system's name is a little larger than a ship chip's text. */
-const NAME_FONT_EXTRA_PX = 2;
 /** Room kept at the sides, beyond the fit padding: a name label is centred over its point and is wider than the padding. */
 const LABEL_ROOM_PX = 72;
 const GALAXY_PADDING_PX = MAP_FIT_PADDING + LABEL_ROOM_PX;
@@ -27,10 +34,13 @@ const GALAXY_PADDING_PX = MAP_FIT_PADDING + LABEL_ROOM_PX;
 const GATE_DASH_WIDTHS = 4;
 
 export const NOT_CHARTED_LABEL = "not charted";
+const LEVEL_NAME = "Galaxy";
 /** Room between a point's ring and its card, px. */
 const CARD_MARGIN_PX = 14;
 /** The picked ring sits this far outside the own-system ring, px. */
 const RING_GAP_PX = 4;
+
+const nameOf = (n: { symbol: string; home: boolean }): string => (n.home ? `${n.symbol} · home` : n.symbol);
 
 /** What a caller that picks systems marks: the ship's own system (orange ring) and the picked one (white ring). */
 interface GalaxyMarks {
@@ -39,10 +49,11 @@ interface GalaxyMarks {
 }
 
 /**
- * The galaxy level: the known systems as points with their name, the home system with the thicker ring, one thin dashed
+ * The galaxy level: the known systems as points with their name under them, the home system with the thicker ring, one thin dashed
  * line per gate connection, a system that is not charted dim and labelled "not charted" (it cannot be opened: no button,
  * no focus, a click does nothing), and the ships layer: per charted system one block per kind of work with its count, or
- * up to three ships named. The geometry is `map/galaxyLayout` and `map/galaxyShips`; this only draws it. Pan and zoom
+ * up to three ships named. `shown` is the system whose name is white (the one last shown; without it, `marks.own`).
+ * The geometry is `map/galaxyLayout`, `map/galaxyShips` and `map/galaxyLabels`; this only draws it. Pan and zoom
  * work as on a system's map and never send a request: nothing here reads anything, it gets its data as props.
  *
  * A click, Enter or Space on a charted system calls `onOpen` with its symbol. `kindOrder` orders the blocks, `kindOf`
@@ -57,6 +68,7 @@ export function GalaxyCanvas({
   systems,
   ships,
   home,
+  shown,
   kindOf,
   kindOrder,
   onOpen,
@@ -69,6 +81,7 @@ export function GalaxyCanvas({
   systems: readonly KnownSystem[];
   ships: readonly Ship[];
   home: string | null;
+  shown?: string | null;
   kindOf: (shipSymbol: string) => string;
   kindOrder: readonly string[];
   onOpen: (symbol: string) => void;
@@ -92,6 +105,17 @@ export function GalaxyCanvas({
     [layout, ships, kindOf, kindOrder],
   );
 
+  const current = shown ?? marks?.own ?? null;
+  const labels = useMemo(
+    () =>
+      placeGalaxyLabels(
+        layout.nodes.map((n) => ({ ...n, label: nameOf(n), ships: shipLayer.get(n.symbol) })),
+        view.scale,
+        current,
+      ),
+    [layout, shipLayer, view.scale, current],
+  );
+
   const unit = screenToLocal(1, view.scale);
   const ready = width > 0 && height > 0;
   const cardNode = card === undefined ? undefined : layout.nodes.find((n) => n.symbol === card.symbol);
@@ -104,10 +128,11 @@ export function GalaxyCanvas({
     onZoomIn: () => { zoomBy(ZOOM_STEP); },
     onZoomOut: () => { zoomBy(1 / ZOOM_STEP); },
     onReset: reset,
+    level: LEVEL_NAME,
   };
 
   const canvas = (
-    <div className="lcars-system-map__canvas" ref={canvasRef}>
+    <div className="lcars-system-map__canvas lcars-galaxy__ground" ref={canvasRef}>
       {ready && (
         <svg
           ref={svgRef}
@@ -141,7 +166,9 @@ export function GalaxyCanvas({
               const shipCount = n.charted ? (here?.total ?? 0) : 0;
               const own = marks?.own === n.symbol;
               const picked = marks?.picked === n.symbol;
-              const label = n.home ? `${n.symbol} · home` : n.symbol;
+              const label = nameOf(n);
+              const at = labels.get(n.symbol);
+              const noteTop = NAME_TOP_PX + NAME_HEIGHT_PX;
               const open = n.charted ? () => { onOpen(n.symbol); } : undefined;
               const aria = n.charted
                 ? `${n.symbol}${n.home ? ", home system" : ""}${own ? ", your ship's system" : ""}${picked ? ", picked" : ""}, ${shipCount === 0 ? "no ships" : `${String(shipCount)} ship${shipCount === 1 ? "" : "s"}`}`
@@ -149,7 +176,7 @@ export function GalaxyCanvas({
               return (
                 <g
                   key={n.symbol}
-                  className={`lcars-galaxy__system${n.charted ? "" : " is-dim"}`}
+                  className={`lcars-galaxy__system${n.charted ? "" : " is-dim"}${current === n.symbol ? " is-shown" : ""}`}
                   data-system={n.symbol}
                   transform={`translate(${String(n.x)}, ${String(n.y)}) scale(${String(unit)})`}
                   {...(open ? navigateAttributes(open, aria) : { role: "img", "aria-label": aria })}
@@ -161,26 +188,41 @@ export function GalaxyCanvas({
                   {own && <circle className="lcars-galaxy__own" r={HOME_RING_PX} />}
                   {picked && <circle className="lcars-galaxy__picked" r={HOME_RING_PX + RING_GAP_PX} />}
                   <circle className="lcars-galaxy__point" r={GALAXY_NODE_RADIUS_PX} />
-                  <text className="lcars-galaxy__name" y={-(HOME_RING_PX + LABEL_GAP_PX)} fontSize={CHIP_FONT_PX + NAME_FONT_EXTRA_PX}>
-                    {label}
-                    {!n.charted && <tspan className="lcars-galaxy__note">{` · ${NOT_CHARTED_LABEL}`}</tspan>}
-                  </text>
-                  {here?.blocks.map((b) => (
-                    <g key={b.kind} className={`lcars-map__crowd-block lcars-kind-dot--${b.kind}`}>
-                      <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={b.h / 2} />
-                      <text x={b.x + b.w / 2} y={b.y + b.h / 2} dominantBaseline="central" fontSize={CHIP_FONT_PX}>
-                        {b.count}
-                      </text>
+                  <g
+                    className={`lcars-galaxy__label${at?.side === "none" ? " is-crowded" : ""}`}
+                    {...(at && at.dy !== 0 && { transform: `translate(0, ${String(at.dy)})` })}
+                  >
+                    <rect className="lcars-galaxy__plate" x={-nameWidthPx(label) / 2} y={NAME_TOP_PX} width={nameWidthPx(label)} height={NAME_HEIGHT_PX} />
+                    <text className="lcars-galaxy__name" y={NAME_TOP_PX + NAME_HEIGHT_PX / 2} dominantBaseline="central" fontSize={NAME_FONT_PX}>
+                      {label}
+                    </text>
+                    {!n.charted && (
+                      <>
+                        <rect className="lcars-galaxy__plate" x={-noteWidthPx(NOT_CHARTED_LABEL) / 2} y={noteTop} width={noteWidthPx(NOT_CHARTED_LABEL)} height={NOTE_HEIGHT_PX} />
+                        <text className="lcars-galaxy__note" y={noteTop + NOTE_HEIGHT_PX / 2} dominantBaseline="central" fontSize={NOTE_FONT_PX}>
+                          {NOT_CHARTED_LABEL}
+                        </text>
+                      </>
+                    )}
+                    <g className={`lcars-galaxy__ships${at?.ships === false ? " is-crowded" : ""}`}>
+                      {here?.blocks.map((b) => (
+                        <g key={b.kind} className={`lcars-map__crowd-block lcars-kind-dot--${b.kind}`}>
+                          <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={b.h / 2} />
+                          <text x={b.x + b.w / 2} y={b.y + b.h / 2} dominantBaseline="central" fontSize={CHIP_FONT_PX}>
+                            {b.count}
+                          </text>
+                        </g>
+                      ))}
+                      {here?.named.map((s) => (
+                        <g key={s.symbol} className={`lcars-map__ship-chip lcars-galaxy__ship lcars-kind-dot--${s.kind}`} fontSize={CHIP_FONT_PX}>
+                          <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.h / 2} />
+                          <text x={s.x + s.w / 2} y={s.y + s.h / 2} dominantBaseline="central">
+                            {s.symbol}
+                          </text>
+                        </g>
+                      ))}
                     </g>
-                  ))}
-                  {here?.named.map((s) => (
-                    <g key={s.symbol} className={`lcars-map__ship-chip lcars-galaxy__ship lcars-kind-dot--${s.kind}`} fontSize={CHIP_FONT_PX}>
-                      <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={s.h / 2} />
-                      <text x={s.x + s.w / 2} y={s.y + s.h / 2} dominantBaseline="central">
-                        {s.symbol}
-                      </text>
-                    </g>
-                  ))}
+                  </g>
                 </g>
               );
             })}

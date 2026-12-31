@@ -47,7 +47,7 @@ export interface GalaxyLayout {
 }
 
 /** The point's drawn radius and the click's reach, screen px. */
-export const GALAXY_NODE_RADIUS_PX = 7;
+export const GALAXY_NODE_RADIUS_PX = 8;
 export const GALAXY_HIT_RADIUS_PX = 16;
 
 /** The one symbol order of the galaxy level (layout, rows, start system): by code unit, not locale dependent, the same on every machine and for every input order ("X1-10" before "X1-9"). */
@@ -69,8 +69,8 @@ export const isPlaced = (s: Pick<GalaxySystem, "x" | "y" | "type">): boolean => 
  * A connection to a system that is not in the list, or has no position, draws no line. `home` (null: not known, or not
  * in the list) gets `home: true` on its point only.
  *
- * shortcut: points that sit on the same galaxy position are drawn on top of each other, and labels are not kept apart;
- * upgrade when a real galaxy shows it.
+ * shortcut: points that sit on the same galaxy position are drawn on top of each other (their names are kept apart by
+ * `galaxyLabels`); upgrade when a real galaxy shows it.
  */
 export function buildGalaxyLayout(systems: readonly GalaxySystem[], frame: GalaxyFrame, home: string | null): GalaxyLayout {
   const sorted = [...systems].sort((a, b) => bySymbol(a.symbol, b.symbol));

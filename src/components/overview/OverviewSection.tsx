@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode, useEffect } from "react";
 import type { Ship } from "../../api/agentService";
 import { NotStoredError } from "../../api/client";
 import { useShipTaskReads, useSystemWaypointsQuery } from "../../hooks/queries";
@@ -16,6 +16,7 @@ import { readPanelHidden, writePanelHidden } from "./panelHidden";
 import { NOTHING_PICKABLE, galaxyPickable } from "./pickTargets";
 import { SidePanel, type Tab } from "./SidePanel";
 import { useOverviewLevel } from "./useOverviewLevel";
+import { lastShownSystem, markShownSystem } from "./startDecision";
 import { systemTypeOf } from "../../map/sprites/stars";
 import "./OverviewSection.css";
 
@@ -49,6 +50,9 @@ export function OverviewSection({ system, ship, place }: { system: string | null
     setLastShown(shown);
     if (lastShown !== undefined) setTab("activity");
   }
+  useEffect(() => {
+    if (shown) markShownSystem(shown);
+  }, [shown]);
   const [panelHidden, setPanelHidden] = useState(readPanelHidden);
   // Whether the map has a pick: the panel shows then, and "Hide panel" is not offered (meta#587).
   const [picked, setPicked] = useState(false);
@@ -97,6 +101,7 @@ export function OverviewSection({ system, ship, place }: { system: string | null
   if (shown === null) {
     body = (
       <GalaxyScreen
+        shown={lastShownSystem()}
         systems={systemsQuery}
         ships={fleet}
         tasks={tasks}

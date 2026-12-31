@@ -1,4 +1,4 @@
-import { GALAXY_NODE_RADIUS_PX } from "./galaxyLayout";
+import { NAME_HEIGHT_PX, NAME_TOP_PX, SHIPS_GAP_PX } from "./galaxyLabels";
 import { BLOCK_GAP_PX, CHIP_HEIGHT_PX, CROWDED_OVER, blockWidthPx, chipWidthPx } from "./shipCrowds";
 
 /** A ship named in full under its system's point. Screen px, `x`/`y` the top-left corner relative to the point. */
@@ -32,8 +32,6 @@ export interface SystemShips {
 /** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
 const byNumber = new Intl.Collator("en", { numeric: true }).compare;
 
-/** The gap between the point's edge and what hangs under it, screen px. */
-const SHIPS_GAP_PX = 6;
 const NAME_GAP_PX = 2;
 
 /**
@@ -43,9 +41,7 @@ const NAME_GAP_PX = 2;
  * `kindOrder` (a kind it does not list goes last, by name). Layout is in screen px under the point; the same chip metrics
  * as the system map's crowds (`shipCrowds`). Only the ships already loaded come in: no request is behind it. The result is
  * in symbol order of the systems, whatever the input order.
- *
- * shortcut: a system's ships hang straight under its point and are not kept apart from a neighbour's label or point;
- * upgrade when two nearby systems both carry ships.
+ * Keeping them off a neighbour's name and point is `galaxyLabels`' job.
  */
 export function galaxyShips(
   systems: readonly { symbol: string }[],
@@ -57,7 +53,7 @@ export function galaxyShips(
     const at = kindOrder.indexOf(kind);
     return at === -1 ? kindOrder.length : at;
   };
-  const top = GALAXY_NODE_RADIUS_PX + SHIPS_GAP_PX;
+  const top = NAME_TOP_PX + NAME_HEIGHT_PX + SHIPS_GAP_PX;
   const out: SystemShips[] = [];
   for (const { symbol: system } of [...systems].sort((a, b) => byNumber(a.symbol, b.symbol))) {
     const here = ships.filter((s) => s.nav.systemSymbol === system).map((s) => s.symbol).sort(byNumber);

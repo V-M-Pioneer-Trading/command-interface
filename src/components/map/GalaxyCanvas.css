@@ -2,10 +2,32 @@
 .lcars-galaxy {
   --galaxy-gate-opacity: var(--galaxy-gate-opacity);
   --galaxy-dim-opacity: var(--galaxy-dim-opacity);
-  --galaxy-point-edge: 1.5px;
-  --galaxy-focus-edge: 3px;
+  /* Painted under the fill, so half of each shows: 2px of dark edge, 3px of focus ring. */
+  --galaxy-point-edge: 4px;
+  --galaxy-focus-edge: 6px;
   --galaxy-ring-width: 3px;
-  --galaxy-name-halo: 3px;
+  --galaxy-home-width: 2px;
+}
+
+/* One flat ground, without the system map's glow. */
+.lcars-system-map__canvas.lcars-galaxy__ground {
+  background: var(--lcars-space);
+}
+
+/* The zoom group at the bottom left, as on the system map; the note over that corner moves up. */
+.lcars-galaxy__ground > .lcars-map__controls {
+  top: auto;
+  bottom: 0.6rem;
+}
+
+.lcars-galaxy__ground > .lcars-overview__ships-note {
+  bottom: 3rem;
+}
+
+.lcars-galaxy__ground .lcars-map__zoom-readout,
+.lcars-system-canvas:has(.lcars-galaxy__ground) .lcars-map__zoom-readout {
+  padding: 0 6px;
+  text-transform: uppercase;
 }
 
 .lcars-galaxy__gate {
@@ -27,9 +49,10 @@
 }
 
 .lcars-galaxy__point {
-  fill: var(--lcars-blue-light);
-  stroke: var(--lcars-bg);
+  fill: var(--lcars-star);
+  stroke: var(--lcars-space);
   stroke-width: var(--galaxy-point-edge);
+  paint-order: stroke;
 }
 
 .lcars-galaxy__system:focus-visible .lcars-galaxy__point {
@@ -44,29 +67,34 @@
 .lcars-galaxy__home {
   fill: none;
   stroke: var(--lcars-orange);
-  stroke-width: var(--galaxy-ring-width);
+  stroke-width: var(--galaxy-home-width);
 }
 
 .lcars-galaxy__system.is-dim .lcars-galaxy__point {
-  fill: var(--lcars-text-dim);
-  opacity: var(--galaxy-dim-opacity);
+  fill: var(--lcars-star-uncharted);
 }
 
-.lcars-galaxy__name {
-  fill: var(--lcars-text);
-  font-family: var(--font-body);
-  text-anchor: middle;
-  paint-order: stroke;
-  stroke: var(--lcars-bg);
-  stroke-width: var(--galaxy-name-halo);
+/* The name under its point, on a plate of the ground's colour: a gate line never crosses the letters. */
+.lcars-galaxy__plate {
+  fill: var(--lcars-space);
 }
 
-.lcars-galaxy__system.is-dim .lcars-galaxy__name {
-  fill: var(--lcars-text-dim);
-}
-
+.lcars-galaxy__name,
 .lcars-galaxy__note {
-  font-style: italic;
+  fill: var(--lcars-text-dim);
+  font-family: var(--font-body);
+  font-weight: 700;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+
+.lcars-galaxy__system.is-shown .lcars-galaxy__name {
+  fill: var(--lcars-text);
+}
+
+/* No room beside the neighbours (galaxyLabels): shown while the system is hovered or has the focus. */
+.lcars-galaxy__system:not(:hover, :focus-visible) .is-crowded {
+  display: none;
 }
 
 .lcars-galaxy__ship rect {

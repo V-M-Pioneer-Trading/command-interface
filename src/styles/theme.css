@@ -47,6 +47,11 @@
   --gap-sm: 0.5rem;
 
   /* Fleet section (meta#204): the mock's "Idle" grey, its gauge track, and one colour per kind of work (spec "Colour": never green, yellow or red). */
+  /* The galaxy level (mock "overview", galaxy): its ground, a system's point, and one that is not charted. */
+  --lcars-space: #03040a;
+  --lcars-star: #ffdd88;
+  --lcars-star-uncharted: #55556a;
+
   --lcars-grey: #55555f;
   --lcars-bar-track: #2a2a33;
   --kind-mining: var(--lcars-orange);

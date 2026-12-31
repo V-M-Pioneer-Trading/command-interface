@@ -13,6 +13,7 @@ export function MapControls({
   onReset,
   inline = false,
   zoomOutAtFit = false,
+  level,
 }: {
   scale: number;
   onZoomIn: () => void;
@@ -22,6 +23,8 @@ export function MapControls({
   inline?: boolean;
   /** Keeps Zoom out enabled at the fit (the caller's `onZoomOut` leaves the level there). Default: disabled at the fit, as for every other map. */
   zoomOutAtFit?: boolean;
+  /** A level's name between Zoom out and Zoom in, in place of the zoom factor (the galaxy). */
+  level?: string;
 }) {
   return (
     <div role="group" aria-label="Zoom" className={`lcars-map__controls${inline ? " lcars-map__controls--bar" : ""}`}>
@@ -35,7 +38,7 @@ export function MapControls({
       >
         −
       </button>
-      <span className="lcars-map__zoom-readout">{scale.toFixed(1)}x</span>
+      <span className="lcars-map__zoom-readout">{level ?? `${scale.toFixed(1)}x`}</span>
       <button
         type="button"
         className="lcars-map__control"
