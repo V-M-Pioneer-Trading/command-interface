@@ -39,7 +39,9 @@ export function toFinish(project: ConstructionProject): { cost: string; sentence
     return `${symbol} (${m?.state === "unknown" ? `unknown, ${unreadWords(m.unreadMarkets)}` : "no seller found"})`;
   });
   const notIn = left.length === 0 ? "Every material still needed is in it." : `Not in it: ${left.join(", ")}.`;
-  if (project.leastCost === null) return { cost: "Unknown: no price for what is still needed", sentence: notIn };
+  // The service sums "no price at all" to 0, so the materials decide whether there is a number.
+  const priced = project.materials.some((m) => m.remaining > 0 && m.seller !== null);
+  if (!priced || project.leastCost === null) return { cost: "Unknown: no price is known for what is still needed", sentence: notIn };
   return {
     cost: `at least ${formatNumber(project.leastCost)} cr`,
     sentence: `At the prices stored now; a price rises while we buy, so this is the least it costs. ${notIn}`,
@@ -71,6 +73,8 @@ export function broughtWords(m: ConstructionMaterial, readAt: string, now: numbe
   const { units } = m.supplied;
   const words = `${formatNumber(units)} ${m.tradeSymbol} since ${since(m.supplied.since, now)}`;
   const span = Date.parse(readAt) - Date.parse(m.supplied.since);
+  // Nothing is measured over no span: the count since the read itself is not a 0.
+  if (units <= 0 && !(span > 0)) return `${m.tradeSymbol}: nothing to compare with yet`;
   if (units <= 0 || m.remaining <= 0 || !(span >= MIN_PACE_SPAN_MS)) return words;
   return `${words} · at this pace the rest takes about ${durationWords((m.remaining / units) * span)} (measured, not a forecast)`;
 }

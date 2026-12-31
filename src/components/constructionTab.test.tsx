@@ -20,9 +20,11 @@ import { resetStartDecision } from "./overview/startDecision";
 const SYSTEM = "X1-A";
 const GATE = "X1-A-I1";
 const M1 = "X1-A-M1";
+const M2 = "X1-A-M2";
+const M3 = "X1-A-M3";
 const wp = (symbol: string, type: string, x: number, traits: string[], isUnderConstruction = false) =>
   ({ symbol, type, x, y: 0, traits: traits.map((t) => ({ symbol: t })), isUnderConstruction });
-const waypoints = { data: [wp(GATE, "JUMP_GATE", 0, [], true), wp(M1, "PLANET", 40, ["MARKETPLACE"])] } as unknown as SystemWaypointsResponse;
+const waypoints = { data: [wp(GATE, "JUMP_GATE", 0, [], true), wp(M1, "PLANET", 40, ["MARKETPLACE"]), wp(M2, "MOON", 80, ["MARKETPLACE"]), wp(M3, "MOON", 120, ["MARKETPLACE"])] } as unknown as SystemWaypointsResponse;
 
 const READ_AT = "2026-12-30T10:00:00.000Z";
 const material = (tradeSymbol: string, fulfilled: number, required: number, over: Partial<ConstructionMaterial> = {}): ConstructionMaterial => ({
@@ -156,13 +158,22 @@ describe("what it still needs (meta#590)", () => {
         { ...sold, seller: { waypoint: M1, price: 96, readAt: null, leastCost: 5760 } },
         material("IRON", 10, 10),
       ],
-      leastCost: null,
+      leastCost: 0,
       notInCost: [],
     }));
     const t = await open();
     expect(t.getByText(/^Sold at M1 · 96 cr · price age not known · at least 5[.,]760 cr for the rest$/)).toBeTruthy();
     expect(t.getByText("Complete")).toBeTruthy();
-    expect(t.getByText("Unknown: no price for what is still needed")).toBeTruthy();
+  });
+
+  it.each([
+    ["no material still needed has a seller", [none, unknown]],
+    ["the only priced one is complete", [{ ...sold, fulfilled: 100, remaining: 0, seller: { waypoint: M1, price: 96, readAt: null, leastCost: 0 } }, none]],
+  ])("gives no number where %s", async (_name, materials) => {
+    read = () => Promise.resolve(answer({}, { materials, leastCost: 0, notInCost: ["QUANTUM_STABILIZERS"] }));
+    const t = await open();
+    expect(t.getByText("Unknown: no price is known for what is still needed")).toBeTruthy();
+    expect(t.getByText(/Not in it: QUANTUM_STABILIZERS \(no seller found\)\./)).toBeTruthy();
     expect(t.queryByText(/at least 0 cr/)).toBeNull();
   });
 
@@ -182,6 +193,13 @@ describe("what it still needs (meta#590)", () => {
     expect(t.getByText(/^30 FAB_MATS since /).textContent).not.toContain("pace");
   });
 
+  it("says there is nothing to compare with on the first look, not 0", async () => {
+    read = () => Promise.resolve(answer({}, { materials: [{ ...sold, supplied: { units: 0, since: READ_AT } }] }));
+    const t = await open();
+    expect(t.getByText("FAB_MATS: nothing to compare with yet")).toBeTruthy();
+    expect(t.queryByText(/^0 FAB_MATS/)).toBeNull();
+  });
+
   it("marks the seller of a clicked material on the map, and reads only what it is made from", async () => {
     const t = await open();
     expect(sellerWords()).toEqual([]);
@@ -193,6 +211,19 @@ describe("what it still needs (meta#590)", () => {
     expect(navigationService.getMarket).not.toHaveBeenCalled();
     fireEvent.click(panel().getByRole("button", { name: /^Waypoints/ }));
     expect(sellerWords()).toEqual([]);
+  });
+
+  it("marks every market the Made from answer names for the material, with no request of its own", async () => {
+    vi.spyOn(marketService, "getSupplyChain").mockResolvedValue({
+      goodSymbol: "FAB_MATS", known: true, truncated: false, marketsStored: 2,
+      goods: [{ symbol: "FAB_MATS", madeFrom: ["IRON"], exportedBy: [M2, M1] }, { symbol: "IRON", madeFrom: [], exportedBy: [M3] }],
+    });
+    const t = await open();
+    fireEvent.click(t.getByRole("button", { name: /FAB_MATS/ }));
+    await waitFor(() => { expect(sellerWords()).toEqual(["Sells FAB_MATS", "Sells FAB_MATS"]); });
+    expect(marketService.getSupplyChain).toHaveBeenCalledTimes(1);
+    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(t.getByText(/^Sold at M1 · /)).toBeTruthy();
   });
 
   it("an unread site says so and shows no numbers", async () => {
@@ -247,6 +278,14 @@ describe("how many ships work on it (meta#590)", () => {
     expect(stripBlock()?.textContent).toBe("Construction · Jump gate · 35 % · 3 ships");
     expect(t.getByText(/^Set to 3\. No ship works on a site by itself yet/)).toBeTruthy();
     expect(count(3).getAttribute("aria-pressed")).toBe("true");
+    expect(t.getByText(/The site was read .+ ago; read it again in I1's place panel\./)).toBeTruthy();
+    expect(t.queryByText(/every 5 minutes/)).toBeNull();
+  });
+
+  it("above 0 on an unread site says where to read it", async () => {
+    read = () => Promise.resolve(answer({ ships: 2 }, { readAt: null, materials: [], leastCost: null, notInCost: [] }));
+    const t = await open();
+    expect(t.getByText(/The site is not read yet; read it in I1's place panel\./)).toBeTruthy();
   });
 
   it("sends one call per press, shows nothing before the read back, then the read number", async () => {

@@ -18,10 +18,14 @@ import "./ConstructionTab.css";
 const COUNTS = ["0", "1", "2", "3", "5"] as const;
 
 /** What the number does today: storing it assigns no ship, so no sentence may say that ships work. */
-function countWords(ships: number | null): string {
+function countWords(ships: number | null, readAt: string | null, place: string, now: number): string {
   if (ships === null) return "How many ships are set is not known.";
   if (ships === 0) return "0 is off: the autopilot brings nothing. You can still supply by hand: buy in Cargo, fly there, Supply.";
-  return `Set to ${String(ships)}. No ship works on a site by itself yet: the autopilot assigns none. While it is armed, it reads the site again at most every 5 minutes. Supply by hand: buy in Cargo, fly there, Supply.`;
+  const read =
+    readAt === null
+      ? `The site is not read yet; read it in ${place}'s place panel.`
+      : `The site was ${readAge(readAt, now).replace("Read", "read")}; read it again in ${place}'s place panel.`;
+  return `Set to ${String(ships)}. No ship works on a site by itself yet: the autopilot assigns none. ${read} Supply by hand: buy in Cargo, fly there, Supply.`;
 }
 
 /**
@@ -79,7 +83,7 @@ export function ConstructionTab({
             onChange={(n) => { set.press(Number(n)); }}
           />
         </div>
-        <p className="lcars-construction-tab__note">{countWords(ships)}</p>
+        <p className="lcars-construction-tab__note">{countWords(ships, readAt, place, now)}</p>
         {set.error !== null && (
           <p className="lcars-query-state lcars-query-state--error" role="alert">
             The number was not confirmed: {set.error}
@@ -96,7 +100,7 @@ export function ConstructionTab({
         </>
       ) : (
         <>
-          <h3 className="lcars-system__sub">What it still needs · click one to see its seller on the map</h3>
+          <h3 className="lcars-system__sub">What it still needs · click one to see its sellers on the map</h3>
           <ul className="lcars-system__rows">
             {materials.map((m) => (
               <Material key={m.tradeSymbol} m={m} system={system} now={now} picked={material === m.tradeSymbol} onPick={onMaterial} />

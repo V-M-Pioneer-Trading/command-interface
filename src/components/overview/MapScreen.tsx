@@ -4,6 +4,7 @@ import type { Waypoint } from "../../api/navigationService";
 import type { TaskRead } from "../../hooks/queries";
 import { useConstructionSites } from "../../hooks/useConstructionSites";
 import { useShipActions } from "../../hooks/useShipActions";
+import { useSupplyChainQuery } from "../../hooks/queries";
 import { JoinedToggles } from "../common/JoinedButtons";
 import type { QueryStateSource } from "../common/QueryState";
 import { kindOf } from "../fleet/fleetView";
@@ -104,7 +105,7 @@ export function MapScreen({
     setSeenAsked(constructionAsked);
     setPick(null);
   }
-  // The material picked on the Construction tab: its seller is marked while the tab shows.
+  // The material picked on the Construction tab: its sellers are marked while the tab shows.
   const [material, setMaterial] = useState<string | null>(null);
   const linked = openingShip ?? openingPlace;
   useEffect(() => {
@@ -219,8 +220,14 @@ export function MapScreen({
       />
     );
   }
-  const seller = tab === "construction" && pick === null ? project?.materials?.find((m) => m.tradeSymbol === material)?.seller : null;
-  const sellers = seller && material !== null ? new Map([[seller.waypoint, `Sells ${material}`]]) : undefined;
+  const marked = tab === "construction" && pick === null ? project?.materials?.find((m) => m.tradeSymbol === material) : undefined;
+  // The same read "Made from" sends for the picked material, so no request of its own: the markets that export it.
+  const chain = useSupplyChainQuery(symbol, marked?.tradeSymbol ?? "", marked !== undefined);
+  const exporters = chain.data?.goods.find((g) => g.symbol === marked?.tradeSymbol)?.exportedBy ?? [];
+  const sellers =
+    marked === undefined
+      ? undefined
+      : new Map([...(marked.seller ? [marked.seller.waypoint] : []), ...exporters].map((w) => [w, `Sells ${marked.tradeSymbol}`]));
 
   return (
     <div className={`lcars-overview__body${panelHidden ? " lcars-overview__body--full" : ""}`}>
