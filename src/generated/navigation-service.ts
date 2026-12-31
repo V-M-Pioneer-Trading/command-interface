@@ -924,7 +924,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A verified session without the universe:refresh scope */
+            /** @description A verified session with neither the universe:refresh nor the fleet:control scope */
             403: {
                 headers: {
                     [name: string]: unknown;
