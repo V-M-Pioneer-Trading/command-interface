@@ -20,7 +20,7 @@ export interface GalaxyCounts {
 /**
  * The strip over the map. Left: inside a system "‹ Back to galaxy" (`onBack`; on the galaxy level there is no button),
  * then the system (its symbol: no system names are known) and its counts, or on the galaxy level the title "Galaxy" and its counts. Right: credits per
- * hour with the average, and the open problems, then the button that folds the right panel away. The numbers come from
+ * hour with the average, and the open problems, then, while nothing is picked, the button that folds the right panel away. The numbers come from
  * `useAutopilotFacts`, the autopilot menu's own hook, so the two cannot disagree; a read that has not answered is a
  * dash, never 0.
  */
@@ -30,6 +30,7 @@ export function MapStrip({
   galaxy = null,
   onBack = null,
   panelHidden,
+  canHide = true,
   onTogglePanel,
 }: {
   symbol: string | null;
@@ -37,6 +38,8 @@ export function MapStrip({
   galaxy?: GalaxyCounts | null;
   onBack?: (() => void) | null;
   panelHidden: boolean;
+  /** False while something is picked on the map: the button is not there. */
+  canHide?: boolean;
   onTogglePanel: () => void;
 }) {
   const facts = useAutopilotFacts();
@@ -88,9 +91,11 @@ export function MapStrip({
             </span>
           </span>
         </div>
-        <PillButton accent="tan" expanded={!panelHidden} onClick={onTogglePanel}>
-          {panelHidden ? "Show panel" : "Hide panel"}
-        </PillButton>
+        {canHide && (
+          <PillButton accent="tan" expanded={!panelHidden} onClick={onTogglePanel}>
+            {panelHidden ? "Show panel" : "Hide panel"}
+          </PillButton>
+        )}
       </div>
     </header>
   );

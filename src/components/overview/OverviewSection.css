@@ -80,3 +80,20 @@
 .lcars-overview__ships-note--info {
   color: var(--lcars-text-dim);
 }
+
+/* A phone (meta#587): a pick shows the panel, so it goes under the map instead of over it, and the section scrolls. */
+@media (max-width: 48rem) {
+  .lcars-overview {
+    overflow-y: auto;
+  }
+
+  .lcars-overview__body:not(.lcars-overview__body--full) {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 22rem auto;
+  }
+
+  .lcars-overview__body .lcars-panel {
+    height: auto;
+  }
+}

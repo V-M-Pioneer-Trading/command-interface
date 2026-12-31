@@ -1124,16 +1124,6 @@ describe("OverviewSection hide and show the panel", () => {
     expect(document.querySelector(".lcars-overview__body--full")).toBeNull();
   });
 
-  it("tells a hidden panel's reader to show it before confirming a course", async () => {
-    await mounted();
-    fireEvent.click(tab(/^Ships/));
-    fireEvent.click(within(screen.getByRole("complementary")).getByRole("button", { name: /S-1/ }));
-    fireEvent.click(screen.getByRole("button", { name: /^X1-A-C3 / }));
-    expect(screen.getByText("Course drawn · confirm on the right")).toBeTruthy();
-    fireEvent.click(toggle());
-    expect(screen.getByText("Course drawn · show the panel to confirm")).toBeTruthy();
-  });
-
   it("keeps the map's zoom while it grows and shrinks", async () => {
     await mounted();
     for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
@@ -1149,19 +1139,19 @@ describe("OverviewSection hide and show the panel", () => {
     expect(scaleOf()).toBe(zoom);
   });
 
-  it("keeps the pick, ringed on the map, while the panel is hidden, and shows it again on Show; hiding sends nothing", async () => {
+  it("opens the folded panel on a pick, offers no fold while picked, and folds again on deselect; nothing is sent", async () => {
     const { container } = await mounted();
-    fireEvent.click(shipButton());
     fireEvent.click(toggle());
     expect(screen.queryByRole("complementary")).toBeNull();
-    expect(container.querySelector(".lcars-map__ring--ship")).not.toBeNull();
-    // A pick made on the hidden panel's map does not open it.
-    fireEvent.click(waypointGroup(container, "GAS_GIANT"));
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(container.querySelector(".lcars-map__ring--ship")).not.toBeNull();
-    fireEvent.click(toggle());
+    fireEvent.click(screen.getByRole("button", { name: /^S-1 · / }));
     expect(panel().getByRole("heading", { name: "S-1" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Hide|Show) panel$/ })).toBeNull();
+    fireEvent.click(waypointGroup(container, "GAS_GIANT"));
     expect(panel().getByText(/Course to C3/)).toBeTruthy();
+    expect(screen.getByText("Course drawn · confirm on the right")).toBeTruthy();
+    fireEvent.click(panel().getByRole("button", { name: "Deselect" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(toggle().textContent).toBe("Show panel");
     expect(spent()).toEqual({ orbit: 0, dock: 0, navigate: 0 });
     expect(fetchCalls.filter((m) => m !== "GET")).toEqual([]);
   });

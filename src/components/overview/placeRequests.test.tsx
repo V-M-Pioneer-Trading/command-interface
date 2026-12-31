@@ -118,13 +118,13 @@ describe("Overview's request set (meta#401)", () => {
     expect(sorted()).toEqual(mounted);
   });
 
-  it("picking with the panel hidden adds no request either, and shows the place card", async () => {
+  it("picking with the panel folded adds no request either, and opens the panel", async () => {
     writePanelHidden(true);
     await mount();
     const mounted = sorted();
     await pick(BOTH);
     expect(sorted()).toEqual(mounted);
-    expect(screen.getByRole("status", { name: `Place ${BOTH}` })).toBeTruthy();
+    expect(screen.getByRole("complementary")).toBeTruthy();
   });
 
   it("the Market row sends one stored market read of that place, no token, and a good the other stored markets", async () => {

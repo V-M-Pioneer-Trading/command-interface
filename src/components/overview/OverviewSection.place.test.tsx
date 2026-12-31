@@ -142,14 +142,13 @@ describe("the panel of a picked place", () => {
     expect(svg?.closest("[hidden]")).toBeNull();
   });
 
-  it("with the panel hidden a pick shows the place card next to the place, and no tool", async () => {
+  it("with the panel folded a pick opens it, with the tools (meta#587)", async () => {
     writePanelHidden(true);
     await mount();
     pick(M1);
-    const card = await screen.findByRole("status", { name: `Place ${M1}` });
-    expect(within(card).getByText("Market")).toBeTruthy();
-    expect(screen.queryByRole("complementary")).toBeNull();
-    expect(tools()).toBeNull();
+    expect(screen.getByRole("complementary")).toBeTruthy();
+    expect(row("Market")).toBeTruthy();
+    expect(screen.queryByRole("status", { name: `Place ${M1}` })).toBeNull();
   });
 
   it("Send a ship here makes the middle the map", async () => {

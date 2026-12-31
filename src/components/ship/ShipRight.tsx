@@ -4,6 +4,7 @@ import type { ShipTool } from "../../routing/route";
 import { Panel } from "../common/Panel";
 import { PillButton } from "../common/PillButton";
 import { statusWhere } from "../common/statusWords";
+import { DockSwitch } from "./DockSwitch";
 import { ShipTaskPanel } from "./ShipTaskPanel";
 import { toolList } from "./tools";
 import type { ShipFacts } from "./tools/facts";
@@ -49,16 +50,7 @@ export function ShipRight({
     <div className="lcars-ship__right">
       <Panel title="State" accent="blue" className="lcars-ship__state-panel">
         <p className="lcars-ship__state">{stateWords(ship)}</p>
-        {status !== "IN_TRANSIT" && (
-          <PillButton
-            accent="blue"
-            disabled={blocked !== null}
-            title={blocked ?? undefined}
-            onClick={() => { act({ kind: status === "DOCKED" ? "orbit" : "dock" }); }}
-          >
-            {status === "DOCKED" ? "Go to orbit" : "Dock"}
-          </PillButton>
-        )}
+        <DockSwitch status={status} actions={actions} />
         <div className="lcars-ship__gauge-line">
           <span>Fuel {ship.fuel.current}/{ship.fuel.capacity}</span>
           {status === "DOCKED" && (

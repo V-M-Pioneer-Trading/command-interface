@@ -106,6 +106,8 @@ const plotDockedCourse = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "S-1 · docked" }));
   fireEvent.click(mapButton(`${C40} · GAS_GIANT`));
 };
+/** The one switch of a docked ship's state. */
+const switchButton = () => panel().getByRole<HTMLButtonElement>("button", { name: "Go to orbit" });
 /** The Fly there button under either of its two readings. */
 const flyingButton = () => panel().getByRole<HTMLButtonElement>("button", { name: /^(Fly there|Flying…)$/ });
 const courseBlock = () => within(panel().getByRole("region", { name: "Course" }));
@@ -247,7 +249,7 @@ describe("OverviewSection (system) panel states", () => {
     expect(mapButton("S-2 · in orbit").getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("shows the ship panel: kind, where, flight mode, fuel, cargo, the switch, Ship details", async () => {
+  it("shows the ship panel: kind, where, flight mode, fuel, cargo, the one switch, the name as its link", async () => {
     task = { taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-PZ26-B1" } as ShipTask;
     mount();
     await ready();
@@ -259,8 +261,8 @@ describe("OverviewSection (system) panel states", () => {
     expect(panel().getByText("50/100")).toBeTruthy();
     expect(panel().getByText("5/40")).toBeTruthy();
     await waitFor(() => { expect(panel().getByText(/Mining · extract/)).toBeTruthy(); });
-    expect(panel().getByRole("button", { name: "Docked" }).getAttribute("aria-pressed")).toBe("true");
-    expect(panel().getByRole("link", { name: "Ship details ›" }).getAttribute("href")).toBe("#/ship/S-1");
+    expect(panel().getByRole("button", { name: "Go to orbit" })).toBeTruthy();
+    expect(panel().getByRole("link", { name: "S-1" }).getAttribute("href")).toBe("#/ship/S-1");
   });
 
   it("shows a ship under way with 'Under way to' and no course block", async () => {
@@ -421,7 +423,7 @@ describe("OverviewSection (system) course", () => {
     expect(fly.title).toBe(NO_CONTROL_SCOPE_REASON);
   });
 
-  it("keeps Fly there enabled for a docked ship, and the Orbit switch keeps the course", async () => {
+  it("keeps Fly there enabled for a docked ship, and the Go to orbit switch keeps the course", async () => {
     mount();
     await plotDockedCourse();
     const fly = flyButton();
@@ -429,7 +431,7 @@ describe("OverviewSection (system) course", () => {
     expect(fly.title).toBe("");
     // Orbiting it by the switch keeps the course, and drops the dock line with the dock.
     expect(courseBlock().getByText(LEAVES_DOCK)).toBeTruthy();
-    fireEvent.click(panel().getByRole("button", { name: "Orbit" }));
+    fireEvent.click(panel().getByRole("button", { name: "Go to orbit" }));
     await waitFor(() => { expect(fleetService.orbit).toHaveBeenCalledWith("S-1", "tok"); });
     fleet = [ship("S-1", "IN_ORBIT", A1), ship("S-2", "IN_ORBIT", A1)];
     await act(async () => { await client.invalidateQueries(); });
@@ -439,12 +441,11 @@ describe("OverviewSection (system) course", () => {
     expect(spent()).toEqual({ orbit: 1, dock: 0, navigate: 0 });
   });
 
-  it("says 'leaves the dock first' under the distance for a docked ship only: not in orbit, not with 'Already here'", async () => {
+  it("says 'leaves the dock first' on the course for a docked ship only: not in orbit, not with 'Already here'", async () => {
     mount();
     await plotDockedCourse();
     const course = panel().getByRole("region", { name: "Course" });
-    const distance = within(course).getByText(/ units$/);
-    expect(distance.nextElementSibling?.textContent).toBe(LEAVES_DOCK);
+    expect(within(course).getByText(LEAVES_DOCK)).toBeTruthy();
 
     fireEvent.click(mapButton(`${A1} · PLANET`));
     expect(panel().getByText("Already here")).toBeTruthy();
@@ -570,7 +571,7 @@ describe("OverviewSection (system) course", () => {
     await plotCourse();
     const fly = flyButton();
     await waitFor(() => { expect(fly.disabled).toBe(false); });
-    fireEvent.click(panel().getByRole("button", { name: "Docked" }));
+    fireEvent.click(panel().getByRole("button", { name: "Dock" }));
     await waitFor(() => { expect(fly.disabled).toBe(true); });
     expect(fly.title).toBe("Another action is running");
     act(() => { finish(); });
@@ -721,17 +722,15 @@ describe("OverviewSection ship panel manual control (meta#191)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "S-1 · docked" }));
   };
 
-  it("a ship on autopilot reads Take manual control, and its Docked / Orbit switch is disabled with the lock reason", async () => {
+  it("a ship on autopilot reads Take manual control, and its Dock / Go to orbit switch is disabled with the lock reason", async () => {
     live("armed");
     task = mining(false);
     mount();
     await pickDocked();
     const take = await panel().findByRole<HTMLButtonElement>("button", { name: "Take manual control" });
     expect(take.disabled).toBe(false);
-    await waitFor(() => { expect(panel().getByRole("group", { name: "Docked or in orbit" }).title).toBe(LOCK); });
-    for (const b of within(panel().getByRole("group", { name: "Docked or in orbit" })).getAllByRole("button")) {
-      expect((b as HTMLButtonElement).disabled).toBe(true);
-    }
+    await waitFor(() => { expect(switchButton().title).toBe(LOCK); });
+    expect(switchButton().disabled).toBe(true);
   });
 
   it("a locked ship's Negotiate contract is drawn on the map panel, disabled with the lock reason", async () => {
@@ -758,7 +757,7 @@ describe("OverviewSection ship panel manual control (meta#191)", () => {
     mount();
     await pickDocked();
     expect((await panel().findByRole<HTMLButtonElement>("button", { name: "Back to autopilot" })).disabled).toBe(false);
-    await waitFor(() => { expect(panel().getByRole("group", { name: "Docked or in orbit" }).title).toBe(""); });
+    await waitFor(() => { expect(switchButton().title).toBe(""); });
     expect(panel().queryByRole("button", { name: "Take manual control" })).toBeNull();
   });
 
@@ -769,7 +768,7 @@ describe("OverviewSection ship panel manual control (meta#191)", () => {
     await pickDocked();
     await panel().findByRole("button", { name: "Take manual control" });
     await waitFor(() => { expect(automationService.getStatus).toHaveBeenCalled(); });
-    expect(panel().getByRole("group", { name: "Docked or in orbit" }).title).toBe("");
+    expect(switchButton().title).toBe("");
   });
 
   it("Take is disabled with the scope reason without fleet:control", async () => {

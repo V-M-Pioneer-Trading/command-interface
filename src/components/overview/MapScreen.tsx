@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import type { TaskRead } from "../../hooks/queries";
@@ -7,7 +7,6 @@ import { useShipActions } from "../../hooks/useShipActions";
 import { JoinedToggles } from "../common/JoinedButtons";
 import type { QueryStateSource } from "../common/QueryState";
 import { kindOf } from "../fleet/fleetView";
-import { PlaceCard } from "../map/PlaceCard";
 import { SystemCanvas } from "../map/SystemCanvas";
 import { typeCounts, type HelmRow } from "../ship/helmRows";
 import { nextPick, sendShipTo, standingCourse, type Hit, type Pick } from "../system/pick";
@@ -21,19 +20,19 @@ const NO_HIDDEN: ReadonlySet<string> = new Set();
 const NO_SHIPS: Ship[] = [];
 
 /** What the map says over its top-right corner, from the pick. */
-function hintFor(pick: Pick, ship: Ship | undefined, courseDrawn: boolean, panelHidden: boolean): string {
+function hintFor(pick: Pick, ship: Ship | undefined, courseDrawn: boolean): string {
   if (pick === null) return "Click a ship or a place";
   if (pick.kind === "waypoint") return "Click the empty map to deselect";
   if (ship?.nav.status === "IN_TRANSIT") return `${pick.symbol} is under way`;
-  return courseDrawn ? (panelHidden ? "Course drawn · show the panel to confirm" : "Course drawn · confirm on the right") : `Now click a place to plot a course for ${pick.symbol}`;
+  return courseDrawn ? "Course drawn · confirm on the right" : `Now click a place to plot a course for ${pick.symbol}`;
 }
 
 /**
  * The map of one system with its right panel (the panel in its three states: nothing picked, a ship, a waypoint),
  * for a system whose waypoints are known. It holds the pick (`useState`; the pure `nextPick` is the one rule for a map
  * hit and a row of any list), the hidden types and the one `useShipActions` of the picked ship. The section keys it by
- * the system's symbol, so a different system drops the pick and the filters. Nothing here sends a request until
- * "Fly there". The map and the two columns around it are the section's grid cells: this returns both, in place, so the
+ * the system's symbol, so a different system drops the pick and the filters. Nothing here sends a command until
+ * a button. The map and the two columns around it are the section's grid cells: this returns both, in place, so the
  * canvas is the same element whether the panel shows or not. `openingShip` is only the start value of the pick.
  */
 export function MapScreen({
@@ -46,7 +45,8 @@ export function MapScreen({
   tasks,
   tab,
   onTab,
-  panelHidden,
+  panelHidden: folded,
+  onPicked,
   onBackToGalaxy,
   openingShip,
   openingPlace,
@@ -64,7 +64,10 @@ export function MapScreen({
   tasks: ReadonlyMap<string, TaskRead>;
   tab: Tab;
   onTab: (tab: Tab) => void;
+  /** The operator folded the panel. It shows anyway while something is picked. */
   panelHidden: boolean;
+  /** Says whether something is picked, so the strip offers "Hide panel" only while nothing is. */
+  onPicked: (picked: boolean) => void;
   /** A zoom-out past the fitted view leaves for the galaxy level. */
   onBackToGalaxy: () => void;
   /** The ship a system link names, picked when the map opens. */
@@ -93,6 +96,13 @@ export function MapScreen({
   // Types hidden on the map. Filters draw the map only: the lists keep their rows, and a pick survives its type being hidden.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(NO_HIDDEN);
 
+  const picked = pick !== null;
+  useLayoutEffect(() => {
+    onPicked(picked);
+    return () => { onPicked(false); };
+  }, [picked, onPicked]);
+  const panelHidden = folded && !picked;
+
   const shipOf = (shipSymbol: string) => ships?.find((s) => s.symbol === shipSymbol);
   const waypointOf = (shipSymbol: string) => shipOf(shipSymbol)?.nav.waypointSymbol;
   const pickedShip = pick?.kind === "ship" ? shipOf(pick.symbol) : undefined;
@@ -101,15 +111,13 @@ export function MapScreen({
   const course = standingCourse(pick, pickedShip);
 
   // Every new pick starts on Map. Settled while rendering, never in an effect: one render of the Market tool for the new
-  // pick would send its read on the pick. The tool is derived (map unless it was chosen for this pick, and never with the
-  // panel hidden, where the tools unmount as today's tabs did) in the same render that settles the state.
+  // pick would send its read on the pick. The tool is derived (map unless it was chosen for this pick) in the same
+  // render that settles the state.
   const placeSymbol = pickedWaypoint?.symbol ?? null;
-  const ownTool = placeTool.symbol === placeSymbol && !panelHidden;
+  const ownTool = placeTool.symbol === placeSymbol;
   const tool: PlaceTool = ownTool ? placeTool.tool : "map";
   const yardOpened = ownTool && placeTool.yard;
-  if (placeTool.symbol !== placeSymbol || (panelHidden && (placeTool.tool !== "map" || placeTool.yard))) {
-    setPlaceTool({ symbol: placeSymbol, tool: "map", yard: false });
-  }
+  if (!ownTool) setPlaceTool({ symbol: placeSymbol, tool: "map", yard: false });
   const chooseTool = (next: PlaceTool) => { setPlaceTool((t) => ({ ...t, tool: next, yard: t.yard || next === "shipyard" })); };
 
   // Settled while rendering (React re-renders at once, before anything is painted): a ship that left the fleet drops the
@@ -194,11 +202,10 @@ export function MapScreen({
           kindOf={kindOfShip}
           manual={isManual}
           hiddenTypes={hidden}
-          {...(panelHidden && pickedWaypoint ? { card: { symbol: pickedWaypoint.symbol, children: <PlaceCard waypoint={pickedWaypoint} distance={undefined} /> } } : {})}
           onZoomOutPastFit={onBackToGalaxy}
           overlay={
             <>
-              <span className="lcars-overview__hint">{hintFor(pick, pickedShip, course !== null, panelHidden)}</span>
+              <span className="lcars-overview__hint">{hintFor(pick, pickedShip, course !== null)}</span>
               {shipsError !== null && <span className="lcars-overview__ships-note">Ships not shown: {shipsError}</span>}
             </>
           }
@@ -215,7 +222,7 @@ export function MapScreen({
             />
           }
         />
-        {pickedWaypoint && !panelHidden && (
+        {pickedWaypoint && (
           <PlaceToolLayer key={pickedWaypoint.symbol} waypoint={pickedWaypoint} waypoints={waypoints} ships={ships} tool={tool} yardOpened={yardOpened} />
         )}
       </div>
