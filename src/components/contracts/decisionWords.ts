@@ -43,7 +43,9 @@ export function notAcceptableWords(decision: ContractDecision): string | undefin
 
 /** What says when a put-off contract comes back (meta#607), in one place: both change with the service's rule for a half-bought contract. */
 export const PUT_OFF_WORDS = {
-  card: "Put off because of the price: it can be taken up again once a newer price makes it pay, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline",
+  card: "Put off because of the price: it can be taken up again once a newer price makes it pay. If it is not taken up, it runs out at its deadline",
+  /** The same for a contract the autopilot accepted itself: one accepted by hand goes before mining whatever it earns. */
+  ownCard: "Put off because of the price: it can be taken up again once a newer price makes it pay, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline",
   noMarket: "no other market pays in time",
 };
 
@@ -66,8 +68,9 @@ const WAITING: Record<Waiting, string> = {
 };
 
 /** Why an accepted contract has no ship yet; `null` when nothing holds it back. */
-export function waitingWords(waiting: Waiting | null): string | null {
+export function waitingWords(waiting: Waiting | null, operatorAccepted: boolean): string | null {
   if (waiting === null) return null;
+  if (waiting === "put-off" && !operatorAccepted) return PUT_OFF_WORDS.ownCard;
   return own(WAITING, waiting) ?? `Waiting: ${waiting}`;
 }
 

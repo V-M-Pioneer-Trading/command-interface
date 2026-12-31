@@ -83,7 +83,7 @@ function ShipLine({ ships, decision }: { ships: readonly string[] | undefined; d
       </p>
     );
   }
-  if (ships.length === 0) return <p className="lcars-contracts__ship">{waitingWords(decision?.waiting ?? null) ?? "No ship works it yet"}</p>;
+  if (ships.length === 0) return <p className="lcars-contracts__ship">{waitingWords(decision?.waiting ?? null, decision?.operatorAccepted ?? false) ?? "No ship works it yet"}</p>;
   return (
     <p className="lcars-contracts__ship">
       Flown by{" "}
