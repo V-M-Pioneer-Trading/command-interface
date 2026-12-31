@@ -370,7 +370,8 @@ describe("FleetSection filters", () => {
 
 describe("Earned, the last 6 h (meta#477)", () => {
   const earned = () => vi.spyOn(agentService, "getShipEarnings");
-  const LIMIT = /Contract payments belong to no ship/;
+  const LIMIT =
+    "A contract's final payment counts for the ship of the last delivery; the payment on accepting belongs to no ship. Other ships that buy and deliver for it get no share, so they can read low or negative.";
   const since = `counting since ${formatTime("2026-12-29T09:05:00Z")}`;
   /** The Earned cell of each row, by ship. */
   const column = () => {
@@ -394,8 +395,8 @@ describe("Earned, the last 6 h (meta#477)", () => {
     await open(shipEarnings(true, { "S-1": 12_500, "S-2": -340 }));
     expect(column()).toMatchObject({ "S-1": (12_500).toLocaleString(), "S-2": "-340", "S-3": "0" });
     expect(screen.queryByText(since)).toBeNull();
-    expect(within(screen.getByRole("table")).getByRole("columnheader", { name: "Earned" }).getAttribute("title")).toMatch(LIMIT);
-    expect(card().getByText("Earned, 6 h").getAttribute("title")).toMatch(LIMIT);
+    expect(within(screen.getByRole("table")).getByRole("columnheader", { name: "Earned" }).getAttribute("title")).toBe(LIMIT);
+    expect(card().getByText("Earned, 6 h").getAttribute("title")).toBe(LIMIT);
   });
 
   it("is a dash for an unlisted ship of an uncovered window, with the note once", async () => {
