@@ -17,7 +17,7 @@ import { fleetEarnings } from "../../testing/earnings";
 /**
  * meta#401: mounting Overview and picking a place costs no request it did not cost before, signed in. The set is written
  * out (service call and arguments); a pick of a market-only, a yard-only, a both and an uncharted place adds nothing; the
- * Market row sends the one stored market read, a good the other stored markets, the Shipyard row the one yard read.
+ * Market row sends the one stored market read, a good the system's stored markets once, the Shipyard row the one yard read.
  */
 
 const SYSTEM = "X1-A";
@@ -39,7 +39,7 @@ const waypoints = {
 const ship = { symbol: "S-1", registration: { role: "COMMAND" }, nav: { systemSymbol: SYSTEM, waypointSymbol: BOTH, status: "DOCKED", flightMode: "CRUISE" }, frame: { symbol: "FRAME_FRIGATE", name: "Frigate" }, fuel: { current: 5, capacity: 10 }, cargo: { units: 0, capacity: 10, inventory: [] } } as unknown as Ship;
 const operator: Operator = { isLoaded: true, isSignedIn: true, signOut: () => Promise.resolve(), getToken: () => Promise.resolve("tok"), can: () => true };
 
-const SERVICES = { agentService, automationService, fleetService, navigationService };
+const SERVICES = { agentService, automationService, fleetService, marketService, navigationService };
 let calls: string[];
 const record = (name: string, args: unknown[]) => { calls.push(`${name}(${JSON.stringify(args)})`); };
 
@@ -68,6 +68,10 @@ beforeEach(() => {
     record("navigationService.getShipyard", a);
     return Promise.resolve({ shipTypes: [{ type: "SHIP_MINING_DRONE" }], ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }] } as unknown as Shipyard);
   });
+  vi.spyOn(marketService, "getSystemMarkets").mockImplementation((...a: unknown[]) => {
+    record("marketService.getSystemMarkets", a);
+    return Promise.resolve({ systemSymbol: SYSTEM, markets: [] });
+  });
   vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
 });
@@ -79,7 +83,7 @@ afterEach(() => {
 
 const settle = async () => { for (let i = 0; i < 4; i++) await act(() => new Promise((r) => setTimeout(r, 20))); };
 const sorted = () => [...new Set(calls)].sort();
-const placeReads = () => sorted().filter((c) => /getMarket|getShipyard/.test(c));
+const placeReads = () => sorted().filter((c) => /getMarket|getShipyard|getSystemMarkets/.test(c));
 
 async function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
@@ -128,7 +132,7 @@ describe("Overview's request set (meta#401)", () => {
     expect(screen.getByRole("complementary")).toBeTruthy();
   });
 
-  it("the Market row sends one stored market read of that place, no token, and a good the other stored markets", async () => {
+  it("the Market row sends one stored market read of that place, no token, and the first picked good the one read of the system", async () => {
     await mount();
     const mounted = sorted();
     await pick(BOTH);
@@ -138,11 +142,24 @@ describe("Overview's request set (meta#401)", () => {
     expect(sorted().filter((c) => !mounted.includes(c))).toEqual([`marketService.getMarket(["${BOTH}"])`]);
     fireEvent.click(await screen.findByRole("button", { name: /^Food/ }));
     await settle();
-    expect(placeReads()).toEqual([
-      `marketService.getMarket(["${BOTH}"])`,
-      `marketService.getMarket(["${BOTH_2}"])`,
-      `marketService.getMarket(["${MARKET}"])`,
-    ]);
+    expect(placeReads()).toEqual([`marketService.getMarket(["${BOTH}"])`, `marketService.getSystemMarkets(["${SYSTEM}"])`]);
+  });
+
+  it("another place and its good, minutes later, read nothing more of the system", async () => {
+    await mount();
+    const good = async (place: string) => {
+      await pick(place);
+      fireEvent.click(row("Market"));
+      await settle();
+      fireEvent.click(await screen.findByRole("button", { name: /^Food/ }));
+      await settle();
+    };
+    await good(BOTH);
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 4 * 60_000);
+    await good(BOTH_2);
+    await good(MARKET);
+    expect(calls.filter((c) => c.startsWith("marketService.getSystemMarkets"))).toHaveLength(1);
   });
 
   it("the Shipyard row sends the one yard read, and only then", async () => {

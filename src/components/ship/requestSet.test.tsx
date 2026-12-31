@@ -76,7 +76,7 @@ const STATES: [string, Ship][] = [
 ];
 const HASHES = ["#/ship/S-1", "#/ship/S-1/work", "#/ship/S-1/market", "#/ship/S-1/cargo", "#/ship/S-1/systems"];
 
-const SERVICES = { agentService, automationService, fleetService, navigationService };
+const SERVICES = { agentService, automationService, fleetService, marketService, navigationService };
 
 let calls: string[];
 beforeEach(() => {
@@ -108,6 +108,10 @@ async function openRequests(hash: string, s: Ship, afterOpen?: () => Promise<voi
   vi.spyOn(marketService, "getMarket").mockImplementation((...a: unknown[]) => {
     calls.push(`marketService.getMarket(${JSON.stringify(a)})`);
     return Promise.resolve({ tradeGoods: [] } as unknown as Market);
+  });
+  vi.spyOn(marketService, "getSystemMarkets").mockImplementation((...a: unknown[]) => {
+    calls.push(`marketService.getSystemMarkets(${JSON.stringify(a)})`);
+    return Promise.resolve({ systemSymbol: "X1-A", markets: [] });
   });
   const route = parseHash(hash);
   if (route.kind !== "ship") throw new Error(`not a ship hash: ${hash}`);
@@ -153,11 +157,11 @@ describe("the Ship screen's request set on open (meta#396, criterion 5)", () => 
 describe("the Cargo tool's elsewhere line (meta#397, criterion 5)", () => {
   const docked = ship("S-1", "DOCKED", WP);
 
-  it("a pick reads each other market once, from the store: one argument, no token, no refresh", async () => {
+  it("a pick reads the system's stored markets once, and no market of its own", async () => {
     const afterPick = await openRequests("#/ship/S-1/cargo", docked, async () => {
       fireEvent.click((await screen.findByText("IRON_ORE")).closest("button") as HTMLElement);
     });
-    expect(afterPick).toEqual([`marketService.getMarket(["${OTHER_MARKET}"])`]);
+    expect(afterPick).toEqual(['marketService.getSystemMarkets(["X1-A"])']);
   });
 
   it("with no pick the market of the other waypoint is never read, on any hash", async () => {
@@ -165,7 +169,7 @@ describe("the Cargo tool's elsewhere line (meta#397, criterion 5)", () => {
       const set = await openRequests(hash, docked);
       cleanup();
       calls = [];
-      expect(set.filter((c) => c.includes(OTHER_MARKET) && c.startsWith("marketService.getMarket"))).toEqual([]);
+      expect(set.filter((c) => c.startsWith("marketService.") && (!c.startsWith("marketService.getMarket(") || c.includes(OTHER_MARKET)))).toEqual([]);
     }
   });
 });

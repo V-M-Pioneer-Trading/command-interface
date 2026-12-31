@@ -134,10 +134,6 @@
   letter-spacing: 0.05em;
 }
 
-.lcars-place-tool__elsewhere {
-  color: var(--lcars-text-dim);
-}
-
 .lcars-place-tool__card a {
   color: var(--lcars-blue-light);
 }

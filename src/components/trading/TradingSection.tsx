@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import {
   useAgentQuery, useKnownSystemsQuery, useOpportunitiesQuery, useShipsQuery, useShipTasksOnce, useSystemMarketsQuery,
 } from "../../hooks/queries";
 import { useNow } from "../../hooks/useNow";
+import { replaceRoute, useRoute } from "../../routing/route";
 import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { BandMenu } from "../common/BandMenu";
 import { JoinedButtons } from "../common/JoinedButtons";
@@ -28,7 +29,13 @@ export function TradingSection() {
   const systems = useKnownSystemsQuery();
   const ships = useShipsQuery();
   const agent = useAgentQuery();
-  const [chosen, setChosen] = useState<string | null>(null);
+  // A link to one good's prices (meta#523): taken on opening, then dropped from the hash.
+  const route = useRoute();
+  const [linked] = useState(route.kind === "section" ? route.good : undefined);
+  useEffect(() => {
+    if (linked !== undefined) replaceRoute({ kind: "section", section: "trading" });
+  }, [linked]);
+  const [chosen, setChosen] = useState<string | null>(linked?.system ?? null);
 
   // Overview's start rule, over the charted systems and the ships' own.
   const list = systems.data?.data ?? [];
@@ -47,14 +54,15 @@ export function TradingSection() {
     );
   const options = [...new Set([...known, chosen])].sort();
   // Not keyed by the system: a remount would take the strip, and the focus on its system menu, with it.
-  return <TradingSystem system={chosen} systems={options} onSystem={setChosen} />;
+  const good = linked?.system === chosen ? linked.symbol : null;
+  return <TradingSystem system={chosen} systems={options} onSystem={setChosen} openGood={good} />;
 }
 
-function TradingSystem({ system, systems, onSystem }: { system: string; systems: string[]; onSystem: (system: string) => void }) {
+function TradingSystem({ system, systems, onSystem, openGood }: { system: string; systems: string[]; onSystem: (system: string) => void; openGood: string | null }) {
   // Held above both views, so the switch keeps each one's pick.
-  const [view, setView] = useState<View>("opportunities");
+  const [view, setView] = useState<View>(openGood === null ? "opportunities" : "prices");
   const [row, setRow] = useState<string | null>(null);
-  const [good, setGood] = useState<string | null>(null);
+  const [good, setGood] = useState<string | null>(openGood);
   const [market, setMarket] = useState<string | null>(null);
   const opportunities = useOpportunitiesQuery(system);
   const markets = useSystemMarketsQuery(system);

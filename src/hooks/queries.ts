@@ -370,8 +370,9 @@ export function useShipTasksOnce(): readonly ShipTask[] | undefined {
  */
 const storedMarketReads = { retry: false, staleTime: 60_000, refetchOnReconnect: false, refetchOnWindowFocus: false } as const;
 
-export function useSystemMarketsQuery(systemSymbol: string) {
-  return useQuery({ ...storedMarketReads, queryKey: queryKeys.systemMarkets(systemSymbol), queryFn: () => marketService.getSystemMarkets(systemSymbol) });
+export function useSystemMarketsQuery(systemSymbol: string, { kept = false }: { kept?: boolean } = {}) {
+  // `kept` (a picked good's card, meta#486): once read, another good or place asks nothing; its ages say how old it is.
+  return useQuery({ ...storedMarketReads, ...(kept ? { staleTime: Infinity } : {}), queryKey: queryKeys.systemMarkets(systemSymbol), queryFn: () => marketService.getSystemMarkets(systemSymbol) });
 }
 
 export function useOpportunitiesQuery(systemSymbol: string) {
@@ -385,6 +386,18 @@ export function useGoodHistoryQuery(systemSymbol: string, goodSymbol: string) {
     staleTime: Infinity,
     queryKey: queryKeys.goodHistory(systemSymbol, goodSymbol),
     queryFn: () => marketService.getGoodHistory(systemSymbol, goodSymbol),
+  });
+}
+
+/** The supply chain of one good (meta#523): asked when its card or material is first opened, then kept. */
+export function useSupplyChainQuery(systemSymbol: string, goodSymbol: string, enabled = true) {
+  return useQuery({
+    ...storedMarketReads,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    enabled,
+    queryKey: queryKeys.supplyChain(systemSymbol, goodSymbol),
+    queryFn: () => marketService.getSupplyChain(systemSymbol, goodSymbol),
   });
 }
 

@@ -22,6 +22,7 @@ interface World {
   markets?: () => Response;
   tasks?: () => Response;
   history?: () => Response;
+  supply?: () => Response;
 }
 let seen: string[];
 let queries: string[];
@@ -35,6 +36,7 @@ function world(w: World = {}) {
       if (pathname === "/api/agent/v1/copy/ships") return json([{ symbol: "S-1", nav: { systemSymbol: "X1-A" } }]);
       if (pathname === "/api/agent/v1/copy/agent") return json({ headquarters: "X1-A-A1" });
       if (pathname === "/api/automation/v1/autopilot/ships") return (w.tasks ?? (() => json({ tasks: [] })))();
+      if (pathname.endsWith("/supply-chain")) return (w.supply ?? (() => new Response(null, { status: 500 })))();
       if (/\/goods\/[^/]+\/history$/.test(pathname))
         return (w.history ?? (() => json({
           systemSymbol: "X1-A", goodSymbol: "FUEL", from: ago(3000), to: ago(0), truncated: false,
@@ -59,7 +61,7 @@ const reads = (part: string) => seen.filter((p) => p.includes(part)).length;
 const rows = async () => within(await screen.findByRole("list", { name: "Opportunities" })).getAllByRole("button") as [HTMLElement, HTMLElement, ...HTMLElement[]];
 
 beforeEach(() => { seen = []; queries = []; installMapSize(); });
-afterEach(() => { cleanup(); uninstallMapSize(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); uninstallMapSize(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("Trading, opportunities", () => {
   it("reads opportunities and prices once on opening, and a picked row's history once", async () => {
@@ -144,6 +146,49 @@ describe("Trading, opportunities", () => {
     mount();
     expect(await screen.findByText("the store is unavailable")).toBeTruthy();
     expect(screen.queryByText("Not stored yet")).toBeNull();
+  });
+});
+
+describe("Trading, Made from (meta#523)", () => {
+  const supply = () => json({
+    goodSymbol: "FUEL", systemSymbol: "X1-A", known: true, truncated: false, marketsStored: 3,
+    goods: [{ symbol: "FUEL", madeFrom: ["HYDROCARBON"] }, { symbol: "HYDROCARBON", madeFrom: [], exportedBy: [] }],
+    usedFor: [{ symbol: "IRON" }],
+  });
+
+  it("reads nothing before a good is opened, then once per good, and a named good opens its prices", async () => {
+    world({ supply });
+    mount();
+    await rows();
+    fireEvent.click(screen.getByRole("button", { name: "Prices" }));
+    expect(reads("/supply-chain")).toBe(0);
+    fireEvent.click(within(screen.getByRole("list", { name: "Goods" })).getByRole("button", { name: /FUEL/ }));
+    const list = await screen.findByRole("list", { name: "Inputs of FUEL" });
+    expect(reads("/supply-chain")).toBe(1);
+    fireEvent.click(within(list).getByRole("button", { name: "HYDROCARBON" }));
+    const card = await screen.findByRole("region", { name: "Prices of HYDROCARBON" });
+    expect(card.textContent).toContain("No stored market of X1-A trades it.");
+    expect(document.activeElement).toBe(within(card).getByRole("heading"));
+    await vi.waitFor(() => { expect(reads("/supply-chain")).toBe(2); });
+  });
+
+  it("says a failed read once", async () => {
+    world({ supply: () => json({ error: { message: "the store is unavailable" } }, 503) });
+    mount();
+    await rows();
+    fireEvent.click(screen.getByRole("button", { name: "Prices" }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Goods" })).getByRole("button", { name: /FUEL/ }));
+    await screen.findByText("the store is unavailable");
+    expect(screen.getAllByText("the store is unavailable")).toHaveLength(1);
+  });
+
+  it("opens the good a link names, on its system", async () => {
+    world({ supply });
+    window.history.replaceState(null, "", "#/trading/X1-B/FUEL");
+    mount();
+    expect(await screen.findByRole("region", { name: "Prices of FUEL" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "System: X1-B" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/trading");
   });
 });
 

@@ -2,10 +2,12 @@ import { useState } from "react";
 import { GoodName } from "../../common/GoodName";
 import { useIsFetching, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { Panel } from "../../common/Panel";
+import { MarketSupply } from "../../supply/MarketSupply";
+import { Elsewhere } from "../../trading/ElsewhereAt";
 import { PillButton } from "../../common/PillButton";
 import { QueryState } from "../../common/QueryState";
 import { contractGroups } from "../../contracts/contractView";
-import { useStoredMarketsQuery } from "../../../hooks/queries";
+import { useFocusAfterPick } from "../../../hooks/useFocusAfterPick";
 import { supplyNote, useSupplyHold, useSupplyHoldRelease } from "../../../hooks/purchaseHold";
 import { placeHref } from "../../../routing/route";
 import { systemSymbolFromWaypoint } from "../../../utils/spaceTraders";
@@ -56,6 +58,7 @@ export function Middle({ facts, actions }: ToolProps) {
   const [contractId, setContractId] = useState("");
   const [targetShip, setTargetShip] = useState("");
   const [held, setHeld] = useState<Held[] | null>(null);
+  const { picked: namedPicked, heading: headingOfPick } = useFocusAfterPick();
 
   // The construction site where the ship is (not one it flies to): its stored need, and after an unclear supply the hold.
   const siteAt = ship.nav.status === "IN_TRANSIT" ? undefined : ship.nav.waypointSymbol;
@@ -87,17 +90,6 @@ export function Middle({ facts, actions }: ToolProps) {
     pick === null || o === null || action === null
       ? null
       : quoteFor({ action, amount: n, ship, tradeGood: o.tradeGood, credits, aboard: o.aboard, blocked, contractPicked, shipPicked, needed: stillNeeded(site, pick) });
-
-  // The one read this tool causes itself: other markets as navigation-service stored them, only after a pick.
-  const marketSymbols = (waypointData?.data ?? [])
-    .filter((w) => w.traits.some((t) => t.symbol === "MARKETPLACE") && !(atMarket && w.symbol === ship.nav.waypointSymbol))
-    .map((w) => w.symbol);
-  const stored = useStoredMarketsQuery(marketSymbols, { enabled: pick !== null });
-  const elsewhere = marketSymbols.flatMap((symbol, i) => {
-    const g = stored[i]?.data?.tradeGoods?.find((t) => t.symbol === pick);
-    return g === undefined ? [] : [`${symbol} sells at ${cr(g.purchasePrice)} · buys at ${cr(g.sellPrice)}`];
-  });
-  const lookingUp = stored.some((s) => s.isLoading);
 
   // After an action the next click waits for the re-read of the hold (and the credits) that the action started.
   const fetching = useIsFetching();
@@ -249,10 +241,25 @@ export function Middle({ facts, actions }: ToolProps) {
             <p className="lcars-ship__hint">Pick a good from the list.</p>
           ) : (
             <>
-              <h3 className="lcars-cargo__title">
+              <h3 className="lcars-cargo__title" ref={headingOfPick} tabIndex={-1}>
                 <GoodName symbol={pick} size={48} />
               </h3>
               {o.notTradedHere && <p className="lcars-ship__hint">Not traded here</p>}
+              {market !== undefined && (
+                <MarketSupply
+                  system={ship.nav.systemSymbol}
+                  good={pick}
+                  market={market}
+                  pick={(symbol) => {
+                    const name = <GoodName symbol={symbol} size={24} />;
+                    return inventory.some((i) => i.symbol === symbol) || marketOnly.some((g) => g.symbol === symbol) ? (
+                      <button type="button" className="lcars-supply__good" onClick={() => { namedPicked(); choose(symbol); }}>{name}</button>
+                    ) : (
+                      name
+                    );
+                  }}
+                />
+              )}
               <div role="group" aria-label="Action" className="lcars-cargo__actions">
                 {o.offers.map((offer) => (
                   <button
@@ -348,14 +355,19 @@ export function Middle({ facts, actions }: ToolProps) {
                   </div>
                 </>
               )}
-              <p className="lcars-cargo__elsewhere">
-                Elsewhere:{" "}
-                {elsewhere.length > 0
-                  ? elsewhere.join(" · ")
-                  : lookingUp
-                    ? "looking up stored prices…"
-                    : "no stored prices at other markets"}
-              </p>
+              <div className="lcars-cargo__elsewhere">
+                <Elsewhere
+                  system={ship.nav.systemSymbol}
+                  good={pick}
+                  exclude={atMarket ? ship.nav.waypointSymbol : undefined}
+                  waypoints={waypointData?.data ?? []}
+                  from={ship.nav.waypointSymbol}
+                  fromWords={ship.nav.status === "IN_TRANSIT" ? "from where the ship is heading" : "from the ship"}
+                  sides={[o.aboard > 0 ? "sell" : "buy"]}
+                  here={{ sell: o.tradeGood?.sellPrice, buy: o.tradeGood?.purchasePrice }}
+                  pricedHere={(market?.tradeGoods?.length ?? 0) > 0}
+                />
+              </div>
             </>
           )}
         </div>
