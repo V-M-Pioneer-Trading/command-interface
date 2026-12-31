@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { X1_BQ73 } from "../../map/x1Bq73.fixture";
@@ -58,6 +58,10 @@ interface Measured {
   broken: string[];
   /** What a press at the middle and ends of each crowd block lands on. */
   blocks: string[];
+  /** What a press at the middle of the gate's point lands on. */
+  gate: string;
+  /** What a press lands on along RADOMSKY-2's chip, where no place's point lies under it. */
+  free: string[];
 }
 
 const MEASURE = `
@@ -76,10 +80,18 @@ document.querySelectorAll("body > div").forEach((box, i) => {
   });
   const chips = rects(".lcars-map__ship-chip");
   const at = (r) => [0.08, 0.5, 0.92].map((f) => document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2));
+  const places = (hit) => hit?.hasAttribute("data-place");
   const broken = chips.filter((chip) => at(chip.querySelector("rect").getBoundingClientRect())
-    .some((hit) => hit?.closest(".lcars-map__ship") !== chip.closest(".lcars-map__ship"))).map((c) => c.textContent);
+    .some((hit) => !places(hit) && hit?.closest(".lcars-map__ship") !== chip.closest(".lcars-map__ship"))).map((c) => c.textContent);
   const blocks = rects(".lcars-map__crowd-block rect").flatMap((r) => at(r.getBoundingClientRect()).map((hit) => hit?.closest(".lcars-map__crowd") ? "crowd" : hit?.closest(".lcars-map__ship")?.getAttribute("aria-label") ?? "other"));
-  out[i] = { chips: found, broken, blocks };
+  const owner = (hit) => hit?.getAttribute("data-place") ?? hit?.closest("[role=button]")?.getAttribute("aria-label").split(" · ")[0] ?? "none";
+  const middle = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+  const point = box.querySelector('[role=button][aria-label^="X1-BQ73-I61"] > use').getBoundingClientRect();
+  const gate = owner(document.elementFromPoint(...middle(point)));
+  const pill = chips.find((c) => c.textContent === "RADOMSKY-2").querySelector("rect").getBoundingClientRect();
+  const free = [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9].map((f) => document.elementFromPoint(pill.left + pill.width * f, pill.top + pill.height / 2))
+    .filter((hit) => !hit?.hasAttribute("data-place")).map(owner);
+  out[i] = { chips: found, broken, blocks, gate, free };
 });`;
 
 const measure = (maps: string[]) => Object.values(inBrowser(maps.join(""), MEASURE) as Record<string, Measured>);
@@ -100,6 +112,28 @@ describe("a ship's chip and the places' words, in a real browser", () => {
       }
       expect.soft(found.broken).toEqual([]);
     }
+  });
+
+  it("a press on the gate's point under a chip is the gate's, the rest of the chip its ship's", { timeout: 90_000 }, () => {
+    for (const found of measure(SIZES.map(([w, h]) => draw(FLEET, w, h)))) {
+      expect.soft(found.gate).toBe(GATE);
+      expect.soft(found.free.length).toBeGreaterThan(0);
+      expect.soft(found.free).toEqual(found.free.map(() => "RADOMSKY-2"));
+    }
+  });
+
+  it("a click there picks the gate, and the point adds no button", () => {
+    installMapSize(...SIZES[0]);
+    const picks: unknown[] = [];
+    const { container } = render(
+      <SystemCanvas waypoints={WAYPOINTS} ships={FLEET} construction={MARKS} marks={{ ship: null, waypoint: null, destination: null }} onPick={(pick) => picks.push(pick)} />,
+    );
+    const point = container.querySelector(`[data-place="${GATE}"]`);
+    if (!point) throw new Error("no point over the chips");
+    fireEvent.click(point);
+    expect(picks).toEqual([{ kind: "waypoint", symbol: GATE }]);
+    expect(point.closest("[aria-hidden]")).not.toBeNull();
+    expect(point.closest("[role], [tabindex]:not(.lcars-system-map__svg)")).toBeNull();
   });
 
   it("a crowd's block takes its own press, with a ship at its moon", { timeout: 90_000 }, () => {
