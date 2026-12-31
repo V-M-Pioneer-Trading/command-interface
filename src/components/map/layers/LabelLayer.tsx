@@ -1,17 +1,13 @@
 import { Fragment } from "react";
 import { iconLocalSize, screenToLocal } from "../../../map/viewport";
 import { waypointBaseSize } from "../../../map/sprites/registry";
+import { LABEL_FONT_PX, LABEL_GAP_PX, LABEL_LINE, labelText, markLines } from "../chipPlace";
 import { isLabelVisible } from "../../../map/labelVisibility";
 import type { LayoutNode } from "../../../map/systemLayout";
-import { shortSymbol, systemSymbolFromWaypoint } from "../../../utils/spaceTraders";
-
-const LABEL_FONT_PX = 10;
-const LABEL_GAP_PX = 4;
 
 /**
- * The waypoint labels, drawn after the bodies and the crowds so they land on top of them, and at a counter-scaled font
- * size so text stays 10px on screen at any zoom. Only the ships come later: no label may cover a ship's chip. A chip is
- * not here: it is part of its ship (`ShipLayer`).
+ * The waypoint labels, drawn after every icon layer so they land on top, and at a counter-scaled font size so text
+ * stays 10px on screen at any zoom. Only the ships' name chips are painted over them (`ShipChips`).
  */
 export function LabelLayer({
   nodes,
@@ -45,13 +41,12 @@ export function LabelLayer({
           return (
             <Fragment key={node.symbol}>
               <text className="lcars-map__waypoint-label" x={node.x} y={y}>
-                {shortSymbol(node.symbol, systemSymbolFromWaypoint(node.symbol) ?? "")}
+                {labelText(node.symbol)}
               </text>
               {mark !== undefined && (
                 <text className="lcars-map__construction-label" y={y}>
-                  {/* "Under construction" over "40 %": on one line it is cut off at the edge of the fitted map. */}
-                  {mark.split(" · ").map((line) => (
-                    <tspan key={line} x={node.x} dy={fontSize * 1.15}>
+                  {markLines(mark).map((line) => (
+                    <tspan key={line} x={node.x} dy={fontSize * LABEL_LINE}>
                       {line}
                     </tspan>
                   ))}
