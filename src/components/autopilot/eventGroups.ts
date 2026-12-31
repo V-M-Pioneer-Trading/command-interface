@@ -52,11 +52,12 @@ const GROUP_TYPES: Record<Exclude<EventGroup, "other">, string[]> = {
     "scout_market_refresh",
     "contract_fulfilled",
     "dispatch_standby",
+    "trade_unclear_settled",
     "ship_manual_control_taken",
     "ship_manual_control_returned",
     "manual_task_dropped",
   ],
-  problems: ["mining_tick_error", "contract_discovery_error", "observation_write_error", "repeated_denied_tripped"],
+  problems: ["mining_tick_error", "contract_discovery_error", "observation_write_error", "repeated_denied_tripped", "trade_unclear_limit"],
 };
 
 const GROUP_OF = new Map<string, EventGroup>(

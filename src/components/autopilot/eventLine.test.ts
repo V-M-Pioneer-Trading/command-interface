@@ -90,6 +90,27 @@ describe("eventSummary of a contract a ship cannot work (meta#545)", () => {
   });
 });
 
+describe("eventSummary of an unclear trade (meta#606)", () => {
+  const trade = { shipSymbol: "S-1", tradeSymbol: "IRON", action: "buy", units: 20, unitPrice: 5, contractId: "c1" };
+
+  it("says what is still unknown at the limit", () => {
+    expect(eventSummary(event("1", "trade_unclear_limit", trade))).toBe("S-1: still unknown whether the purchase of 20 IRON at 5 credits each happened");
+    expect(eventSummary(event("1", "trade_unclear_limit", { ...trade, action: "sell", unitPrice: null }))).toBe("S-1: still unknown whether the sale of 20 IRON happened");
+  });
+
+  it("says how it turned out, with the units that did happen", () => {
+    expect(eventSummary(event("1", "trade_unclear_settled", { ...trade, units: 12, happened: true }))).toBe("S-1: the purchase of 12 IRON at 5 credits each did happen");
+    expect(eventSummary(event("1", "trade_unclear_settled", { ...trade, action: "sell", units: 0, happened: false }))).toBe("S-1: the sale of IRON did not happen");
+  });
+
+  it("keeps the generic pairs when the ship, the good, the action or the outcome is missing", () => {
+    expect(eventSummary(event("1", "trade_unclear_limit", { shipSymbol: "S-1", tradeSymbol: "IRON" }))).toBe("shipSymbol: S-1, tradeSymbol: IRON");
+    expect(eventSummary(event("1", "trade_unclear_settled", { shipSymbol: "S-1", tradeSymbol: "IRON", action: "buy" }))).toBe(
+      "shipSymbol: S-1, tradeSymbol: IRON, action: buy",
+    );
+  });
+});
+
 describe("groupEvents", () => {
   it("is empty for no events", () => {
     expect(groupEvents([])).toEqual([]);

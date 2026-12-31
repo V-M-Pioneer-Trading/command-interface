@@ -15,10 +15,10 @@ const MAP: Record<Exclude<EventGroup, "other">, string[]> = {
     "mining_cargo_full", "mining_market_selected", "mining_market_reselect", "mining_sell", "mining_cycle_complete",
     "mining_task_failed", "mining_discarded_after_abort", "mining_no_market_found", "contract_purchase",
     "contract_purchase_skipped", "contract_not_flyable", "contract_deadline_unreachable", "contract_deliver", "contract_deliver_skipped", "scout_market_refresh",
-    "contract_fulfilled", "dispatch_standby",
+    "contract_fulfilled", "dispatch_standby", "trade_unclear_settled",
     "ship_manual_control_taken", "ship_manual_control_returned", "manual_task_dropped",
   ],
-  problems: ["mining_tick_error", "contract_discovery_error", "observation_write_error", "repeated_denied_tripped"],
+  problems: ["mining_tick_error", "contract_discovery_error", "observation_write_error", "repeated_denied_tripped", "trade_unclear_limit"],
 };
 
 describe("eventGroupOf", () => {

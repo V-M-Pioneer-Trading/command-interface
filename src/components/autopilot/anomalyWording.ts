@@ -1,6 +1,19 @@
 import { finiteNumber, nonEmptyString, typeInWords, type Detail } from "../../utils/eventLog";
 import { SHIP_CONDITION_TYPE, isConditionPart, partTitle } from "../ship/shipCondition";
 
+const ACTION_WORDS: ReadonlyMap<unknown, string> = new Map([["buy", "purchase"], ["sell", "sale"]]);
+
+/**
+ * The trade a `trade_unclear` problem or event is about (meta#606): ship, good and "purchase" or "sale", `null` when
+ * one of them is missing.
+ */
+export function tradeOf(detail: Detail): { ship: string; good: string; action: string; units: number | null } | null {
+  const ship = nonEmptyString(detail.shipSymbol);
+  const good = nonEmptyString(detail.tradeSymbol);
+  const action = ACTION_WORDS.get(detail.action);
+  return ship === null || good === null || action === undefined ? null : { ship, good, action, units: finiteNumber(detail.units) };
+}
+
 interface Wording {
   title: string;
   /** One sentence from the detail, `null` when a field it needs is missing or not a number: no half sentence, no "NaN". */
@@ -40,7 +53,7 @@ function stateText(value: unknown): string | null {
 }
 
 /**
- * The nine anomaly types automation-service emits, worded. Its spec lists them (`AnomalyType`) and a test checks this
+ * The anomaly types automation-service emits, worded. Its spec lists them (`AnomalyType`) and a test checks this
  * table against that list: a type without an entry reads as its name with spaces and has no sentence.
  */
 const ANOMALY_WORDING = {
@@ -91,6 +104,15 @@ const ANOMALY_WORDING = {
     },
   },
   repeated_denied: { title: "Repeated denials", sentence: (d) => fill("{consecutiveFailures} identical denials in a row", d) },
+  // A purchase or sale with a lost answer that no reconcile has settled within the limit (meta#606).
+  trade_unclear: {
+    title: "Trade unclear",
+    sentence: (d) => {
+      const trade = tradeOf(d);
+      if (trade?.units == null) return null;
+      return `Still unknown whether the ${trade.action} of ${String(trade.units)} ${trade.good} by ${trade.ship} happened. Check the ship, then hand it back.`;
+    },
+  },
   // A worn ship (meta#527): the worst of frame, reactor and engine under the knob's threshold.
   [SHIP_CONDITION_TYPE]: {
     title: "Ship condition low",

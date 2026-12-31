@@ -1,6 +1,7 @@
 import type { EventLogEntry } from "../../api/automationService";
 import { finiteNumber, nonEmptyString, type Detail } from "../../utils/eventLog";
 import { workKindLabel } from "../fleet/fleetView";
+import { tradeOf } from "./anomalyWording";
 
 /** Longest value of a `key: value` pair in a summary; longer is cut and ends in "…". */
 const VALUE_CUT = 40;
@@ -92,6 +93,11 @@ const dateTimeText = (value: unknown): string | null => {
   return Number.isNaN(time) ? null : new Date(time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 };
 
+const priceText = (value: unknown): string => {
+  const price = finiteNumber(value);
+  return price === null ? "" : ` at ${String(price)} credits each`;
+};
+
 /**
  * Events worded in a sentence. `null` when the ship or what it is about is missing: the generic pairs then show what
  * there is. A field that is only extra is left out of the sentence.
@@ -117,6 +123,25 @@ const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Ma
       const deadline = dateTimeText(d.deadline);
       const times = arrival === null || deadline === null ? "" : ` (arrival ${arrival}, deadline ${deadline})`;
       return `${ship} bought nothing for contract ${contract}: it cannot be delivered before the deadline${times}`;
+    },
+  ],
+  [
+    "trade_unclear_limit",
+    (d: Detail) => {
+      const trade = tradeOf(d);
+      if (trade?.units == null) return null;
+      return `${trade.ship}: still unknown whether the ${trade.action} of ${String(trade.units)} ${trade.good}${priceText(d.unitPrice)} happened`;
+    },
+  ],
+  [
+    "trade_unclear_settled",
+    (d: Detail) => {
+      const trade = tradeOf(d);
+      if (trade === null) return null;
+      // Nothing traded carries 0 units: the number would not say what was tried.
+      if (d.happened === false) return `${trade.ship}: the ${trade.action} of ${trade.good} did not happen`;
+      if (d.happened !== true || trade.units === null) return null;
+      return `${trade.ship}: the ${trade.action} of ${String(trade.units)} ${trade.good}${priceText(d.unitPrice)} did happen`;
     },
   ],
 ]);
