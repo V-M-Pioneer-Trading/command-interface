@@ -4,22 +4,12 @@ import { traitBadgeId } from "../../../map/sprites/ships";
 import type { LayoutNode } from "../../../map/systemLayout";
 import type { Waypoint } from "../../../api/navigationService";
 import type { BadgeTip } from "../badgeTip";
+import { hitRadius } from "../chipPlace";
 import { FocusRing, SelectionRing } from "./SelectionRing";
 import { pressAttributes } from "./pressKeys";
 
 const BADGE_SCREEN_SIZE = 7;
 const BADGE_MIN_SCALE = 2;
-
-/**
- * Padding around an icon's edge that also responds to hover/click, in screen px.
- *
- * Capped per node by `clearance` — the room it has before reaching another
- * body's drawn icon. A flat inflation is what used to make small waypoints
- * overhang whatever they sat beside and eat 4-19% of nearby planets. This way a
- * body with space around it gets the full margin, and one in a tight cluster
- * falls back to its own icon.
- */
-const HIT_PAD_SCREEN = 5;
 
 /** Trait/status badges, corner-mounted, only once there's room to read them. */
 function badgesFor(waypoint: Waypoint) {
@@ -67,10 +57,9 @@ export function WaypointLayer({
       {nodes.map((node) => {
         const size = iconLocalSize(waypointBaseSize(node.type), scale);
         const half = size / 2;
-        // Circular rather than a square: a square's corners reach 1.41x its
-        // half-width, which is exactly where a neighbour tends to be.
-        const budget = node.clearance;
-        const hitRadius = Math.max(half, Math.min(half + screenToLocal(HIT_PAD_SCREEN, scale), budget));
+        // Circular rather than a square: a square's corners reach 1.41x its half-width, which is exactly where a
+        // neighbour tends to be.
+        const hitRadiusHere = hitRadius(node, scale);
         const isSelected = node.symbol === selectedSymbol;
         const press = onSelect ? () => { onSelect(node); } : undefined;
 
@@ -83,7 +72,7 @@ export function WaypointLayer({
             onPointerEnter={() => { onHover?.(node.symbol); }}
             onPointerLeave={() => { onHover?.(null); }}
           >
-            <circle r={hitRadius} fill="transparent" />
+            <circle r={hitRadiusHere} fill="transparent" />
             {press && <FocusRing radius={half} scale={scale} />}
             {isSelected && <SelectionRing radius={half} scale={scale} tone="waypoint" />}
             {node.symbol === destinationSymbol && !isSelected && <SelectionRing radius={half} scale={scale} tone="destination" />}

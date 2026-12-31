@@ -155,30 +155,44 @@
   fill: var(--lcars-yellow);
 }
 
+/* The chips' copy over the places' words is paint only; a ship with the keyboard's focus shows its own chip's tone. */
+.lcars-map__chips-over {
+  pointer-events: none;
+}
+
+.lcars-map__svg:has(.lcars-map__ship:focus-visible) .lcars-map__chips-over {
+  display: none;
+}
+
 /* A ship's name chip, drawn inside the ship's group: a dark pill with the full symbol, the picked ship's in orange. */
-.lcars-map__ship-chip {
+.lcars-map__ship-chip,
+.lcars-map__chip-copy {
   font-family: var(--font-body);
   text-anchor: middle;
 }
 
-.lcars-map__ship-chip rect {
+.lcars-map__ship-chip rect,
+.lcars-map__chip-copy rect {
   fill: var(--lcars-panel-bg);
   fill-opacity: 0.85;
   stroke: var(--lcars-text-dim);
   stroke-width: 0.08em;
 }
 
-.lcars-map__ship-chip text {
+.lcars-map__ship-chip text,
+.lcars-map__chip-copy text {
   fill: var(--lcars-text);
   font-weight: 700;
   stroke: none;
 }
 
-.lcars-map__ship-chip.is-picked rect {
+.lcars-map__ship-chip.is-picked rect,
+.lcars-map__chip-copy.is-picked rect {
   stroke: var(--lcars-orange);
 }
 
-.lcars-map__ship-chip.is-picked text {
+.lcars-map__ship-chip.is-picked text,
+.lcars-map__chip-copy.is-picked text {
   fill: var(--lcars-orange);
 }
 

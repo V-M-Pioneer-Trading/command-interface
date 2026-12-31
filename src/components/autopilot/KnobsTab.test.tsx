@@ -386,6 +386,7 @@ describe("Knobs tab saving", () => {
     as(["planner:advise"]);
     press("Save");
     await vi.waitFor(() => { expect(button("Save").title).toBe("Saving\u2026"); });
+    expect(screen.getByRole("status").textContent).toBe("Saving\u2026");
     submit();
     await flush();
     expect(setKnob).toHaveBeenCalledTimes(1);
@@ -994,6 +995,7 @@ describe("Knobs tab Revert", () => {
     await open(me);
     fireEvent.click(revert());
     await vi.waitFor(() => { expect(revert().title).toBe("Saving\u2026"); });
+    expect(screen.getByRole("status").textContent).toBe("Saving\u2026");
     expect(revert().disabled).toBe(true);
   });
 

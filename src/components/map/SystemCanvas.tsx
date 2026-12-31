@@ -5,7 +5,8 @@ import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP, iconScreenSize, project } from "../../map/viewport";
 import { cardAnchor } from "../../map/cardAnchor";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
-import { CROWD_PICKED_PX, NEAR_SCALE, arrangeShips, crowdListAnchor, drawsBig } from "../../map/shipCrowds";
+import { CROWD_PICKED_PX, NEAR_SCALE, arrangeShips, crowdListAnchor, drawsBig, parkedWaypoint } from "../../map/shipCrowds";
+import { isLabelVisible } from "../../map/labelVisibility";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
 import { starSpriteId } from "../../map/sprites/stars";
@@ -13,14 +14,16 @@ import { BADGE_LABEL, shipDrawing } from "../../map/sprites/ships";
 import { activeRingSymbol } from "../../map/activeRing";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
+import { PlaceHits } from "./layers/PlaceHits";
 import { SpriteDefs } from "./SpriteDefs";
+import { blockBoxes, chipBox, labelBoxes, placeChips, raisedChips } from "./chipPlace";
 import { MapControls } from "./MapControls";
 import { OrbitRingLayer } from "./layers/OrbitRingLayer";
 import { StarLayer } from "./layers/StarLayer";
 import { TransitPathLayer, type Transit } from "./layers/TransitPathLayer";
 import { CourseLayer } from "./layers/CourseLayer";
 import { WaypointLayer } from "./layers/WaypointLayer";
-import { ShipHulls, ShipLayer } from "./layers/ShipLayer";
+import { ShipChips, ShipHulls, ShipLayer } from "./layers/ShipLayer";
 import { CrowdLayer } from "./layers/CrowdLayer";
 import { CrowdList } from "./CrowdList";
 import { LabelLayer } from "./layers/LabelLayer";
@@ -180,6 +183,19 @@ export function SystemCanvas({
     [layout, hiddenTypes],
   );
 
+  // Every chip touches its ship. A parked ship's place does not depend on the clock or the pointer, so chips do not
+  // jump between frames.
+  const labelled = shownNodes.filter((n) => n.symbol === marks.destination || isLabelVisible(n, view.scale, { hovered: null, selected: marks.waypoint }));
+  const crowdBlocks = blockBoxes(crowds, view.scale);
+  const chipPlaces = placeChips(arrangedShips, {
+    scale: view.scale,
+    picked: marks.ship,
+    canvas: { left: -view.tx / view.scale, top: -view.ty / view.scale, right: (width - view.tx) / view.scale, bottom: (height - view.ty) / view.scale },
+    words: labelBoxes(labelled, view.scale, construction),
+    blocks: crowdBlocks,
+    moving: new Set(ships.filter((s) => parkedWaypoint(s) === undefined).map((s) => s.symbol)),
+  });
+
   // Only the symbols actually on screen get emitted into <defs>. Which sprites those are depends on *what* is on the
   // map, never on where it currently is, so this is keyed off `ships` rather than `placedShips`: keyed off the placed
   // ships it was recomputed (and the whole <defs> tree reconciled) on every animation frame of every transit.
@@ -274,7 +290,7 @@ export function SystemCanvas({
               ships={arrangedShips}
               scale={view.scale}
               selectedSymbol={marks.ship}
-              span={{ left: -view.tx / view.scale, right: (width - view.tx) / view.scale }}
+              places={chipPlaces}
               {...(onPick && {
                 onSelect: (symbol) => {
                   setMapPick({ kind: "ship", symbol });
@@ -283,6 +299,21 @@ export function SystemCanvas({
                 onBadgeHover: setBadgeTip,
               })}
             />
+            {onPick && (
+              <PlaceHits
+                nodes={shownNodes}
+                scale={view.scale}
+                chips={arrangedShips.flatMap((a) => {
+                  const at = chipPlaces.get(a.ship.symbol);
+                  return at ? [chipBox(a, a.ship.symbol === marks.ship, view.scale, at)] : [];
+                })}
+                onSelect={(node) => {
+                  setMapPick({ kind: "waypoint", symbol: node.symbol });
+                  onPick({ kind: "waypoint", symbol: node.symbol });
+                }}
+                onHover={setHovered}
+              />
+            )}
             <CrowdLayer
               crowds={crowds}
               scale={view.scale}
@@ -296,6 +327,13 @@ export function SystemCanvas({
               selectedWaypoint={marks.waypoint}
               destination={destinationShown}
               {...(construction && { marks: construction })}
+            />
+            {/* The chips again, over the words: no place's label may cover a ship's name. */}
+            <ShipChips
+              ships={raisedChips(arrangedShips, view.scale, marks.ship, chipPlaces, crowdBlocks)}
+              scale={view.scale}
+              selectedSymbol={marks.ship}
+              places={chipPlaces}
             />
           </g>
         </svg>

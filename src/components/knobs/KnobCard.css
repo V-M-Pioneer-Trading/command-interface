@@ -81,6 +81,11 @@
   gap: 0.5rem;
 }
 
+.lcars-knob-card__saving {
+  align-self: center;
+  font-weight: 700;
+}
+
 .lcars-knob-card__why {
   font-size: 0.75rem;
   line-height: 1.4;
