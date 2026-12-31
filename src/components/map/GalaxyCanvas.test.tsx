@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
 import type { KnownSystem } from "../../api/navigationService";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
@@ -67,5 +67,58 @@ describe("GalaxyCanvas look", () => {
     draw();
     const group = screen.getByRole("group", { name: "Zoom" });
     expect([...group.children].map((c) => c.textContent)).toEqual(["−", "Galaxy", "+", "⌂"]);
+  });
+});
+
+// Fix round 1 (the validator's two cases): where ships are, and the home system's name, show without hover.
+const place = (symbol: string, x: number, y: number) =>
+  ({ symbol, x, y, type: "ORANGE_STAR", charted: true, connections: [] }) as unknown as KnownSystem;
+const shipsAt = (system: string, count: number) =>
+  Array.from({ length: count }, (_, i) => ({ symbol: `${system}-S${String(i + 1)}`, nav: { systemSymbol: system } })) as unknown as Ship[];
+
+const show = (systems: KnownSystem[], ships: Ship[], home: string) =>
+  render(<GalaxyCanvas systems={systems} ships={ships} home={home} kindOf={() => "none"} kindOrder={["none"]} onOpen={() => undefined} />);
+
+/** The number of ships a system shows without hover: its drawn blocks or names, else the total beside its point. */
+function shipsShown(symbol: string): number {
+  const total = document.querySelector(`[data-total="${symbol}"]`);
+  if (total) {
+    expect(total.closest(".is-crowded")).toBeNull();
+    return Number(total.textContent);
+  }
+  const drawn = [...node(symbol).querySelectorAll(".lcars-galaxy__ships > g")].filter((g) => !g.closest(".is-crowded"));
+  return drawn.reduce((sum, g) => sum + (g.classList.contains("lcars-map__crowd-block") ? Number(g.textContent) : 1), 0);
+}
+
+const homeName = () => {
+  const found = [...document.querySelectorAll(".lcars-galaxy__name")].filter((t) => t.textContent.endsWith("· home") && !t.closest(".is-crowded"));
+  return found.map((t) => t.textContent);
+};
+
+describe("GalaxyCanvas in close quarters", () => {
+  it("keeps the home name and its ships on a wide map with close gate neighbours", () => {
+    installMapSize(844, 728);
+    show(
+      [place("X1-BQ73", 18455, 1992), place("X1-AA1", 18475, 2150), place("X1-BB2", 18440, 1860), place("X1-CC3", 20900, 2900)],
+      shipsAt("X1-BQ73", 2),
+      "X1-BQ73",
+    );
+    expect(homeName()).toEqual(["X1-BQ73 · home"]);
+    expect(shipsShown("X1-BQ73")).toBe(2);
+  });
+
+  it("shows every system's ships on a phone, at the fit and at full zoom", () => {
+    installMapSize(226, 454);
+    show(
+      [place("X1-BQ73", 0, 10), place("X1-FH26", -270, -120), place("X1-SV21", 250, -150), place("X1-K68", 300, 150), place("X1-TN58", -210, 200)],
+      [...shipsAt("X1-BQ73", 41), ...shipsAt("X1-FH26", 13), ...shipsAt("X1-SV21", 2)],
+      "X1-BQ73",
+    );
+    const counts = () => ["X1-BQ73", "X1-FH26", "X1-SV21"].map(shipsShown);
+    expect(homeName()).toEqual(["X1-BQ73 · home"]);
+    expect(counts()).toEqual([41, 13, 2]);
+    const zoomIn = screen.getByRole("button", { name: "Zoom in" });
+    while (!zoomIn.hasAttribute("disabled")) fireEvent.click(zoomIn);
+    expect(counts()).toEqual([41, 13, 2]);
   });
 });

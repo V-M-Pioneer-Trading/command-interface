@@ -192,10 +192,15 @@ export function GalaxyCanvas({
                     className={`lcars-galaxy__label${at?.side === "none" ? " is-crowded" : ""}`}
                     {...(at && at.dy !== 0 && { transform: `translate(0, ${String(at.dy)})` })}
                   >
-                    <rect className="lcars-galaxy__plate" x={-nameWidthPx(label) / 2} y={NAME_TOP_PX} width={nameWidthPx(label)} height={NAME_HEIGHT_PX} />
-                    <text className="lcars-galaxy__name" y={NAME_TOP_PX + NAME_HEIGHT_PX / 2} dominantBaseline="central" fontSize={NAME_FONT_PX}>
-                      {label}
-                    </text>
+                    {/* A home name over a neighbour is drawn in the top layer instead. */}
+                    {at?.covers !== true && (
+                      <>
+                        <rect className="lcars-galaxy__plate" x={-nameWidthPx(label) / 2} y={NAME_TOP_PX} width={nameWidthPx(label)} height={NAME_HEIGHT_PX} />
+                        <text className="lcars-galaxy__name" y={NAME_TOP_PX + NAME_HEIGHT_PX / 2} dominantBaseline="central" fontSize={NAME_FONT_PX}>
+                          {label}
+                        </text>
+                      </>
+                    )}
                     {!n.charted && (
                       <>
                         <rect className="lcars-galaxy__plate" x={-noteWidthPx(NOT_CHARTED_LABEL) / 2} y={noteTop} width={noteWidthPx(NOT_CHARTED_LABEL)} height={NOTE_HEIGHT_PX} />
@@ -226,6 +231,39 @@ export function GalaxyCanvas({
                 </g>
               );
             })}
+            {/* Over every point: the totals of ships not drawn, and the home name where a neighbour gives way. */}
+            <g className="lcars-galaxy__top" aria-hidden="true">
+              {layout.nodes.map((n) => {
+                const at = labels.get(n.symbol);
+                if (!at || (!at.covers && !at.total)) return null;
+                const label = nameOf(n);
+                return (
+                  <g key={n.symbol} transform={`translate(${String(n.x)}, ${String(n.y)}) scale(${String(unit)})`}>
+                    {at.covers && (
+                      <>
+                        <rect className="lcars-galaxy__plate" x={-nameWidthPx(label) / 2} y={NAME_TOP_PX} width={nameWidthPx(label)} height={NAME_HEIGHT_PX} />
+                        <text
+                          className={`lcars-galaxy__name${current === n.symbol ? " is-shown" : ""}`}
+                          y={NAME_TOP_PX + NAME_HEIGHT_PX / 2}
+                          dominantBaseline="central"
+                          fontSize={NAME_FONT_PX}
+                        >
+                          {label}
+                        </text>
+                      </>
+                    )}
+                    {at.total && (
+                      <g className="lcars-map__crowd-block" data-total={n.symbol}>
+                        <rect x={at.total.x} y={at.total.y} width={at.total.w} height={at.total.h} rx={at.total.h / 2} />
+                        <text x={at.total.x + at.total.w / 2} y={at.total.y + at.total.h / 2} dominantBaseline="central" fontSize={CHIP_FONT_PX}>
+                          {at.total.count}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+            </g>
           </g>
         </svg>
       )}

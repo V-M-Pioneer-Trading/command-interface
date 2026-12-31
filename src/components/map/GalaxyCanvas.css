@@ -88,8 +88,14 @@
   text-transform: uppercase;
 }
 
-.lcars-galaxy__system.is-shown .lcars-galaxy__name {
+.lcars-galaxy__system.is-shown .lcars-galaxy__name,
+.lcars-galaxy__name.is-shown {
   fill: var(--lcars-text);
+}
+
+/* A click goes to the system under it. */
+.lcars-galaxy__top {
+  pointer-events: none;
 }
 
 /* No room beside the neighbours (galaxyLabels): shown while the system is hovered or has the focus. */
