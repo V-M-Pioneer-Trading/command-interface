@@ -1,4 +1,5 @@
 import { useSupplyChainQuery } from "../../hooks/queries";
+import { shipOrPartId } from "../common/shipOrPartId";
 import { goodSpriteId } from "../../map/sprites/goods";
 import { placeHref } from "../../routing/route";
 import { shortSymbol } from "../../utils/spaceTraders";
@@ -16,7 +17,10 @@ export function MadeFrom({ system, good, pick }: { system: string; good: string;
   // The service answers any symbol as one nothing is made into. A real good is in the chain, traded somewhere or has art.
   const traded = read.goods.some((g) => (g.exportedBy?.length ?? 0) > 0 || (g.importedBy?.length ?? 0) > 0);
   const nothingKnown = (read.usedFor ?? []).length === 0 && read.goods.every((g) => (g.madeFrom?.length ?? 0) === 0) && !traded;
-  if (nothingKnown && !MINED_GOODS.has(good) && goodSpriteId(good) === null) return <p className="lcars-supply__note">{good} is not a known good.</p>;
+  if (nothingKnown && !MINED_GOODS.has(good) && goodSpriteId(good) === null) {
+    // A frame, part or ship has no goods art but is real: the ship art knows it, the chain says nothing about it.
+    return <p className="lcars-supply__note">{shipOrPartId(good) === null ? `${good} is not a known good.` : `Nothing is known about what ${good} is made from.`}</p>;
+  }
   if (inputsOf(good, read.goods)?.length === 0) return <p className="lcars-supply__note">{RAW_WORDS}</p>;
   const stored = read.marketsStored !== 0;
   const links = (symbols: readonly string[]) =>

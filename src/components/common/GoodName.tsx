@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { goodSpriteId } from "../../map/sprites/goods";
-import { partSpriteId } from "../../map/sprites/parts";
-import { frameOfType, shipSpriteId } from "../../map/sprites/ships";
+import { shipOrPartId } from "./shipOrPartId";
 import { SpriteIcon } from "./SpriteIcon";
 import "./GoodName.css";
 
@@ -14,16 +13,6 @@ function GoodSprite({ symbol, size }: { symbol: string; size: GoodSize }) {
   if (good !== null) return <SpriteIcon id={good} scale={size / 12} />;
   const id = shipOrPartId(symbol);
   return id === null ? null : <SpriteIcon id={id} size={size} />;
-}
-
-/** A frame, part or ship sold as a good draws from the ship art; `null` for one the art does not know. */
-function shipOrPartId(symbol: string): string | null {
-  if (/^(MODULE|MOUNT|ENGINE|REACTOR)_/.test(symbol)) return partSpriteId(symbol);
-  const frame = symbol.startsWith("FRAME_") ? symbol : frameOfType(symbol);
-  if (frame === undefined) return null;
-  const id = shipSpriteId(frame);
-  // An unknown frame would draw the plain hull, which says nothing about the good.
-  return id === shipSpriteId(undefined) ? null : id;
 }
 
 /**
