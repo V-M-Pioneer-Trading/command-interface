@@ -17,6 +17,8 @@ export const CHIP_HEIGHT_PX = CHIP_FONT_PX + 6;
 
 /** The sprite of a ship on a ring, in px: ships in a crowd are drawn at one small size whatever their frame. */
 export const CROWD_SPRITE_PX = 12;
+/** The picked ship on a ring, in px: the big view at one size that reads, without burying the ring round it. */
+export const CROWD_PICKED_PX = 48;
 
 const BODY_GAP_PX = 6;
 /** The gap between two blocks of one row, screen px. */

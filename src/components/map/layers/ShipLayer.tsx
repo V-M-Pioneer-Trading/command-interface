@@ -1,5 +1,5 @@
 import { iconLocalSize, screenToLocal } from "../../../map/viewport";
-import { CHIP_FONT_PX, CHIP_GAP_PX, CHIP_HEIGHT_PX, CROWD_SPRITE_PX, chipWidthPx, drawsBig, numberOf, type Arranged } from "../../../map/shipCrowds";
+import { CHIP_FONT_PX, CHIP_GAP_PX, CHIP_HEIGHT_PX, CROWD_PICKED_PX, CROWD_SPRITE_PX, chipWidthPx, drawsBig, numberOf, type Arranged } from "../../../map/shipCrowds";
 import { roleBadgeId, shipDrawing } from "../../../map/sprites/ships";
 import { statusWord } from "../../common/statusWords";
 import type { ShipPosition } from "../../../map/systemLayout";
@@ -16,7 +16,7 @@ const ROLE_BADGE_SCREEN_SIZE = 7;
  * control, so a click on it picks the ship and the focus ring covers it too. `label` says what the chip reads: the
  * full symbol, or only its number for a ship on a ring round a crowded body (`arrangeShips`, which also keeps the
  * chips apart); such a ship is drawn at one small size, with its chip above it. Any other ship's chip is beside its
- * sprite, never over it, on the side away from the body it parks at.
+ * sprite, never over it, on the side away from the body it parks at; where that side would leave the canvas, under it.
  *
  * The picked ship, and every ship named in full once the map is zoomed in (`drawsBig`), is the big top view with what
  * is fitted on the hull. The big art takes no pointer events: its ship is pressed on the hit circle and the chip, so the
@@ -30,12 +30,15 @@ export function ShipLayer({
   ships,
   scale,
   selectedSymbol,
+  span,
   onSelect,
   onBadgeHover,
 }: {
   ships: Arranged<Ship>[];
   scale: number;
   selectedSymbol: string | null;
+  /** The canvas's left and right edge in base coordinates: a chip that would be cut off beside its ship goes under it. */
+  span?: { left: number; right: number };
   onSelect?: (symbol: string, pos: ShipPosition) => void;
   onBadgeHover?: (tip: BadgeTip | null) => void;
 }) {
@@ -48,9 +51,10 @@ export function ShipLayer({
         const isSelected = ship.symbol === selectedSymbol;
         const big = drawsBig(compact, isSelected, scale);
         const art = shipDrawing(ship, big);
-        const onRing = compact && !big;
-        const hull = onRing ? screenToLocal(CROWD_SPRITE_PX, scale) : iconLocalSize(art.hullPx, scale);
-        const size = onRing ? hull : iconLocalSize(art.drawPx, scale);
+        // On a ring: the small size, or for the picked ship the one size of its big view there.
+        const ringPx = big ? CROWD_PICKED_PX : CROWD_SPRITE_PX;
+        const hull = compact ? screenToLocal(ringPx, scale) : iconLocalSize(art.hullPx, scale);
+        const size = hull * (art.drawPx / art.hullPx);
         const half = hull / 2;
         // A big ship keeps the small one's room to click (on a ring, the ring ship's), so neighbours stay pickable.
         const small = compact ? screenToLocal(CROWD_SPRITE_PX, scale) : iconLocalSize(shipDrawing(ship, false).hullPx, scale);
@@ -87,7 +91,7 @@ export function ShipLayer({
               scale={scale}
               picked={isSelected}
               onRing={compact}
-              side={pos.side ?? 1}
+              side={chipSide(pos, half, chipWidthPx(label === "full" ? ship.symbol : numberOf(ship.symbol)), scale, span)}
             />
             {badge && (
               <use
@@ -110,6 +114,13 @@ export function ShipLayer({
   );
 }
 
+/** The side of the chip beside a ship: away from its body, unless it would leave the canvas there (then 0, under it). */
+function chipSide(pos: ShipPosition, half: number, chipPx: number, scale: number, span: { left: number; right: number } | undefined): -1 | 0 | 1 {
+  const side = pos.side ?? 1;
+  const end = pos.x + side * (half + screenToLocal(CHIP_GAP_PX * 2 + chipPx, scale));
+  return span && (end < span.left || end > span.right) ? 0 : side;
+}
+
 /** The ship's name pill in the ship group's own coordinates, at a counter-scaled size: above a ship on a ring, else beside it. */
 function ShipChip({
   text,
@@ -125,14 +136,16 @@ function ShipChip({
   picked: boolean;
   /** The ship is on a crowd's ring. */
   onRing: boolean;
-  side: -1 | 1;
+  /** Beside the ship, left or right; 0: under it. Not read on a ring. */
+  side: -1 | 0 | 1;
 }) {
   const width = screenToLocal(chipWidthPx(text), scale);
   const height = screenToLocal(CHIP_HEIGHT_PX, scale);
   // The picked ship's ring reaches past its hull: a chip beside it keeps clear of the ring too.
   const gap = screenToLocal(picked && !onRing ? CHIP_GAP_PX * 2 : CHIP_GAP_PX, scale);
   const x = onRing ? 0 : side * (half + gap + width / 2);
-  const y = onRing ? -half - gap - height / 2 : 0;
+  const below = half + gap + height / 2;
+  const y = onRing ? -below : side === 0 ? below : 0;
   return (
     <g
       className={`lcars-map__ship-chip${picked ? " is-picked" : ""}`}

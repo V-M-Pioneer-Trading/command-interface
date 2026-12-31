@@ -5,7 +5,7 @@ import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP, iconScreenSize } from "../../map/viewport";
 import { cardAnchor } from "../../map/cardAnchor";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
-import { arrangeShips, crowdListAnchor, drawsBig } from "../../map/shipCrowds";
+import { CROWD_PICKED_PX, NEAR_SCALE, arrangeShips, crowdListAnchor, drawsBig } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
 import { BADGE_LABEL, shipDrawing } from "../../map/sprites/ships";
@@ -121,7 +121,9 @@ export function SystemCanvas({
   const placedShips = useMemo(() => placeShips(ships, layout.index, now, { bodyRadius }), [ships, layout, now]);
 
   const pickedShip = ships.find((s) => s.symbol === marks.ship);
-  const pickedHalfPx = pickedShip && iconScreenSize(shipDrawing(pickedShip, true).hullPx, view.scale) / 2;
+  // Its room over a ring (near) or under the body of a far crowd.
+  const pickedHalfPx =
+    pickedShip && (view.scale >= NEAR_SCALE ? CROWD_PICKED_PX : iconScreenSize(shipDrawing(pickedShip, true).hullPx, view.scale)) / 2;
   const { ships: arrangedShips, crowds } = useMemo(
     () =>
       arrangeShips(placedShips, layout.index, {
@@ -251,6 +253,7 @@ export function SystemCanvas({
               ships={arrangedShips}
               scale={view.scale}
               selectedSymbol={marks.ship}
+              span={{ left: -view.tx / view.scale, right: (width - view.tx) / view.scale }}
               {...(onPick && {
                 onSelect: (symbol) => {
                   setMapPick({ kind: "ship", symbol });

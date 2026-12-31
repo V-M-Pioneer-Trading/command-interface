@@ -46,6 +46,18 @@ describe("ShipLayer", () => {
     }
   });
 
+  it("puts the chip under the ship where beside it would leave the canvas", () => {
+    const c = render(
+      <svg>
+        <ShipLayer ships={[placed(-1)]} scale={1} selectedSymbol={null} span={{ left: 40, right: 500 }} />
+      </svg>,
+    ).container;
+    const use = c.querySelector("use");
+    const chip = c.querySelector(".lcars-map__ship-chip rect");
+    expect(num(chip, "x")).toBe(-num(chip, "width") / 2);
+    expect(num(chip, "y")).toBeGreaterThan(num(use, "height") / 2);
+  });
+
   it("keeps a ring ship small with its chip above it", () => {
     const c = draw(placed(1, true), NEAR_SCALE);
     const use = c.querySelector("use");
@@ -69,5 +81,14 @@ describe("ShipLayer", () => {
     const use = c.querySelector("use");
     expect(use?.getAttribute("href")).toBe(`#${bigShipSpriteId("FRAME_PROBE", "VNM-1", ship("VNM-1"))}`);
     expect(use?.getAttribute("style")).toContain("pointer-events: none");
+  });
+
+  it("keeps the picked ship's big view on a ring at one size, whatever the zoom", () => {
+    const widths = [NEAR_SCALE, 32].map((scale) => {
+      const width = num(draw(placed(1, true), scale, "VNM-1").querySelector("use"), "width") * scale;
+      cleanup();
+      return width;
+    });
+    expect(widths[0]).toBeCloseTo(widths[1] ?? 0);
   });
 });

@@ -152,7 +152,7 @@ function hullGrid(key: string, colours: Colours, scale: number, pad: number) {
     if (cx >= 0 && cy >= 0 && cx < side && cy < side) setCell(grid, cx, cy, palette.key(colour, opacity));
   };
   rows.forEach((row, r) => {
-    [...row].forEach((char, c) => {
+    row.split("").forEach((char, c) => {
       const colour = colourOf(char, colours);
       if (colour === undefined) return;
       for (let y = 0; y < scale; y += 1) for (let x = 0; x < scale; x += 1) put(left + c * scale + x, top + r * scale + y, colour);
