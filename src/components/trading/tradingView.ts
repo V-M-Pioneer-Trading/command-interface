@@ -61,8 +61,8 @@ export function nothingWords(system: string, markets: readonly Market[]): { head
     };
   if (priced === 1) return { head: "Nothing to trade", text: `Only 1 market of ${system} has stored prices. A trade needs two.` };
   return {
-    head: "Nothing worth trading",
-    text: `${String(priced)} markets of ${system} have stored prices. No good bought at one sells for more at another.`,
+    head: "No trade listed",
+    text: `${String(priced)} markets of ${system} have stored prices. No trade between them is listed.`,
   };
 }
 

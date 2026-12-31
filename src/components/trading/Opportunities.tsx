@@ -34,31 +34,33 @@ export function Opportunities({ system, read, tasks, now, picked, onPick, onPric
           <span>Per batch</span>
           <span>State</span>
         </div>
-        <ul className="lcars-trading__list" aria-label="Opportunities">
-          {read.opportunities.map((row) => {
-            const key = opportunityKey(row);
-            return (
-              <li key={key}>
-                <button
-                  type="button"
-                  className={`lcars-trading__row${hasOldPrice(row, now) ? " lcars-trading__row--old" : ""}`}
-                  aria-pressed={key === picked}
-                  onClick={() => { onPick(key); }}
-                >
-                  <span className="lcars-trading__good"><GoodName symbol={row.good} size={24} /></span>
-                  <span className="lcars-trading__path">{shortSymbol(row.buyWaypointSymbol, system)} → {shortSymbol(row.sellWaypointSymbol, system)}</span>
-                  <b className="lcars-trading__gain" data-label="per unit">{gain(row.difference)}</b>
-                  <span data-label="per batch">{gain(row.difference * batchOf(row))}</span>
-                  <span className="lcars-trading__state">{rowState(row, shipsOf(row), now)}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        {read.truncated && <p className="lcars-trading__foot">The service left some out: these are the best of more.</p>}
-        <p className="lcars-trading__foot">
-          A row is a fact about prices, not a plan: what a ship would earn depends on its hold, its speed and where it is. A dim row has a price older than 30 min.
-        </p>
+        <div className="lcars-trading__scroll">
+          <ul className="lcars-trading__list" aria-label="Opportunities">
+            {read.opportunities.map((row) => {
+              const key = opportunityKey(row);
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    className={`lcars-trading__row${hasOldPrice(row, now) ? " lcars-trading__row--old" : ""}`}
+                    aria-pressed={key === picked}
+                    onClick={() => { onPick(key); }}
+                  >
+                    <span className="lcars-trading__good"><GoodName symbol={row.good} size={24} /></span>
+                    <span className="lcars-trading__path">{shortSymbol(row.buyWaypointSymbol, system)} → {shortSymbol(row.sellWaypointSymbol, system)}</span>
+                    <b className="lcars-trading__gain" data-label="per unit">{gain(row.difference)}</b>
+                    <span data-label="per batch">{gain(row.difference * batchOf(row))}</span>
+                    <State words={rowState(row, shipsOf(row), now)} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {read.truncated && <p className="lcars-trading__foot">The service left some out: these are the best of more.</p>}
+          <p className="lcars-trading__foot">
+            A row is a fact about prices, not a plan: what a ship would earn depends on its hold, its speed and where it is. A dim row has a price older than 30 min.
+          </p>
+        </div>
       </Panel>
       <div className="lcars-trading__side">
         {shown ? (
@@ -69,6 +71,12 @@ export function Opportunities({ system, read, tasks, now, picked, onPick, onPric
       </div>
     </div>
   );
+}
+
+/** An old price is the warning, a flown row the good news; "free" and "—" stay quiet. */
+function State({ words }: { words: string }) {
+  const tone = words.includes("old price") ? " lcars-trading__old" : words === "flown" ? " lcars-trading__gain" : "";
+  return <span className={`lcars-trading__state${tone}`}>{words}</span>;
 }
 
 function Price({ label, value, readAt, now }: { label: string; value: number; readAt: string; now: number }) {
@@ -93,6 +101,9 @@ function OpportunityCard({ system, row, ships, now, onPrices }: {
   const to = shortSymbol(row.sellWaypointSymbol, system);
   const batch = batchOf(row);
   const old = hasOldPrice(row, now);
+  const series = (waypoint: string) => history.data?.markets.find((m) => m.waypointSymbol === waypoint);
+  const bought = series(row.buyWaypointSymbol);
+  const sold = series(row.sellWaypointSymbol);
   return (
     <section className="lcars-fleet__card lcars-trading__card" aria-label="Opportunity">
       <div className="lcars-fleet__card-head">
@@ -104,25 +115,20 @@ function OpportunityCard({ system, row, ships, now, onPrices }: {
         <Price label={`Sell at ${to}`} value={row.sellPrice} readAt={row.sellReadAt} now={now} />
       </div>
       <div className="lcars-trading__history">
-        <p><span>Both prices on one scale · since the last reset</span><span>the gap is the profit per unit</span></p>
+        <p><span>Both prices on one scale · since the last reset</span>{bought?.points.length && sold?.points.length ? <span>the gap is the profit per unit</span> : null}</p>
         <QueryState query={history}>
-          {(read) => {
-            const series = (waypoint: string) => read.markets.find((m) => m.waypointSymbol === waypoint);
-            const bought = series(row.buyWaypointSymbol);
-            const sold = series(row.sellWaypointSymbol);
-            return (
-              <>
-                <PriceChart
-                  name={`${row.good}, ${from} to ${to}`}
-                  lines={[
-                    { label: `Sell at ${to}`, tone: "sell", until: sold?.lastSeenAt, points: (sold?.points ?? []).map((p) => ({ at: p.at, value: p.sellPrice })) },
-                    { label: `Buy at ${from}`, tone: "buy", until: bought?.lastSeenAt, points: (bought?.points ?? []).map((p) => ({ at: p.at, value: p.purchasePrice })) },
-                  ]}
-                />
-                {read.truncated && <p>Older changes are left out: the history was cut.</p>}
-              </>
-            );
-          }}
+          {(read) => (
+            <>
+              <PriceChart
+                name={`${row.good}, ${from} to ${to}`}
+                lines={[
+                  { label: `Sell at ${to}`, tone: "sell", until: sold?.lastSeenAt, points: (sold?.points ?? []).map((p) => ({ at: p.at, value: p.sellPrice })) },
+                  { label: `Buy at ${from}`, tone: "buy", until: bought?.lastSeenAt, points: (bought?.points ?? []).map((p) => ({ at: p.at, value: p.purchasePrice })) },
+                ]}
+              />
+              {read.truncated && <p>Older changes are left out: the history was cut.</p>}
+            </>
+          )}
         </QueryState>
       </div>
       <dl className="lcars-routes__lines">

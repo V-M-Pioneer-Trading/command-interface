@@ -24,9 +24,14 @@ const dayWords = (ms: number) => new Date(ms).toLocaleDateString([], { day: "num
 
 /**
  * Prices over time as steps (a point is where a price changed), on one scale fitted to the lines, not to zero, which
- * says its two ends; the time axis is spaced by time. Two lines shade the gap between them. `name` names the image.
+ * says its two ends (with `extremes`, the lines' own low and high); the time axis is spaced by time. Two lines shade the gap between them. `name` names the image.
  */
-export function PriceChart({ lines, name }: { lines: readonly PriceLine[]; name: string }) {
+export function PriceChart({ lines, name, extremes = false }: {
+  lines: readonly PriceLine[];
+  name: string;
+  /** Label the axis with the lines' own low and high instead of the scale's two ends. */
+  extremes?: boolean;
+}) {
   const { ref, size } = useElementSize();
   const width = size.width > 0 ? size.width : DEFAULT_WIDTH;
   const series = lines
@@ -73,12 +78,19 @@ export function PriceChart({ lines, name }: { lines: readonly PriceLine[]; name:
     if (stop >= start) gap = [...trace(a), ...trace(b).reverse()].join(" ");
   }
 
-  const timeText = (ms: number) => (span > 36 * 3_600_000 ? dayWords(ms) : formatTime(new Date(ms).toISOString()));
+  const clock = (ms: number) => formatTime(new Date(ms).toISOString());
+  // A single stored point has no axis to tell the day from, so it says both.
+  const timeText = (ms: number) => (span === 0 ? `${dayWords(ms)} ${clock(ms)}` : span > 36 * 3_600_000 ? dayWords(ms) : clock(ms));
+  const marks = extremes ? [...new Set([high, low])] : [ceiling, floor];
   const labels = width < NARROW ? 2 : LABELS;
   const ticks = (span === 0 ? [to] : Array.from({ length: labels }, (_, i) => from + (span * i) / (labels - 1))).map((ms) => ({
     x: x(ms),
     text: timeText(ms),
   }));
+  // Each text once; where it stands says where its anchor is.
+  const shownTicks = ticks
+    .map((t, i) => ({ ...t, anchor: ticks.length === 1 || i === ticks.length - 1 ? ("end" as const) : i === 0 ? ("start" as const) : ("middle" as const) }))
+    .filter((t, i) => ticks.findIndex((other) => other.text === t.text) === i);
   // The current price at each line's end; kept apart when the two ends are close.
   const ends = series.map((s) => ({ tone: s.tone, value: s.points[s.points.length - 1]?.value ?? 0, x: x(s.end) })).sort((p, q) => q.value - p.value);
   const endY = ends.map((e) => y(e.value) + 4);
@@ -90,12 +102,15 @@ export function PriceChart({ lines, name }: { lines: readonly PriceLine[]; name:
         <svg
           viewBox={`0 0 ${String(width)} ${String(HEIGHT)}`}
           role="img"
-          aria-label={`${name}: ${series.map((s) => `${s.label} now ${formatNumber(s.points[s.points.length - 1]?.value ?? 0)}`).join(", ")}; scale ${formatNumber(floor)} to ${formatNumber(ceiling)}`}
+          aria-label={`${name}: ${series.map((s) => `${s.label} now ${formatNumber(s.points[s.points.length - 1]?.value ?? 0)}`).join(", ")}; ${extremes ? `low ${formatNumber(low)}, high ${formatNumber(high)}` : `scale ${formatNumber(floor)} to ${formatNumber(ceiling)}`}`}
         >
           <line x1={PADDING.left} x2={PADDING.left} y1={PADDING.top} y2={HEIGHT - PADDING.bottom} className="lcars-trading__axis" />
           <line x1={PADDING.left} x2={width - PADDING.right} y1={HEIGHT - PADDING.bottom} y2={HEIGHT - PADDING.bottom} className="lcars-trading__axis" />
-          <text x={PADDING.left - 4} y={PADDING.top + 8} textAnchor="end">{formatNumber(ceiling)}</text>
-          <text x={PADDING.left - 4} y={HEIGHT - PADDING.bottom} textAnchor="end">{formatNumber(floor)}</text>
+          {marks.map((value) => (
+            <text key={value} x={PADDING.left - 4} y={extremes ? y(value) + 4 : value === ceiling ? PADDING.top + 8 : HEIGHT - PADDING.bottom} textAnchor="end">
+              {formatNumber(value)}
+            </text>
+          ))}
           {gap !== "" && <polygon points={gap} className="lcars-trading__gap" />}
           {series.map((s) => (
             <path key={s.label} d={steps(s)} fill="none" className={`lcars-trading__line lcars-trading__line--${s.tone}`} />
@@ -105,8 +120,8 @@ export function PriceChart({ lines, name }: { lines: readonly PriceLine[]; name:
               {formatNumber(e.value)}
             </text>
           ))}
-          {ticks.map((t, i) => (
-            <text key={i} x={t.x} y={HEIGHT - 5} textAnchor={ticks.length === 1 || i === ticks.length - 1 ? "end" : i === 0 ? "start" : "middle"}>
+          {shownTicks.map((t) => (
+            <text key={t.text} x={t.x} y={HEIGHT - 5} textAnchor={t.anchor}>
               {t.text}
             </text>
           ))}

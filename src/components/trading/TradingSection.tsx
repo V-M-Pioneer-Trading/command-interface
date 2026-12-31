@@ -46,7 +46,8 @@ export function TradingSection() {
       </div>
     );
   const options = [...new Set([...known, chosen])].sort();
-  return <TradingSystem key={chosen} system={chosen} systems={options} onSystem={setChosen} />;
+  // Not keyed by the system: a remount would take the strip, and the focus on its system menu, with it.
+  return <TradingSystem system={chosen} systems={options} onSystem={setChosen} />;
 }
 
 function TradingSystem({ system, systems, onSystem }: { system: string; systems: string[]; onSystem: (system: string) => void }) {
@@ -89,6 +90,9 @@ function TradingSystem({ system, systems, onSystem }: { system: string; systems:
               loose
               onChange={(next) => {
                 close();
+                setRow(null);
+                setGood(null);
+                setMarket(null);
                 onSystem(next);
               }}
             />

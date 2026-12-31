@@ -26,7 +26,7 @@ export function Prices({ system, markets, now, good, market, onGood, onMarket }:
   return (
     <div className="lcars-fleet__columns lcars-trading__columns">
       <Panel title="Goods" accent="tan" className="lcars-trading__goods-panel">
-        <ul className="lcars-trading__list" aria-label="Goods">
+        <ul className="lcars-trading__list lcars-trading__scroll" aria-label="Goods">
           {goods.map((g) => (
             <li key={g.good}>
               <button type="button" className="lcars-trading__goodrow" aria-pressed={g.good === shown} onClick={() => { onGood(g.good); }}>
@@ -60,6 +60,8 @@ function GoodCard({ system, good, rows, now, market, onMarket }: {
   const history = useGoodHistoryQuery(system, good);
   const { cheapest, bestPaid } = extremes(rows);
   const picked = rows.find((r) => r.symbol === market) ?? rows[0];
+  const shownPoints = history.data?.markets.find((m) => m.waypointSymbol === picked?.symbol)?.points ?? [];
+  const values = shownPoints.flatMap((p) => [p.purchasePrice, p.sellPrice]);
   const at = (symbol: string) => shortSymbol(symbol, system);
   const places = (value: number, of: (r: MarketRow) => number | null) => rows.filter((r) => of(r) === value).map((r) => at(r.symbol)).join(", ");
   return (
@@ -89,7 +91,7 @@ function GoodCard({ system, good, rows, now, market, onMarket }: {
       {picked && (
         <>
           <div className="lcars-trading__history">
-            <p><span>{good} at {at(picked.symbol)}</span><span>since the last reset</span></p>
+            <p><span>{good} at {at(picked.symbol)}</span><span>{values.length > 0 && `low ${formatNumber(Math.min(...values))} · high ${formatNumber(Math.max(...values))} · `}since the last reset</span></p>
             <QueryState query={history}>
               {(read) => {
                 const series = read.markets.find((m) => m.waypointSymbol === picked.symbol);
@@ -97,6 +99,7 @@ function GoodCard({ system, good, rows, now, market, onMarket }: {
                 return (
                   <>
                     <PriceChart
+                      extremes
                       name={`${good} at ${at(picked.symbol)}`}
                       lines={[
                         { label: "Sells at", tone: "buy", until: series?.lastSeenAt, points: points.map((p) => ({ at: p.at, value: p.purchasePrice })) },

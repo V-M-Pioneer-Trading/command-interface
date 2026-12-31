@@ -162,10 +162,14 @@
   color: var(--lcars-text-dim);
 }
 
+/* A good's name is never broken: the price beside it goes under it where both do not fit. */
+.lcars-trading__card > .lcars-fleet__card-head {
+  flex-wrap: wrap;
+}
+
 .lcars-trading__title {
   margin: 0;
   min-width: 0;
-  overflow-wrap: anywhere;
   font-size: 1.2rem;
   text-transform: uppercase;
 }
@@ -334,6 +338,12 @@
     min-width: 0;
     max-width: 640px;
   }
+
+  /* The list scrolls by itself, so that the card stands right under it however long the list is. */
+  .lcars-trading__scroll {
+    max-height: 50vh;
+    overflow-y: auto;
+  }
 }
 
 /* A phone: each row on two or three lines, the numbers with their names. */
@@ -380,6 +390,10 @@
     color: var(--lcars-text-dim);
     font-size: 0.65rem;
     font-weight: 400;
+  }
+
+  .lcars-trading__title {
+    font-size: 1rem;
   }
 
   .lcars-trading__actions {

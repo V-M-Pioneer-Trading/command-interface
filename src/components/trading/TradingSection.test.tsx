@@ -24,10 +24,12 @@ interface World {
   history?: () => Response;
 }
 let seen: string[];
+let queries: string[];
 function world(w: World = {}) {
   vi.stubGlobal("fetch", (input: Request) => {
-    const { pathname } = new URL(input.url);
+    const { pathname, search } = new URL(input.url);
     seen.push(pathname);
+    queries.push(pathname + search);
     const reply = (): Response => {
       if (pathname === "/api/navigation/v1/systems") return json({ data: [{ symbol: "X1-A", charted: true }, { symbol: "X1-B", charted: true }] });
       if (pathname === "/api/agent/v1/copy/ships") return json([{ symbol: "S-1", nav: { systemSymbol: "X1-A" } }]);
@@ -56,7 +58,7 @@ const mount = () =>
 const reads = (part: string) => seen.filter((p) => p.includes(part)).length;
 const rows = async () => within(await screen.findByRole("list", { name: "Opportunities" })).getAllByRole("button") as [HTMLElement, HTMLElement, ...HTMLElement[]];
 
-beforeEach(() => { seen = []; installMapSize(); });
+beforeEach(() => { seen = []; queries = []; installMapSize(); });
 afterEach(() => { cleanup(); uninstallMapSize(); vi.unstubAllGlobals(); });
 
 describe("Trading, opportunities", () => {
@@ -133,7 +135,7 @@ describe("Trading, opportunities", () => {
   it("says nothing is worth trading when priced markets are stored", async () => {
     world({ opportunities: none });
     mount();
-    expect(await screen.findByText("Nothing worth trading")).toBeTruthy();
+    expect(await screen.findByText("No trade listed")).toBeTruthy();
     expect(screen.queryByText("Not stored yet")).toBeNull();
   });
 
@@ -182,5 +184,126 @@ describe("Trading, strip and prices", () => {
     fireEvent.click(screen.getByRole("button", { name: "X1-B" }));
     await screen.findByRole("button", { name: "System: X1-B" });
     await vi.waitFor(() => { expect(reads("/X1-B/opportunities")).toBe(1); });
+  });
+});
+
+/** One market's history of two changes at A1 and B2: [bought, sold] per point. */
+const historyOf = (points: Record<string, [number, number, number][]>, truncated = false) => () =>
+  json({
+    systemSymbol: "X1-A", goodSymbol: "FUEL", from: ago(3000), to: ago(0), truncated,
+    markets: Object.entries(points).map(([waypointSymbol, list]) => ({
+      waypointSymbol, lastSeenAt: ago(5), points: list.map(([min, purchasePrice, sellPrice]) => ({ at: ago(min), purchasePrice, sellPrice })),
+    })),
+  });
+const openFuel = async () => {
+  const [, fuel] = await rows();
+  fireEvent.click(fuel);
+  return screen.findByRole("region", { name: "Opportunity" });
+};
+const openPrices = async () => {
+  await rows();
+  fireEvent.click(screen.getByRole("button", { name: "Prices" }));
+  fireEvent.click(within(screen.getByRole("list", { name: "Goods" })).getByRole("button", { name: /FUEL/ }));
+  return screen.findByRole("region", { name: "Prices of FUEL" });
+};
+const chartTexts = (chart: Element) => [...chart.querySelectorAll("text")].map((t) => t.textContent);
+
+describe("Trading, the numbers", () => {
+  it("puts each price, batch and cost where it belongs", async () => {
+    world();
+    mount();
+    const [, fuel] = await rows();
+    expect(fuel.textContent).toContain("+ 3+ 60");
+    const card = await openFuel();
+    expect(card.textContent).toContain("Buy at A172read");
+    expect(card.textContent).toContain("Sell at B275read");
+    expect(card.textContent).toMatch(/Costs to buy a batch1[.,]440 cr/);
+    const chart = await screen.findByRole("img", { name: /FUEL/ });
+    expect(chart.getAttribute("aria-label")).toContain("Sell at B2 now 66, Buy at A1 now 72");
+    // Fitted to 61..72, not to zero.
+    expect(chart.getAttribute("aria-label")).toContain("scale 59 to 74");
+  });
+
+  it("asks for the history since before any reset", async () => {
+    world();
+    mount();
+    await openFuel();
+    await screen.findByRole("img", { name: /FUEL/ });
+    expect(queries).toContain("/api/market/v1/systems/X1-A/goods/FUEL/history?from=2000-01-01T00%3A00%3A00Z");
+  });
+
+  it("says the history was cut, on both cards", async () => {
+    world({ history: historyOf({ "X1-A-A1": [[100, 72, 60]], "X1-A-B2": [[100, 90, 75]] }, true) });
+    mount();
+    await openFuel();
+    expect(await screen.findByText(/the history was cut/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Prices of this good ›" }));
+    expect(await screen.findByRole("region", { name: "Prices of FUEL" })).toBeTruthy();
+    expect(await screen.findByText(/the history was cut/)).toBeTruthy();
+  });
+
+  it("says the history's own low and high on the Prices card", async () => {
+    world({ history: historyOf({ "X1-A-A1": [[2000, 1000, 940], [100, 1070, 1010]] }) });
+    mount();
+    const card = await openPrices();
+    const chart = await screen.findByRole("img", { name: /FUEL at A1/ });
+    expect(chart.getAttribute("aria-label")).toMatch(/Sells at now 1[.,]070, Buys at now 1[.,]010; low 940, high 1[.,]070/);
+    expect(card.textContent).toMatch(/low 940 · high 1[.,]070/);
+    expect(chartTexts(chart)).toContain("940");
+    expect(chartTexts(chart)).not.toContain("920");
+    expect(chartTexts(chart).join(" ")).not.toMatch(/1[.,]090/);
+  });
+
+  it("prints each time label once, and the date of a single stored point", async () => {
+    const noon = new Date(2026, 11, 29, 2).getTime();
+    const at = (h: number) => (Date.now() - (noon + h * 3_600_000)) / 60_000;
+    vi.useFakeTimers({ toFake: ["Date"], now: noon + 40 * 3_600_000 });
+    world({ history: historyOf({ "X1-A-A1": [[at(0), 70, 60], [at(40), 72, 65]] }) });
+    mount();
+    await openPrices();
+    const chart = await screen.findByRole("img", { name: /FUEL at A1/ });
+    const days = chartTexts(chart).filter((t) => t.includes("Dec"));
+    expect(days.length).toBeGreaterThan(1);
+    expect(new Set(days).size).toBe(days.length);
+    cleanup();
+    vi.useRealTimers();
+    world({ history: () => json({ systemSymbol: "X1-A", goodSymbol: "FUEL", truncated: false, markets: [{ waypointSymbol: "X1-A-A1", points: [{ at: "2026-12-29T12:00:00Z", purchasePrice: 72, sellPrice: 60 }] }] }) });
+    mount();
+    await openPrices();
+    const one = await screen.findByRole("img", { name: /FUEL at A1/ });
+    expect(chartTexts(one).filter((t) => t.includes("Dec"))).toHaveLength(1);
+  });
+
+  it("claims a gap only where there are two lines", async () => {
+    world({ history: historyOf({ "X1-A-A1": [[100, 72, 60]] }) });
+    mount();
+    const card = await openFuel();
+    await screen.findByRole("img", { name: /FUEL/ });
+    expect(card.textContent).not.toContain("the gap is the profit");
+    cleanup();
+    world();
+    mount();
+    await openFuel();
+    expect(await screen.findByText("the gap is the profit per unit")).toBeTruthy();
+  });
+
+  it("colours flown green and an old price yellow", async () => {
+    world({ tasks: () => json({ tasks: [{ shipSymbol: "S-7", taskKind: "trade", tradeSymbol: "FUEL", marketWaypoint: "X1-A-A1", destinationWaypoint: "X1-A-B2" }] }) });
+    mount();
+    const [ore] = await rows();
+    expect((await screen.findByText("flown")).className).toContain("lcars-trading__gain");
+    expect(within(ore).getByText("old price").className).toContain("lcars-trading__old");
+  });
+
+  it("keeps the focus on the system menu when another system is picked", async () => {
+    world();
+    mount();
+    await rows();
+    const trigger = screen.getByRole("button", { name: "System: X1-A" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "X1-B" }));
+    const after = await screen.findByRole("button", { name: "System: X1-B" });
+    expect(document.activeElement).toBe(after);
   });
 });

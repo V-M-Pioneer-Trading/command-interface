@@ -62,7 +62,7 @@ describe("why the list is empty", () => {
     expect(nothingWords("X1-A", [market("A", 1), market("B", 1, [])])).toEqual({ head: "Not stored yet", text: "2 markets of X1-A are stored, none with prices." });
     expect(nothingWords("X1-A", [market("A", 1, [price("FUEL", 9, 8)])])).toEqual({ head: "Nothing to trade", text: "Only 1 market of X1-A has stored prices. A trade needs two." });
     expect(nothingWords("X1-A", [market("A", 1, [price("FUEL", 9, 8)]), market("B", 1, [price("FUEL", 9, 8)])]))
-      .toEqual({ head: "Nothing worth trading", text: "2 markets of X1-A have stored prices. No good bought at one sells for more at another." });
+      .toEqual({ head: "No trade listed", text: "2 markets of X1-A have stored prices. No trade between them is listed." });
   });
 });
 
