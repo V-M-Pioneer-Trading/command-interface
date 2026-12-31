@@ -347,10 +347,11 @@ with generated props and no Clerk instance.
 order *is* stacking order:
 
 ```
-OrbitRingLayer → TransitPathLayer → CourseLayer → ShipHulls → WaypointLayer → ShipLayer → CrowdLayer → LabelLayer
+OrbitRingLayer → TransitPathLayer → CourseLayer → ShipHulls → WaypointLayer → CrowdLayer → LabelLayer → ShipLayer
 ```
 
-Waypoint labels last so they land on top of every icon; ships after waypoints because an
+Waypoint labels land on top of the bodies and crowds; ships come last, so that no place's label
+covers a ship's chip (sprite and chip are one group), and after waypoints because an
 in-transit ship passing over a body is meant to take the click. A ship's name chip is part of
 its `ShipLayer` group, not of `LabelLayer`, so a click on the chip picks the ship (whatever
 is drawn on top takes the click: the chip over a waypoint picks the ship), except the picked ship's chip on a crowd's

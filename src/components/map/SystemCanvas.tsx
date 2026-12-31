@@ -270,19 +270,6 @@ export function SystemCanvas({
                 onBadgeHover: setBadgeTip,
               })}
             />
-            <ShipLayer
-              ships={arrangedShips}
-              scale={view.scale}
-              selectedSymbol={marks.ship}
-              span={{ left: -view.tx / view.scale, right: (width - view.tx) / view.scale }}
-              {...(onPick && {
-                onSelect: (symbol) => {
-                  setMapPick({ kind: "ship", symbol });
-                  onPick({ kind: "ship", symbol });
-                },
-                onBadgeHover: setBadgeTip,
-              })}
-            />
             <CrowdLayer
               crowds={crowds}
               scale={view.scale}
@@ -296,6 +283,20 @@ export function SystemCanvas({
               selectedWaypoint={marks.waypoint}
               destination={destinationShown}
               {...(construction && { marks: construction })}
+            />
+            {/* Over the labels: no place's words may cover a ship's chip. */}
+            <ShipLayer
+              ships={arrangedShips}
+              scale={view.scale}
+              selectedSymbol={marks.ship}
+              span={{ left: -view.tx / view.scale, right: (width - view.tx) / view.scale }}
+              {...(onPick && {
+                onSelect: (symbol) => {
+                  setMapPick({ kind: "ship", symbol });
+                  onPick({ kind: "ship", symbol });
+                },
+                onBadgeHover: setBadgeTip,
+              })}
             />
           </g>
         </svg>

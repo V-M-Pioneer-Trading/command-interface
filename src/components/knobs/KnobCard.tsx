@@ -113,6 +113,8 @@ export function KnobCard({
           >
             Back to {knob.default}
           </PillButton>
+          {/* Save's and Revert's reason as words, not only a tooltip. Always there, so a screen reader hears it arrive. */}
+          <span role="status" className="lcars-knob-card__saving">{saving ? "Saving…" : ""}</span>
         </div>
         <p id={whyId} className={`lcars-knob-card__why${!reason && invalid ? " is-invalid" : ""}`}>
           {why}

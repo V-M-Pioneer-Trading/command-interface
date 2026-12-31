@@ -9,8 +9,9 @@ const LABEL_FONT_PX = 10;
 const LABEL_GAP_PX = 4;
 
 /**
- * The waypoint labels, drawn after every icon layer so they land on top, and at a counter-scaled font size so text
- * stays 10px on screen at any zoom. A ship's name chip is not here: it is part of its ship (`ShipLayer`).
+ * The waypoint labels, drawn after the bodies and the crowds so they land on top of them, and at a counter-scaled font
+ * size so text stays 10px on screen at any zoom. Only the ships come later: no label may cover a ship's chip. A chip is
+ * not here: it is part of its ship (`ShipLayer`).
  */
 export function LabelLayer({
   nodes,
