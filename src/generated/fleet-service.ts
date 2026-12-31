@@ -64,7 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Jump a ship in orbit at a jump gate to the gate waypoint of a connected system. Buys one antimatter at the market price. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Jump a ship in orbit at a jump gate to the gate waypoint of a connected system. Buys one antimatter at the market price. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Jump"];
         delete?: never;
         options?: never;
@@ -98,7 +98,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Extract resources at the ship's current waypoint. Optionally targets a prior survey. */
+        /** @description Extract resources at the ship's current waypoint. Optionally targets a prior survey. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service with the answer; the action moves no credits, so it makes no ledger entry. An invalid or half label is a 400. */
         post: operations["Extract"];
         delete?: never;
         options?: never;
@@ -115,7 +115,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Extract resources using a previously created survey. */
+        /** @description Extract resources using a previously created survey. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service with the answer; the action moves no credits, so it makes no ledger entry. An invalid or half label is a 400. */
         post: operations["ExtractWithSurvey"];
         delete?: never;
         options?: never;
@@ -149,7 +149,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Refuel a docked ship at a waypoint with a market that sells fuel. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Refuel a docked ship at a waypoint with a market that sells fuel. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Refuel"];
         delete?: never;
         options?: never;
@@ -166,7 +166,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Install a mount from the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait and the mount in the hold, and charges a flat fee per mount. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Install a mount from the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait and the mount in the hold, and charges a flat fee per mount. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["InstallMount"];
         delete?: never;
         options?: never;
@@ -183,7 +183,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Remove an installed mount to the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait, and charges a flat fee per mount. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Remove an installed mount to the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait, and charges a flat fee per mount. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["RemoveMount"];
         delete?: never;
         options?: never;
@@ -200,7 +200,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Install a module from the cargo hold ("The module must be in your cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Install a module from the cargo hold ("The module must be in your cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["InstallModule"];
         delete?: never;
         options?: never;
@@ -217,7 +217,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Remove an installed module ("The module will be placed in cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Remove an installed module ("The module will be placed in cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["RemoveModule"];
         delete?: never;
         options?: never;
@@ -285,7 +285,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Transfer cargo from this ship to another ship at the same waypoint. */
+        /** @description Transfer cargo from this ship to another ship at the same waypoint. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service with the answer; the action moves no credits, so it makes no ledger entry. An invalid or half label is a 400. */
         post: operations["TransferCargo"];
         delete?: never;
         options?: never;
@@ -353,7 +353,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Siphon gas at a gas giant: needs a siphon mount and a gas processor. The game decides; nothing is checked here. */
+        /** @description Siphon gas at a gas giant: needs a siphon mount and a gas processor. The game decides; nothing is checked here. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service with the answer; the action moves no credits, so it makes no ledger entry. An invalid or half label is a 400. */
         post: operations["Siphon"];
         delete?: never;
         options?: never;
@@ -370,7 +370,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Refine cargo into the chosen product: needs a refinery module. The game decides whether the hold has what it takes. */
+        /** @description Refine cargo into the chosen product: needs a refinery module. The game decides whether the hold has what it takes. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service with the answer; the action moves no credits, so it makes no ledger entry. An invalid or half label is a 400. */
         post: operations["Refine"];
         delete?: never;
         options?: never;
@@ -438,7 +438,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Chart the waypoint the ship is at. The answer also goes into the stored universe data. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Chart the waypoint the ship is at. The answer also goes into the stored universe data. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Chart"];
         delete?: never;
         options?: never;
@@ -456,7 +456,7 @@ export interface paths {
         /** @description What repairing this ship would cost now. A read of the game, so it needs `fleet:control` like a mutation; no hand-control gate. */
         get: operations["RepairPrice"];
         put?: never;
-        /** @description Repair the ship at a shipyard; costs credits. The game decides; nothing is checked here. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Repair the ship at a shipyard; costs credits. The game decides; nothing is checked here. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Repair"];
         delete?: never;
         options?: never;
@@ -474,7 +474,7 @@ export interface paths {
         /** @description What scrapping this ship would pay now. A read of the game, so it needs `fleet:control` like a mutation; no hand-control gate. */
         get: operations["ScrapPrice"];
         put?: never;
-        /** @description Scrap the ship at a shipyard: it is gone for good and the game pays out its value. The game decides; nothing is checked here. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
+        /** @description Scrap the ship at a shipyard: it is gone for good and the game pays out its value. The game decides; nothing is checked here. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, and the role in it in `X-Work-Role` (`extracts` or `hauls`), each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Scrap"];
         delete?: never;
         options?: never;
@@ -1319,6 +1319,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1411,6 +1412,13 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1457,6 +1465,13 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1551,6 +1566,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1603,6 +1619,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1655,6 +1672,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1707,6 +1725,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1759,6 +1778,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1906,6 +1926,13 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -2086,6 +2113,13 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -2128,6 +2162,13 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -2306,6 +2347,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -2387,6 +2429,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -2468,6 +2511,7 @@ export interface operations {
                 "X-Work-From"?: string;
                 "X-Work-To"?: string;
                 "X-Work-Good"?: string;
+                "X-Work-Role"?: string;
             };
             path: {
                 shipSymbol: string;
