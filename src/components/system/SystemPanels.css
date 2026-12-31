@@ -427,3 +427,21 @@
   margin: 0;
   font-size: 0.8rem;
 }
+
+/* A phone: the head's sprite shrinks so the name keeps its line, and a mode's answer wraps under its fuel. */
+@media (max-width: 48rem) {
+  .lcars-system__head > .lcars-ship-sprite {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .lcars-system__mode {
+    display: flex;
+    flex-wrap: wrap;
+    padding-block: 0.3rem;
+  }
+
+  .lcars-system__mode-reach {
+    margin-left: auto;
+  }
+}
