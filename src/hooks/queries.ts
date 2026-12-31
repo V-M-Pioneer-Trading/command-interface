@@ -370,8 +370,9 @@ export function useShipTasksOnce(): readonly ShipTask[] | undefined {
  */
 const storedMarketReads = { retry: false, staleTime: 60_000, refetchOnReconnect: false, refetchOnWindowFocus: false } as const;
 
-export function useSystemMarketsQuery(systemSymbol: string) {
-  return useQuery({ ...storedMarketReads, queryKey: queryKeys.systemMarkets(systemSymbol), queryFn: () => marketService.getSystemMarkets(systemSymbol) });
+export function useSystemMarketsQuery(systemSymbol: string, { kept = false }: { kept?: boolean } = {}) {
+  // `kept` (a picked good's card, meta#486): once read, another good or place asks nothing; its ages say how old it is.
+  return useQuery({ ...storedMarketReads, ...(kept ? { staleTime: Infinity } : {}), queryKey: queryKeys.systemMarkets(systemSymbol), queryFn: () => marketService.getSystemMarkets(systemSymbol) });
 }
 
 export function useOpportunitiesQuery(systemSymbol: string) {

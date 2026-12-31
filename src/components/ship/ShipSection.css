@@ -907,9 +907,7 @@
 }
 
 .lcars-cargo__elsewhere {
-  margin: 0;
   font-size: 0.7rem;
-  color: var(--lcars-text-dim);
 }
 
 .lcars-fly__scope {

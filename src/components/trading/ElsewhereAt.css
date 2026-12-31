@@ -1,0 +1,24 @@
+.lcars-elsewhere__note,
+.lcars-elsewhere__list,
+.lcars-elsewhere__where {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lcars-elsewhere__note,
+.lcars-elsewhere__list {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-elsewhere__list {
+  padding: 0;
+  list-style: none;
+}
+
+.lcars-elsewhere__list li + li {
+  margin-top: 0.3rem;
+}
+
+.lcars-elsewhere__old {
+  color: var(--lcars-yellow);
+}

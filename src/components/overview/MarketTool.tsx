@@ -9,7 +9,8 @@ import { shipHref } from "../../routing/route";
 import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { PillButton } from "../common/PillButton";
 import { MarketSupply } from "../supply/MarketSupply";
-import { goodsOf, elsewhereWords, priceWords, shipsWithGood, type GoodRow } from "./placeTool";
+import { Elsewhere } from "../trading/ElsewhereAt";
+import { goodsOf, priceWords, shipsWithGood, type GoodRow } from "./placeTool";
 import "./PlaceTools.css";
 
 const wordsOf = (symbol: string) => {
@@ -19,17 +20,15 @@ const wordsOf = (symbol: string) => {
 
 /**
  * The Market tool of a picked place, in the middle of Overview: the goods in a list only as wide as its content, beside
- * it the card of the picked good (both prices, the same good at the other markets we have stored, and a link to the
+ * it the card of the picked good (both prices, the same good at the other stored markets and where to take it, and a link to the
  * Cargo tool of one of our ships docked here that holds it). Nothing is bought or sold here. Mount it only while it
- * shows: mounting is the one read of this market (the stored one, no token, a miss is "never read"), and the other
- * markets are read only once a good is picked, never on opening.
+ * shows: mounting is the one read of this market (the stored one, no token, a miss is "never read"); the system's
+ * stored markets are read only once a good is picked, never on opening.
  */
 export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint; waypoints: readonly Waypoint[]; ships: readonly Ship[] | undefined }) {
   const [picked, setPicked] = useState<string | null>(null);
   const { picked: namedPicked, heading: headingOfPick } = useFocusAfterPick();
   const [read] = useStoredMarketsQuery([waypoint.symbol], { enabled: true });
-  const others = waypoints.filter((w) => w.symbol !== waypoint.symbol && w.traits.some((t) => t.symbol === "MARKETPLACE")).map((w) => w.symbol);
-  const stored = useStoredMarketsQuery(others, { enabled: picked !== null });
 
   if (read === undefined || read.isPending) return <p className="lcars-place-tool__note">Reading the stored market…</p>;
   if (read.isError) {
@@ -44,8 +43,6 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
 
   const goods = goodsOf(read.data);
   const good: GoodRow | undefined = goods.find((g) => g.symbol === picked);
-  const elsewhere = others.flatMap((symbol, i) => elsewhereWords(symbol, goodsOf(stored[i]?.data ?? { symbol }).find((g) => g.symbol === picked)));
-  const lookingUp = stored.some((s) => s.isLoading);
   const aboard = picked === null ? [] : shipsWithGood(ships ?? [], waypoint.symbol, picked);
   const priced = goods.some((g) => g.pay !== undefined);
 
@@ -87,9 +84,16 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
               <p>{priceWords(good).get}</p>
             </>
           )}
-          <p className="lcars-place-tool__elsewhere">
-            Elsewhere: {elsewhere.length > 0 ? elsewhere.join(" · ") : lookingUp ? "looking up stored prices…" : "no stored prices at other markets"}
-          </p>
+          <Elsewhere
+            system={systemSymbolFromWaypoint(waypoint.symbol) ?? ""}
+            good={good.symbol}
+            exclude={waypoint.symbol}
+            waypoints={waypoints}
+            from={waypoint.symbol}
+            fromWords="from here"
+            sides={["sell", "buy"]}
+            here={{ sell: good.get, buy: good.pay }}
+          />
           <MarketSupply
             system={systemSymbolFromWaypoint(waypoint.symbol) ?? ""}
             good={good.symbol}
