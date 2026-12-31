@@ -6,6 +6,7 @@
 interface ImportMetaEnv {
   readonly VITE_AGENT_SERVICE_URL?: string;
   readonly VITE_NAVIGATION_SERVICE_URL?: string;
+  readonly VITE_MARKET_SERVICE_URL?: string;
   readonly VITE_FLEET_SERVICE_URL?: string;
   readonly VITE_AUTOMATION_SERVICE_URL?: string;
   readonly VITE_AUTH_SERVICE_URL?: string;

@@ -25,7 +25,7 @@ const PUBLIC_READS: RegExp[] = [
   new RegExp(`^${NAVIGATION}/systems/[^/]+/waypoints$`),
   new RegExp(`^${NAVIGATION}/waypoints/[^/]+/(market|shipyard)$`),
   // Health probes of every service, st-gateway and ai-service included.
-  /^\/api\/(agent|navigation|fleet|automation|auth|st-gateway)\/health$/,
+  /^\/api\/(agent|navigation|market|fleet|automation|auth|st-gateway)\/health$/,
   /^\/health$/,
 ];
 // The routes of the old live agent reads, which reach the game on every call.
@@ -170,6 +170,6 @@ describe("a signed-out visitor's traffic (meta#199)", () => {
     mountApp();
     await act(() => vi.advanceTimersByTimeAsync(STEP_MS));
     const probes = new Set(seen.map((r) => r.path).filter((p) => p.endsWith("/health")));
-    expect(probes.size).toBe(7);
+    expect(probes.size).toBe(8);
   });
 });

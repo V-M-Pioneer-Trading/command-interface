@@ -37,6 +37,7 @@ export const SERVICE_DEFINITIONS: ServiceDefinition[] = [
     url: config.navigationServiceUrl,
     healthPath: "/api/navigation/health",
   },
+  { key: "market", label: "Market", url: config.marketServiceUrl, healthPath: "/api/market/health" },
   { key: "fleet", label: "Fleet", url: config.fleetServiceUrl, healthPath: "/api/fleet/health" },
   {
     key: "automation",

@@ -33,7 +33,16 @@ describe("probeableServices", () => {
 describe("SERVICE_DEFINITIONS", () => {
   it("lists auth-service ahead of st-gateway, on its scoped public health path", () => {
     const keys = SERVICE_DEFINITIONS.map((s) => s.key);
-    expect(keys).toEqual(["agent", "navigation", "fleet", "automation", "auth", "stGateway", "ai"]);
+    expect(keys).toEqual(["agent", "navigation", "market", "fleet", "automation", "auth", "stGateway", "ai"]);
     expect(SERVICE_DEFINITIONS.find((s) => s.key === "auth")?.healthPath).toBe("/api/auth/health");
+  });
+
+  it("lists Market on its own scoped health path, at the local default port", () => {
+    expect(SERVICE_DEFINITIONS.find((s) => s.key === "market")).toEqual({
+      key: "market",
+      label: "Market",
+      url: "http://localhost:3006/api/market/v1",
+      healthPath: "/api/market/health",
+    });
   });
 });
