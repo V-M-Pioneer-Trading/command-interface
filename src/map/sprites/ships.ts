@@ -267,6 +267,45 @@ export function shipSprite(id: string): Sprite | null {
   return sprite;
 }
 
+/** A box round a ship's centre, in the units of the size its square is drawn at. */
+export interface Extent {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const corners = new Map<string, [number, number][]>();
+
+/** The corners of a sprite's painted runs, from the middle of its square, as shares of its side. */
+function cornersOf(id: string): [number, number][] {
+  let points = corners.get(id);
+  if (!points) {
+    const sprite = shipSprite(id);
+    points = (sprite?.rects ?? []).flatMap(({ x, y, w, h }) => {
+      const side = sprite?.size ?? 1;
+      const at = (cx: number, cy: number): [number, number] => [cx / side - 0.5, cy / side - 0.5];
+      return [at(x, y), at(x + w, y), at(x, y + h), at(x + w, y + h)];
+    });
+    corners.set(id, points);
+  }
+  return points;
+}
+
+/** What a ship sprite paints, drawn `size` wide and turned `angle` degrees: the box round its centre and every run. */
+export function paintedExtent(id: string, size: number, angle: number): Extent {
+  const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+  const box = { left: 0, right: 0, top: 0, bottom: 0 };
+  for (const [px, py] of cornersOf(id)) {
+    const [x, y] = [(px * cos - py * sin) * size, (px * sin + py * cos) * size];
+    box.left = Math.min(box.left, x);
+    box.right = Math.max(box.right, x);
+    box.top = Math.min(box.top, y);
+    box.bottom = Math.max(box.bottom, y);
+  }
+  return box;
+}
+
 /**
  * The frame each ship type the game sells is built on, for a yard that lists types before it has priced them (an entry
  * with prices carries its own frame symbol). A type that is not here draws as an unknown frame.

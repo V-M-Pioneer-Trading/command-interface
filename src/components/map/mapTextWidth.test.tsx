@@ -1,31 +1,12 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
-import bold from "../../assets/fonts/Antonio-Bold.woff2?inline";
-import regular from "../../assets/fonts/Antonio-Regular.woff2?inline";
-import globalCss from "../../styles/global.css?raw";
-import themeCss from "../../styles/theme.css?raw";
+import { inBrowser } from "../../testing/inBrowser";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { SystemCanvas } from "./SystemCanvas";
-import canvasCss from "./SystemCanvas.css?raw";
 
-// meta#583: a name on the map is as wide on screen at 32x as at 1x. jsdom does no layout, so the map's own markup and
-// stylesheets are measured by a real browser: the Chrome or Edge of the machine (CI's Ubuntu image has one), headless.
-
-const BROWSERS = [
-  process.env.CHROME_BIN,
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-];
+// meta#583: a name on the map is as wide on screen at 32x as at 1x.
 
 const waypoint = (symbol: string, x: number, isUnderConstruction = false) =>
   ({ symbol, type: "PLANET", x, y: 0, orbitals: [], traits: [], isUnderConstruction }) as unknown as Waypoint;
@@ -69,8 +50,6 @@ interface Measured {
 
 /** Runs in the browser. */
 const MEASURE = `
-document.fonts.ready.then(() => {
-  const out = {};
   for (const id of ["at1", "at32"]) {
     const texts = {}, spare = {}, places = {};
     for (const text of document.querySelectorAll("#" + id + " text")) texts[text.textContent] = text.getBoundingClientRect().width;
@@ -83,32 +62,10 @@ document.fonts.ready.then(() => {
     }
     out[id] = { texts, spare, places };
   }
-  document.body.setAttribute("data-measured", encodeURIComponent(JSON.stringify(out)));
-});`;
+`;
 
 function measureInBrowser({ at1, at32 }: { at1: string; at32: string }): { at1: Measured; at32: Measured } {
-  const browser = BROWSERS.find((path) => path !== undefined && existsSync(path));
-  if (browser === undefined) throw new Error("No Chrome or Edge found to measure the map in: set CHROME_BIN.");
-  const face = (weight: number, url: string) => `@font-face { font-family: "Antonio"; font-weight: ${String(weight)}; src: url("${url}"); }`;
-  const dir = mkdtempSync(`${tmpdir()}/map-text-`);
-  try {
-    const page = `${dir}/map.html`;
-    writeFileSync(
-      page,
-      `<!doctype html><meta charset="utf-8"><style>${face(400, regular)}${face(700, bold)}${themeCss}${globalCss}${canvasCss}</style>` +
-        `<body><div id="at1">${at1}</div><div id="at32">${at32}</div><script>${MEASURE}</script></body>`,
-    );
-    const dom = execFileSync(
-      browser,
-      ["--headless", "--disable-gpu", "--no-sandbox", `--user-data-dir=${dir}/profile`, "--virtual-time-budget=10000", "--dump-dom", pathToFileURL(page).href],
-      { encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "ignore"] },
-    );
-    const measured = /data-measured="([^"]+)"/.exec(dom)?.[1];
-    if (measured === undefined) throw new Error("The browser measured nothing.");
-    return JSON.parse(decodeURIComponent(measured)) as { at1: Measured; at32: Measured };
-  } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-  }
+  return inBrowser(`<div id="at1">${at1}</div><div id="at32">${at32}</div>`, MEASURE) as { at1: Measured; at32: Measured };
 }
 
 beforeEach(() => { installMapSize(); });

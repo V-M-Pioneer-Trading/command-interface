@@ -1,6 +1,6 @@
 // The few Node calls a test needs to run a browser (`map/mapTextWidth.test.tsx`). The app has no `@types/node`.
 declare module "node:child_process" {
-  export function execFileSync(file: string, args: readonly string[], options: { encoding: "utf8"; timeout: number; stdio: ["ignore", "pipe", "ignore"] }): string;
+  export function execFileSync(file: string, args: readonly string[], options: { encoding: "utf8"; timeout: number; stdio: ["ignore", "pipe", "ignore"]; maxBuffer?: number }): string;
 }
 declare module "node:fs" {
   export function existsSync(path: string): boolean;

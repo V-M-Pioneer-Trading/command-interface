@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { Ship } from "../../../api/agentService";
 import { NEAR_SCALE, type Arranged } from "../../../map/shipCrowds";
 import { bigShipSpriteId, shipSpriteId } from "../../../map/sprites/ships";
-import { ShipLayer } from "./ShipLayer";
+import { ShipHulls, ShipLayer } from "./ShipLayer";
 
 afterEach(cleanup);
 
@@ -90,5 +90,29 @@ describe("ShipLayer", () => {
       return width;
     });
     expect(widths[0]).toBeCloseTo(widths[1] ?? 0);
+  });
+});
+
+describe("ShipHulls", () => {
+  it("presses a big ship where it is drawn, and only a big one", () => {
+    const pressed: string[] = [];
+    const onSelect = (symbol: string) => pressed.push(symbol);
+    const small = render(
+      <svg>
+        <ShipHulls ships={[placed()]} scale={1} selectedSymbol={null} onSelect={onSelect} />
+      </svg>,
+    );
+    expect(small.container.querySelector("[data-ship-hull]")).toBeNull();
+    cleanup();
+    const a = placed();
+    const { container } = render(
+      <svg>
+        <ShipHulls ships={[a]} scale={1} selectedSymbol={a.ship.symbol} onSelect={onSelect} />
+      </svg>,
+    );
+    const hull = container.querySelector(`[data-ship-hull="${a.ship.symbol}"]`);
+    if (!hull) throw new Error("no hull");
+    fireEvent.click(hull);
+    expect(pressed).toEqual([a.ship.symbol]);
   });
 });

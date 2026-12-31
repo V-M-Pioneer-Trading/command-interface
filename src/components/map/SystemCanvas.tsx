@@ -18,7 +18,7 @@ import { OrbitRingLayer } from "./layers/OrbitRingLayer";
 import { TransitPathLayer, type Transit } from "./layers/TransitPathLayer";
 import { CourseLayer } from "./layers/CourseLayer";
 import { WaypointLayer } from "./layers/WaypointLayer";
-import { ShipLayer } from "./layers/ShipLayer";
+import { ShipHulls, ShipLayer } from "./layers/ShipLayer";
 import { CrowdLayer } from "./layers/CrowdLayer";
 import { CrowdList } from "./CrowdList";
 import { LabelLayer } from "./layers/LabelLayer";
@@ -234,6 +234,18 @@ export function SystemCanvas({
             <OrbitRingLayer rings={shownRings} scale={view.scale} activeSymbol={activeRingSymbol(hovered, layout.index)} />
             <TransitPathLayer transits={transits} scale={view.scale} />
             {showCourse && <CourseLayer from={courseFrom} to={courseTo} scale={view.scale} />}
+            {/* Under the places and ships: a big ship's drawing is pressed where nothing else is. */}
+            {onPick && (
+              <ShipHulls
+                ships={arrangedShips}
+                scale={view.scale}
+                selectedSymbol={marks.ship}
+                onSelect={(symbol) => {
+                  setMapPick({ kind: "ship", symbol });
+                  onPick({ kind: "ship", symbol });
+                }}
+              />
+            )}
             <WaypointLayer
               nodes={shownNodes}
               scale={view.scale}
