@@ -5,7 +5,7 @@ import activityCss from "../overview/ActivityTab.css?raw";
 import panelsCss from "../system/SystemPanels.css?raw";
 import type { Ship } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
-import { ALL, WORK_KINDS, failureCountOf, fleetView, pinWords, whereOf, type Chosen, type TaskRead, type WorkKind } from "./fleetView";
+import { ALL, WORK_KINDS, failureCountOf, fleetView, pinWords, whereOf, type Chosen, type TaskRead, type WorkKind, phaseOf } from "./fleetView";
 
 const ship = (
   symbol: string,
@@ -297,5 +297,15 @@ describe("failureCountOf (meta#405)", () => {
     expect(failureCountOf(undefined)).toBe(0);
     expect(failureCountOf(null)).toBe(0);
     expect(failureCountOf({} as TaskRead) > 0).toBe(false);
+  });
+});
+
+describe("the words of the selling phases (meta#452)", () => {
+  const row = (phase: string) => ({ taskKind: "contract", phase, asteroidWaypoint: null, contractId: "c-1", manual: false }) as unknown as ShipTask;
+
+  it("says the ship flies to sell what it carries, then sells it", () => {
+    expect(phaseOf(row("CONTRACT_TRAVEL_TO_SELL"))).toBe("flying to sell its cargo");
+    expect(phaseOf(row("CONTRACT_SELL"))).toBe("selling its cargo");
+    expect(phaseOf(row("CONTRACT_DELIVER"))).toBe("contract deliver");
   });
 });

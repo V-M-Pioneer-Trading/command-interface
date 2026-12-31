@@ -51,6 +51,20 @@ describe("catalogueKnobs", () => {
     ]);
   });
 
+  it("puts the ship condition threshold in an Alerts group Safety, between the thresholds and Timing", () => {
+    const { sections, changed } = catalogueKnobs([
+      knob("reconcile.intervalMinutes", "alert"),
+      knob("anomaly.shipConditionPercent", "alert", 40, 50),
+      knob("anomaly.shipIdleMinutes", "alert"),
+    ]);
+    expect(sections[1]?.groups.map((g) => [g.title, g.knobs.map((k) => k.name)])).toEqual([
+      [null, ["anomaly.shipIdleMinutes"]],
+      ["Safety", ["anomaly.shipConditionPercent"]],
+      ["Timing", ["reconcile.intervalMinutes"]],
+    ]);
+    expect(changed.map((g) => g.title)).toEqual(["Alerts · Safety"]);
+  });
+
   it("draws no empty Timing group, and the knob alone is not an untitled list", () => {
     expect(catalogueKnobs([knob("anomaly.shipIdleMinutes", "alert")]).sections[1]?.groups.map((g) => g.title)).toEqual([null]);
     expect(catalogueKnobs([knob("reconcile.intervalMinutes", "alert")]).sections[1]?.groups.map((g) => g.title)).toEqual(["Timing"]);

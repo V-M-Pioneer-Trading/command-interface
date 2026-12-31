@@ -51,8 +51,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mount() {
+async function mount(knobs?: { name: string; value: number }[]) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
+  if (knobs) client.setQueryData(queryKeys.knobs(), knobs);
   render(
     <QueryClientProvider client={client}>
       <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
@@ -226,5 +227,66 @@ describe("the system drop-down", () => {
     chooseSystem(/^All systems$/);
     act(() => { client.setQueryData(queryKeys.ships(), fleet); });
     await waitFor(() => { expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(4); });
+  });
+});
+
+describe("the condition line of the picked ship (meta#528)", () => {
+  const worn = (frame?: number, reactor?: number, engine?: number) => ({
+    ...ship("S-1"),
+    frame: { symbol: "FRAME_PROBE", condition: frame },
+    reactor: { condition: reactor },
+    engine: { condition: engine },
+  }) as Ship;
+  const line = () => card().getByText(/^Condition/).closest("p") as HTMLElement;
+  const low = () => [...line().querySelectorAll(".lcars-fleet__low")].map((e) => e.textContent);
+  const repair = () => card().queryByRole<HTMLAnchorElement>("link", { name: /Repair in Parts/ });
+
+  it("shows frame, reactor and engine, a part under 50 % in the warning colour with the way to Parts", async () => {
+    fleet = [worn(0.92, 0.88, 0.41)];
+    await mount();
+    expect(line().textContent).toBe("Condition · frame 92 % · reactor 88 % · engine 41 %");
+    expect(low()).toEqual(["engine 41 %"]);
+    expect(repair()?.getAttribute("href")).toBe("#/ship/S-1/parts");
+    expect(repair()?.textContent).toBe("Engine under 50 % · Repair in Parts ›");
+  });
+
+  it("names every low part, rounds down, and does not warn at the threshold", async () => {
+    fleet = [worn(0.499, 0.5, 0.2)];
+    await mount();
+    expect(line().textContent).toBe("Condition · frame 49 % · reactor 50 % · engine 20 %");
+    expect(low()).toEqual(["frame 49 %", "engine 20 %"]);
+    expect(repair()?.textContent).toBe("Frame and engine under 50 % · Repair in Parts ›");
+  });
+
+  it("has no link and no warning for a sound ship", async () => {
+    fleet = [worn(1, 0.9, 0.8)];
+    await mount();
+    expect(low()).toEqual([]);
+    expect(repair()).toBeNull();
+  });
+
+  it("shows a dash for a part without a value, and one dash for a ship with none", async () => {
+    fleet = [worn(0.9, undefined, 0.8)];
+    await mount();
+    expect(line().textContent).toBe("Condition · frame 90 % · reactor — · engine 80 %");
+    cleanup();
+    fleet = [ship("S-1")];
+    await mount();
+    expect(line().textContent).toBe("Condition · —");
+  });
+
+  it("uses the knob's threshold when the knobs were read, 0 switching the warning off, and reads no knobs itself", async () => {
+    const knobs = vi.spyOn(automationService, "getKnobs");
+    fleet = [worn(0.92, 0.88, 0.41)];
+    await mount([{ name: "anomaly.shipConditionPercent", value: 30 }]);
+    expect(low()).toEqual([]);
+    cleanup();
+    await mount([{ name: "anomaly.shipConditionPercent", value: 90 }]);
+    expect(low()).toEqual(["reactor 88 %", "engine 41 %"]);
+    expect(repair()?.textContent).toBe("Reactor and engine under 90 % · Repair in Parts ›");
+    cleanup();
+    await mount([{ name: "anomaly.shipConditionPercent", value: 0 }]);
+    expect(low()).toEqual([]);
+    expect(knobs).not.toHaveBeenCalled();
   });
 });

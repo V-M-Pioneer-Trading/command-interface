@@ -1,4 +1,5 @@
-import { finiteNumber, typeInWords, type Detail } from "../../utils/eventLog";
+import { finiteNumber, nonEmptyString, typeInWords, type Detail } from "../../utils/eventLog";
+import { SHIP_CONDITION_TYPE, isConditionPart, partTitle } from "../ship/shipCondition";
 
 interface Wording {
   title: string;
@@ -39,7 +40,7 @@ function stateText(value: unknown): string | null {
 }
 
 /**
- * The eight anomaly types automation-service emits, worded. Its spec lists them (`AnomalyType`) and a test checks this
+ * The nine anomaly types automation-service emits, worded. Its spec lists them (`AnomalyType`) and a test checks this
  * table against that list: a type without an entry reads as its name with spaces and has no sentence.
  */
 const ANOMALY_WORDING = {
@@ -90,6 +91,14 @@ const ANOMALY_WORDING = {
     },
   },
   repeated_denied: { title: "Repeated denials", sentence: (d) => fill("{consecutiveFailures} identical denials in a row", d) },
+  // A worn ship (meta#527): the worst of frame, reactor and engine under the knob's threshold.
+  [SHIP_CONDITION_TYPE]: {
+    title: "Ship condition low",
+    sentence: (d) => {
+      const ship = nonEmptyString(d.shipSymbol);
+      return ship === null || !isConditionPart(d.part) ? null : fill(`${partTitle(d.part)} at {conditionPercent} % on ${ship} (limit {thresholdPercent} %)`, d);
+    },
+  },
 } satisfies Record<string, Wording>;
 
 export type AnomalyType = keyof typeof ANOMALY_WORDING;

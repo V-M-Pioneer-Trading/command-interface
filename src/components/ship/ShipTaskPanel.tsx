@@ -28,7 +28,7 @@ export function ShipTaskPanel({ ship }: { ship: Ship }) {
           </dl>
         )}
       </QueryState>
-      <ShipAssign symbol={ship.symbol} />
+      <ShipAssign symbol={ship.symbol} carries={ship.cargo.units > 0} />
     </Panel>
   );
 }

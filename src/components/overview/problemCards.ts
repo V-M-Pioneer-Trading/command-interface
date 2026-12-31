@@ -2,6 +2,7 @@ import type { Ship } from "../../api/agentService";
 import { problemPlace, type OpenProblem } from "../autopilot/openProblems";
 import { problemWords } from "../autopilot/anomalyWording";
 import type { Detail } from "../../utils/eventLog";
+import { SHIP_CONDITION_TYPE } from "../ship/shipCondition";
 
 export interface ProblemCard {
   dedupeKey: string;
@@ -19,14 +20,20 @@ export interface ProblemCard {
   shipSymbol: string | null;
   /** Set only when the detail names a market and no ship: the card picks that waypoint on the map. */
   waypointSymbol: string | null;
+  /** Set only for a worn ship (meta#528): the ship whose Parts tool is the way to the fix. */
+  repairShip?: string;
 }
 
 /** One card per open problem, in the order given (`groupProblems`: the newest first). No ship or waypoint is invented: see `problemPlace`. */
 export function problemCards(problems: readonly OpenProblem[], ships: readonly Ship[]): ProblemCard[] {
-  return problems.map((p) => ({
-    dedupeKey: p.dedupeKey,
-    ...problemWords(p.type, p.detail),
-    ...problemPlace(p.detail, ships),
-    since: p.firstDetectedAt,
-  }));
+  return problems.map((p) => {
+    const place = problemPlace(p.detail, ships);
+    return {
+      dedupeKey: p.dedupeKey,
+      ...problemWords(p.type, p.detail),
+      ...place,
+      since: p.firstDetectedAt,
+      ...(p.type === SHIP_CONDITION_TYPE && place.shipSymbol !== null && { repairShip: place.shipSymbol }),
+    };
+  });
 }

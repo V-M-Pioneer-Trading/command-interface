@@ -255,6 +255,18 @@ describe("OverviewSection strip", () => {
     expect(await screen.findByText("2 open")).toBeTruthy();
   });
 
+  it("words a worn ship on the Problems tab and links to its Parts", async () => {
+    vi.mocked(automationService.getAnomaliesDigest).mockResolvedValue({
+      anomalies: [anomaly("worn", "2026-12-10T10:00:00Z", { shipSymbol: "S-1", part: "engine", conditionPercent: 41, thresholdPercent: 50 }, "ship_condition_low")],
+      events: [],
+    });
+    mount(<OverviewSection system={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Problems · 1" }));
+    expect(screen.getByText("Ship condition low")).toBeTruthy();
+    expect(screen.getByText("Engine at 41 % on S-1 (limit 50 %)")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Repair in Parts ›" }).getAttribute("href")).toBe("#/ship/S-1/parts");
+  });
+
   it("shows the latest credits per hour the Status chart draws as its newest point, for the same read", async () => {
     const { container } = mount(<><OverviewSection system={null} /><StatusTab /></>);
     await waitFor(() => { expect(bandValues()[0]).toBe(credits(1234)); });

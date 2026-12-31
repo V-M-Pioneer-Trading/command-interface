@@ -84,9 +84,18 @@ export interface FleetView {
 /** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
 export const collator = new Intl.Collator("en", { numeric: true });
 
+/**
+ * The phases whose name alone does not say what happens: a contract ship first sells what else it carries (meta#452).
+ * Keyed by text, so a service that never sends them changes nothing.
+ */
+const PHASE_WORDS: ReadonlyMap<string, string> = new Map([
+  ["CONTRACT_TRAVEL_TO_SELL", "flying to sell its cargo"],
+  ["CONTRACT_SELL", "selling its cargo"],
+]);
+
 /** The phase words of a task read ("going to market"), or `null` when it has none: no read, a manual ship (the kind says it) or an idle row. */
 export function phaseOf(read: TaskRead): string | null {
-  return read && kindOf(read) !== "manual" && kindOf(read) !== "none" ? read.phase.toLowerCase().replaceAll("_", " ") : null;
+  return read && kindOf(read) !== "manual" && kindOf(read) !== "none" ? (PHASE_WORDS.get(read.phase) ?? read.phase.toLowerCase().replaceAll("_", " ")) : null;
 }
 
 /**
