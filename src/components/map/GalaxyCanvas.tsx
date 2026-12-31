@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import type { Ship } from "../../api/agentService";
 import type { KnownSystem } from "../../api/navigationService";
 import { useElementSize } from "../../hooks/useElementSize";
@@ -35,6 +35,12 @@ const GATE_DASH_WIDTHS = 4;
 
 export const NOT_CHARTED_LABEL = "not charted";
 const LEVEL_NAME = "Galaxy";
+/** The ship badge sits on its point's upper right corner, screen px. */
+const BADGE_CENTRE_PX = 7;
+const BADGE_HEIGHT_PX = 12;
+const BADGE_FONT_PX = 9;
+const badgeWidthPx = (count: number): number => Math.max(BADGE_HEIGHT_PX, String(count).length * 5 + 7);
+
 /** Room between a point's ring and its card, px. */
 const CARD_MARGIN_PX = 14;
 /** The picked ring sits this far outside the own-system ring, px. */
@@ -117,6 +123,8 @@ export function GalaxyCanvas({
   );
 
   const unit = screenToLocal(1, view.scale);
+  // The system whose point on the top layer the pointer is on: its left-out name shows, as when its own parts are.
+  const [pointed, setPointed] = useState<string | null>(null);
   const ready = width > 0 && height > 0;
   const cardNode = card === undefined ? undefined : layout.nodes.find((n) => n.symbol === card.symbol);
   const cardAt =
@@ -176,7 +184,7 @@ export function GalaxyCanvas({
               return (
                 <g
                   key={n.symbol}
-                  className={`lcars-galaxy__system${n.charted ? "" : " is-dim"}${current === n.symbol ? " is-shown" : ""}`}
+                  className={`lcars-galaxy__system${n.charted ? "" : " is-dim"}${current === n.symbol ? " is-shown" : ""}${pointed === n.symbol ? " is-pointed" : ""}`}
                   data-system={n.symbol}
                   transform={`translate(${String(n.x)}, ${String(n.y)}) scale(${String(unit)})`}
                   {...(open ? navigateAttributes(open, aria) : { role: "img", "aria-label": aria })}
@@ -192,15 +200,10 @@ export function GalaxyCanvas({
                     className={`lcars-galaxy__label${at?.side === "none" ? " is-crowded" : ""}`}
                     {...(at && at.dy !== 0 && { transform: `translate(0, ${String(at.dy)})` })}
                   >
-                    {/* A home name over a neighbour is drawn in the top layer instead. */}
-                    {at?.covers !== true && (
-                      <>
-                        <rect className="lcars-galaxy__plate" x={-nameWidthPx(label) / 2} y={NAME_TOP_PX} width={nameWidthPx(label)} height={NAME_HEIGHT_PX} />
-                        <text className="lcars-galaxy__name" y={NAME_TOP_PX + NAME_HEIGHT_PX / 2} dominantBaseline="central" fontSize={NAME_FONT_PX}>
-                          {label}
-                        </text>
-                      </>
-                    )}
+                    <rect className="lcars-galaxy__plate" x={-nameWidthPx(label) / 2} y={NAME_TOP_PX} width={nameWidthPx(label)} height={NAME_HEIGHT_PX} />
+                    <text className="lcars-galaxy__name" y={NAME_TOP_PX + NAME_HEIGHT_PX / 2} dominantBaseline="central" fontSize={NAME_FONT_PX}>
+                      {label}
+                    </text>
                     {!n.charted && (
                       <>
                         <rect className="lcars-galaxy__plate" x={-noteWidthPx(NOT_CHARTED_LABEL) / 2} y={noteTop} width={noteWidthPx(NOT_CHARTED_LABEL)} height={NOTE_HEIGHT_PX} />
@@ -231,35 +234,38 @@ export function GalaxyCanvas({
                 </g>
               );
             })}
-            {/* Over every point: the totals of ships not drawn, and the home name where a neighbour gives way. */}
+            {/* Over every name: each point once more, so no name hides it or takes its press, then the ship badges. The
+                buttons are the systems above; this layer is for the eye and the pointer only. */}
             <g className="lcars-galaxy__top" aria-hidden="true">
+              {layout.nodes.map((n) => (
+                <g
+                  key={n.symbol}
+                  className={`lcars-galaxy__over${n.charted ? "" : " is-dim"}`}
+                  data-point={n.symbol}
+                  transform={`translate(${String(n.x)}, ${String(n.y)}) scale(${String(unit)})`}
+                  onMouseEnter={() => { setPointed(n.symbol); }}
+                  onMouseLeave={() => { setPointed(null); }}
+                  {...(n.charted && { onClick: (e: MouseEvent) => { e.stopPropagation(); onOpen(n.symbol); } })}
+                >
+                  {!n.charted && <title>{`${n.symbol} is ${NOT_CHARTED_LABEL} yet`}</title>}
+                  <circle className="lcars-galaxy__point" r={GALAXY_NODE_RADIUS_PX} />
+                </g>
+              ))}
               {layout.nodes.map((n) => {
-                const at = labels.get(n.symbol);
-                if (!at || (!at.covers && !at.total)) return null;
-                const label = nameOf(n);
+                const count = shipLayer.get(n.symbol)?.total;
+                if (count === undefined || labels.get(n.symbol)?.badge !== true) return null;
+                const w = badgeWidthPx(count);
                 return (
-                  <g key={n.symbol} transform={`translate(${String(n.x)}, ${String(n.y)}) scale(${String(unit)})`}>
-                    {at.covers && (
-                      <>
-                        <rect className="lcars-galaxy__plate" x={-nameWidthPx(label) / 2} y={NAME_TOP_PX} width={nameWidthPx(label)} height={NAME_HEIGHT_PX} />
-                        <text
-                          className={`lcars-galaxy__name${current === n.symbol ? " is-shown" : ""}`}
-                          y={NAME_TOP_PX + NAME_HEIGHT_PX / 2}
-                          dominantBaseline="central"
-                          fontSize={NAME_FONT_PX}
-                        >
-                          {label}
-                        </text>
-                      </>
-                    )}
-                    {at.total && (
-                      <g className="lcars-map__crowd-block" data-total={n.symbol}>
-                        <rect x={at.total.x} y={at.total.y} width={at.total.w} height={at.total.h} rx={at.total.h / 2} />
-                        <text x={at.total.x + at.total.w / 2} y={at.total.y + at.total.h / 2} dominantBaseline="central" fontSize={CHIP_FONT_PX}>
-                          {at.total.count}
-                        </text>
-                      </g>
-                    )}
+                  <g
+                    key={n.symbol}
+                    className="lcars-map__crowd-block lcars-galaxy__badge"
+                    data-total={n.symbol}
+                    transform={`translate(${String(n.x)}, ${String(n.y)}) scale(${String(unit)})`}
+                  >
+                    <rect x={BADGE_CENTRE_PX - w / 2} y={-BADGE_CENTRE_PX - BADGE_HEIGHT_PX / 2} width={w} height={BADGE_HEIGHT_PX} rx={BADGE_HEIGHT_PX / 2} />
+                    <text x={BADGE_CENTRE_PX} y={-BADGE_CENTRE_PX} dominantBaseline="central" fontSize={BADGE_FONT_PX}>
+                      {count}
+                    </text>
                   </g>
                 );
               })}

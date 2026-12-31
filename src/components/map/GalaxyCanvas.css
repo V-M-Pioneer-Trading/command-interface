@@ -88,18 +88,38 @@
   text-transform: uppercase;
 }
 
-.lcars-galaxy__system.is-shown .lcars-galaxy__name,
-.lcars-galaxy__name.is-shown {
+.lcars-galaxy__system.is-shown .lcars-galaxy__name {
   fill: var(--lcars-text);
 }
 
-/* A click goes to the system under it. */
-.lcars-galaxy__top {
+/* The points once more, over the names: the disc alone, so the system's own edge and focus ring show round it. */
+.lcars-galaxy__over {
+  cursor: pointer;
+}
+
+.lcars-galaxy__over .lcars-galaxy__point {
+  stroke: none;
+}
+
+.lcars-galaxy__over:hover:not(.is-dim) .lcars-galaxy__point {
+  fill: var(--lcars-text);
+}
+
+.lcars-galaxy__over.is-dim {
+  cursor: default;
+}
+
+.lcars-galaxy__over.is-dim .lcars-galaxy__point {
+  fill: var(--lcars-star-uncharted);
+}
+
+/* A press on a badge goes to what is under it. */
+.lcars-galaxy__badge {
   pointer-events: none;
 }
 
 /* No room beside the neighbours (galaxyLabels): shown while the system is hovered or has the focus. */
-.lcars-galaxy__system:not(:hover, :focus-visible) .is-crowded {
+.lcars-galaxy__system:not(:hover, :focus-visible, .is-pointed) .is-crowded {
   display: none;
 }
 

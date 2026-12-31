@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { Ship } from "../../api/agentService";
 import type { KnownSystem } from "../../api/navigationService";
@@ -120,5 +120,38 @@ describe("GalaxyCanvas in close quarters", () => {
     const zoomIn = screen.getByRole("button", { name: "Zoom in" });
     while (!zoomIn.hasAttribute("disabled")) fireEvent.click(zoomIn);
     expect(counts()).toEqual([41, 13, 2]);
+  });
+});
+
+// Fix round 2: a point always wins, and the badge sits on its own point.
+describe("GalaxyCanvas points and badges", () => {
+  const SYSTEMS_CLOSE = [place("X1-BQ73", 18455, 1992), place("X1-AA1", 18475, 2150), place("X1-BB2", 18440, 1860), place("X1-CC3", 20900, 2900)];
+
+  it("paints every point over the names, and a click on each opens its system", () => {
+    installMapSize(844, 728);
+    const onOpen = vi.fn();
+    render(<GalaxyCanvas systems={SYSTEMS_CLOSE} ships={shipsAt("X1-BQ73", 2)} home="X1-BQ73" kindOf={() => "none"} kindOrder={["none"]} onOpen={onOpen} />);
+    for (const s of SYSTEMS_CLOSE) {
+      const over = document.querySelector(`[data-point="${s.symbol}"]`);
+      const point = over?.querySelector(".lcars-galaxy__point");
+      if (!over || !point) throw new Error(`no point over ${s.symbol}`);
+      expect(over.getAttribute("transform")).toBe(node(s.symbol).getAttribute("transform"));
+      for (const name of document.querySelectorAll(".lcars-galaxy__name")) expect(name.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      fireEvent.click(point);
+      expect(onOpen).toHaveBeenLastCalledWith(s.symbol);
+    }
+  });
+
+  it("puts a system's number on its own point's upper right corner", () => {
+    installMapSize(844, 728);
+    const systems = [place("X1-H", 0, 0), place("X1-N10", -174, 65), place("X1-N11", -865, -1441), place("X1-N12", 383, 924), place("X1-N13", 88, -684), place("X1-N14", -222, 116), place("X1-N15", -4, -1655)];
+    show(systems, [...shipsAt("X1-H", 2), ...shipsAt("X1-N10", 3), ...shipsAt("X1-N11", 8)], "X1-H");
+    const badge = document.querySelector('[data-total="X1-N10"]');
+    expect(badge?.textContent).toBe("3");
+    expect(badge?.getAttribute("transform")).toBe(node("X1-N10").getAttribute("transform"));
+    const rect = badge?.querySelector("rect");
+    const centreX = Number(rect?.getAttribute("x")) + Number(rect?.getAttribute("width")) / 2;
+    const centreY = Number(rect?.getAttribute("y")) + Number(rect?.getAttribute("height")) / 2;
+    expect([centreX, centreY]).toEqual([7, -7]);
   });
 });
