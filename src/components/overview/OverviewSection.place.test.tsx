@@ -6,7 +6,8 @@ import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
 import { ApiError, NotStoredError } from "../../api/client";
-import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { marketService, type Market } from "../../api/marketService";
+import { navigationService, type SystemWaypointsResponse } from "../../api/navigationService";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden, writePanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
@@ -42,7 +43,7 @@ const ship = (symbol: string, status: string, at: string, inventory: { symbol: s
     cargo: { units: 1, capacity: 10, inventory },
   }) as unknown as Ship;
 const operator: Operator = { isLoaded: true, isSignedIn: true, signOut: () => Promise.resolve(), getToken: () => Promise.resolve("tok"), can: () => true };
-const food = (pay: number, get: number) => ({ tradeGoods: [{ symbol: "FOOD", purchasePrice: pay, sellPrice: get }] }) as unknown as Market;
+const food = (pay: number, get: number) => ({ tradeGoods: [{ symbol: "FOOD", purchasePrice: pay, sellPrice: get }], imports: [], exports: [], exchange: [] }) as unknown as Market;
 
 let fleet: Ship[];
 let markets: Record<string, Market | Error>;
@@ -57,7 +58,7 @@ beforeEach(() => {
   vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
-  vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) => {
+  vi.spyOn(marketService, "getMarket").mockImplementation((symbol: string) => {
     const m = markets[symbol];
     return m === undefined ? Promise.reject(new NotStoredError(401)) : m instanceof Error ? Promise.reject(m) : Promise.resolve(m);
   });
@@ -131,7 +132,7 @@ describe("the panel of a picked place", () => {
     pick(M2);
     expect(chosen()).toEqual(["Map"]);
     expect(screen.queryByRole("region", { name: "Market" })).toBeNull();
-    expect(navigationService.getMarket).not.toHaveBeenCalledWith(M2);
+    expect(marketService.getMarket).not.toHaveBeenCalledWith(M2);
   });
 
   it("leaves the canvas laid out under the tool (it is a layer, never hidden)", async () => {
@@ -210,15 +211,15 @@ describe("the Market tool", () => {
     const region = await open(M1);
     expect(await within(region).findByText(/never read/)).toBeTruthy();
     await new Promise((r) => setTimeout(r, 100));
-    expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
+    expect(marketService.getMarket).toHaveBeenCalledTimes(1);
     markets = { [M1]: food(5, 4) };
     fireEvent.click(within(region).getByRole("button", { name: "Read again" }));
-    await waitFor(() => { expect(navigationService.getMarket).toHaveBeenCalledTimes(2); });
+    await waitFor(() => { expect(marketService.getMarket).toHaveBeenCalledTimes(2); });
     expect(await within(region).findByRole("button", { name: /^Food/ })).toBeTruthy();
   });
 
   it("lists goods with no prices and says prices need a ship docked here", async () => {
-    markets = { [M1]: { tradeGoods: [], imports: [{ symbol: "FOOD" }], exports: [] } as unknown as Market };
+    markets = { [M1]: { tradeGoods: [], imports: [{ symbol: "FOOD" }], exports: [], exchange: [] } as unknown as Market };
     const region = await open(M1);
     fireEvent.click(await within(region).findByRole("button", { name: /^Food/ }));
     expect(within(region).getAllByText(/need a ship docked here/).length).toBeGreaterThan(0);
@@ -231,10 +232,10 @@ describe("the Market tool", () => {
     const message = await within(region).findByText("market down");
     expect(message.closest(".lcars-query-state--error")).not.toBeNull();
     await new Promise((r) => setTimeout(r, 100));
-    expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
+    expect(marketService.getMarket).toHaveBeenCalledTimes(1);
     markets = { [M1]: food(5, 4) };
     fireEvent.click(within(region).getByRole("button", { name: "Read again" }));
-    await waitFor(() => { expect(navigationService.getMarket).toHaveBeenCalledTimes(2); });
+    await waitFor(() => { expect(marketService.getMarket).toHaveBeenCalledTimes(2); });
     expect(await within(region).findByRole("button", { name: /^Food/ })).toBeTruthy();
   });
 

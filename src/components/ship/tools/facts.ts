@@ -9,7 +9,8 @@ import {
 } from "../../../hooks/queries";
 import type { Ship } from "../../../api/agentService";
 import type { Contract } from "../../../api/agentService";
-import type { Market, Shipyard, SystemWaypointsResponse, Waypoint } from "../../../api/navigationService";
+import type { Market } from "../../../api/marketService";
+import type { Shipyard, SystemWaypointsResponse, Waypoint } from "../../../api/navigationService";
 import type { QueryStateSource } from "../../common/QueryState";
 import { jumpDrawn, warpDrawn } from "../leaveSystem";
 import { useConstructionSites, type ConstructionView } from "../../../hooks/useConstructionSites";

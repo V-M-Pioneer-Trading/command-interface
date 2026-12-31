@@ -7,7 +7,7 @@ exports[`the Ship screen's request set on open (meta#396, criterion 5) > docked 
   "agentService.getShips([])",
   "automationService.getShipTasks([])",
   "automationService.getStatus([])",
-  "navigationService.getMarket(["X1-A-A1","tok"])",
+  "marketService.getMarket(["X1-A-A1","tok"])",
   "navigationService.getShipyard(["X1-A-A1"])",
   "navigationService.getSystemWaypoints(["X1-A","tok"])",
   "navigationService.getSystemWaypoints(["X1-A"])",

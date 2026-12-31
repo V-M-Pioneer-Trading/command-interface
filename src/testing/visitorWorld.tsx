@@ -249,6 +249,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${automation}/anomalies/digest`)
     return options.problem ? json({ anomalies: [anomaly(options.problem)], events: [] }) : json({ error: "not configured" }, 404);
 
+  const marketWaypoints = "/api/market/v1/waypoints";
   const market = "/api/market/v1/systems";
   const stored = (symbol: string, type: string) => ({ symbol, readAt: "2026-12-14T10:00:00Z", imports: [], exports: [], exchange: [], tradeGoods: [{ symbol: "IRON_ORE", type, tradeVolume: 50, purchasePrice: 10, sellPrice: 15 }] });
   if (path === `${market}/${SYSTEM}/markets`) return json({ systemSymbol: SYSTEM, markets: [stored(MARKET_WP, "EXPORT"), stored(YARD_WP, "IMPORT")] });
@@ -261,10 +262,10 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS.map((w) => (options.building === true && w.symbol === MARKET_WP ? { ...w, isUnderConstruction: true } : w)) });
   if (path === `${navigation}/waypoints/${MARKET_WP}/construction`)
     return json({ symbol: MARKET_WP, site: { isComplete: false, readAt: "2026-12-14T10:00:00Z", materials: [{ tradeSymbol: "IRON_ORE", required: 10, fulfilled: 0 }] } });
-  if (path === `${navigation}/waypoints/${MARKET_WP}/market`) return options.marketMiss === true ? json({ error: "No cached data" }, 401) : json(MARKET);
+  if (path === `${marketWaypoints}/${MARKET_WP}/market`) return options.marketMiss === true ? json({ error: "No cached data" }, 401) : json(MARKET);
   if (path === `${navigation}/waypoints/${YARD_WP}/shipyard`) return json(YARD);
   if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/shipyard")) return new Response(null, { status: 401 });
-  if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/market")) return new Response(null, { status: 401 });
+  if (path.startsWith(`${marketWaypoints}/`) && path.endsWith("/market")) return new Response(null, { status: 401 });
 
   if (/^\/api\/(agent|navigation|fleet|automation|auth|st-gateway)\/health$/.test(path) || path === "/health") return json({ status: "ok" });
   return undefined;

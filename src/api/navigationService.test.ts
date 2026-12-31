@@ -32,7 +32,6 @@ const reads: [string, (token?: string | null) => Promise<unknown>, string, unkno
     "/api/navigation/v1/systems/X1-A/waypoints",
     { data: [], total: 0 },
   ],
-  ["getMarket", (t) => navigationService.getMarket("X1-A-B1", t), "/api/navigation/v1/waypoints/X1-A-B1/market", {}],
   [
     "getShipyard",
     (t) => navigationService.getShipyard("X1-A-B1", t),
@@ -108,7 +107,6 @@ describe("navigationService misses (meta#199)", () => {
   const stored: [string, () => Promise<unknown>][] = [
     ["getWaypoint", () => navigationService.getWaypoint("X1-A-B1")],
     ["getSystemWaypoints", () => navigationService.getSystemWaypoints("X1-A")],
-    ["getMarket", () => navigationService.getMarket("X1-A-B1")],
     ["getShipyard", () => navigationService.getShipyard("X1-A-B1")],
   ];
 

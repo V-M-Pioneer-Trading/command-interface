@@ -238,7 +238,7 @@ export function useMarketQuery(
   const { getToken, isLoaded } = useOperator();
   return useQuery({
     queryKey: queryKeys.market(waypointSymbol),
-    queryFn: async () => navigationService.getMarket(requireSymbol(waypointSymbol), await getToken()),
+    queryFn: async () => marketService.getMarket(requireSymbol(waypointSymbol), await getToken()),
 
     // Not before Clerk has loaded: the session is what lets an operator's miss fetch live.
     enabled: !!waypointSymbol && enabled && isLoaded,
@@ -285,7 +285,7 @@ export function useStoredShipyardQuery(waypointSymbol: string, { enabled }: { en
 }
 
 /**
- * The markets of the Cargo tool's "elsewhere" line, each from navigation-service's store only: the read carries no
+ * The markets of the Cargo tool's "elsewhere" line, each from market-service's store only: the read carries no
  * token and no `forceRefresh`, so a miss answers 401 and can never reach the game. Any failure means "not stored". No
  * retry, no poll, no refetch on focus; `enabled` is the caller's (a good is picked), so nothing is read on open.
  */
@@ -293,7 +293,7 @@ export function useStoredMarketsQuery(waypointSymbols: readonly string[], { enab
   return useQueries({
     queries: waypointSymbols.map((waypointSymbol) => ({
       queryKey: queryKeys.storedMarket(waypointSymbol),
-      queryFn: () => navigationService.getMarket(waypointSymbol),
+      queryFn: () => marketService.getMarket(waypointSymbol),
       enabled,
       retry: false,
       retryOnMount: false,

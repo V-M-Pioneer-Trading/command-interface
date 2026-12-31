@@ -10,8 +10,6 @@ export type KnownSystemsResponse = Schemas["KnownSystemsResponse"];
 export type Waypoint = Schemas["Waypoint"];
 export type WaypointTrait = Schemas["WaypointTrait"];
 export type SystemWaypointsResponse = Schemas["SystemWaypointsResponse"];
-export type Market = Schemas["Market"];
-export type MarketTradeGood = Schemas["MarketTradeGood"];
 export type Shipyard = Schemas["Shipyard"];
 export type ConstructionSite = Schemas["ConstructionSite"];
 export type ConstructionSiteResponse = Schemas["ConstructionSiteResponse"];
@@ -25,8 +23,7 @@ const client = serviceClient<paths>(config.navigationServiceUrl);
 // credential they carry — st-gateway supplies the game token upstream
 // (decision 5), so a signed-in operator is all navigation-service needs.
 //
-// The token is optional, unlike the other services: the waypoint panel's own
-// market lookup goes out anonymously, the yard read (`useShipyardQuery`) sends the
+// The token is optional, unlike the other services: the yard read (`useShipyardQuery`) sends the
 // token when signed in, and an anonymous call sends no headers at all (a CORS-simple request, no preflight). The spec has no header
 // parameters and declares every error status without a body, so a 4xx still
 // raises `ApiError` from the status text (or from a JSON body, if one came).
@@ -51,16 +48,6 @@ export const navigationService = {
       unwrap(
         client.GET("/api/navigation/v1/systems/{systemSymbol}/waypoints", {
           params: { path: { systemSymbol } },
-          ...bearer(authToken),
-        }),
-      ),
-      401,
-    ),
-  getMarket: (waypointSymbol: string, authToken?: AuthToken) =>
-    storedRead(
-      unwrap(
-        client.GET("/api/navigation/v1/waypoints/{symbol}/market", {
-          params: { path: { symbol: waypointSymbol } },
           ...bearer(authToken),
         }),
       ),

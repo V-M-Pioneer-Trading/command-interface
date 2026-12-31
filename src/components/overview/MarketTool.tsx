@@ -40,7 +40,10 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
 
   const goods = goodsOf(read.data);
   const good: GoodRow | undefined = goods.find((g) => g.symbol === picked);
-  const elsewhere = others.flatMap((symbol, i) => elsewhereWords(symbol, goodsOf(stored[i]?.data ?? { symbol }).find((g) => g.symbol === picked)));
+  const elsewhere = others.flatMap((symbol, i) => {
+    const data = stored[i]?.data;
+    return elsewhereWords(symbol, data && goodsOf(data).find((g) => g.symbol === picked));
+  });
   const lookingUp = stored.some((s) => s.isLoading);
   const aboard = picked === null ? [] : shipsWithGood(ships ?? [], waypoint.symbol, picked);
   const priced = goods.some((g) => g.pay !== undefined);

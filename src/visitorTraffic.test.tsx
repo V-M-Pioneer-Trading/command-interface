@@ -17,6 +17,7 @@ const NAVIGATION = "/api/navigation/v1";
 const MARKET = "/api/market/v1";
 const PUBLIC_READS: RegExp[] = [
   new RegExp(`^${MARKET}/systems/[^/]+/(markets|opportunities)$`),
+  new RegExp(`^${MARKET}/waypoints/[^/]+/market$`),
   new RegExp(`^${MARKET}/systems/[^/]+/goods/[^/]+/history$`),
   new RegExp(`^${AGENT}(/agent|/ships|/contracts)?$`),
   new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
@@ -26,7 +27,7 @@ const PUBLIC_READS: RegExp[] = [
   /^\/api\/agent\/v1\/earnings(\/ships|\/contracts|\/routes)?$/,
   new RegExp(`^${NAVIGATION}/systems$`),
   new RegExp(`^${NAVIGATION}/systems/[^/]+/waypoints$`),
-  new RegExp(`^${NAVIGATION}/waypoints/[^/]+/(market|shipyard)$`),
+  new RegExp(`^${NAVIGATION}/waypoints/[^/]+/shipyard$`),
   // Health probes of every service, st-gateway and ai-service included.
   /^\/api\/(agent|navigation|market|fleet|automation|auth|st-gateway)\/health$/,
   /^\/health$/,

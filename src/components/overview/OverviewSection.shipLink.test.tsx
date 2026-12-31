@@ -7,7 +7,8 @@ import { shipEarnings } from "../../testing/earnings";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
 import { NotStoredError } from "../../api/client";
-import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { marketService, type Market } from "../../api/marketService";
+import { navigationService, type SystemWaypointsResponse } from "../../api/navigationService";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { readPanelHidden, resetPanelHidden, writePanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
@@ -59,7 +60,7 @@ beforeEach(() => {
   vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
-  vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) => {
+  vi.spyOn(marketService, "getMarket").mockImplementation((symbol: string) => {
     const m = markets[symbol];
     return m === undefined ? Promise.reject(new NotStoredError(401)) : m instanceof Error ? Promise.reject(m) : Promise.resolve(m);
   });

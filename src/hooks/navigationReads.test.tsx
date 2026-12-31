@@ -3,7 +3,7 @@ import { renderHook, waitFor, cleanup } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OperatorContext, type Operator } from "../context/OperatorContext";
-import { navigationService } from "../api/navigationService";
+import { marketService } from "../api/marketService";
 import { NotStoredError } from "../api/client";
 import { useMarketQuery, useResetNavigationReadsOnSignInChange } from "./queries";
 
@@ -32,7 +32,7 @@ afterEach(cleanup);
 
 // A visitor's cached 401 must not stay for the operator who signs in without a reload (meta#199).
 it("a visitor's cached miss is asked again, with the token, when the page turns signed in", async () => {
-  const get = vi.spyOn(navigationService, "getMarket").mockImplementation((_symbol, token) =>
+  const get = vi.spyOn(marketService, "getMarket").mockImplementation((_symbol, token) =>
     token === undefined || token === null ? Promise.reject(new NotStoredError(401)) : Promise.resolve({ symbol: "X1-A-A1", tradeGoods: [] } as never),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -52,20 +52,20 @@ it("a visitor's cached miss is asked again, with the token, when the page turns 
 
 describe("navigation reads wait for Clerk (meta#199)", () => {
   it("send nothing while Clerk loads", async () => {
-    const get = vi.spyOn(navigationService, "getMarket").mockResolvedValue({} as never);
+    const get = vi.spyOn(marketService, "getMarket").mockResolvedValue({} as never);
     run(operator({ isLoaded: false }));
     await new Promise((r) => setTimeout(r, 50));
     expect(get).not.toHaveBeenCalled();
   });
 
   it("an operator's first read carries the token", async () => {
-    const get = vi.spyOn(navigationService, "getMarket").mockResolvedValue({} as never);
+    const get = vi.spyOn(marketService, "getMarket").mockResolvedValue({} as never);
     run(operator({ isSignedIn: true, getToken: () => Promise.resolve("t") }));
     await waitFor(() => { expect(get).toHaveBeenCalledWith("X1-A-A1", "t"); });
   });
 
   it("a visitor's read fires at once when Clerk has loaded, with no token", async () => {
-    const get = vi.spyOn(navigationService, "getMarket").mockResolvedValue({} as never);
+    const get = vi.spyOn(marketService, "getMarket").mockResolvedValue({} as never);
     run(operator({}));
     await waitFor(() => { expect(get).toHaveBeenCalledWith("X1-A-A1", null); });
   });
