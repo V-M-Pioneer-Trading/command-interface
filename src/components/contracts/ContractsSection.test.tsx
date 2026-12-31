@@ -224,7 +224,9 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
     mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001")]);
     await screen.findByRole("button", { name: "Accept anyway" });
     const card = screen.getByLabelText("Picked contract");
-    expect(within(card).getByText(`${n(1000)} cr`)).toBeTruthy();
+    expect(within(card).getByText("Paid on accept").nextElementSibling?.textContent).toBe(`${n(100)} cr`);
+    expect(within(card).getByText("Paid on fulfil").nextElementSibling?.textContent).toBe(`${n(900)} cr`);
+    expect(within(card).queryByText("Payment")).toBeNull();
     expect(within(card).getByText(`${n(1200)} cr`)).toBeTruthy();
     expect(within(card).getByText(`${n(-200)} cr`)).toBeTruthy();
     expect(within(card).getByText("Passed over: expected profit below the minimum when it was evaluated")).toBeTruthy();
