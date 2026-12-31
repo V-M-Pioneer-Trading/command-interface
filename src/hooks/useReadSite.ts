@@ -23,6 +23,8 @@ export function useReadSite(waypointSymbol: string) {
     onSuccess: async (answer) => {
       await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData(key, answer);
+      // The system's construction project is built from the stored site (meta#590).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.constructionProject() });
     },
     onError: (err) => { refreshIfTimedOut(err, () => queryClient.invalidateQueries({ queryKey: key })); },
   });

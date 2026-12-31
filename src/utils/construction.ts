@@ -11,10 +11,14 @@ export const UNDER_CONSTRUCTION = "Under construction";
 
 /** Whole percent of all required units that are there, rounded down (100 is only ever a finished site); null without a stored site. */
 export function percentDone(read: SiteRead): number | null {
-  if (read.state !== "stored") return null;
-  const required = read.site.materials.reduce((sum, m) => sum + m.required, 0);
+  return read.state === "stored" ? percentOf(read.site.materials) : null;
+}
+
+/** The same percentage over any list of materials; null when nothing is required. */
+export function percentOf(materials: readonly { required: number; fulfilled: number }[]): number | null {
+  const required = materials.reduce((sum, m) => sum + m.required, 0);
   if (required <= 0) return null;
-  const there = read.site.materials.reduce((sum, m) => sum + Math.min(m.required, m.fulfilled), 0);
+  const there = materials.reduce((sum, m) => sum + Math.min(m.required, m.fulfilled), 0);
   return Math.floor((there / required) * 100);
 }
 

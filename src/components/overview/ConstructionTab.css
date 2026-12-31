@@ -1,0 +1,121 @@
+/* The Construction tab and its block on the strip (meta#590). */
+.lcars-construction-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.35rem;
+  padding: 0.3rem 0.8rem;
+  border: 0;
+  background: var(--lcars-panel-fill);
+  color: var(--lcars-text);
+  font: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.lcars-construction-strip__label,
+.lcars-construction-strip__ships {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-construction-strip__bar {
+  width: 5.5rem;
+  height: 0.4rem;
+  background: var(--lcars-bar-track);
+}
+
+.lcars-construction-strip__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--lcars-tan);
+}
+
+.lcars-construction-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.lcars-construction-tab p {
+  margin: 0;
+}
+
+.lcars-construction-tab__head,
+.lcars-construction-tab__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+}
+
+.lcars-construction-tab__title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lcars-construction-tab__percent {
+  color: var(--lcars-tan);
+  font-size: 1.1rem;
+}
+
+.lcars-construction-tab__text,
+.lcars-construction-tab__note {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.lcars-construction-tab__note {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-construction-tab__ships {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--lcars-panel-fill);
+}
+
+.lcars-construction-tab__state {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-construction-tab__finish {
+  padding-top: var(--gap-sm);
+  border-top: 1px solid var(--lcars-pill-ring);
+}
+
+.lcars-construction-tab__text {
+  color: var(--lcars-text);
+}
+
+.lcars-construction-tab .lcars-construction__material > span:nth-child(2) {
+  white-space: nowrap;
+}
+
+/* Five tabs in the right panel: tighter blocks, and on a narrow column they take a second row. */
+.lcars-overview__aside > .lcars-joined {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: 1rem;
+}
+
+.lcars-overview__aside > .lcars-joined .lcars-joined__block {
+  flex: 1 0 auto;
+  padding-inline: 0.55rem;
+  border-radius: 0.75rem;
+}
+
+.lcars-construction-tab .lcars-construction__material {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.lcars-construction-tab .lcars-construction__material > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

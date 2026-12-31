@@ -19,7 +19,18 @@ import { elsewhereWords, goodsOf } from "../overview/placeTool";
  * here that reaches the game. A picked material names the system's markets that sell it, from stored prices (the read of
  * the Cargo tool's "Elsewhere" line), sent only once a material is picked.
  */
-export function ConstructionBlock({ waypoint, waypoints, read }: { waypoint: string; waypoints: readonly Waypoint[]; read: SiteRead }) {
+export function ConstructionBlock({
+  waypoint,
+  waypoints,
+  read,
+  onOpenTab,
+}: {
+  waypoint: string;
+  waypoints: readonly Waypoint[];
+  read: SiteRead;
+  /** Opens the system's Construction tab (meta#590); absent where the project read names no project here. */
+  onOpenTab?: (() => void) | undefined;
+}) {
   const operator = useOperator();
   const now = useNow();
   const site = useReadSite(waypoint);
@@ -44,6 +55,11 @@ export function ConstructionBlock({ waypoint, waypoints, read }: { waypoint: str
   return (
     <section aria-label="Construction" className="lcars-construction">
       <h3 className="lcars-system__sub">Construction</h3>
+      {onOpenTab && (
+        <PillButton accent="blue" onClick={onOpenTab}>
+          Construction tab ›
+        </PillButton>
+      )}
       {read.state === "loading" && <p className="lcars-system__line">Loading…</p>}
       {read.state === "failed" && <p className="lcars-system__line">— The stored site could not be read</p>}
       {read.state === "unstored" && (

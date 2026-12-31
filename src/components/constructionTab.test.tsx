@@ -1,0 +1,287 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AlertContext } from "../context/AlertContext";
+import { LOG_IN_REASON, OperatorContext, type Operator } from "../context/OperatorContext";
+import { agentService } from "../api/agentService";
+import { automationService, type ConstructionAnswer, type ConstructionMaterial } from "../api/automationService";
+import { ApiError, NotStoredError } from "../api/client";
+import { marketService } from "../api/marketService";
+import { navigationService, type SystemWaypointsResponse } from "../api/navigationService";
+import { queryKeys } from "../hooks/queryKeys";
+import { installMapSize, uninstallMapSize } from "../testing/mapSize";
+import { fleetEarnings } from "../testing/earnings";
+import { OverviewSection } from "./overview/OverviewSection";
+import { resetPanelHidden } from "./overview/panelHidden";
+import { resetStartDecision } from "./overview/startDecision";
+
+// meta#590: the Construction tab of a system and its block on the strip.
+
+const SYSTEM = "X1-A";
+const GATE = "X1-A-I1";
+const M1 = "X1-A-M1";
+const wp = (symbol: string, type: string, x: number, traits: string[], isUnderConstruction = false) =>
+  ({ symbol, type, x, y: 0, traits: traits.map((t) => ({ symbol: t })), isUnderConstruction });
+const waypoints = { data: [wp(GATE, "JUMP_GATE", 0, [], true), wp(M1, "PLANET", 40, ["MARKETPLACE"])] } as unknown as SystemWaypointsResponse;
+
+const READ_AT = "2026-12-30T10:00:00.000Z";
+const material = (tradeSymbol: string, fulfilled: number, required: number, over: Partial<ConstructionMaterial> = {}): ConstructionMaterial => ({
+  tradeSymbol, fulfilled, required, remaining: required - fulfilled, state: "no-seller", seller: null, unreadMarkets: null, supplied: null, ...over,
+});
+const sold = material("FAB_MATS", 40, 100, {
+  state: "sold",
+  seller: { waypoint: M1, price: 96, readAt: "2026-12-30T09:51:00.000Z", leastCost: 5760 },
+  supplied: { units: 30, since: "2026-12-30T07:00:00.000Z" },
+});
+const none = material("QUANTUM_STABILIZERS", 0, 1);
+const unknown = material("ADVANCED_CIRCUITRY", 10, 40, { state: "unknown", unreadMarkets: 4, supplied: { units: 0, since: "2026-12-30T07:00:00.000Z" } });
+const answer = (over: Partial<ConstructionAnswer> = {}, project: Partial<NonNullable<ConstructionAnswer["project"]>> = {}): ConstructionAnswer => ({
+  systemSymbol: SYSTEM,
+  systemStored: true,
+  ships: 0,
+  project: { waypoint: GATE, type: "JUMP_GATE", readAt: READ_AT, materials: [sold, unknown, none], leastCost: 5760, notInCost: ["ADVANCED_CIRCUITRY", "QUANTUM_STABILIZERS"], ...project },
+  ...over,
+});
+const noProject: ConstructionAnswer = { systemSymbol: SYSTEM, systemStored: true, ships: 0, project: null };
+
+const operator = (over: Partial<Operator> = {}): Operator => ({
+  isLoaded: true, isSignedIn: true, signOut: () => Promise.resolve(), getToken: () => Promise.resolve("tok"), can: () => true, ...over,
+});
+const visitor = operator({ isSignedIn: false, getToken: () => Promise.resolve(null), can: () => false });
+
+let read: () => Promise<ConstructionAnswer | null>;
+let client: QueryClient;
+
+beforeEach(() => {
+  resetPanelHidden();
+  resetStartDecision();
+  installMapSize();
+  read = () => Promise.resolve(answer());
+  vi.spyOn(agentService, "getShips").mockResolvedValue([]);
+  vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
+  vi.spyOn(agentService, "getContracts").mockResolvedValue([]);
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
+  vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
+  vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
+  vi.spyOn(navigationService, "getConstructionSite").mockResolvedValue({ symbol: GATE, site: { isComplete: false, readAt: READ_AT, materials: [{ tradeSymbol: "FAB_MATS", required: 100, fulfilled: 40 }] } });
+  vi.spyOn(navigationService, "getMarket").mockRejectedValue(new NotStoredError(401));
+  vi.spyOn(navigationService, "getShipyard").mockRejectedValue(new ApiError(401, "not stored"));
+  vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
+  vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
+  vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
+  vi.spyOn(automationService, "getConstructionProject").mockImplementation(() => read());
+  vi.spyOn(automationService, "setConstructionShips").mockResolvedValue({ systemSymbol: SYSTEM, ships: 2 });
+  vi.spyOn(marketService, "getSupplyChain").mockResolvedValue({
+    goodSymbol: "FAB_MATS", known: true, truncated: false, marketsStored: 1,
+    goods: [{ symbol: "FAB_MATS", madeFrom: ["IRON"], exportedBy: [] }, { symbol: "IRON", madeFrom: [], exportedBy: [M1] }],
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  uninstallMapSize();
+});
+
+function mount(op: Operator = operator()) {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <OperatorContext.Provider value={op}>
+        <AlertContext.Provider value={{ alerts: [], pushAlert: () => 0, dismiss: () => undefined }}>
+          <OverviewSection system={SYSTEM} />
+        </AlertContext.Provider>
+      </OperatorContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+const panel = () => within(screen.getByRole("complementary"));
+const tabButton = () => within(screen.getByRole("group", { name: "Overview" })).queryByRole("button", { name: "Construction" });
+const stripBlock = () => screen.queryByRole("button", { name: /^Construction · / });
+const tab = () => within(panel().getByRole("region", { name: "Construction project" }));
+const open = async (op?: Operator) => {
+  mount(op);
+  fireEvent.click(await screen.findByRole("button", { name: /^Construction · / }));
+  return tab();
+};
+const count = (n: number) => within(tab().getByRole("group", { name: "Ships that work on it" })).getByRole<HTMLButtonElement>("button", { name: String(n) });
+const reread = () => act(() => client.refetchQueries({ queryKey: queryKeys.constructionProject(SYSTEM) }));
+const sellerWords = () => [...document.querySelectorAll(".lcars-map__seller-label")].map((t) => t.textContent);
+
+describe("the tab and the strip block (meta#590)", () => {
+  it.each([["a system without a site", noProject], ["a route the service does not have yet", null]])("%s has neither", async (_name, value) => {
+    read = () => Promise.resolve(value);
+    mount();
+    await screen.findByRole("button", { name: /^Waypoints/ });
+    await waitFor(() => { expect(automationService.getConstructionProject).toHaveBeenCalledWith(SYSTEM); });
+    await act(() => Promise.resolve());
+    expect(tabButton()).toBeNull();
+    expect(stripBlock()).toBeNull();
+  });
+
+  it("a system with a project has both, and the strip block opens the tab", async () => {
+    mount();
+    const block = await screen.findByRole("button", { name: /^Construction · / });
+    expect(block.textContent).toBe("Construction · Jump gate · 35 % · off");
+    expect(tabButton()).toBeTruthy();
+    fireEvent.click(block);
+    expect(tab().getByText("Jump gate · I1")).toBeTruthy();
+    expect(tab().getByText("35 %")).toBeTruthy();
+    expect(tab().getByText(/ships leave this system by jump/)).toBeTruthy();
+    expect(tabButton()?.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("the strip block drops a pick and unfolds the panel to show the tab", async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Hide panel" }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${M1} · PLANET`) }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Construction · / }));
+    expect(tab().getByText("Jump gate · I1")).toBeTruthy();
+  });
+});
+
+describe("what it still needs (meta#590)", () => {
+  it("words each of the three states, the price with its age, and what the least cost leaves out", async () => {
+    const t = await open();
+    expect(t.getByText("40 of 100")).toBeTruthy();
+    expect(t.getByText(/^Sold at M1 · 96 cr · price read .+ ago · at least 5[.,]760 cr for the rest$/)).toBeTruthy();
+    expect(t.getByText("No seller found in this system")).toBeTruthy();
+    expect(t.getByText("Unknown · 4 markets not read yet")).toBeTruthy();
+    expect(t.getByText(/^at least 5[.,]760 cr$/)).toBeTruthy();
+    expect(t.getByText(/Not in it: ADVANCED_CIRCUITRY \(unknown, 4 markets not read yet\), QUANTUM_STABILIZERS \(no seller found\)\./)).toBeTruthy();
+  });
+
+  it("says an unknown price age, a finished material, and that there is no price at all", async () => {
+    read = () => Promise.resolve(answer({}, {
+      materials: [
+        { ...sold, seller: { waypoint: M1, price: 96, readAt: null, leastCost: 5760 } },
+        material("IRON", 10, 10),
+      ],
+      leastCost: null,
+      notInCost: [],
+    }));
+    const t = await open();
+    expect(t.getByText(/^Sold at M1 · 96 cr · price age not known · at least 5[.,]760 cr for the rest$/)).toBeTruthy();
+    expect(t.getByText("Complete")).toBeTruthy();
+    expect(t.getByText("Unknown: no price for what is still needed")).toBeTruthy();
+    expect(t.queryByText(/at least 0 cr/)).toBeNull();
+  });
+
+  it("says how much was brought since when, with the pace measured up to the site's read, and an unknown one in words", async () => {
+    const t = await open();
+    // 30 units in the 3 h up to the read, 60 to go.
+    expect(t.getByText(/^30 FAB_MATS since .+ · at this pace the rest takes about 6 h \(measured, not a forecast\)$/)).toBeTruthy();
+    expect(t.getByText(/^0 ADVANCED_CIRCUITRY since /)).toBeTruthy();
+    expect(t.getByText("QUANTUM_STABILIZERS: not known, the site was not read lately")).toBeTruthy();
+    expect(t.queryByText(/last 6/)).toBeNull();
+    expect(t.getByText(/^Site read .+ ago$/)).toBeTruthy();
+  });
+
+  it("gives no pace over an empty span", async () => {
+    read = () => Promise.resolve(answer({}, { materials: [{ ...sold, supplied: { units: 30, since: READ_AT } }] }));
+    const t = await open();
+    expect(t.getByText(/^30 FAB_MATS since /).textContent).not.toContain("pace");
+  });
+
+  it("marks the seller of a clicked material on the map, and reads only what it is made from", async () => {
+    const t = await open();
+    expect(sellerWords()).toEqual([]);
+    expect(marketService.getSupplyChain).not.toHaveBeenCalled();
+    fireEvent.click(t.getByRole("button", { name: /FAB_MATS/ }));
+    expect(sellerWords()).toEqual(["Sells FAB_MATS"]);
+    await t.findByRole("list", { name: "Inputs of FAB_MATS" });
+    expect(marketService.getSupplyChain).toHaveBeenCalledTimes(1);
+    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    fireEvent.click(panel().getByRole("button", { name: /^Waypoints/ }));
+    expect(sellerWords()).toEqual([]);
+  });
+
+  it("an unread site says so and shows no numbers", async () => {
+    read = () => Promise.resolve(answer({}, { readAt: null, materials: [], leastCost: null, notInCost: [] }));
+    const t = await open();
+    expect(stripBlock()?.textContent).toBe("Construction · Jump gate · not read yet · off");
+    expect(t.getByText("Not read yet")).toBeTruthy();
+    expect(t.queryByText(/%| cr| of /)).toBeNull();
+    fireEvent.click(t.getByRole("button", { name: "Open I1 to read the site ›" }));
+    expect(panel().getByRole("region", { name: "Construction" })).toBeTruthy();
+  });
+
+  it("reads the project again after the place panel read the site", async () => {
+    vi.spyOn(navigationService, "readConstructionSite").mockResolvedValue({ symbol: GATE, site: { isComplete: false, readAt: READ_AT, materials: [] } });
+    mount();
+    await screen.findByRole("button", { name: /^Construction · / });
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${GATE} · JUMP_GATE`) }));
+    fireEvent.click(await panel().findByRole("button", { name: "Read again" }));
+    await waitFor(() => { expect(automationService.getConstructionProject).toHaveBeenCalledTimes(2); });
+  });
+
+  it("links the place panel's block to the tab", async () => {
+    mount();
+    await screen.findByRole("button", { name: /^Construction · / });
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${GATE} · JUMP_GATE`) }));
+    fireEvent.click(await panel().findByRole("button", { name: "Construction tab ›" }));
+    expect(tab().getByText("Jump gate · I1")).toBeTruthy();
+  });
+
+  it("says when a later read did not answer and shows no old number, but keeps the answer through a 503", async () => {
+    await open();
+    read = () => Promise.reject(new ApiError(503, "busy"));
+    await reread();
+    expect(tab().getByText("40 of 100")).toBeTruthy();
+    read = () => Promise.reject(new ApiError(502, "store"));
+    await reread();
+    expect(tab().getByText("The project read did not answer")).toBeTruthy();
+    expect(tab().queryByText("40 of 100")).toBeNull();
+    expect(stripBlock()?.textContent).toBe("Construction · Jump gate · — · —");
+    expect(count(2).disabled).toBe(true);
+  });
+});
+
+describe("how many ships work on it (meta#590)", () => {
+  it("says what 0 and a number above 0 do, without claiming that ships work", async () => {
+    let t = await open();
+    expect(t.getByText(/^0 is off/)).toBeTruthy();
+    read = () => Promise.resolve(answer({ ships: 3 }));
+    await reread();
+    await waitFor(() => { expect(count(3).getAttribute("aria-pressed")).toBe("true"); });
+    t = tab();
+    expect(stripBlock()?.textContent).toBe("Construction · Jump gate · 35 % · 3 ships");
+    expect(t.getByText(/^Set to 3\. No ship works on a site by itself yet/)).toBeTruthy();
+    expect(count(3).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("sends one call per press, shows nothing before the read back, then the read number", async () => {
+    await open();
+    let answered: (v: ConstructionAnswer) => void = () => undefined;
+    read = () => new Promise((resolve) => { answered = resolve; });
+    fireEvent.click(count(2));
+    fireEvent.click(count(2));
+    await waitFor(() => { expect(automationService.getConstructionProject).toHaveBeenCalledTimes(2); });
+    expect(automationService.setConstructionShips).toHaveBeenCalledTimes(1);
+    expect(automationService.setConstructionShips).toHaveBeenCalledWith(SYSTEM, 2, "tok");
+    expect(count(0).getAttribute("aria-pressed")).toBe("true");
+    expect(count(2).disabled).toBe(true);
+    await act(async () => { answered(answer({ ships: 2 })); await Promise.resolve(); });
+    await waitFor(() => { expect(count(2).getAttribute("aria-pressed")).toBe("true"); });
+    expect(count(3).disabled).toBe(false);
+  });
+
+  it("says a failed press and keeps the old number", async () => {
+    vi.spyOn(automationService, "setConstructionShips").mockRejectedValue(new ApiError(500, "boom"));
+    const t = await open();
+    fireEvent.click(count(2));
+    expect((await t.findByRole("alert")).textContent).toBe("The number was not confirmed: boom");
+    await waitFor(() => { expect(count(0).disabled).toBe(false); });
+    expect(count(0).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("is disabled with the reason for a visitor and without fleet:control", async () => {
+    await open(visitor);
+    expect(count(2).disabled).toBe(true);
+    expect(tab().getByRole("group", { name: "Ships that work on it" }).title).toBe(LOG_IN_REASON);
+    cleanup();
+    resetStartDecision();
+    await open(operator({ can: () => false }));
+    expect(count(2).disabled).toBe(true);
+    expect(tab().getByRole("group", { name: "Ships that work on it" }).title).toContain("fleet:control");
+  });
+});

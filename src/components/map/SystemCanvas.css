@@ -155,6 +155,17 @@
   fill: var(--lcars-yellow);
 }
 
+/* A market that sells the material picked on the Construction tab (meta#590). */
+.lcars-map__seller-ring {
+  fill: none;
+  stroke: var(--lcars-green);
+  pointer-events: none;
+}
+.lcars-map__seller-label {
+  fill: var(--lcars-green);
+  font-weight: 700;
+}
+
 /* The chips' copy over the places' words is paint only; a ship with the keyboard's focus shows its own chip's tone. */
 .lcars-map__chips-over {
   pointer-events: none;

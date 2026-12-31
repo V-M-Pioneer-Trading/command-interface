@@ -45,6 +45,11 @@ export const queryKeys = {
   /** Every stored construction site (the prefix), and one of them (meta#521): read with no token. */
   constructions: () => ["construction"] as const,
   construction: (waypointSymbol: SymbolArg) => ["construction", waypointSymbol] as const,
+  /** A system's construction project as automation-service answers it (meta#590); without a symbol, the prefix. */
+  constructionProject: (systemSymbol?: SymbolArg) =>
+    systemSymbol === undefined ? (["constructionProject"] as const) : (["constructionProject", systemSymbol] as const),
+  /** The one press of "Ships that work on it" in flight for a system (a mutation key). */
+  constructionShips: (systemSymbol: string) => ["constructionShips", systemSymbol] as const,
   /** The one press of "Read site" / "Read again" in flight for a site (a mutation key). */
   readSite: (waypointSymbol: SymbolArg) => ["readSite", waypointSymbol] as const,
   /** The yard as navigation-service has it stored, read with no token (a miss answers 401, never an upstream call): the Parts tool's fee. Not `shipyard`: that read sends the session. */

@@ -226,6 +226,9 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${agent}/earnings/routes`) return json(routeEarnings([routeRow({ kind: "mining", from: YARD_WP, to: MARKET_WP }, 800)]));
   if (path === `${agent}/earnings/contracts`) return json(contractEarnings(contractMoney(CONTRACTS[0]?.id ?? "", -100, null)));
 
+  // The construction project of a system (meta#590): one where the market waypoint is under construction.
+  if (path === `${automation}/construction/${SYSTEM}`)
+    return json({ systemSymbol: SYSTEM, systemStored: true, ships: 2, project: options.building === true ? PROJECT : null });
   if (path === `${automation}/autopilot/status`) return json(autopilot);
   if (path === `${automation}/autopilot/ships`)
     return json({
@@ -271,6 +274,15 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (/^\/api\/(agent|navigation|fleet|automation|auth|st-gateway)\/health$/.test(path) || path === "/health") return json({ status: "ok" });
   return undefined;
 }
+
+const PROJECT = {
+  waypoint: MARKET_WP,
+  type: "JUMP_GATE",
+  readAt: "2026-12-14T10:00:00Z",
+  materials: [{ tradeSymbol: "IRON_ORE", required: 10, fulfilled: 0, remaining: 10, state: "sold", seller: { waypoint: MARKET_WP, price: 10, readAt: "2026-12-14T10:00:00Z", leastCost: 100 }, unreadMarkets: null, supplied: null }],
+  leastCost: 100,
+  notInCost: [],
+};
 
 /** One request the app made, as a test reads it. */
 export interface Seen {
