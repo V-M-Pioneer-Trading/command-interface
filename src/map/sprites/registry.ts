@@ -1,5 +1,5 @@
 /**
- * The sprite registry: every waypoint type, ship family and badge, compiled to
+ * The sprite registry: every waypoint type, system type, ship family and badge, compiled to
  * rects once at module load.
  *
  * Celestial bodies use naturalistic colour ramps (blue oceans, banded gas
@@ -20,6 +20,7 @@ import {
   makeWell,
 } from "./generators";
 import { BADGE_SPRITES, shipSprite } from "./ships";
+import { STAR_SOURCES } from "./stars";
 
 const RAMPS = {
   ocean: ["#08203f", "#0f3a6b", "#1a5f9e", "#2f8ccc", "#5fb4e8"],
@@ -237,6 +238,11 @@ Object.entries(WAYPOINT_VARIANTS).forEach(([type, variants]) => {
     const { size, grid, palette } = build();
     registry.set(id, compileSprite(id, size, grid, palette));
   });
+});
+
+STAR_SOURCES.forEach(([id, build]) => {
+  const { size, grid, palette } = build();
+  registry.set(id, compileSprite(id, size, grid, palette));
 });
 
 BADGE_SPRITES.forEach((sprite) => registry.set(sprite.id, sprite));

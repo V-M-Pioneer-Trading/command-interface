@@ -51,6 +51,7 @@ export function MapScreen({
   openingShip,
   openingPlace,
   onShipOpened,
+  starType,
 }: {
   symbol: string;
   waypoints: readonly Waypoint[];
@@ -71,6 +72,8 @@ export function MapScreen({
   /** The waypoint a place link names (meta#521), picked likewise. */
   openingPlace?: string | undefined;
   onShipOpened: () => void;
+  /** The system's type from the known-systems list; `undefined` until read. */
+  starType: string | null | undefined;
 }) {
   const kindOfShip = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)), [tasks]);
   const isManual = useCallback((shipSymbol: string) => kindOf(tasks.get(shipSymbol)) === "manual", [tasks]);
@@ -178,6 +181,7 @@ export function MapScreen({
     <div className={`lcars-overview__body${panelHidden ? " lcars-overview__body--full" : ""}`}>
       <div className="lcars-overview__map">
         <SystemCanvas
+          starType={starType}
           waypoints={construction.waypoints}
           construction={construction.marks}
           ships={ships ?? NO_SHIPS}
