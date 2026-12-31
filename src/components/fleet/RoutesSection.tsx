@@ -1,5 +1,4 @@
-import { Fragment, useState } from "react";
-import { GoodName } from "../common/GoodName";
+import { useState } from "react";
 import type { RoutesEarnings, RoutesWindow } from "../../api/agentService";
 import type { ShipTask } from "../../api/automationService";
 import { ApiError } from "../../api/client";
@@ -67,17 +66,6 @@ export function RoutesSection() {
   );
 }
 
-/** A route's goods as its row words them, each with its sprite; a row that names no good keeps its words. */
-function RouteGoods({ words: { goods, symbols } }: { words: ReturnType<typeof rowWords> }) {
-  if (!symbols?.length) return goods;
-  return goods.split(", ").map((word, i) => (
-    <Fragment key={i}>
-      {i > 0 && ", "}
-      <GoodName symbol={symbols[i] ?? ""} size={24}>{word}</GoodName>
-    </Fragment>
-  ));
-}
-
 function Routes({ read, tasks, windowWords, picked, onPick }: {
   read: RoutesEarnings;
   tasks: readonly ShipTask[] | undefined;
@@ -125,9 +113,7 @@ function Routes({ read, tasks, windowWords, picked, onPick }: {
                       </span>
                       <span className="lcars-routes__path">
                         <b>{words.path}</b>
-                        <span>
-                          <RouteGoods words={words} />
-                        </span>
+                        <span>{words.goods}</span>
                       </span>
                       <span className="lcars-routes__ships-count" data-label="ships">{count ?? "—"}</span>
                       <b className={netClass(rowNet)} data-label="cr/h">{rowNet === null ? "—" : formatNumber(rowNet)}</b>

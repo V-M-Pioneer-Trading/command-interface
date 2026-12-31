@@ -1,5 +1,7 @@
+import { Fragment } from "react";
 import type { RoutesEarnings } from "../../api/agentService";
 import { shipHref, systemHref } from "../../routing/route";
+import { GoodName } from "../common/GoodName";
 import { CreditsPerHourChart } from "../autopilot/CreditsPerHourChart";
 import { KindDot } from "./KindDot";
 import { countedHours, creditsPerHour, durationWords, netClass, roundCredits, rowWords, systemOf, type RouteRow, type ShipOnRoute } from "./routesView";
@@ -8,6 +10,17 @@ const lossWords = (row: RouteRow) =>
   row.kind === "scout"
     ? "Scouting earns nothing by itself: it costs fuel and keeps the prices fresh."
     : "This route lost money in the window: more went out than came in.";
+
+/** A route's goods as its card words them, each with its sprite; a row that names no good keeps its words. */
+function RouteGoods({ words: { goods, symbols } }: { words: ReturnType<typeof rowWords> }) {
+  if (!symbols?.length) return goods;
+  return goods.split(", ").map((word, i) => (
+    <Fragment key={i}>
+      {i > 0 && ", "}
+      <GoodName symbol={symbols[i] ?? ""} size={24}>{word}</GoodName>
+    </Fragment>
+  ));
+}
 
 /** The card of the picked row. `ships` is `undefined` while the task read has not answered. */
 export function RouteCard({ read, row, ships, windowWords }: {
@@ -43,7 +56,13 @@ export function RouteCard({ read, row, ships, windowWords }: {
         </h3>
         <b className={netClass(net)}>{creditsPerHour(net)}</b>
       </div>
-      <p>{words.what ?? `${words.work} · ${words.goods}`}</p>
+      <p>
+        {words.what ?? (
+          <>
+            {words.work} · <RouteGoods words={words} />
+          </>
+        )}
+      </p>
       <div className="lcars-routes__chart">
         <p className="lcars-routes__chart-head">
           <span>Net per hour · credits</span>
