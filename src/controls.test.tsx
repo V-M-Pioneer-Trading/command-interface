@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { LOG_IN_REASON } from "./context/OperatorContext";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { fleetEarnings, shipEarnings, contractEarnings } from "./testing/earnings";
+import { agentService } from "./api/agentService";
+import { LOG_IN_REASON, SCOPE_FLEET_CONTROL, type Operator } from "./context/OperatorContext";
 import { queryKeys } from "./hooks/queryKeys";
 import { installMapSize, uninstallMapSize } from "./testing/mapSize";
-import { installWorld, mountApp, SHIPS, type Autopilot, type Seen, type WorldOptions } from "./testing/visitorWorld";
+import { installWorld, mountApp, MARKET_WP, SHIPS, type Autopilot, type Seen, type WorldOptions } from "./testing/visitorWorld";
 
 vi.mock("@clerk/clerk-react", () => ({
   useSignIn: () => ({ isLoaded: true, signIn: { firstFactorVerification: { status: "idle" } } }),
@@ -100,6 +102,8 @@ const pickFarSystemByWarp = async () => {
 const DISARMED: Autopilot = { status: "disarmed", mode: null };
 const ARMED: Autopilot = { status: "armed", mode: "shadow" };
 const PAUSED: Autopilot = { status: "paused", mode: "shadow" };
+const LIVE: Autopilot = { status: "armed", mode: "live" };
+const PAUSED_LIVE: Autopilot = { status: "paused", mode: "live" };
 const FLEET_PICK = async () => { fireEvent.click(await screen.findByLabelText("Select all shown ships")); };
 
 /** One entry per write call site (several controls where more than one screen sends it). */
@@ -119,6 +123,15 @@ const CONTROLS: Record<string, Control[]> = {
     menuEntry(DISARMED, "Arm…"),
     menuEntry(ARMED, "Go live…"),
     menuEntry(PAUSED, "Resume"),
+    menuEntry(LIVE, "To shadow"),
+    menuEntry(PAUSED_LIVE, "To shadow"),
+  ],
+  "POST /api/automation/v1/anomalies/acknowledge": [
+    { hash: "#/autopilot/status", world: { problem: "open" }, find: () => button("Acknowledge") },
+    { hash: "#/overview", world: { problem: "open" }, reach: () => click(/^Problems/), find: () => button("Acknowledge") },
+  ],
+  "POST /api/automation/v1/anomalies/unacknowledge": [
+    { hash: "#/autopilot/status", world: { problem: "acknowledged" }, reach: async () => { await click("Acknowledged · 1"); await click(/^Error rate/); }, find: () => button("Open again") },
   ],
   "POST /api/automation/v1/autopilot/pause": [menuEntry(ARMED, "Pause")],
   "POST /api/automation/v1/autopilot/abort": [menuEntry(ARMED, "Abort")],
@@ -137,8 +150,15 @@ const CONTROLS: Record<string, Control[]> = {
       find: () => button(/^Apply/),
     },
   ],
+  // Assign (meta#485): in armed Shadow, on the Status tab's ship card and in the ship screen's task block.
+  "POST /api/automation/v1/autopilot/ships/{shipSymbol}/cycle": [
+    { hash: "#/autopilot/status", find: () => button("Assign") },
+    { hash: "#/ship/S-1", find: () => button("Assign") },
+  ],
   "POST /api/automation/v1/autopilot/ships/{shipSymbol}/unpin": [{ hash: "#/ship/S-2", find: () => button("Release") }],
   "POST /api/automation/v1/autopilot/contracts/{contractId}/accept": [{ hash: "#/contracts", reach: pickContract("OFF00002"), find: () => button("Accept anyway") }],
+  // Ask for a new contract (meta#512): drawn only where the decisions read says a press would send the request.
+  "POST /api/automation/v1/autopilot/contracts/negotiate": [{ hash: "#/contracts", world: { askable: true }, find: () => button("Assign") }],
   "POST /api/automation/v1/planner/replan": [{ hash: "#/autopilot/status", find: () => button("Replan now") }],
   "PUT /api/automation/v1/planner/knobs/{name}": [
     { hash: "#/autopilot/knobs", find: async () => [nth(await screen.findAllByRole("button", { name: "Save" }), 0)] },
@@ -180,6 +200,8 @@ const CONTROLS: Record<string, Control[]> = {
   "POST /api/fleet/v1/ships/{shipSymbol}/extract": [{ hash: "#/ship/S-2/work", find: async () => [nth(await screen.findAllByRole("button", { name: "Extract" }), 0)] }],
   "POST /api/fleet/v1/ships/{shipSymbol}/extract/survey": [{ hash: "#/ship/S-2/work", find: () => lastButton("Extract") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/survey": [{ hash: "#/ship/S-2/work", reach: pickJob(/^Survey/), find: () => button("Survey") }],
+  "POST /api/fleet/v1/ships/{shipSymbol}/construction/supply": [{ hash: "#/ship/S-1/cargo", world: { building: true }, reach: cargoTicket, find: () => button("Supply") }],
+  "POST /api/navigation/v1/waypoints/{symbol}/construction/refresh": [{ hash: `#/system/X1-A/place/${MARKET_WP}`, world: { building: true }, find: () => button("Read again") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/jettison": [{ hash: "#/ship/S-1", reach: cargoTicket, find: () => button("Jettison") }],
   "POST /api/fleet/v1/ships/{shipSymbol}/negotiate/contract": [
     { hash: "#/ship/S-1/work", reach: pickJob(/^Negotiate/), find: () => button("Negotiate contract") },
@@ -213,10 +235,20 @@ const CONTROLS: Record<string, Control[]> = {
 };
 
 let seen: Seen[];
+const OPERATOR: Operator = {
+  isLoaded: true,
+  isSignedIn: true,
+  signOut: () => Promise.resolve(),
+  getToken: () => Promise.resolve("t"),
+  can: (scope) => scope === SCOPE_FLEET_CONTROL,
+};
 // jsdom has no <dialog>.showModal (CLAUDE.md, traps): the replan dialog opens by setting `open`.
 const dialog: Record<string, unknown> = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
 const original = { showModal: dialog.showModal, close: dialog.close };
 beforeEach(() => {
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([]));
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
+  vi.spyOn(agentService, "getContractEarnings").mockResolvedValue(contractEarnings());
   installMapSize();
   dialog.showModal = function (this: HTMLDialogElement) { this.open = true; };
   dialog.close = function (this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
@@ -226,6 +258,28 @@ afterEach(() => {
   uninstallMapSize();
   dialog.showModal = original.showModal;
   dialog.close = original.close;
+});
+
+// An operator's two presses before the pending state has rendered (meta#466): one call.
+describe("the autopilot menu sends one call for a double press (meta#535)", () => {
+  it.each([
+    ["To shadow", LIVE, "arm"],
+    ["To shadow", PAUSED_LIVE, "arm"],
+    ["Resume", PAUSED_LIVE, "arm"],
+    ["Pause", LIVE, "pause"],
+    ["Abort", LIVE, "abort"],
+  ] as const)("%s (%j)", async (name, autopilot, path) => {
+    seen = installWorld(autopilot);
+    window.location.hash = "#/overview";
+    mountApp(OPERATOR);
+    await click(AUTOPILOT_MENU);
+    const [el] = await button(name);
+    if (el === undefined) throw new Error("no button");
+    act(() => { el.click(); el.click(); });
+    await vi.waitFor(() => { expect(seen.some((r) => r.method === "POST")).toBe(true); });
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(seen.filter((r) => r.method !== "GET").map((r) => `${r.method} ${r.path}`)).toEqual([`POST /api/automation/v1/autopilot/${path}`]);
+  });
 });
 
 describe("every write call site has a control a visitor sees disabled (meta#199)", () => {

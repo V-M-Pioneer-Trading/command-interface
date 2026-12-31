@@ -77,12 +77,12 @@ const credits = (n: number | undefined) => (n === undefined ? "not read" : forma
 
 /** The card's two prices of the picked good. A price nobody read is said so, never a number. */
 export function priceWords(good: GoodRow): { pay: string; get: string } {
-  return { pay: `A ship pays ${credits(good.pay)}`, get: `A ship gets ${credits(good.get)}` };
+  return { pay: `Sells at ${credits(good.pay)}`, get: `Buys at ${credits(good.get)}` };
 }
 
-/** "Elsewhere" words of one other market that lists the good: `X1-A-B2 pay 120 · get 100`. Same words as the Cargo tool's line. */
+/** "Elsewhere" words of one other market that lists the good: `X1-A-B2 sells at 120 · buys at 100`. Same words as the Cargo tool's line. */
 export function elsewhereWords(waypoint: string, good: GoodRow | undefined): string[] {
-  return good?.pay === undefined || good.get === undefined ? [] : [`${waypoint} pay ${formatNumber(good.pay)} · get ${formatNumber(good.get)}`];
+  return good?.pay === undefined || good.get === undefined ? [] : [`${waypoint} sells at ${formatNumber(good.pay)} · buys at ${formatNumber(good.get)}`];
 }
 
 /** Our ships docked at the place with the good aboard: the card links to each one's Cargo tool. */

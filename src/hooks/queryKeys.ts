@@ -16,7 +16,7 @@
  * whole cache several times an hour. Signing out clears it explicitly instead.
 
  */
-import type { AnomaliesDigestParams, MetricsContextParams } from "../api/automationService";
+import type { AnomaliesDigestParams } from "../api/automationService";
 
 /** Signed-out or not-yet-known symbols are passed through as-is, as before. */
 type SymbolArg = string | null | undefined;
@@ -24,11 +24,12 @@ type SymbolArg = string | null | undefined;
 export const queryKeys = {
   systemHealth: () => ["systemHealth"] as const,
   agent: () => ["agent"] as const,
+  rank: () => ["rank"] as const,
   ships: () => ["ships"] as const,
   /** When the stored copy was last reconciled (the services menu). */
   copyStatus: () => ["copyStatus"] as const,
   /** The purchase hold's copy-status read, one per hold; under `copyStatus()` so a Reconcile press refetches it. */
-  purchaseHoldCopyStatus: (heldAt: number | null) => ["copyStatus", "purchaseHold", heldAt] as const,
+  purchaseHoldCopyStatus: (kind: "purchase" | "supply", heldAt: number | null) => ["copyStatus", "purchaseHold", kind, heldAt] as const,
   /** The one reconcile in flight (a mutation key: a remounted menu still sees it). */
   reconcile: () => ["reconcile"] as const,
   contracts: () => ["contracts"] as const,
@@ -41,6 +42,11 @@ export const queryKeys = {
   systemWaypoints: (systemSymbol: SymbolArg) => ["systemWaypoints", systemSymbol] as const,
   market: (waypointSymbol: SymbolArg) => ["market", waypointSymbol] as const,
   shipyard: (waypointSymbol: SymbolArg) => ["shipyard", waypointSymbol] as const,
+  /** Every stored construction site (the prefix), and one of them (meta#521): read with no token. */
+  constructions: () => ["construction"] as const,
+  construction: (waypointSymbol: SymbolArg) => ["construction", waypointSymbol] as const,
+  /** The one press of "Read site" / "Read again" in flight for a site (a mutation key). */
+  readSite: (waypointSymbol: SymbolArg) => ["readSite", waypointSymbol] as const,
   /** The yard as navigation-service has it stored, read with no token (a miss answers 401, never an upstream call): the Parts tool's fee. Not `shipyard`: that read sends the session. */
   storedShipyard: (waypointSymbol: SymbolArg) => ["storedShipyard", waypointSymbol] as const,
   /** A market as navigation-service has it stored, read with no token (a miss answers 401): the Cargo tool's "elsewhere" line. Not `market`: that read sends the session and polls. */
@@ -66,14 +72,28 @@ export const queryKeys = {
   workResults: (shipSymbol: SymbolArg) => ["workResults", shipSymbol] as const,
 
   autopilotStatus: () => ["autopilotStatus"] as const,
+  /** One ship's evaluation for its Assign buttons, read once per open and per change of whether assigning is possible (`changes`); never polled. */
+  assignEvaluation: (shipSymbol: string, changes: number) => ["assignEvaluation", shipSymbol, changes] as const,
+  /** The one confirm press of a ship in flight (a mutation key). */
+  assign: (shipSymbol: string) => ["assign", shipSymbol] as const,
+  /** The confirmed cycle this browser saw on a ship (written by the Assign block, never fetched), and how it ended. */
+  seenCycle: (shipSymbol: string) => ["seenCycle", shipSymbol] as const,
+  cycleEnd: (shipSymbol: string, cycle: string) => ["cycleEnd", shipSymbol, cycle] as const,
   /** Every ship's task in one read; no symbol, so each reader of one ship selects from the same entry. */
   shipTasks: () => ["shipTasks"] as const,
   /** The one hand accept in flight (a mutation key: a press that gets past a disabled button still finds it). */
   contractHandAccept: () => ["contractHandAccept"] as const,
+  /** The one press that asks for a new contract in flight (meta#512). */
+  contractAsk: () => ["contractAsk"] as const,
   /** What the autopilot decided about each contract (the Contracts section; needs `fleet:control`). */
   contractDecisions: () => ["contractDecisions"] as const,
-  metricsContext: (params?: MetricsContextParams) =>
-    params ? (["metricsContext", params] as const) : (["metricsContext"] as const),
+  /** The fleet's earnings over time: one entry for the autopilot menu, the Overview strip and the Status tab, so they cannot differ. */
+  earnings: () => ["earnings"] as const,
+  shipEarnings: () => ["shipEarnings"] as const,
+  contractEarnings: () => ["contractEarnings"] as const,
+  routeEarnings: (window: string) => ["routeEarnings", window] as const,
+  /** The mutation key of one problem's Acknowledge / Open again. */
+  acknowledge: (dedupeKey: string) => ["acknowledge", dedupeKey] as const,
   anomaliesDigest: (params?: AnomaliesDigestParams) =>
     params ? (["anomaliesDigest", params] as const) : (["anomaliesDigest"] as const),
   /** The Log tab's read of every autopilot event (a fixed limit, so one key). */

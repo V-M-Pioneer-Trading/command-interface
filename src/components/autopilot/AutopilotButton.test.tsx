@@ -6,6 +6,8 @@ import { LOG_IN_REASON, OperatorContext, SCOPE_FLEET_CONTROL, type Operator } fr
 import { automationService } from "../../api/automationService";
 import type { Anomaly, AutopilotSnapshot, CalibratedModel, Knob } from "../../api/automationService";
 import { AutopilotButton } from "./AutopilotButton";
+import { agentService } from "../../api/agentService";
+import { fleetEarnings } from "../../testing/earnings";
 
 const signedIn: Operator = {
   isLoaded: true,
@@ -27,7 +29,7 @@ const model = (assumed: number): CalibratedModel => {
 };
 // The spec types `type` as the eight emitted names; these tests also feed names it does not list, which the UI handles on purpose.
 const anomaly = (dedupeKey: string, id = dedupeKey): Anomaly =>
-  ({ id, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
+  ({ id, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "", detail: {}, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null });
 
 const snap = (status: AutopilotSnapshot["status"], mode: AutopilotSnapshot["mode"]) => ({ status, mode }) as AutopilotSnapshot;
 
@@ -48,13 +50,7 @@ function stubReads(over: { status?: AutopilotSnapshot | Promise<AutopilotSnapsho
         ? Promise.reject(new Error("down"))
         : Promise.resolve(digest === null ? null : { anomalies: digest.map((k, i) => anomaly(k, String(i))), events: [] }),
     ),
-    getMetricsContext: vi.spyOn(automationService, "getMetricsContext").mockImplementation(() =>
-      Promise.resolve(
-        rollups === null
-          ? null
-          : ({ rollups: rollups.map((creditsPerHour) => ({ creditsPerHour })), events: [] } as never),
-      ),
-    ),
+    getFleetEarnings: vi.spyOn(agentService, "getFleetEarnings").mockImplementation(() => Promise.resolve(fleetEarnings(rollups === null ? [[false, null]] : rollups.length === 0 ? [[false, 0]] : rollups.map((net): [boolean, number] => [true, net]), {}, rollups === null ? null : undefined))),
     arm: vi.spyOn(automationService, "arm").mockResolvedValue(snap("armed", "live")),
     pause: vi.spyOn(automationService, "pause").mockResolvedValue(snap("paused", "live")),
     abort: vi.spyOn(automationService, "abort").mockResolvedValue(snap("aborted", "live")),
@@ -113,8 +109,9 @@ describe("AutopilotButton states", () => {
   it.each([
     [snap("disarmed", null), "Autopilot · off", ["Arm…"]],
     [snap("armed", "shadow"), "Autopilot · shadow", ["Go live…", "Pause", "Abort"]],
-    [snap("armed", "live"), "Autopilot · armed", ["Pause", "Abort"]],
-    [snap("paused", "live"), "Autopilot · paused", ["Resume", "Abort"]],
+    [snap("armed", "live"), "Autopilot · armed", ["To shadow", "Pause", "Abort"]],
+    [snap("paused", "live"), "Autopilot · paused", ["Resume", "To shadow", "Abort"]],
+    [snap("paused", "shadow"), "Autopilot · paused", ["Resume", "Abort"]],
     [snap("aborted", "live"), "Autopilot · aborted", ["Arm…"]],
   ])("%j: button %s, menu actions %j", async (status, label, actions) => {
     stubReads({ status });
@@ -152,7 +149,7 @@ describe("AutopilotButton states", () => {
 });
 
 describe("AutopilotButton menu facts", () => {
-  it("shows the newest rollup's credits per hour and the distinct open problems", async () => {
+  it("shows the newest hour's credits per hour and the distinct open problems", async () => {
     stubReads({ rollups: [1234.4, 99], digest: ["a", "a", "b"] });
     mount();
     await open("off");
@@ -161,8 +158,8 @@ describe("AutopilotButton menu facts", () => {
   });
 
   it.each([
-    ["no rollups", { rollups: [], digest: null }],
-    ["a null answer", { rollups: null, digest: null }],
+    ["nothing covered", { rollups: [], digest: null }],
+    ["no ledger", { rollups: null, digest: null }],
     ["failed reads", { rollups: null, digest: "fail" as const }],
   ])("reads “—” for earnings and problems on %s", async (_name, over) => {
     const spies = stubReads(over);
@@ -170,7 +167,7 @@ describe("AutopilotButton menu facts", () => {
     await open("off");
     await vi.waitFor(() => { expect(spies.getAnomaliesDigest).toHaveBeenCalled(); });
     const dds = [...document.querySelectorAll(".lcars-autopilot__facts dd")].map((d) => d.textContent);
-    expect(dds).toEqual(["—", "—"]);
+    expect(dds.filter((d) => d === "—")).toEqual(["—", "—"]);
   });
 
   it("reads “—” again when a refetch fails after an answer, not the old number", async () => {
@@ -178,7 +175,7 @@ describe("AutopilotButton menu facts", () => {
     mount();
     await open("off");
     await vi.waitFor(() => { expect(screen.getByText(`${(1234).toLocaleString()} cr/h`)).toBeTruthy(); });
-    spies.getMetricsContext.mockRejectedValue(new Error("down"));
+    spies.getFleetEarnings.mockRejectedValue(new Error("down"));
     spies.getAnomaliesDigest.mockRejectedValue(new Error("down"));
     await act(() => client.refetchQueries());
     await vi.waitFor(() => {
@@ -191,7 +188,7 @@ describe("AutopilotButton menu facts", () => {
     const spies = stubReads();
     mount();
     await vi.waitFor(() => { expect(spies.getStatus).toHaveBeenCalled(); });
-    expect(spies.getMetricsContext).not.toHaveBeenCalled();
+    expect(spies.getFleetEarnings).not.toHaveBeenCalled();
     expect(spies.getAnomaliesDigest).not.toHaveBeenCalled();
   });
 });
@@ -271,6 +268,21 @@ describe("AutopilotButton dialog and single clicks", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it.each([
+    ["armed", "armed"],
+    ["paused", "paused"],
+  ] as const)("To shadow from %s live arms shadow on one click, without a dialog, and the menu shows Armed · shadow", async (status, label) => {
+    const spies = stubReads({ status: snap(status, "live") });
+    spies.getStatus.mockImplementationOnce(() => Promise.resolve(snap(status, "live"))).mockImplementation(() => Promise.resolve(snap("armed", "shadow")));
+    mount();
+    await open(label);
+    fireEvent.click(button("To shadow"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await vi.waitFor(() => { expect(screen.getByText("Armed · shadow")).toBeTruthy(); });
+    expect(spies.arm.mock.calls).toEqual([["shadow", "t"]]);
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+  });
+
   // Regression guard (carried over from the old autopilot panel): the invalidation is returned, so the mutation stays
   // pending until the status refetch lands; a second click cannot hit a stale status.
   it("keeps Pause disabled until the status refetch resolves", async () => {
@@ -290,7 +302,7 @@ describe("AutopilotButton dialog and single clicks", () => {
     expect(button("Abort").disabled).toBe(true);
 
     await act(async () => { finishRefetch(snap("paused", "live")); await Promise.resolve(); });
-    await vi.waitFor(() => { expect(menuActions()).toEqual(["Resume", "Abort"]); });
+    await vi.waitFor(() => { expect(menuActions()).toEqual(["Resume", "To shadow", "Abort"]); });
     expect(button("Resume").disabled).toBe(false);
   });
 

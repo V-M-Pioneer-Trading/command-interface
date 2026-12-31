@@ -47,11 +47,11 @@ describe("goods and prices", () => {
     const g = goodsOf(market({ tradeGoods: [], imports: [{ symbol: "FOOD" }], exchange: [{ symbol: "FOOD" }] })).at(0);
     if (g === undefined) throw new Error("no good");
     expect(g).toEqual({ symbol: "FOOD", pay: undefined, get: undefined });
-    expect(priceWords(g)).toEqual({ pay: "A ship pays not read", get: "A ship gets not read" });
+    expect(priceWords(g)).toEqual({ pay: "Sells at not read", get: "Buys at not read" });
     expect(elsewhereWords("X1-A-B2", g)).toEqual([]);
   });
   it("words another market's prices", () => {
-    expect(elsewhereWords("X1-A-B2", { symbol: "FOOD", pay: 120, get: 100 })).toEqual(["X1-A-B2 pay 120 · get 100"]);
+    expect(elsewhereWords("X1-A-B2", { symbol: "FOOD", pay: 120, get: 100 })).toEqual(["X1-A-B2 sells at 120 · buys at 100"]);
     expect(elsewhereWords("X1-A-B2", undefined)).toEqual([]);
   });
 });

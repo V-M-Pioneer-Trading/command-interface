@@ -12,22 +12,27 @@ export type UnableKind = Schemas["UnableKind"];
 export type Knob = Schemas["Knob"];
 export type KnobClass = Schemas["KnobClass"];
 export type EventLogEntry = Schemas["EventLogEntry"];
-export type MetricsRollup = Schemas["MetricsRollup"];
+
 export type Anomaly = Schemas["Anomaly"];
 export type CalibratedModel = Schemas["CalibratedModel"];
 export type PinKind = Schemas["TaskKind"];
+export type TaskKind = Schemas["TaskKind"];
+/** The confirm press: the work as the evaluation listed it, whether it was its proposal, and its stamp. */
+export interface CyclePress {
+  kind: TaskKind;
+  target: string;
+  proposal: boolean;
+  stamp: string;
+}
 export type ShipEvaluation = Schemas["ShipEvaluation"];
 export type EvaluationOption = Schemas["EvaluationOption"];
 export type ContractDecision = Schemas["ContractDecision"];
+export type NextContract = Schemas["NextContract"];
 export type NotAcceptableReason = Schemas["NotAcceptableReason"];
 export type WaitingReason = Schemas["WaitingReason"];
 
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
-export interface MetricsContextParams {
-  rollupLimit?: number;
-  eventLimit?: number;
-}
 
 export interface AnomaliesDigestParams {
   windowMinutes?: number;
@@ -47,7 +52,7 @@ function query<K extends string>(params: Partial<Record<K, number | undefined>>)
 
 const client = serviceClient<paths>(config.automationServiceUrl);
 
-// Reads are public: the observability surface — status, event log, metrics,
+// Reads are public: the observability surface — status, event log,
 // knob values, per-ship task state — is meant to be watchable without
 // credentials. Mutating calls carry a **Clerk** session token, not the
 // SpaceTraders one: automation-service verifies it through auth-service and requires the
@@ -115,8 +120,18 @@ export const automationService = {
         ...bearer(authToken),
       }),
     ),
+  // Confirms one cycle of one ship in armed Shadow (meta#484): the work and the `stamp` as the evaluation gave them.
+  // Operator only. One press, one call; it sends nothing to the game itself. A 409's message is the refusal code.
+  confirmCycle: (shipSymbol: string, body: CyclePress, authToken: AuthToken) =>
+    unwrap(
+      client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/cycle", {
+        params: { path: { shipSymbol } },
+        body,
+        ...bearer(authToken),
+      }),
+    ),
   // What each kind of work is worth to the named ships now (meta#192): a read that changes nothing, public like the
-  // other automation reads (meta#199), so no headers. Only the Evaluate button calls it: no retry, no polling. The
+  // other automation reads (meta#199), so no headers. Read on a press, and once when a ship's card opens for an operator who may Assign: no retry, no polling. The
   // spec types `ships` as one string; the symbols are joined here.
   getEvaluation: async (shipSymbols: readonly string[]) =>
     (
@@ -125,11 +140,11 @@ export const automationService = {
       )
     ).evaluations,
   // What the autopilot decided about each declined offer and each accepted contract nobody works (meta#193): numbers
-  // from our own store, no game call. Public (meta#199), so no headers. The route exists only with a fleet scheduler;
+  // from our own store, no game call; `nextContract` says what the autopilot does about the next one (meta#511). Public (meta#199), so no headers. The route exists only with a fleet scheduler;
   // a 404 is "no decisions", `null`, not an error.
   getContractDecisions: async () => {
     const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/contracts"), 404);
-    return body ? body.contracts : null;
+    return body;
   },
   // Accepts a declined offer by hand. Operator only (`fleet:control`). The server makes at most one game call per press
   // and none on a repeat; its 409/502 messages are codes (`expired`, `not-workable`, `contracts-off`, `refused`,
@@ -141,15 +156,13 @@ export const automationService = {
         ...bearer(authToken),
       }),
     ),
-  // Both routes below only exist if the operator configured the relevant
-  // scheduler (metricsRollupIntervalMs / an anomaly webhook) — otherwise
-  // automation-service never registers them and a call 404s. That's a normal
-  // "feature not enabled on this deployment" state here, not an error.
-  getMetricsContext: ({ rollupLimit, eventLimit }: MetricsContextParams = {}) =>
-    unwrapOrNull(
-      client.GET("/api/automation/v1/metrics/context", { params: { query: query({ rollupLimit, eventLimit }) } }),
-      404,
-    ),
+  // Asks the game for a new contract in armed Shadow (meta#511), with the ship and the `stamp` of `nextContract`.
+  // Operator only. At most one game call; a stamp works once. A 409's message is the code, a 502 is `outcome-unknown` or a store.
+  askForContract: (shipSymbol: string, stamp: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/automation/v1/autopilot/contracts/negotiate", { body: { shipSymbol, stamp }, ...bearer(authToken) })),
+  // The route below only exists if the operator configured an anomaly webhook: otherwise
+  // automation-service never registers it and a call 404s. That is a normal "feature not
+  // enabled on this deployment" state here, not an error.
   getAnomaliesDigest: ({ windowMinutes, anomalyLimit, eventLimit }: AnomaliesDigestParams = {}) =>
     unwrapOrNull(
       client.GET("/api/automation/v1/anomalies/digest", {
@@ -157,10 +170,16 @@ export const automationService = {
       }),
       404,
     ),
+  // Marks a problem as seen, and takes that back (meta#513). Needs `fleet:control`; the answer is the mark, but the
+  // screens read it from the digest.
+  acknowledgeAnomaly: (dedupeKey: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/automation/v1/anomalies/acknowledge", { body: { dedupeKey }, ...bearer(authToken) })),
+  unacknowledgeAnomaly: (dedupeKey: string, authToken: AuthToken) =>
+    unwrap(client.POST("/api/automation/v1/anomalies/unacknowledge", { body: { dedupeKey }, ...bearer(authToken) })),
   // What the planner believes and whether each belief was measured or assumed. A public read that is always
   // served (no scheduler gates it); the answer wraps the model as `{ model }`.
   getPlannerModel: async () => (await unwrap(client.GET("/api/automation/v1/planner/model"))).model,
-  // The newest events, newest first: the whole log, not the metrics read's slice. Public, no headers; the
+  // The newest events, newest first: the whole log, not a slice. Public, no headers; the
   // spec types `limit` as a string, so the number is converted here like the other query params.
   getEvents: async (limit: number) =>
     (await unwrap(client.GET("/api/automation/v1/autopilot/events", { params: { query: query({ limit }) } }))).events,
@@ -169,7 +188,7 @@ export const automationService = {
   // "this deployment has none" answer, `null`. Needs `planner:advise`.
   replan: (authToken: AuthToken) =>
     unwrapOrNull(client.POST("/api/automation/v1/planner/replan", bearer(authToken)), 404),
-  // Unlike metrics/anomalies, the knob API always exists — no operator config
+  // Unlike anomalies, the knob API always exists — no operator config
   // gates it, so a call here never 404s for "feature not enabled."
   getKnobs: async () => (await unwrap(client.GET("/api/automation/v1/planner/knobs"))).knobs,
   setKnob: async (name: string, value: number, authToken: AuthToken) =>

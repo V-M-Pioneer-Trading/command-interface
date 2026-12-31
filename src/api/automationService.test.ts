@@ -9,7 +9,6 @@ const knob = { name: "minMargin", class: "policy", value: 3, default: 3, min: 0,
 const bodies: Record<string, unknown> = {
   status: { status: "armed", mode: "live" },
   tasks: { tasks: [{ shipSymbol: "SHIP-1", taskKind: "mining", phase: "extracting" }] },
-  metrics: { rollups: [], events: [] },
   anomalies: { anomalies: [], events: [] },
   model: { model: { provenance: { fuel: "prior", overhead: "prior", speed: "prior", creditsPerCycle: "prior" } } },
   knobs: { knobs: [knob] },
@@ -58,7 +57,6 @@ describe("automationService Authorization", () => {
   const reads: [string, () => Promise<unknown>, unknown][] = [
     ["getStatus", () => automationService.getStatus(), bodies.status],
     ["getShipTasks", () => automationService.getShipTasks(), bodies.tasks],
-    ["getMetricsContext", () => automationService.getMetricsContext({ rollupLimit: 5 }), bodies.metrics],
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest({ windowMinutes: 30 }), bodies.anomalies],
     ["getKnobs", () => automationService.getKnobs(), bodies.knobs],
     ["getPlannerModel", () => automationService.getPlannerModel(), bodies.model],
@@ -149,13 +147,23 @@ describe("automationService pin and evaluation", () => {
 });
 
 describe("contract decisions (meta#193)", () => {
-  it("getContractDecisions reads the list with no header and returns the contracts; a 404 is null", async () => {
+  it("getContractDecisions reads with no header and returns the whole answer; a 404 is null", async () => {
     const seen = capture(() => json({ contracts: [{ contractId: "c-1" }] }));
-    expect(await automationService.getContractDecisions()).toEqual([{ contractId: "c-1" }]);
+    expect(await automationService.getContractDecisions()).toEqual({ contracts: [{ contractId: "c-1" }] });
     expect(new URL(seen[0]?.url ?? "").pathname).toBe("/api/automation/v1/autopilot/contracts");
     expect(seen[0]?.method).toBe("GET");
     capture(() => json({ error: { message: "not found" } }, 404));
     expect(await automationService.getContractDecisions()).toBeNull();
+  });
+
+  it("askForContract posts the ship and the stamp with the operator's token", async () => {
+    const seen = capture(() => json({ contractId: "c-1" }));
+    expect(await automationService.askForContract("S-1", "4", "t")).toEqual({ contractId: "c-1" });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.method).toBe("POST");
+    expect(new URL(seen[0]?.url ?? "").pathname).toBe("/api/automation/v1/autopilot/contracts/negotiate");
+    expect(seen[0]?.headers.get("authorization")).toBe("Bearer t");
+    expect(await seen[0]?.json()).toEqual({ shipSymbol: "S-1", stamp: "4" });
   });
 
   it("acceptContractByHand posts bodiless to the contract's accept route and returns the answer", async () => {
@@ -189,7 +197,6 @@ describe("automationService answers", () => {
 
   const absentable: [string, () => Promise<unknown>][] = [
     ["getShipTasks", () => automationService.getShipTasks()],
-    ["getMetricsContext", () => automationService.getMetricsContext()],
     ["getAnomaliesDigest", () => automationService.getAnomaliesDigest()],
   ];
 

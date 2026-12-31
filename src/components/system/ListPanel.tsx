@@ -67,10 +67,13 @@ export function ShipsList({
 export function WaypointsList({
   systemSymbol,
   rows,
+  marks,
   onPickWaypoint,
 }: {
   systemSymbol: string;
   rows: readonly HelmRow[];
+  /** The mark of each waypoint under construction (meta#521). */
+  marks: ReadonlyMap<string, string>;
   onPickWaypoint: (symbol: string) => void;
 }) {
   return (
@@ -88,6 +91,7 @@ export function WaypointsList({
                   {[row.market ? "Market" : null, row.shipyard ? "Shipyard" : null].filter((m) => m !== null).join(" · ")}
                 </span>
               )}
+              {marks.has(row.symbol) && <span className="lcars-system__row-sub lcars-system__construction">{marks.get(row.symbol)}</span>}
             </button>
           </li>
         ))}

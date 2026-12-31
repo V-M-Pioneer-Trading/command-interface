@@ -60,6 +60,11 @@
   color: var(--lcars-text-dim);
   text-transform: uppercase;
 }
+.lcars-autopilot__facts .lcars-autopilot__since {
+  grid-column: 1 / -1;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
 .lcars-autopilot__facts dd {
   margin: 0;
   text-align: right;
@@ -88,6 +93,9 @@
 .lcars-autopilot__action--goLive,
 .lcars-autopilot__action--resume {
   background: var(--lcars-green);
+}
+.lcars-autopilot__action--toShadow {
+  background: var(--lcars-blue);
 }
 .lcars-autopilot__action--pause {
   background: var(--lcars-yellow);

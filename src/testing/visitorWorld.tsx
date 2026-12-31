@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertProvider } from "../context/AlertProvider";
 import { ANONYMOUS_OPERATOR, OperatorContext, type Operator } from "../context/OperatorContext";
+import { contractEarnings, contractMoney, fleetEarnings, routeEarnings, routeRow, shipEarnings } from "./earnings";
 import { Frame } from "../components/layout/Frame";
 
 /**
@@ -184,7 +185,9 @@ const MODEL = {
 
 const EVALUATION = {
   shipSymbol: "S-1",
-  status: "autopilot",
+  status: "evaluated",
+  stamp: "1",
+  proposal: { kind: "mining", target: MARKET_WP },
   unable: [],
   current: { kind: "mining", target: MARKET_WP, creditsPerHour: 120 },
   options: [{ kind: "mining", target: MARKET_WP, creditsPerHour: 120 }],
@@ -194,14 +197,34 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 /** The answer for a GET, by the path with its origin dropped; `undefined` is a path the world does not serve. */
+/** One problem in the digest, open or acknowledged. */
+const anomaly = (problem: "open" | "acknowledged") => ({
+  id: "1",
+  type: "error_rate",
+  dedupeKey: "errors",
+  detectedAt: "2026-12-10T10:00:00Z",
+  detail: {},
+  deliveredAt: null,
+  deliveryAttempts: 0,
+  acknowledgement: problem === "open" ? null : { actor: "user_1", at: "2026-12-10T10:05:00Z" },
+});
+
 function answer(path: string, autopilot: Autopilot, options: WorldOptions): Response | undefined {
   const agent = "/api/agent/v1";
   const automation = "/api/automation/v1";
   const navigation = "/api/navigation/v1";
   if (path === `${agent}/copy/agent`) return json({ symbol: "AGENT", headquarters: MARKET_WP, credits: 5000, startingFaction: "COSMIC", shipCount: 2 });
   if (path === `${agent}/copy/ships`) return json(SHIPS);
-  if (path === `${agent}/copy/contracts`) return json(CONTRACTS);
+  if (path === `${agent}/copy/contracts`) return json(options.askable === true ? [] : CONTRACTS);
   if (path === `${agent}/copy`) return json({ lastReconciledAt: "2026-12-14T10:00:00Z", reconciling: false, startedAt: "2026-12-14T09:00:00Z" });
+
+  // The money ledger: a counted hour, one ship with money, one contract with spending.
+  if (path === `${agent}/rank`)
+    return json({ ranking: { rank: 37, agents: 127, top: [{ symbol: "FIRST", credits: 9000 }], computedAt: "2026-12-14T10:00:00Z" }, nextResetAt: "2099-01-01T00:00:00Z" });
+  if (path === `${agent}/earnings`) return json(fleetEarnings([[true, 1200], [false, 0]]));
+  if (path === `${agent}/earnings/ships`) return json(shipEarnings(true, { "S-1": 800 }));
+  if (path === `${agent}/earnings/routes`) return json(routeEarnings([routeRow({ kind: "mining", from: YARD_WP, to: MARKET_WP }, 800)]));
+  if (path === `${agent}/earnings/contracts`) return json(contractEarnings(contractMoney(CONTRACTS[0]?.id ?? "", -100, null)));
 
   if (path === `${automation}/autopilot/status`) return json(autopilot);
   if (path === `${automation}/autopilot/ships`)
@@ -218,15 +241,18 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
         unable: s.symbol === "S-2" ? [{ kind: "mining", reason: "cannot mine: no mining mount" }] : [],
       })),
     });
-  if (path === `${automation}/autopilot/contracts`) return json({ contracts: decisions(options.acceptedRow === true) });
+  if (path === `${automation}/autopilot/contracts`) return json(options.askable === true ? { contracts: [], nextContract: ASKABLE } : { contracts: decisions(options.acceptedRow === true) });
   if (path === `${automation}/autopilot/events`) return json({ events: [KNOB_EVENT] });
   if (path === `${automation}/planner/knobs`) return json({ knobs: KNOBS });
   if (path === `${automation}/planner/model`) return json({ model: MODEL });
   if (path === `${automation}/planner/evaluation`) return json({ evaluations: [EVALUATION] });
-  if (path === `${automation}/metrics/context` || path === `${automation}/anomalies/digest`) return json({ error: "not configured" }, 404);
+  if (path === `${automation}/anomalies/digest`)
+    return options.problem ? json({ anomalies: [anomaly(options.problem)], events: [] }) : json({ error: "not configured" }, 404);
 
   if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: ["X1-FAR"], gate: `${YARD_WP}-G` }, { symbol: "X1-FAR", charted: true, x: 30, y: 40, type: "RED_STAR", connections: [], gate: "X1-FAR-I1" }] });
-  if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS });
+  if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS.map((w) => (options.building === true && w.symbol === MARKET_WP ? { ...w, isUnderConstruction: true } : w)) });
+  if (path === `${navigation}/waypoints/${MARKET_WP}/construction`)
+    return json({ symbol: MARKET_WP, site: { isComplete: false, readAt: "2026-12-14T10:00:00Z", materials: [{ tradeSymbol: "IRON_ORE", required: 10, fulfilled: 0 }] } });
   if (path === `${navigation}/waypoints/${MARKET_WP}/market`) return options.marketMiss === true ? json({ error: "No cached data" }, 401) : json(MARKET);
   if (path === `${navigation}/waypoints/${YARD_WP}/shipyard`) return json(YARD);
   if (path.startsWith(`${navigation}/waypoints/`) && path.endsWith("/shipyard")) return new Response(null, { status: 401 });
@@ -246,10 +272,18 @@ export interface Seen {
 }
 
 /** Variants of the world: `acceptedRow` adds the decision row of a press that landed (Accept stays closed, the list is refreshing). */
+const ASKABLE = { state: "asking", reason: null, until: null, shipSymbol: "S-1", waypoint: "X1-A-B2", stamp: "1", pressable: true };
+
 export interface WorldOptions {
+  /** No contract, and the decisions read offers the press that asks for one (meta#512). */
+  askable?: boolean;
+  /** The digest lists one problem (without it the digest is not configured). */
+  problem?: "open" | "acknowledged";
   acceptedRow?: boolean;
   /** Navigation has no stored market (a visitor's 401): the Ship screen's Market tab says "Not stored yet". */
   marketMiss?: boolean;
+  /** The market waypoint is under construction and its stored site needs IRON_ORE (meta#521): Supply and "Read again". */
+  building?: boolean;
 }
 
 /** What the autopilot status read answers: the states that draw different menu entries (Arm…, Go live…, Pause, Resume, Abort). */

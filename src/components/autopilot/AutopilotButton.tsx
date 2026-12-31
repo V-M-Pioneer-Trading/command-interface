@@ -15,11 +15,14 @@ import { useAutopilotFacts, useAutopilotView } from "./useAutopilotFacts";
 import "./AutopilotButton.css";
 
 const ARM_FAILED = "Failed to arm autopilot";
+/** One key for every autopilot write: they share one `busy`. */
+const WRITE_KEY = ["autopilot-write"];
 
 /**
  * The autopilot's writes, in today's sequence: `await getToken()` → the service call → the status invalidation
  * RETURNED, so the mutation stays pending until the refetch lands and a second click cannot hit a stale state →
- * `pushAlert` on error. One `busy` flag for all of them. Arming carries no credential (auth-design.md decision
+ * `pushAlert` on error. One `busy` flag for all of them; it shows only after a render, so two clicks in the same
+ * instant are held back by the mutation cache (meta#466). Arming carries no credential (auth-design.md decision
  * 5): st-gateway injects the game token, the mode is the only input and the session proves you may arm.
  */
 function useAutopilotControls() {
@@ -33,17 +36,22 @@ function useAutopilotControls() {
     pushAlert(err.message || fallback);
   };
 
+  const idle = () => queryClient.isMutating({ mutationKey: WRITE_KEY }) === 0;
+
   const armMutation = useMutation({
+    mutationKey: WRITE_KEY,
     mutationFn: async (mode: AutopilotMode) => automationService.arm(mode, await getToken()),
     onSuccess: invalidate,
     onError: (err: Error) => { onFail(err, ARM_FAILED); },
   });
   const pauseMutation = useMutation({
+    mutationKey: WRITE_KEY,
     mutationFn: async () => automationService.pause(await getToken()),
     onSuccess: invalidate,
     onError: (err: Error) => { onFail(err, "Failed to pause autopilot"); },
   });
   const abortMutation = useMutation({
+    mutationKey: WRITE_KEY,
     mutationFn: async () => automationService.abort(await getToken()),
     onSuccess: invalidate,
     onError: (err: Error) => { onFail(err, "Failed to abort autopilot"); },
@@ -54,22 +62,23 @@ function useAutopilotControls() {
     // The arm dialog is modal and covers the alert stack, so it shows its own failure.
     armError: armMutation.error ? armMutation.error.message || ARM_FAILED : null,
     arm: (mode: AutopilotMode, onDone?: () => void) => {
-      armMutation.mutate(mode, onDone ? { onSuccess: onDone } : undefined);
+      if (idle()) armMutation.mutate(mode, onDone ? { onSuccess: onDone } : undefined);
     },
     // A failure belongs to the attempt that made it: the dialog clears it when it opens (Arm… is disabled while a request is pending, so that never drops `busy`).
     resetArm: () => { armMutation.reset(); },
-    pause: () => { pauseMutation.mutate(); },
-    abort: () => { abortMutation.mutate(); },
+    pause: () => { if (idle()) pauseMutation.mutate(); },
+    abort: () => { if (idle()) abortMutation.mutate(); },
   };
 }
 
 /** What the open menu reads: earnings and open problems, as the Overview band shows them. Mounted only while the menu is open. */
 function MenuFacts() {
-  const { creditsPerHour, openProblems } = useAutopilotFacts();
+  const { creditsPerHour, openProblems, note } = useAutopilotFacts();
   return (
     <dl className="lcars-autopilot__facts">
       <dt>Earnings</dt>
       <dd>{creditsPerHour}</dd>
+      {note !== null && <dd className="lcars-autopilot__since">{note}</dd>}
       <dt>Open problems</dt>
       <dd>{openProblems}</dd>
     </dl>
@@ -78,8 +87,8 @@ function MenuFacts() {
 
 /**
  * The band's autopilot button: its colour and label are the state; a click opens the menu (state in words,
- * earnings, open problems, the actions that apply). Arm… and Go live… open the dialog; Pause, Resume and Abort
- * are single clicks and keep the menu open. Controls render disabled with the reason, never hidden.
+ * earnings, open problems, the actions that apply). Arm… and Go live… open the dialog; To shadow, Pause, Resume
+ * and Abort are single clicks and keep the menu open. Controls render disabled with the reason, never hidden.
  */
 export function AutopilotButton() {
   const { data: status } = useAutopilotStatusQuery();
@@ -103,6 +112,10 @@ export function AutopilotButton() {
         close();
         controls.resetArm();
         setDialogMode("live");
+        break;
+      case "toShadow":
+        // No dialog: it is the safe direction.
+        controls.arm("shadow");
         break;
       case "pause":
         controls.pause();
@@ -148,6 +161,7 @@ export function AutopilotButton() {
                 ))}
               </div>
             )}
+            {view.note && <span className="lcars-autopilot__line">{view.note}</span>}
             {/* The popover closes only on Escape or a press outside, so the link closes it itself. */}
             <a className="lcars-autopilot__page" href={autopilotHref("status")} onClick={close}>
               Open the autopilot page ›

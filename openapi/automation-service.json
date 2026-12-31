@@ -295,6 +295,47 @@
         "type": "object",
         "additionalProperties": true
       },
+      "EvaluationOffOption": {
+        "description": "An option of a kind switched off by a weight of 0 (meta#484): an operator may still confirm it.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TaskKind"
+          },
+          "target": {
+            "type": "string",
+            "description": "The field or the contract id."
+          },
+          "creditsPerHour": {
+            "type": "number",
+            "format": "double",
+            "description": "Scored as at weight 1."
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "creditsPerHour"
+        ],
+        "type": "object",
+        "additionalProperties": true
+      },
+      "EvaluationProposal": {
+        "description": "What the planner would assign to the ship now (meta#484), in the words of an option.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TaskKind"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target"
+        ],
+        "type": "object",
+        "additionalProperties": true
+      },
       "UnableKind": {
         "description": "A kind of work the stored ship cannot do (meta#320), and why, in the words the pin refusal uses.",
         "properties": {
@@ -344,6 +385,26 @@
             },
             "type": "array",
             "description": "One per kind of work with something worthwhile, best first, at most three."
+          },
+          "offOptions": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationOffOption"
+            },
+            "type": "array",
+            "description": "The options of the kinds switched off by a task weight of 0 (meta#484), best first; not part of `options` or its percentages. Always sent."
+          },
+          "stamp": {
+            "type": "string",
+            "description": "Opaque; changes whenever a confirmed cycle of the ship is started, continued, interrupted or ended (meta#484). Always sent."
+          },
+          "proposal": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationProposal"
+              }
+            ],
+            "nullable": true,
+            "description": "What a press would start as the proposal (meta#484): the interrupted task where a press for it would be accepted, else what the planner would assign to an idle or interrupted ship; null when nothing, for a ship with a running cycle or a Live task, and for one not evaluated. Always sent."
           },
           "unable": {
             "items": {
@@ -397,6 +458,7 @@
         "additionalProperties": true
       },
       "MetricsRollup": {
+        "description": "Nothing computes one any more (meta#476); the shape stays in the spec until its readers stop asking for `rollups`.",
         "properties": {
           "windowStart": {
             "type": "string"
@@ -484,6 +546,24 @@
         "type": "object",
         "additionalProperties": true
       },
+      "Acknowledgement": {
+        "properties": {
+          "actor": {
+            "type": "string",
+            "nullable": true,
+            "description": "The verified `sub` of who acknowledged; null if the center named none."
+          },
+          "at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor",
+          "at"
+        ],
+        "type": "object",
+        "additionalProperties": true
+      },
       "AnomalyType": {
         "type": "string",
         "enum": [
@@ -499,6 +579,7 @@
         "description": "Every anomaly type the service emits. Plain string literals (not `typeof` the emitters' constants):\ntsoa writes this union into `openapi.json`, so a consumer's wording table can be checked against it.\nA new emitter cannot compile without extending it."
       },
       "Anomaly": {
+        "description": "A listed anomaly, and the operator's acknowledgement of its problem (the anomalies of one `dedupeKey`), or null.",
         "properties": {
           "id": {
             "type": "string"
@@ -522,6 +603,14 @@
           "deliveryAttempts": {
             "type": "number",
             "format": "double"
+          },
+          "acknowledgement": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Acknowledgement"
+              }
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -531,7 +620,8 @@
           "detectedAt",
           "detail",
           "deliveredAt",
-          "deliveryAttempts"
+          "deliveryAttempts",
+          "acknowledgement"
         ],
         "type": "object",
         "additionalProperties": true
@@ -554,6 +644,27 @@
         "required": [
           "anomalies",
           "events"
+        ],
+        "type": "object",
+        "additionalProperties": true
+      },
+      "AcknowledgementAnswer": {
+        "properties": {
+          "dedupeKey": {
+            "type": "string"
+          },
+          "acknowledgement": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Acknowledgement"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "dedupeKey",
+          "acknowledgement"
         ],
         "type": "object",
         "additionalProperties": true
@@ -649,6 +760,15 @@
           "waiting"
         ],
         "description": "What a paused ship is doing about its step (meta#197): `finishing` has a wait\nthe scheduler will still resolve, `waiting` starts and resolves nothing until\nResume. On the wire the field is optional in the OpenAPI schema (generated\nconsumer types must not break) but always sent; `null` means not applicable."
+      },
+      "ConfirmedCycleState": {
+        "type": "string",
+        "enum": [
+          "running",
+          "interrupted",
+          "none"
+        ],
+        "description": "A task in shadow: `running` in a confirmed cycle, `interrupted` (kept, nothing is sent until a new press), or neither."
       },
       "MiningPhase": {
         "type": "string",
@@ -809,6 +929,17 @@
             "type": "number",
             "format": "double"
           },
+          "cycleId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The identity of the work under way (meta#476), sent with every action as `X-Work-Cycle`: one mining cycle, one\ncontract trip with its delivery, one scout assignment. Null until the next step makes one (`ensureCycle`)."
+          },
+          "cycleBeganAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When `cycleId` was made (meta#492), null with it, and for a cycle that was running when the column came."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -835,6 +966,9 @@
             ],
             "nullable": true
           },
+          "confirmedCycle": {
+            "$ref": "#/components/schemas/ConfirmedCycleState"
+          },
           "unable": {
             "items": {
               "$ref": "#/components/schemas/UnableKind"
@@ -860,6 +994,8 @@
           "cycleRevenue",
           "cycleTravelDistance",
           "cycleUnitsExtracted",
+          "cycleId",
+          "cycleBeganAt",
           "updatedAt",
           "manual",
           "pinnedKind",
@@ -975,6 +1111,17 @@
             "type": "number",
             "format": "double"
           },
+          "cycleId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The identity of the work under way (meta#476), sent with every action as `X-Work-Cycle`: one mining cycle, one\ncontract trip with its delivery, one scout assignment. Null until the next step makes one (`ensureCycle`)."
+          },
+          "cycleBeganAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When `cycleId` was made (meta#492), null with it, and for a cycle that was running when the column came."
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -1000,6 +1147,9 @@
               }
             ],
             "nullable": true
+          },
+          "confirmedCycle": {
+            "$ref": "#/components/schemas/ConfirmedCycleState"
           }
         },
         "required": [
@@ -1020,6 +1170,8 @@
           "cycleRevenue",
           "cycleTravelDistance",
           "cycleUnitsExtracted",
+          "cycleId",
+          "cycleBeganAt",
           "updatedAt",
           "manual",
           "pinnedKind"
@@ -1159,6 +1311,84 @@
         "type": "object",
         "additionalProperties": true
       },
+      "NextContractState": {
+        "type": "string",
+        "enum": [
+          "off",
+          "running",
+          "offered",
+          "asking",
+          "waiting-for-ship",
+          "waiting-after-request",
+          "unknown"
+        ]
+      },
+      "NextContractReason": {
+        "type": "string",
+        "enum": [
+          "contracts-off",
+          "disarmed",
+          "paused",
+          "aborted",
+          "on-the-way",
+          "after-its-stop",
+          "needs-detour",
+          "no-free-ship",
+          "no-faction-waypoint",
+          "refused",
+          "outcome-unknown",
+          "offer-not-stored",
+          "stores-unreadable"
+        ]
+      },
+      "NextContract": {
+        "description": "What the autopilot is doing about the next contract. Every member is always sent; null means not applicable.",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/NextContractState"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NextContractReason"
+              }
+            ],
+            "nullable": true
+          },
+          "until": {
+            "type": "string",
+            "nullable": true,
+            "description": "`running`: the contract's deadline. `offered`: the accept deadline. `waiting-after-request`: the end of the pause; null once only a reconcile is missing."
+          },
+          "shipSymbol": {
+            "type": "string",
+            "nullable": true
+          },
+          "waypoint": {
+            "type": "string",
+            "nullable": true
+          },
+          "stamp": {
+            "type": "string",
+            "description": "Opaque: a press sends it back, and it works once."
+          },
+          "pressable": {
+            "type": "boolean",
+            "description": "True only for `asking` in armed shadow: a press would send the request."
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "until",
+          "shipSymbol",
+          "waypoint",
+          "stamp",
+          "pressable"
+        ],
+        "type": "object",
+        "additionalProperties": true
+      },
       "ContractDecisionsAnswer": {
         "description": "The Contracts read (meta#193).",
         "properties": {
@@ -1167,10 +1397,27 @@
               "$ref": "#/components/schemas/ContractDecision"
             },
             "type": "array"
+          },
+          "nextContract": {
+            "$ref": "#/components/schemas/NextContract",
+            "description": "What the autopilot is doing about the next contract (meta#511). Optional in the schema, always sent."
           }
         },
         "required": [
           "contracts"
+        ],
+        "type": "object",
+        "additionalProperties": true
+      },
+      "NegotiateAnswer": {
+        "description": "What a press answers: the offer the game made.",
+        "properties": {
+          "contractId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractId"
         ],
         "type": "object",
         "additionalProperties": true
@@ -1294,6 +1541,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "description": "The tunable knobs. `?class=policy` is how the AI supervisor asks for exactly\nthe knobs it is allowed to write. Serving the filter here rather than\ntrusting the caller to filter means the restriction holds even if a client\nforgets it.",
@@ -1324,6 +1581,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModelAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1373,7 +1640,7 @@
             }
           },
           "503": {
-            "description": "the stored copy does not exist yet",
+            "description": "the stored copy does not exist yet, or too many reads are waiting: then Retry-After says when to ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -1444,9 +1711,19 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
-        "description": "Recent metric rollups and events, as context for the AI supervisor. `rollupLimit` (default 10, max 200) and `eventLimit` (default 20, max 100); anything unusable is the default.",
+        "description": "Recent events, as context for the AI supervisor. `eventLimit` (default 20, max 100); anything unusable is the default. `rollups` is always empty and `rollupLimit` is ignored (meta#476).",
         "tags": [
           "observability"
         ],
@@ -1482,6 +1759,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnomalyDigestAnswer"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             }
@@ -1720,6 +2007,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "description": "The newest events, newest first. `limit` defaults to 100 and is capped at 1000; anything unusable is the default.",
@@ -1753,6 +2050,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "description": "The task of every ship that has one, ordered by ship symbol: what the single read answers, for all ships at once. An empty list is a fleet with no tasks, not an error. Served only when the service has a fleet scheduler (mining configured).",
@@ -1780,6 +2087,16 @@
           },
           "404": {
             "description": "no task for this ship yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -2039,7 +2356,7 @@
             }
           },
           "503": {
-            "description": "the stored copy does not exist yet",
+            "description": "the stored copy does not exist yet, or too many reads are waiting: then Retry-After says when to ask again",
             "content": {
               "application/json": {
                 "schema": {
@@ -2049,7 +2366,7 @@
             }
           }
         },
-        "description": "The contracts the autopilot looked at (meta#193): every declined offer still open, with the numbers behind the\ndecision (payment, expected cost, expected profit, why it was declined, the deadline to accept), and every accepted\ncontract nobody works yet, with why it waits. Joins Postgres with agent-service's stored copy and makes no game call.\nPublic, like every read: it reads stores only and uses this service's own machine token, never the caller's header. Served only when the service has a fleet scheduler.",
+        "description": "The contracts the autopilot looked at (meta#193): every declined offer still open, with the numbers behind the\ndecision (payment, expected cost, expected profit, why it was declined, the deadline to accept), and every accepted\ncontract nobody works yet, with why it waits. Joins Postgres with agent-service's stored copy and makes no game call.\n`nextContract` (meta#511) says what the autopilot is doing about the next contract; it makes no game call either,\nand is `unknown` when a store it needs does not answer.\nPublic, like every read: it reads stores only and uses this service's own machine token, never the caller's header. Served only when the service has a fleet scheduler.",
         "tags": [
           "autopilot"
         ],
@@ -2160,9 +2477,19 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "too many reads are waiting: Retry-After says when to ask again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
-        "description": "May an operator act on this ship by hand right now? fleet-service and agent-service ask before every gated hand\naction, so the rule lives only here (`handControlVerdict`). Waits for the restore like `status`; never creates a\nrow (no row reads as not manual) and calls no upstream service.",
+        "description": "May an operator act on this ship by hand right now? fleet-service and agent-service ask before every gated hand\naction, so the rule lives only here (`handControlVerdict`). Waits for the restore like `status`; never creates a\nrow (no row reads as not manual) and calls no upstream service. A public read of it waits its turn; a service's does not.",
         "tags": [
           "autopilot"
         ],
@@ -2232,6 +2559,108 @@
                       "shadow"
                     ],
                     "default": "live"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automation/v1/autopilot/contracts/negotiate": {
+      "post": {
+        "operationId": "NegotiateContractByHand",
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NegotiateAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "shipSymbol and stamp are required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "only an operator may ask for a contract",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "disarmed, paused, live, already-sent, changed or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "outcome-unknown, or a store the press reads did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "the stored copy does not exist yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Asks the game for a new contract in armed shadow (meta#511), where the autopilot only says that it would. The body\nis `{ \"shipSymbol\", \"stamp\" }`, both from `nextContract` of the contracts read, while it is `pressable`. At most one\ngame call, and a stamp works once: a double press, a second tab or a retry sends nothing. The rule is judged again,\nand nothing is sent unless it still says to ask with that ship. Operator only. The 409 messages are the codes:\n`disarmed`, `paused`, `live`, `already-sent`, `changed` (read again), `refused` (the game refused).",
+        "tags": [
+          "autopilot"
+        ],
+        "security": [
+          {
+            "clerk": [
+              "fleet:control"
+            ]
+          }
+        ],
+        "parameters": [],
+        "x-auth": "fleet:control",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "shipSymbol",
+                  "stamp"
+                ],
+                "properties": {
+                  "shipSymbol": {
+                    "type": "string"
+                  },
+                  "stamp": {
+                    "type": "string"
                   }
                 }
               }
@@ -2354,6 +2783,260 @@
                       "contract",
                       "scout"
                     ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automation/v1/autopilot/ships/{shipSymbol}/cycle": {
+      "post": {
+        "operationId": "ConfirmCycle",
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipTaskChangeAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "shipSymbol is not a ship symbol; or the body is not kind, target, proposal and stamp",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "only an operator may confirm a cycle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "disarmed, live, paused, outdated, manual, unknown-ship, already-running, system-not-charted, cannot-do, pinned, proposal-changed or not-offered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "a store the press reads did not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "the stored copy does not exist yet, the database is busy, or the service is shutting down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Confirms one cycle of one ship in armed shadow (meta#484): the autopilot drives that ship until the cycle ends (a\nmining run, one contract delivery with its fulfil on the last, or one scout read), and no other. The body is\n`{ \"kind\", \"target\", \"proposal\", \"stamp\" }`: the work as the evaluation listed it, whether it was pressed as the\nproposal, and the evaluation's `stamp` for the ship. On an interrupted task the same kind and target continues it;\nanother listed option ends it first. The press sends nothing itself. A repeat of the press that started the running\ncycle answers that cycle. Operator only, like take. The 409 messages are the codes, first match wins: `disarmed`,\n`live`, `paused`, `outdated`, `manual`, `unknown-ship`, `already-running`, `system-not-charted`, `cannot-do`,\n`pinned`, `proposal-changed`, `not-offered`. A refused press writes nothing, except that one for an interrupted\ncontract fulfilled by hand ends that cycle.",
+        "tags": [
+          "autopilot"
+        ],
+        "security": [
+          {
+            "clerk": [
+              "fleet:control"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipSymbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-auth": "fleet:control",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "target",
+                  "proposal",
+                  "stamp"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "mining",
+                      "contract",
+                      "scout"
+                    ]
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "proposal": {
+                    "type": "boolean"
+                  },
+                  "stamp": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automation/v1/anomalies/acknowledge": {
+      "post": {
+        "operationId": "AcknowledgeAnomaly",
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcknowledgementAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "dedupeKey must be a string of 1 to 1000 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "the digest lists no problem with this dedupeKey",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Acknowledges the problem with this `dedupeKey` while the digest lists it. It stays acknowledged as long as it goes on firing.",
+        "tags": [
+          "observability"
+        ],
+        "security": [
+          {
+            "clerk": [
+              "fleet:control"
+            ]
+          }
+        ],
+        "parameters": [],
+        "x-auth": "fleet:control",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dedupeKey"
+                ],
+                "properties": {
+                  "dedupeKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/automation/v1/anomalies/unacknowledge": {
+      "post": {
+        "operationId": "UnacknowledgeAnomaly",
+        "responses": {
+          "200": {
+            "description": "Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcknowledgementAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "dedupeKey must be a string of 1 to 1000 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "description": "Takes the acknowledgement back. Harmless when there is none.",
+        "tags": [
+          "observability"
+        ],
+        "security": [
+          {
+            "clerk": [
+              "fleet:control"
+            ]
+          }
+        ],
+        "parameters": [],
+        "x-auth": "fleet:control",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dedupeKey"
+                ],
+                "properties": {
+                  "dedupeKey": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
                   }
                 }
               }

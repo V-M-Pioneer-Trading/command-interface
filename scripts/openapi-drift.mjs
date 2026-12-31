@@ -64,7 +64,7 @@ for (const service of services) {
     } else {
       failed++;
       console.error(
-        `::error::${service}: differs from meta main @ ${sha}: run \`npm run openapi:refresh -- ${sha}\` or merge the refresh PR`,
+        `::error::${service}: differs from meta main @ ${sha}: run \`npm run openapi:refresh -- ${sha}\` or dispatch the OpenAPI refresh workflow`,
       );
     }
   } catch (e) {

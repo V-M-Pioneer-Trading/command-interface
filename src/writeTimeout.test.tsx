@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@t
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "./context/AlertContext";
 import { OperatorContext, type Operator } from "./context/OperatorContext";
+import { contractEarnings, shipEarnings } from "./testing/earnings";
 import { agentService, type Contract, type Ship } from "./api/agentService";
 import { automationService, type ShipTask } from "./api/automationService";
 import { WRITE_TIMEOUT_MS } from "./api/serviceClient";
@@ -36,6 +37,8 @@ beforeEach(() => {
     posts.push(new URL(req.url).pathname);
     return new Promise<Response>(() => undefined);
   });
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
+  vi.spyOn(agentService, "getContractEarnings").mockResolvedValue(contractEarnings());
   vi.spyOn(automationService, "getStatus").mockResolvedValue({ mode: "shadow", status: "armed" });
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
 });
@@ -102,7 +105,7 @@ describe("write timeout (meta#345 item 3)", () => {
       },
     };
     vi.spyOn(agentService, "getContracts").mockResolvedValue([done]);
-    vi.spyOn(automationService, "getContractDecisions").mockResolvedValue([]);
+    vi.spyOn(automationService, "getContractDecisions").mockResolvedValue({ contracts: [] });
     vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
     const invalidate = vi.spyOn(newClient(), "invalidateQueries");
     render(providers(<ContractsSection />));

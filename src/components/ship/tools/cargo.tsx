@@ -5,6 +5,10 @@ import { PillButton } from "../../common/PillButton";
 import { QueryState } from "../../common/QueryState";
 import { contractGroups } from "../../contracts/contractView";
 import { useStoredMarketsQuery } from "../../../hooks/queries";
+import { supplyNote, useSupplyHold, useSupplyHoldRelease } from "../../../hooks/purchaseHold";
+import { placeHref } from "../../../routing/route";
+import { systemSymbolFromWaypoint } from "../../../utils/spaceTraders";
+import { stillNeeded } from "../../../utils/construction";
 import { queryKeys } from "../../../hooks/queryKeys";
 import { useNow } from "../../../hooks/useNow";
 import { dataOnly } from "../dataOnly";
@@ -20,9 +24,10 @@ export function row({ ship, atMarket }: ShipFacts): ToolRow {
   return { subtitle: atMarket ? `${hold} · market at ${ship.nav.waypointSymbol}` : hold };
 }
 
-const LABEL: Record<CargoAction, string> = { buy: "Buy", sell: "Sell", deliver: "Deliver", transfer: "Transfer", jettison: "Jettison" };
-const ACCENT = { buy: "blue", sell: "green", deliver: "lavender", transfer: "blue", jettison: "red" } as const;
+const LABEL: Record<CargoAction, string> = { buy: "Buy", sell: "Sell", deliver: "Deliver", supply: "Supply", transfer: "Transfer", jettison: "Jettison" };
+const ACCENT = { buy: "blue", sell: "green", deliver: "lavender", supply: "lavender", transfer: "blue", jettison: "red" } as const;
 const UPDATING = "Updating the hold…";
+const SUPPLY_HELD = "No clear answer to the last supply: the goods may be gone. Supply stays shut until the stored copy is reconciled, at least 135 s after.";
 
 /** The queries one action leaves running: the ships read (the hold), and for a spend the agent read (the credits). */
 interface Held {
@@ -51,6 +56,20 @@ export function Middle({ facts, actions }: ToolProps) {
   const [targetShip, setTargetShip] = useState("");
   const [held, setHeld] = useState<Held[] | null>(null);
 
+  // The construction site where the ship is (not one it flies to): its stored need, and after an unclear supply the hold.
+  const siteAt = ship.nav.status === "IN_TRANSIT" ? undefined : ship.nav.waypointSymbol;
+  const site = siteAt === undefined ? undefined : facts.construction.sites.get(siteAt);
+  const heldAt = useSupplyHold();
+  useSupplyHoldRelease(heldAt, () =>
+    Promise.all([queryKeys.ships(), queryKeys.constructions()].map((queryKey) => queryClient.refetchQueries({ queryKey }, { throwOnError: true }))),
+  );
+  const doubted = heldAt === null && site?.state === "stored" && supplyNote() === `${siteAt ?? ""} ${site.site.readAt}`;
+
+  // The pointer goes to the site that was supplied (one hold for all ships, so this ship may be somewhere else). With
+  // nothing noted (a reload during the hold) only a ship at a site knows one.
+  const pointAt = supplyNote()?.split(" ")[0] ?? (site === undefined ? undefined : siteAt);
+  const pointSystem = systemSymbolFromWaypoint(pointAt);
+
   const marketOnly = (market?.tradeGoods ?? []).filter((g) => !inventory.some((i) => i.symbol === g.symbol));
   // A pick that left the list (all of it sold, jettisoned or moved) is no pick.
   const pick = picked !== null && (inventory.some((i) => i.symbol === picked) || marketOnly.some((g) => g.symbol === picked)) ? picked : null;
@@ -58,7 +77,7 @@ export function Middle({ facts, actions }: ToolProps) {
   const o =
     pick === null
       ? null
-      : offersFor({ good: pick, ship, hasMarketplace, market, running, otherShips: sharing, blocked });
+      : offersFor({ good: pick, ship, hasMarketplace, market, running, otherShips: sharing, needed: stillNeeded(site, pick), blocked });
   const action = o === null ? null : o.offers.some((x) => x.action === chosen) ? chosen : o.preselected;
   const n = amount ?? (action === "jettison" && o !== null ? o.aboard : 1);
   const contractPicked = o?.deliverable.some((c) => c.id === contractId) === true;
@@ -66,7 +85,7 @@ export function Middle({ facts, actions }: ToolProps) {
   const q =
     pick === null || o === null || action === null
       ? null
-      : quoteFor({ action, amount: n, ship, tradeGood: o.tradeGood, credits, aboard: o.aboard, blocked, contractPicked, shipPicked });
+      : quoteFor({ action, amount: n, ship, tradeGood: o.tradeGood, credits, aboard: o.aboard, blocked, contractPicked, shipPicked, needed: stillNeeded(site, pick) });
 
   // The one read this tool causes itself: other markets as navigation-service stored them, only after a pick.
   const marketSymbols = (waypointData?.data ?? [])
@@ -75,7 +94,7 @@ export function Middle({ facts, actions }: ToolProps) {
   const stored = useStoredMarketsQuery(marketSymbols, { enabled: pick !== null });
   const elsewhere = marketSymbols.flatMap((symbol, i) => {
     const g = stored[i]?.data?.tradeGoods?.find((t) => t.symbol === pick);
-    return g === undefined ? [] : [`${symbol} pay ${cr(g.purchasePrice)} · get ${cr(g.sellPrice)}`];
+    return g === undefined ? [] : [`${symbol} sells at ${cr(g.purchasePrice)} · buys at ${cr(g.sellPrice)}`];
   });
   const lookingUp = stored.some((s) => s.isLoading);
 
@@ -101,9 +120,9 @@ export function Middle({ facts, actions }: ToolProps) {
     setContractId("");
     setTargetShip("");
   };
-  const afterDone = (spend: boolean) => () => {
+  const afterDone = (spend: boolean, also: QueryKey[] = []) => () => {
     setAmount(null);
-    const keys: QueryKey[] = spend ? [queryKeys.ships(), queryKeys.agent()] : [queryKeys.ships()];
+    const keys: QueryKey[] = [queryKeys.ships(), ...(spend ? [queryKeys.agent()] : []), ...also];
     setHeld(
       keys.flatMap((key) => {
         const s = queryClient.getQueryState(key);
@@ -113,18 +132,21 @@ export function Middle({ facts, actions }: ToolProps) {
   };
   const send = () => {
     if (pick === null || action === null) return;
-    const done = afterDone(action === "buy" || action === "sell");
+    const done = afterDone(action === "buy" || action === "sell", action === "supply" ? [queryKeys.construction(ship.nav.waypointSymbol)] : []);
     // A timed-out write may have landed: it waits for the same re-read as a success (the hook has started it).
     const timedOut = () => { done(); };
     if (action === "buy" || action === "sell") act({ kind: action, tradeSymbol: pick, units: n }, done, timedOut);
     else if (action === "deliver") act({ kind: "deliver", contractId, tradeSymbol: pick, units: n }, done, timedOut);
+    else if (action === "supply") {
+      if (site?.state === "stored") act({ kind: "supply", waypointSymbol: ship.nav.waypointSymbol, tradeSymbol: pick, units: n, siteReadAt: site.site.readAt }, done);
+    }
     else if (action === "transfer") act({ kind: "transfer", targetShipSymbol: targetShip, tradeSymbol: pick, units: n }, done, timedOut);
     else act({ kind: "jettison", tradeSymbol: pick, units: n }, done, timedOut);
   };
 
   // The chosen offer's own reason is the last word: a button never enables what its offer disables.
   const offerReason = o?.offers.find((x) => x.action === action)?.reason;
-  const reason = q === null ? undefined : (blocked ?? (holding ? UPDATING : (q.reason ?? offerReason)));
+  const reason = q === null ? undefined : (blocked ?? (action === "supply" && heldAt !== null ? SUPPLY_HELD : holding ? UPDATING : (q.reason ?? offerReason)));
   const label =
     action === null || pick === null
       ? ""
@@ -155,8 +177,8 @@ export function Middle({ facts, actions }: ToolProps) {
           {atMarket && (
             <p className="lcars-cargo__head" aria-hidden="true">
               <span className="lcars-cargo__good">Good</span>
-              <span>You pay</span>
-              <span>You get</span>
+              <span>Sells at</span>
+              <span>Buys at</span>
               <span>In hold</span>
             </p>
           )}
@@ -201,6 +223,24 @@ export function Middle({ facts, actions }: ToolProps) {
         <div className="lcars-cargo__ticket" aria-label="Ticket">
           {!atMarket && hasMarketplace !== "pending" && hasMarketplace !== "failed" && (
             <p className="lcars-ship__hint">Buying and selling need a market dock.</p>
+          )}
+          {siteAt !== undefined && (heldAt !== null || doubted) && (
+            <p className="lcars-ship__hint" role="status">
+              {heldAt !== null ? SUPPLY_HELD : "The site may be out of date after the unanswered supply."}
+              {pointAt !== undefined && pointSystem !== null && (
+                <>
+                  {" "}
+                  {heldAt !== null ? "Then press" : "Press"} Read again on{" "}
+                  <a className="lcars-system__link" href={placeHref(pointSystem, pointAt)}>the site's panel ›</a>
+                </>
+              )}
+            </p>
+          )}
+          {siteAt !== undefined && site !== undefined && site.state !== "stored" && pick !== null && (o?.aboard ?? 0) > 0 && (
+            <p className="lcars-ship__hint">
+              {site.state === "loading" ? "Reading the construction site…" : "Construction site not read: what it needs is not known, so no Supply."}{" "}
+              <a className="lcars-system__link" href={placeHref(ship.nav.systemSymbol, siteAt)}>Site panel ›</a>
+            </p>
           )}
           {pick === null || o === null ? (
             <p className="lcars-ship__hint">Pick a good from the list.</p>
@@ -262,7 +302,11 @@ export function Middle({ facts, actions }: ToolProps) {
                     <PillButton
                       accent="tan"
                       disabled={q.max < 1}
-                      title={action === "buy" || action === "sell" ? "At most this many per trade, as the hold, credits and market allow" : `All ${String(q.max)} aboard`}
+                      title={action === "buy" || action === "sell"
+                          ? "At most this many per trade, as the hold, credits and market allow"
+                          : action === "supply"
+                            ? `${String(q.max)}: what the site still needs, at most what is aboard`
+                            : `All ${String(q.max)} aboard`}
                       onClick={() => { setAmount(q.max); }}
                     >
                       Max

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { iconLocalSize, screenToLocal } from "../../../map/viewport";
 import { waypointBaseSize } from "../../../map/sprites/registry";
 import { isLabelVisible } from "../../../map/labelVisibility";
@@ -17,7 +18,10 @@ export function LabelLayer({
   hovered,
   selectedWaypoint,
   destination = null,
+  marks,
 }: {
+  /** A second line under the label, for a waypoint under construction. */
+  marks?: ReadonlyMap<string, string>;
   nodes: LayoutNode[];
   scale: number;
   hovered: string | null;
@@ -34,16 +38,27 @@ export function LabelLayer({
         .filter(
           (node) => node.symbol === destination || isLabelVisible(node, scale, { hovered, selected: selectedWaypoint }),
         )
-        .map((node) => (
-          <text
-            key={node.symbol}
-            className="lcars-map__waypoint-label"
-            x={node.x}
-            y={node.y + iconLocalSize(waypointBaseSize(node.type), scale) / 2 + gap + fontSize}
-          >
-            {shortSymbol(node.symbol, systemSymbolFromWaypoint(node.symbol) ?? "")}
-          </text>
-        ))}
+        .map((node) => {
+          const y = node.y + iconLocalSize(waypointBaseSize(node.type), scale) / 2 + gap + fontSize;
+          const mark = marks?.get(node.symbol);
+          return (
+            <Fragment key={node.symbol}>
+              <text className="lcars-map__waypoint-label" x={node.x} y={y}>
+                {shortSymbol(node.symbol, systemSymbolFromWaypoint(node.symbol) ?? "")}
+              </text>
+              {mark !== undefined && (
+                <text className="lcars-map__construction-label" y={y}>
+                  {/* "Under construction" over "40 %": on one line it is cut off at the edge of the fitted map. */}
+                  {mark.split(" · ").map((line) => (
+                    <tspan key={line} x={node.x} dy={fontSize * 1.15}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+              )}
+            </Fragment>
+          );
+        })}
     </g>
   );
 }

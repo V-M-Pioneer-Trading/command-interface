@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { queryOptions, type QueryFunction, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { agentService, type Ship } from "../api/agentService";
+import { agentService, type RoutesWindow, type Ship } from "../api/agentService";
 import { fleetService } from "../api/fleetService";
-import { navigationService } from "../api/navigationService";
+import { navigationService, type ConstructionSiteResponse } from "../api/navigationService";
 import { ApiError } from "../api/client";
 import { retryOnce } from "../api/retry";
 import { automationService } from "../api/automationService";
@@ -11,16 +11,20 @@ import { useOperator, type Operator } from "../context/OperatorContext";
 import { queryKeys } from "./queryKeys";
 import { shipsByContract, type ShipsByContract } from "./contractShips";
 import { readSucceeded, startRead } from "./pressGuard";
-import type { AnomaliesDigestParams, MetricsContextParams, ShipTask } from "../api/automationService";
+import type { AnomaliesDigestParams, ShipTask } from "../api/automationService";
 
 const SYSTEM_HEALTH_POLL_MS = 10_000;
 const SHIPS_POLL_MS = 12_000;
 const AGENT_POLL_MS = 20_000;
+const RANK_POLL_MS = 10 * 60_000;
 const CONTRACTS_POLL_MS = 30_000;
 const MARKET_POLL_MS = 30_000;
+const CONSTRUCTION_POLL_MS = 60_000;
 const AUTOPILOT_STATUS_POLL_MS = 5_000;
 const SHIP_TASK_POLL_MS = 5_000;
-const METRICS_CONTEXT_POLL_MS = 15_000;
+const EARNINGS_POLL_MS = 15_000;
+const SHIP_EARNINGS_POLL_MS = 30_000;
+const CONTRACT_EARNINGS_POLL_MS = 30_000;
 const ANOMALIES_DIGEST_POLL_MS = 15_000;
 const KNOBS_POLL_MS = 15_000;
 const PLANNER_MODEL_POLL_MS = 15_000;
@@ -54,6 +58,18 @@ export function useAgentQuery({ enabled = true }: { enabled?: boolean } = {}) {
     queryFn: () => agentService.getAgent(),
     refetchInterval: AGENT_POLL_MS,
     retry: retryOnce,
+  });
+}
+
+// Rank and next reset (meta#526): read when the frame mounts and then every 10 minutes, nothing in between, so no retry
+// and no refetch when the network returns.
+export function useRankQuery() {
+  return useQuery({
+    queryKey: queryKeys.rank(),
+    queryFn: () => agentService.getRank(),
+    refetchInterval: RANK_POLL_MS,
+    retry: false,
+    refetchOnReconnect: false,
   });
 }
 
@@ -125,9 +141,9 @@ export function useCopyStatusQuery() {
  * The purchase hold's release read (meta#238): the stored copy's status every 20 s, only while held. The key carries the
  * failure time, so a copy status cached before the hold is never used; `queryFn` holds the release logic (purchaseHold.ts).
  */
-export function usePurchaseHoldCopyQuery(heldAt: number | null, queryFn: QueryFunction) {
+export function usePurchaseHoldCopyQuery(kind: "purchase" | "supply", heldAt: number | null, queryFn: QueryFunction) {
   return useQuery({
-    queryKey: queryKeys.purchaseHoldCopyStatus(heldAt),
+    queryKey: queryKeys.purchaseHoldCopyStatus(kind, heldAt),
     enabled: heldAt !== null,
     retry: false,
     refetchOnWindowFocus: false,
@@ -287,6 +303,25 @@ export function useStoredMarketsQuery(waypointSymbols: readonly string[], { enab
 }
 
 /**
+ * The stored construction sites of `waypointSymbols` (the waypoints under construction that a screen shows): one GET
+ * each, never a game call, no token. Read on mount and every `CONSTRUCTION_POLL_MS`, so a site someone else finishes
+ * loses its mark by itself; a finished site is not read again.
+ */
+export function useStoredConstructionQueries(waypointSymbols: readonly string[]) {
+  return useQueries({
+    queries: waypointSymbols.map((waypointSymbol) => ({
+      queryKey: queryKeys.construction(waypointSymbol),
+      queryFn: () => navigationService.getConstructionSite(waypointSymbol),
+      retry: false,
+      refetchOnWindowFocus: false,
+      staleTime: CONSTRUCTION_POLL_MS,
+      refetchInterval: (query: { state: { data?: ConstructionSiteResponse | undefined } }) =>
+        query.state.data?.site?.isComplete === true ? (false as const) : CONSTRUCTION_POLL_MS,
+    })),
+  });
+}
+
+/**
  * One system's waypoints from navigation-service's store only (the Warp dialog's second step): the read carries no token,
  * so a miss answers 401 and can never reach the game. Any failure means "not stored". No retry, no poll.
  */
@@ -359,18 +394,31 @@ export function useContractShips(enabled: boolean): ShipsByContract {
   return useMemo(() => shipsByContract(data, status), [status, data]);
 }
 
-// `null` means metrics rollups aren't configured on this deployment (the
-// route doesn't exist), not an error, like the task read's 404.
-export function useMetricsContextQuery(params?: MetricsContextParams) {
-  return useQuery({
-    queryKey: queryKeys.metricsContext(params),
-    queryFn: () => automationService.getMetricsContext(params),
-    refetchInterval: METRICS_CONTEXT_POLL_MS,
-  });
+// agent-service's money ledger. A screen uses a value only while its read's `status` is success.
+export function useFleetEarningsQuery() {
+  return useQuery({ queryKey: queryKeys.earnings(), queryFn: () => agentService.getFleetEarnings(), refetchInterval: EARNINGS_POLL_MS });
 }
 
-// `null` means anomaly detection isn't configured (no webhook set) — same
-// "feature not enabled" treatment as useMetricsContextQuery.
+export function useShipEarningsQuery() {
+  return useQuery({ queryKey: queryKeys.shipEarnings(), queryFn: () => agentService.getShipEarnings(), refetchInterval: SHIP_EARNINGS_POLL_MS });
+}
+
+/** The routes read of one window. A 503 is "ask later": not retried, and the data of the last answer stays in the cache. */
+export function useRouteEarningsQuery(window: RoutesWindow) {
+  return useQuery({ queryKey: queryKeys.routeEarnings(window), queryFn: () => agentService.getRouteEarnings(window), retry: retryOnce, refetchInterval: EARNINGS_POLL_MS });
+}
+
+/** Every task of the shared all-ships read, without a ship list; `undefined` while not answered or failed. A 404 is no tasks. */
+export function useAllShipTasks(): readonly ShipTask[] | undefined {
+  const { status, data } = useQuery(shipTasksQueryOptions());
+  return useMemo(() => (status === "success" ? (data ?? []) : undefined), [status, data]);
+}
+
+export function useContractEarningsQuery() {
+  return useQuery({ queryKey: queryKeys.contractEarnings(), queryFn: () => agentService.getContractEarnings(), refetchInterval: CONTRACT_EARNINGS_POLL_MS });
+}
+
+// `null` means anomaly detection isn't configured (no webhook set): "feature not enabled", not an error.
 export function useAnomaliesDigestQuery(params?: AnomaliesDigestParams) {
   return useQuery({
     queryKey: queryKeys.anomaliesDigest(params),

@@ -8,6 +8,8 @@ import { QueryState, type QueryStateSource } from "../common/QueryState";
 import { placeTags } from "../map/placeTags";
 import { marketKnown, marketWords, toolRows, type PlaceTool } from "../overview/placeTool";
 import { shipHref } from "../../routing/route";
+import { stillNeeded, type SiteRead } from "../../utils/construction";
+import { ConstructionBlock } from "./ConstructionBlock";
 import { distanceUnits } from "./distance";
 import { shortSymbol } from "../../utils/spaceTraders";
 import { typeWords } from "./typeCopy";
@@ -25,6 +27,7 @@ export function WaypointPanel({
   systemSymbol: system,
   waypoint,
   waypoints,
+  site,
   ships,
   tool,
   onTool,
@@ -35,6 +38,8 @@ export function WaypointPanel({
   systemSymbol: string;
   waypoint: Waypoint;
   waypoints: readonly Waypoint[];
+  /** The construction site here, when the waypoint is under construction (meta#521). */
+  site?: SiteRead | undefined;
   /** This system's ships: loading, the error or the list. */
   ships: QueryStateSource<readonly Ship[]>;
   /** What the middle shows for this pick. */
@@ -68,6 +73,8 @@ export function WaypointPanel({
       )}
       <p className="lcars-system__line">{traits.includes("MARKETPLACE") && !traits.includes("UNCHARTED") ? marketWords(known) : tags.know}</p>
 
+      {site !== undefined && <ConstructionBlock key={waypoint.symbol} waypoint={waypoint.symbol} waypoints={waypoints} read={site} />}
+
       <h3 className="lcars-system__sub">Our ships here</h3>
       <QueryState query={ships}>
         {(list) => {
@@ -84,6 +91,12 @@ export function WaypointPanel({
                     <>
                       {" "}
                       <a className="lcars-system__fit" href={shipHref(s.symbol, "parts")}>Fit ›</a>
+                    </>
+                  )}
+                  {site?.state === "stored" && (s.cargo.inventory ?? []).some((i) => i.units > 0 && stillNeeded(site, i.symbol) > 0) && (
+                    <>
+                      {" "}
+                      <a className="lcars-system__fit" href={shipHref(s.symbol, "cargo")}>Supply ›</a>
                     </>
                   )}
                 </li>

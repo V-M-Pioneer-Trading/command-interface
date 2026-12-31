@@ -110,8 +110,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Store what a scan or chart call answered
-         * @description Body: `{kind: scan-systems | scan-waypoints | chart, data: the game answer's data, verbatim, receivedAt: ISO-8601}`. For fleet-service, right after a scan or chart game call, with the operator's own token. Stores the answer in the universe data and makes no game call: `scan-systems` adds systems not yet known; `scan-waypoints` overlays waypoints already stored (an absent waypoint is not inserted, and a stored `UNCHARTED` trait stays unless the scan carries a `chart`); `chart` upserts the full waypoint. Any bad element rejects the whole answer with 400; an answer received before the stored universe's reset is dropped, still 204. Never marks a system as walked.
+         * Store what a scan, chart or construction supply call answered
+         * @description Body: `{kind: scan-systems | scan-waypoints | chart | construction-supply, data: the game answer's data, verbatim, receivedAt: ISO-8601}`. For fleet-service, right after such a game call, with the operator's own token. Stores the answer in the universe data and makes no game call: `scan-systems` adds systems not yet known; `scan-waypoints` overlays waypoints already stored (an absent waypoint is not inserted, and a stored `UNCHARTED` trait stays unless the scan carries a `chart`); `chart` upserts the full waypoint. Any bad element rejects the whole answer with 400; an answer received before the stored universe's reset is dropped, still 204. Never marks a system as walked. `construction-supply` reads `data.construction` only and stores the site, unless the stored one is already further; a complete site ends the stored waypoint's construction.
          */
         post: operations["observe"];
         delete?: never;
@@ -134,6 +134,46 @@ export interface paths {
         get: operations["getWaypoint"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/navigation/v1/waypoints/{symbol}/construction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the stored construction site of a waypoint
+         * @description From the store alone for every caller, signed in or not: never a game call. `site: null` means not stored. A site is stored by a supply's answer or by the refresh. `isComplete` is also true when the stored waypoint is no longer under construction.
+         */
+        get: operations["getConstructionSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/navigation/v1/waypoints/{symbol}/construction/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-read a construction site
+         * @description Exactly one game call; concurrent clicks on one waypoint share it. Replaces the stored site, except that a supply stored while the read ran is not lowered. A complete site also ends the stored waypoint's construction.
+         */
+        post: operations["refreshConstructionSite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -260,6 +300,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ConstructionMaterial: {
+            /** Format: int32 */
+            fulfilled: number;
+            /** Format: int32 */
+            required: number;
+            tradeSymbol: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSite: {
+            isComplete: boolean;
+            materials: components["schemas"]["ConstructionMaterial"][];
+            /** @description When the stored numbers were read, ISO-8601 */
+            readAt: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSiteResponse: {
+            site: components["schemas"]["ConstructionSite"] | null;
+            symbol: string;
+        } & {
+            [key: string]: unknown;
+        };
         GateRefreshResponse: {
             /**
              * @description The gate waypoint symbol the re-read concerned. Null for NO_GATE.
@@ -747,6 +810,129 @@ export interface operations {
             };
             /** @description Waypoint not found in SpaceTraders */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description st-gateway answered with something unreadable */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description auth-service could not verify a presented token (`the authentication service could not process this request`), or relayed from st-gateway: no SpaceTraders credential configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description st-gateway did not answer */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getConstructionSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Waypoint symbol, e.g. X1-FQ86-I52 */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored site, or null */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionSiteResponse"];
+                };
+            };
+            /** @description Malformed waypoint symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description auth-service says a presented token is not active */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description auth-service could not verify a presented token */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refreshConstructionSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Waypoint symbol, e.g. X1-FQ86-I52 */
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored site after the read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionSiteResponse"];
+                };
+            };
+            /** @description Malformed waypoint symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No bearer token, or auth-service says the presented one is not active */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A verified session without the universe:refresh scope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The stored waypoint is not under construction (no game call), or the game universe was reset while the site was read (nothing stored) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

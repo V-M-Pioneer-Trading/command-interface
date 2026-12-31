@@ -193,15 +193,38 @@
   color: var(--lcars-blue);
 }
 
-.lcars-autopilot-status__why {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
+.lcars-autopilot-status__since {
+  display: block;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
 }
 
-.lcars-autopilot-status__evaluation {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+/* Beside the earnings, never part of them: not the earnings green. */
+.lcars-autopilot-status__fact--beside b {
+  color: var(--lcars-text);
+}
+
+/* The closed line under the open problems (meta#514). */
+.lcars-autopilot-status__acknowledged {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 3px 0;
+  padding: 0.25rem 0.75rem;
+  border: none;
+  background: var(--lcars-row);
+  color: var(--lcars-text-dim);
+  text-align: left;
+}
+
+.lcars-autopilot-status__acknowledged::after {
+  content: " ▸";
+}
+
+.lcars-autopilot-status__acknowledged[aria-expanded="true"]::after {
+  content: " ▾";
+}
+
+.lcars-autopilot-status__card > .lcars-pill-button {
+  align-self: flex-start;
 }

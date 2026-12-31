@@ -11,6 +11,7 @@ import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden, writePanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
 import { OverviewSection } from "./OverviewSection";
+import { fleetEarnings } from "../../testing/earnings";
 
 // meta#401: the panel of a picked place (tags, three rows), what each row puts in the middle, and the Market tool's card.
 
@@ -62,7 +63,7 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getShipyard").mockResolvedValue({ shipTypes: [{ type: "SHIP_MINING_DRONE" }], ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }] });
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
 });
 afterEach(() => {
@@ -176,7 +177,7 @@ describe("the Market tool", () => {
     return screen.findByRole("region", { name: "Market" });
   };
 
-  it("lists the goods with what a ship pays and gets, in a list as wide as its content", async () => {
+  it("lists the goods with what a market sells and buys at, in a list as wide as its content", async () => {
     const region = await open(M1);
     const good = await within(region).findByRole("button", { name: /^Food/ });
     expect(good.textContent).toBe("Food54");
@@ -188,9 +189,9 @@ describe("the Market tool", () => {
     const region = await open(M1);
     fireEvent.click(await within(region).findByRole("button", { name: /^Food/ }));
     const card = within(await within(region).findByRole("region", { name: "Food card" }));
-    expect(card.getByText("A ship pays 5")).toBeTruthy();
-    expect(card.getByText("A ship gets 4")).toBeTruthy();
-    expect(await card.findByText(`Elsewhere: ${M2} pay 7 · get 6`)).toBeTruthy();
+    expect(card.getByText("Sells at 5")).toBeTruthy();
+    expect(card.getByText("Buys at 4")).toBeTruthy();
+    expect(await card.findByText(`Elsewhere: ${M2} sells at 7 · buys at 6`)).toBeTruthy();
     // S-1 is docked here with the good; S-2 is in orbit, S-3 is elsewhere.
     expect(card.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["#/ship/S-1/cargo"]);
   });
@@ -219,7 +220,7 @@ describe("the Market tool", () => {
     const region = await open(M1);
     fireEvent.click(await within(region).findByRole("button", { name: /^Food/ }));
     expect(within(region).getAllByText(/need a ship docked here/).length).toBeGreaterThan(0);
-    expect(within(region).queryByText(/A ship pays/)).toBeNull();
+    expect(within(region).queryByText(/Sells at \d/)).toBeNull();
   });
 
   it("a failed read shows its message and Read again sends one read per press, never an automatic one", async () => {

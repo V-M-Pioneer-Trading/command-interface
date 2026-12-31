@@ -2,6 +2,7 @@
 
 exports[`the Fleet section's request set on open (meta#405) > #/fleet 1`] = `
 [
+  "agentService.getShipEarnings([])",
   "agentService.getShips([])",
   "automationService.getShipTasks([])",
   "automationService.getStatus([])",
@@ -10,6 +11,7 @@ exports[`the Fleet section's request set on open (meta#405) > #/fleet 1`] = `
 
 exports[`the Fleet section's request set on open (meta#405) > #/fleet/<waypoint> 1`] = `
 [
+  "agentService.getShipEarnings([])",
   "agentService.getShips([])",
   "automationService.getShipTasks([])",
   "automationService.getStatus([])",

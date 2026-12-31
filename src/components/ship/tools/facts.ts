@@ -12,6 +12,9 @@ import type { Contract } from "../../../api/agentService";
 import type { Market, Shipyard, SystemWaypointsResponse, Waypoint } from "../../../api/navigationService";
 import type { QueryStateSource } from "../../common/QueryState";
 import { jumpDrawn, warpDrawn } from "../leaveSystem";
+import { useConstructionSites, type ConstructionView } from "../../../hooks/useConstructionSites";
+
+const NO_WAYPOINTS: readonly Waypoint[] = [];
 
 /**
  * What the tools of the Ship screen know about the ship, read ONCE for the screen: every per-ship read lives in
@@ -30,6 +33,8 @@ export interface ShipFacts {
   here: Waypoint | undefined;
   /** "pending" / "failed" = the waypoint list has not answered: not "no market". */
   hasMarketplace: "pending" | "failed" | boolean;
+  /** The system's waypoints as to draw, and the construction sites among them (stored reads only, meta#521). */
+  construction: ConstructionView;
   /** Docked at a waypoint the answered list says has a marketplace. */
   atMarket: boolean;
   marketQuery: QueryStateSource<Market>;
@@ -61,6 +66,7 @@ export function useShipFacts(ship: Ship, ships: readonly Ship[], destination: st
       ? waypointsQuery.isError ? "failed" : "pending"
       : !!here?.traits.some((t) => t.symbol === "MARKETPLACE");
   const atMarket = docked && hasMarketplace === true;
+  const construction = useConstructionSites(waypointData?.data ?? NO_WAYPOINTS);
   const marketQuery = useMarketQuery(ship.nav.waypointSymbol, { enabled: atMarket });
 
   // The yard's fee for outfitting: stored data only, read for a ship that is not under way at a waypoint known to have a shipyard.
@@ -77,5 +83,5 @@ export function useShipFacts(ship: Ship, ships: readonly Ship[], destination: st
     ? []
     : ships.filter((s) => s.symbol !== ship.symbol && s.nav.status !== "IN_TRANSIT" && s.nav.waypointSymbol === ship.nav.waypointSymbol);
 
-  return { ship, ships, waypointsQuery, waypointData, here, hasMarketplace, atMarket, marketQuery, shipyard, yard, contracts, credits: agent?.credits, sharing, destination };
+  return { ship, ships, waypointsQuery, waypointData, here, hasMarketplace, construction, atMarket, marketQuery, shipyard, yard, contracts, credits: agent?.credits, sharing, destination };
 }

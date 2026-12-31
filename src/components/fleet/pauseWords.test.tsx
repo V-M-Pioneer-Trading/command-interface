@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
+import { shipEarnings } from "../../testing/earnings";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type AutopilotSnapshot, type ShipTask } from "../../api/automationService";
 import { useShipActions } from "../../hooks/useShipActions";
@@ -27,6 +28,7 @@ let status: AutopilotSnapshot["status"];
 let rows: ShipTask[];
 
 beforeEach(() => {
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
   status = "paused";
   rows = [task("S-1", "finishing"), task("S-2", "waiting"), task("S-3", null), task("S-4")];
   vi.spyOn(agentService, "getShips").mockResolvedValue([ship("S-1"), ship("S-2"), ship("S-3"), ship("S-4")]);

@@ -9,8 +9,8 @@ describe("autopilotView", () => {
   it.each([
     ["disarmed", null, "grey", "Autopilot · off", "Disarmed", ["arm"]],
     ["armed", "shadow", "blue", "Autopilot · shadow", "Armed · shadow", ["goLive", "pause", "abort"]],
-    ["armed", "live", "green", "Autopilot · armed", "Armed · live", ["pause", "abort"]],
-    ["paused", "live", "yellow", "Autopilot · paused", "Paused", ["resume", "abort"]],
+    ["armed", "live", "green", "Autopilot · armed", "Armed · live", ["toShadow", "pause", "abort"]],
+    ["paused", "live", "yellow", "Autopilot · paused", "Paused", ["resume", "toShadow", "abort"]],
     ["paused", "shadow", "yellow", "Autopilot · paused", "Paused", ["resume", "abort"]],
     ["aborted", "live", "red", "Autopilot · aborted", "Aborted", ["arm"]],
     ["aborted", null, "red", "Autopilot · aborted", "Aborted", ["arm"]],
@@ -31,6 +31,17 @@ describe("autopilotView", () => {
   it("an unknown status (loading or failed) is grey, labelled with a dash, and offers no action", () => {
     const v = autopilotView(undefined);
     expect(v).toMatchObject({ tone: "grey", label: "Autopilot · –", actions: [] });
+  });
+
+  it("says what To shadow does where it is offered, and nothing elsewhere", () => {
+    const note =
+      "To shadow: no new orders. A ship that is under way still arrives, and its task is kept for the next Live unless you confirm a cycle for that ship.";
+    expect(view("armed", "live").note).toBe(note);
+    expect(view("paused", "live").note).toBe(note);
+    for (const v of [view("disarmed", null), view("armed", "shadow"), view("paused", "shadow"), view("aborted", null)]) {
+      expect(v.note).toBeUndefined();
+    }
+    expect(ACTION_LABEL.toShadow).toBe("To shadow");
   });
 
   it("says what the mock says, with the ellipsis character", () => {

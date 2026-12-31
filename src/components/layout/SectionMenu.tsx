@@ -5,7 +5,6 @@ const NAMES: Record<Section, string> = {
   overview: "Overview",
   fleet: "Fleet",
   autopilot: "Autopilot",
-  routes: "Routes",
   trading: "Trading",
   contracts: "Contracts",
 };

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { NO_CONTROL_SCOPE_REASON, OperatorContext, type Operator } from "../../context/OperatorContext";
+import { shipEarnings } from "../../testing/earnings";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipEvaluation, type ShipTask } from "../../api/automationService";
 import { ManualControlButton } from "../ship/ManualControlButton";
@@ -56,6 +57,7 @@ const unpinShip = () => vi.spyOn(automationService, "unpinShip");
 
 const protoDialog = HTMLDialogElement.prototype as Partial<HTMLDialogElement>;
 beforeEach(() => {
+  vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
   protoDialog.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
   protoDialog.close = function close(this: HTMLDialogElement) {
     this.removeAttribute("open");

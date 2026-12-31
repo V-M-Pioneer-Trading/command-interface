@@ -143,6 +143,11 @@
   fill: var(--lcars-text-dim);
 }
 
+/* Under a waypoint's label while it is under construction (meta#521): the yellow of its construction badge. */
+.lcars-map__construction-label {
+  fill: var(--lcars-yellow);
+}
+
 /* A ship's name chip, drawn inside the ship's group: a dark pill with the full symbol, the picked ship's in orange. */
 .lcars-map__ship-chip {
   font-family: var(--font-body);

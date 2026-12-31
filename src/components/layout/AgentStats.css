@@ -14,6 +14,7 @@
 }
 
 .lcars-agent-stats__stat {
+  white-space: nowrap;
   font-size: 0.8rem;
   color: var(--lcars-text-dim);
   letter-spacing: 0.05em;

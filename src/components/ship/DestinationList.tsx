@@ -13,7 +13,10 @@ export function DestinationList({
   chosen,
   onChoose,
   trailing = defaultTrailing,
+  marks,
 }: {
+  /** The construction marks of the rows' waypoints (meta#521). */
+  marks?: ReadonlyMap<string, string>;
   rows: readonly HelmRow[];
   prefix: string;
   chosen: string | null;
@@ -38,6 +41,7 @@ export function DestinationList({
             <span className="lcars-ship__dest-type">{row.type.replaceAll("_", " ")}</span>
             {row.market && <span className="lcars-ship__mark">Market</span>}
             {row.shipyard && <span className="lcars-ship__mark">Shipyard</span>}
+            {marks?.has(row.symbol) === true && <span className="lcars-ship__mark lcars-system__construction">{marks.get(row.symbol)}</span>}
             {trailing(row)}
           </button>
         </li>

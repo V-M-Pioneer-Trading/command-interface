@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { agentService } from "../api/agentService";
 import type { Contract, Ship } from "../api/agentService";
-import { WriteTimeoutError, refreshIfTimedOut } from "../api/client";
+import { ApiError, WriteTimeoutError, refreshIfTimedOut } from "../api/client";
 import { fleetService, type FlightMode, type RefineProduct, type ShipSurvey } from "../api/fleetService";
 import type { KnownSystemsResponse } from "../api/navigationService";
 import { navigate } from "../routing/route";
@@ -10,6 +10,7 @@ import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../context/Operato
 import { nonEmpty } from "../utils/nonEmpty";
 import { navigateShip } from "./navigateShip";
 import { useShipInBatch } from "./useShipInBatch";
+import { holdSupply } from "./purchaseHold";
 import { handLocked, ON_AUTOPILOT_REASON } from "./handLock";
 import { holdPress, NEGOTIATE_HOLD, settlePress } from "./pressGuard";
 import { useAutopilotStatusQuery, useShipTaskQuery } from "./queries";
@@ -34,7 +35,9 @@ export type ShipAction =
   | { kind: "siphon" | "scanSystems" | "scanWaypoints" | "scanShips" | "chart" | "repair" | "scrap" }
   | { kind: "refine"; produce: RefineProduct }
   | { kind: "transfer"; targetShipSymbol: string; tradeSymbol: string; units: number }
-  | { kind: "installMount" | "removeMount" | "installModule" | "removeModule"; symbol: string; name?: string };
+  | { kind: "installMount" | "removeMount" | "installModule" | "removeModule"; symbol: string; name?: string }
+  /** Goods from the hold to the construction site at `waypointSymbol` (meta#521). `siteReadAt` is the site the press was made on. */
+  | { kind: "supply"; waypointSymbol: string; tradeSymbol: string; units: number; siteReadAt: string };
 
 export interface ActionResult {
   /** What an extract or a siphon yielded ("3 IRON_ORE"), for the Work card. */
@@ -141,7 +144,10 @@ export function useShipActions(symbol: string | null) {
    * What a finished call re-reads, shared by success and by a timed-out write (meta#345: it may have landed). Negotiate holds
    * its button from the settle until a contracts read that started after it has answered (`pressGuard`).
    */
-  const refreshAfter = (kind: ShipAction["kind"]) => {
+  const refreshAfter = (action: ShipAction) => {
+    const { kind } = action;
+    // The stored site too: the supply's answer updated it (or the game's refusal means it is out of date).
+    if (action.kind === "supply") void queryClient.invalidateQueries({ queryKey: queryKeys.construction(action.waypointSymbol) });
     if (kind === "negotiate") {
       holdPress(NEGOTIATE_HOLD);
       settlePress(NEGOTIATE_HOLD);
@@ -206,6 +212,9 @@ export function useShipActions(symbol: string | null) {
           return {};
         case "jettison":
           await fleetService.jettison(shipSymbol, action.tradeSymbol, action.units, token);
+          return {};
+        case "supply":
+          await fleetService.supplyConstruction(shipSymbol, action.waypointSymbol, action.tradeSymbol, action.units, token);
           return {};
         case "negotiate": {
           const res = await fleetService.negotiateContract(shipSymbol, token);
@@ -315,11 +324,21 @@ export function useShipActions(symbol: string | null) {
         queryClient.setQueryData<Ship[]>(queryKeys.ships(), (prev) => prev?.filter((s) => s.symbol !== shipSymbol));
         navigate("fleet");
       }
-      refreshAfter(action.kind);
+      refreshAfter(action);
     },
     onError: (err, { action }) => {
+      // A supply: whatever went wrong, hold and site are read again. A 5xx or no answer may have taken the goods, so
+      // Supply also waits for a settled reconcile (`holdSupply`), and says so.
+      if (action.kind === "supply") {
+        refreshAfter(action);
+        const unclear = !(err instanceof ApiError && err.status < 500);
+        if (unclear) holdSupply(`${action.waypointSymbol} ${action.siteReadAt}`);
+        const why = nonEmpty(err.message) ?? "Supply failed";
+        pushAlert(unclear ? `${why}. No clear answer to the supply: the goods may be gone.` : why);
+        return;
+      }
       // A timed-out write may have landed: the kind's success refresh, once, never the success alerts.
-      refreshIfTimedOut(err, () => { refreshAfter(action.kind); });
+      refreshIfTimedOut(err, () => { refreshAfter(action); });
       if (!(err instanceof WriteTimeoutError)) {
         // The orbit, or the flight mode, of a navigate may have landed before the navigate failed: re-read the ship.
         if (action.kind === "navigate" && (action.orbitFirst === true || action.flightMode !== undefined)) invalidateShip();

@@ -64,3 +64,8 @@
 .lcars-overview-problems__ship:disabled {
   color: var(--lcars-text-dim);
 }
+
+.lcars-overview-problems__card > .lcars-pill-button {
+  align-self: flex-start;
+  margin-top: 0.25rem;
+}

@@ -35,7 +35,7 @@ flowchart LR
         nav["navigation-service :8081<br/>waypoints · market · shipyard"]
         market["market-service :3006<br/>markets, empty so far"]
         fleet["fleet-service :3001<br/>ship actions"]
-        auto["automation-service :3003<br/>autopilot · knobs · metrics"]
+        auto["automation-service :3003<br/>autopilot · knobs"]
     end
 
     app -. "health probe only" .-> market
@@ -52,11 +52,11 @@ on screen is polled and thrown away.
 
 | Service | What this app asks it for | Reachable without credentials? |
 | --- | --- | --- |
-| **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
+| **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase, earnings from the money ledger (fleet, ships, routes, contracts) | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
 | **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
 | **market-service** `:3006` | Nothing yet — health probe only | Health probe is public |
 | **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, jettison, negotiate contract, siphon, refine, scan (systems, waypoints, ships), chart, repair, scrap (and the repair and scrap price reads), flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
-| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, metrics rollups, anomaly digest, contract decisions, Evaluate and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
+| **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, anomaly digest, contract decisions, Evaluate, Assign (one confirmed cycle) and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
 | **auth-service** `:8082` | Nothing directly — health probe only. Every authenticated request to the services above is verified through it | Health probe is public |
 | **st-gateway** `:3002` | Nothing directly — health probe only. It is the rate-limited chokepoint the four services above share | Health probe is public |
 | **ai-service** `:3004` | Nothing yet — health probe only, and only in local development | See [known limitations](#known-limitations) |
@@ -132,7 +132,7 @@ transit), because that density is what surfaces the layout and hit-testing bugs
 a four-waypoint mock never will. Vite only bundles `index.html`, so it never
 ships.
 
-The spec copies in `openapi/` are checked against meta main by `spec-drift.yml` (`npm run openapi:drift` runs the same check locally) and refreshed by a daily `openapi-refresh.yml` that opens one PR to merge by hand; see `CLAUDE.md`.
+The spec copies in `openapi/` are checked against meta main by `spec-drift.yml` (`npm run openapi:drift` runs the same check locally) and refreshed by a daily `openapi-refresh.yml` that opens one PR and merges it once its checks are green; see `CLAUDE.md`.
 
 Deploys are `.github/workflows/deploy.yml`: every push to `main` builds and syncs
 `dist/` to S3, then invalidates CloudFront. Backend URLs are baked in at build
@@ -141,12 +141,12 @@ time as workflow env, which is why a new one has to be added there as well as to
 
 ## What is on screen
 
-A band runs across the top (services button, autopilot button, operator block) with the agent's stats under it and a menu of sections down the left. The start screen, Overview (`#/overview`), is the one map: a strip (the system and its counts, credits per hour with the average of the latest rollups, open problems, and the button that hides the right panel), the map of the system with the most of your ships among the systems the app knows (`#/system/<symbol>` opens the same screen on that system; "‹ Back to galaxy", the Zoom out button and one zoom-out past the fit lead to the galaxy, a map of every known system with your ships by it, and a click on a charted system opens it; a system not charted yet is dim and cannot be opened), and a right panel with four tabs, Activity (the ships worth a look), Problems (one card per open problem), Ships and Waypoints (on the galaxy: Activity, Problems and Systems). A click on the map or on a row picks a ship or a waypoint in place (the right panel shows it, a ship gets a course and "Fly there"); nothing on the map leads to another page. The Fleet and Ship sections hold the ship list and one ship.
+A band runs across the top (services button, autopilot button, operator block) with the agent's stats under it and a menu of sections down the left. The start screen, Overview (`#/overview`), is the one map: a strip (the system and its counts, credits per hour (net, from agent-service's money ledger) with the average of the covered hours, open problems, and the button that hides the right panel), the map of the system with the most of your ships among the systems the app knows (`#/system/<symbol>` opens the same screen on that system; "‹ Back to galaxy", the Zoom out button and one zoom-out past the fit lead to the galaxy, a map of every known system with your ships by it, and a click on a charted system opens it; a system not charted yet is dim and cannot be opened), and a right panel with four tabs, Activity (the ships worth a look), Problems (one card per open problem), Ships and Waypoints (on the galaxy: Activity, Problems and Systems). A click on the map or on a row picks a ship or a waypoint in place (the right panel shows it, a ship gets a course and "Fly there"); nothing on the map leads to another page. The Fleet and Ship sections hold the ship list and one ship.
 The Autopilot section (`#/autopilot/status`, `knobs`, `model`, `log`) holds what the Observability and Knobs overlay panels used to, and the Contracts section (`#/contracts`) what the Contracts overlay panel did. The band itself holds the services button, the autopilot button and the operator block.
 
 | Section | Reads | Writes | Gated on |
 | --- | --- | --- | --- |
-| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; public) | Accept (an offer the autopilot has not looked at, once the decisions read answered), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
+| **Contracts** | `GET /contracts`, `GET /planner/knobs` (public, What the autopilot accepts), `GET /autopilot/contracts` (what the autopilot decided; public), `GET /earnings/contracts` (agent-service: Spent and Difference; public) | Accept (an offer the autopilot has not looked at, once the decisions read answered), **Accept anyway** (one it passed over: `POST /autopilot/contracts/{id}/accept`, one game call per press), fulfill | `fleet:control` |
 
 ### Autopilot
 
@@ -167,8 +167,11 @@ stateDiagram-v2
 
 The autopilot button in the band polls `GET /autopilot/status` every 5s; its colour
 and label are the state (off, shadow, armed, paused, aborted). Its menu offers Arm…
-while disarmed or aborted, Go live…, Pause and Abort while armed in shadow, Pause and
-Abort while armed live, Resume and Abort while paused. Arm… and Go live… open a dialog
+while disarmed or aborted, Go live…, Pause and Abort while armed in shadow, Resume and
+Abort while paused in shadow. Armed live it offers To shadow, Pause and Abort, paused live
+Resume, To shadow and Abort: To shadow arms in Shadow on one press, with no dialog (the safe
+direction). No new orders; a ship that is under way still arrives, and its task is kept for
+the next Live unless you confirm a cycle for that ship (meta#484). Arm… and Go live… open a dialog
 (Shadow or Live, with warnings read from the knobs, the planner model and the anomaly
 digest) so arming live is never one click; Resume re-arms in the mode the status reports.
 Signed out, the actions are disabled with "Log in to do this"; without `fleet:control`, with the scope's reason. `unknown` is the
@@ -176,6 +179,11 @@ pre-first-poll state only — once a status has arrived, a later failed poll kee
 showing the last one rather than reverting. A ship the autopilot
 is not managing 404s on its per-ship route — that is a normal *not managed*
 state, shown as a blank badge, not an error.
+
+In armed Shadow, **Assign** (meta#485) runs one cycle of one ship: the Status tab's ship card
+and the ship screen's task block show what the planner proposes, with the button; "Why this and
+not something else?" lists the other options, each with "Assign instead". One press, no dialog.
+The card says when the cycle runs and how it ended. Trading as a kind of work waits for meta#483.
 
 ### Knobs
 
@@ -196,12 +204,13 @@ Saving is last-write-wins. The three classes are a switch on the left (all three
 
 ### Observability
 
-Three tabs of the Autopilot section read automation-service's aggregate endpoints. Status: a hand-rolled inline
+Three tabs of the Autopilot section read automation-service's aggregate endpoints; Status takes its money from
+agent-service's earnings. Status: a hand-rolled inline
 SVG credits/hour chart (no charting library — same convention as the map), the open problems (one row per anomaly `dedupeKey`, with webhook-delivery state) and the plan by ship. Model: the planner's four beliefs, measured or assumed, and the credits per cycle by field. Log: the 200 newest autopilot events, filtered by type. Every value the chart shows on hover is also listed
 as plain text beneath it; nothing is hover-only.
 
-Metrics rollups and anomaly detection are both *optional* backend features. A 404
-from either means the operator never enabled it — the tab says so, which is a
+Anomaly detection is an *optional* backend feature. A 404
+from it means the operator never enabled it — the tab says so, which is a
 different sentence from "this failed" and from "there is nothing to show".
 
 ## System map

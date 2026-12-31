@@ -3,16 +3,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { queryKeys } from "../../hooks/queryKeys";
+import { agentService, type FleetEarnings } from "../../api/agentService";
 import { automationService, type Anomaly, type AutopilotSnapshot } from "../../api/automationService";
-import { useAutopilotFacts, useAutopilotView } from "./useAutopilotFacts";
+import { fleetEarnings } from "../../testing/earnings";
+import { formatTime } from "./timeLabels";
+import { averageWords, useAutopilotFacts, useAutopilotView } from "./useAutopilotFacts";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const anomaly = (dedupeKey: string): Anomaly =>
-  ({ id: dedupeKey, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "2026-12-10T10:00:00Z", detail: {}, deliveredAt: null, deliveryAttempts: 0 });
-const metrics = (...creditsPerHour: number[]) =>
-  ({ rollups: creditsPerHour.map((c) => ({ creditsPerHour: c })), events: [] }) as never;
+  ({ id: dedupeKey, type: "x" as Anomaly["type"], dedupeKey, detectedAt: "2026-12-10T10:00:00Z", detail: {}, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null });
 const digest = (...keys: string[]) => ({ anomalies: keys.map(anomaly), events: [] }) as never;
+const answers = (data: FleetEarnings) => vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(data);
+const SINCE = `counting since ${formatTime("2026-12-29T09:05:00Z")}`;
 
 function setup<T>(hook: () => T) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -22,71 +28,91 @@ function setup<T>(hook: () => T) {
 
 // Where the two reads stand, so a test waits for them to settle instead of sleeping.
 const statuses = (client: QueryClient) => [
-  client.getQueryState(queryKeys.metricsContext())?.status,
+  client.getQueryState(queryKeys.earnings())?.status,
   client.getQueryState(queryKeys.anomaliesDigest())?.status,
 ];
 
-const NONE = { creditsPerHour: "—", windowAverage: "—", rollupCount: null, openProblems: "—" };
+const NONE = { creditsPerHour: "—", windowAverage: "—", coveredHours: 0, note: null, openProblems: "—", acknowledgedProblems: 0 };
+
+async function facts(data: FleetEarnings) {
+  answers(data);
+  vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digest());
+  const rendered = setup(useAutopilotFacts);
+  await waitFor(() => { expect(statuses(rendered.client)).toEqual(["success", "success"]); });
+  return rendered.result.current;
+}
 
 describe("useAutopilotFacts", () => {
-  it("shows the newest rollup, the mean of that read's rollups with their count, and the distinct open problems", async () => {
-    vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(metrics(1234.4, 100, 100));
+  it("shows the newest hour's net, the mean of the covered hours, and the distinct open problems", async () => {
+    answers(fleetEarnings([[true, 1234], [true, 100], [false, 5000], [true, 100]]));
     vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digest("a", "a", "b"));
     const { result, client } = setup(useAutopilotFacts);
     await waitFor(() => { expect(result.current.openProblems).toBe("2"); });
-    expect(result.current).toEqual({
-      creditsPerHour: `${(1234).toLocaleString()} cr/h`,
-      windowAverage: `${(478).toLocaleString()} cr/h`,
-      rollupCount: 3,
-      openProblems: "2",
-    });
-    // Same reads as the autopilot button's menu: no params, so the keys are the bare ones.
-    expect(client.getQueryCache().getAll().map((q) => q.queryKey)).toEqual([["metricsContext"], ["anomaliesDigest"]]);
+    await waitFor(() => { expect(result.current.coveredHours).toBe(3); });
+    expect(result.current.creditsPerHour).toBe(`${(1234).toLocaleString()} cr/h`);
+    expect(result.current.windowAverage).toBe(`${(478).toLocaleString()} cr/h`);
+    expect(averageWords(result.current)).toBe(`Average over 3 h: ${(478).toLocaleString()} cr/h`);
+    expect(result.current.note).toBe(SINCE);
+    // One entry per read: every screen calls the hook with no params.
+    expect(client.getQueryCache().getAll().map((q) => q.queryKey)).toEqual([["earnings"], ["anomaliesDigest"]]);
   });
 
   it("is a dash while both reads are pending, never 0", () => {
-    vi.spyOn(automationService, "getMetricsContext").mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(agentService, "getFleetEarnings").mockReturnValue(new Promise(() => undefined));
     vi.spyOn(automationService, "getAnomaliesDigest").mockReturnValue(new Promise(() => undefined));
-    expect(setup(useAutopilotFacts).result.current).toEqual(NONE);
+    const { result } = setup(useAutopilotFacts);
+    expect(result.current).toEqual(NONE);
+    expect(averageWords(result.current)).toBe("Average —");
   });
 
   it("is a dash for a read that failed", async () => {
-    vi.spyOn(automationService, "getMetricsContext").mockRejectedValue(new Error("down"));
+    vi.spyOn(agentService, "getFleetEarnings").mockRejectedValue(new Error("down"));
     vi.spyOn(automationService, "getAnomaliesDigest").mockRejectedValue(new Error("down"));
     const { result, client } = setup(useAutopilotFacts);
     await waitFor(() => { expect(statuses(client)).toEqual(["error", "error"]); });
     expect(result.current).toEqual(NONE);
   });
 
-  it("is a dash for a null answer (the scheduler is off)", async () => {
-    vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(null);
-    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
-    const { result, client } = setup(useAutopilotFacts);
-    await waitFor(() => { expect(statuses(client)).toEqual(["success", "success"]); });
-    expect(result.current).toEqual(NONE);
+  it("shows 0 for a covered hour with nothing earned, with no note", async () => {
+    const got = await facts(fleetEarnings([[true, 0]]));
+    expect(got.creditsPerHour).toBe("0 cr/h");
+    expect(got.windowAverage).toBe("0 cr/h");
+    expect(got.note).toBeNull();
+    expect(got.openProblems).toBe("0");
   });
 
-  it("is a dash for credits with no rollup, and 0 for a digest that answered with no problems", async () => {
-    vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(metrics());
-    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digest());
-    const { result } = setup(useAutopilotFacts);
-    await waitFor(() => { expect(result.current.openProblems).toBe("0"); });
-    expect(result.current).toEqual({ creditsPerHour: "—", windowAverage: "—", rollupCount: null, openProblems: "0" });
+  it("shows money of an uncovered hour, with the note and no average", async () => {
+    const got = await facts(fleetEarnings([[false, 700]]));
+    expect(got.creditsPerHour).toBe("700 cr/h");
+    expect(got.windowAverage).toBe("—");
+    expect(got.note).toBe(SINCE);
+  });
+
+  it("is a dash, with the note, for an uncovered hour with nothing in it", async () => {
+    const got = await facts(fleetEarnings([[false, 0]]));
+    expect(got.creditsPerHour).toBe("—");
+    expect(got.note).toBe(SINCE);
+  });
+
+  it("says nothing is counted yet without a ledger", async () => {
+    const got = await facts(fleetEarnings([[false, null]], {}, null));
+    expect(got.creditsPerHour).toBe("—");
+    expect(got.note).toBe("nothing counted yet");
   });
 
   it("goes to a dash when a refetch fails after an answer, not the old number", async () => {
-    const m = vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(metrics(500));
+    const e = answers(fleetEarnings([[true, 500]]));
     const d = vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digest("a"));
     const { result, client } = setup(useAutopilotFacts);
     await waitFor(() => { expect(result.current.openProblems).toBe("1"); });
-    expect(result.current.creditsPerHour).toBe("500 cr/h");
+    await waitFor(() => { expect(result.current.creditsPerHour).toBe("500 cr/h"); });
 
-    m.mockRejectedValue(new Error("down"));
+    e.mockRejectedValue(new Error("down"));
     d.mockRejectedValue(new Error("down"));
     await client.refetchQueries();
     await waitFor(() => { expect(result.current).toEqual(NONE); });
     // The failed read still holds the old data: the rule is the read's status, not whether data exists.
-    expect(client.getQueryData(["metricsContext"])).toBeTruthy();
+    expect(client.getQueryData(queryKeys.earnings())).toBeTruthy();
   });
 });
 
@@ -107,16 +133,6 @@ describe("useAutopilotView", () => {
     getStatus.mockRejectedValue(new Error("down"));
     await client.refetchQueries();
     expect(result.current.headline).toBe("Armed · live");
-    expect(result.current.actions).toEqual(["pause", "abort"]);
-  });
-
-  it("with 20 rollups read, averages and counts the newest 10 only", async () => {
-    const read = vi.spyOn(automationService, "getMetricsContext").mockResolvedValue(metrics(...Array.from({ length: 20 }, (_, i) => (i < 10 ? 100 + i : 9000))));
-    vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(digest());
-    const { result } = setup(() => useAutopilotFacts({ rollupLimit: 20 }));
-    await waitFor(() => { expect(result.current.rollupCount).toBe(10); });
-    expect(result.current.creditsPerHour).toBe("100 cr/h");
-    expect(result.current.windowAverage).toBe("105 cr/h");
-    expect(read).toHaveBeenCalledWith({ rollupLimit: 20 });
+    expect(result.current.actions).toEqual(["toShadow", "pause", "abort"]);
   });
 });

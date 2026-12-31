@@ -3,8 +3,10 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type Anomaly } from "../../api/automationService";
+import { fleetEarnings } from "../../testing/earnings";
 import { fleetService } from "../../api/fleetService";
 import { navigationService } from "../../api/navigationService";
+import { AlertProvider } from "../../context/AlertProvider";
 import { StatusTab } from "./StatusTab";
 
 /**
@@ -20,7 +22,7 @@ const ship = (symbol: string) =>
     cargo: { units: 10, capacity: 40 },
   }) as Ship;
 
-const problem = { id: "a", type: "ship_idle", dedupeKey: "a", detectedAt: "2026-12-10T10:00:00Z", detail: { shipSymbol: "S-1" }, deliveredAt: null, deliveryAttempts: 0 } as unknown as Anomaly;
+const problem = { id: "a", type: "ship_idle", dedupeKey: "a", detectedAt: "2026-12-10T10:00:00Z", detail: { shipSymbol: "S-1" }, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null } as unknown as Anomaly;
 
 const SERVICES = { agentService, automationService, fleetService, navigationService };
 
@@ -38,7 +40,7 @@ beforeEach(() => {
     }
   }
   vi.spyOn(agentService, "getShips").mockImplementation(() => { calls.push("agentService.getShips([])"); return Promise.resolve([ship("S-1"), ship("S-2")]); });
-  vi.spyOn(automationService, "getMetricsContext").mockImplementation((...args) => { calls.push(`automationService.getMetricsContext(${JSON.stringify(args)})`); return Promise.resolve({ rollups: [], events: [] }); });
+  vi.spyOn(agentService, "getFleetEarnings").mockImplementation(() => { calls.push("agentService.getFleetEarnings([])"); return Promise.resolve(fleetEarnings([[true, 1]])); });
 });
 afterEach(() => {
   cleanup();
@@ -50,7 +52,9 @@ async function openRequests(anomalies: Anomaly[]): Promise<string[]> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <StatusTab />
+      <AlertProvider>
+        <StatusTab />
+      </AlertProvider>
     </QueryClientProvider>,
   );
   await screen.findAllByText("S-2");

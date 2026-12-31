@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 
-/** The six menu entries, top to bottom. Hash routes: `#/<section>`; no router library (redesign spec, "Behaviour"). */
-export const SECTIONS = ["overview", "fleet", "autopilot", "routes", "trading", "contracts"] as const;
+/** The five menu entries, top to bottom. Hash routes: `#/<section>`; no router library (redesign spec, "Behaviour"). */
+export const SECTIONS = ["overview", "fleet", "autopilot", "trading", "contracts"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /** The Autopilot section's tabs, in the order of the strip. */
@@ -24,8 +24,10 @@ const OLD_TAB = new Map<string, ShipTool>([["market", "cargo"], ["systems", "par
 export type Route =
   | { kind: "section"; section: Section }
   | { kind: "ship"; symbol: string; tool?: ShipTool }
-  | { kind: "system"; symbol: string; ship?: string }
+  | { kind: "system"; symbol: string; ship?: string; place?: string }
   | { kind: "fleet"; waypoint: string }
+  /** `#/fleet/routes`, or the older `#/routes`: the Routes view of Fleet (meta#494). */
+  | { kind: "routes" }
   /** `knobClass` is `#/autopilot/model`: no tab of its own, it opens Knobs on the Model class. */
   | { kind: "autopilot"; tab: AutopilotTab; knobClass?: "model" };
 
@@ -47,7 +49,7 @@ const decoded = (param: string | undefined): string => {
 };
 
 /**
- * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/ship/<ship>]`, `#/fleet/<waypoint>[/…]` or
+ * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/ship/<ship>|/place/<waypoint>]`, `#/fleet/<waypoint>[/…]`, `#/fleet/routes` (or `#/routes`) or
  * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
  * symbol; a fleet waypoint needs at least three non-empty `-` separated parts). An
  * Autopilot hash with no tab or an unknown one shows Status, a ship hash with no tool or an unknown one Fly (the route then has no `tool` key), and neither is rewritten. Splits on `/` before decoding, so
@@ -66,8 +68,11 @@ export function parseHash(hash: string): Route {
     const symbol = decoded(param);
     if (!symbol) return OVERVIEW;
     const ship = tabParam === "ship" ? decoded(shipParam) : "";
+    const place = tabParam === "place" ? decoded(shipParam) : "";
+    if (place) return { kind: "system", symbol, place };
     return ship ? { kind: "system", symbol, ship } : { kind: "system", symbol };
   }
+  if (name === "routes" || (name === "fleet" && param === "routes")) return { kind: "routes" };
   if (name === "fleet") {
     const waypoint = decoded(param);
     return isWaypointSymbol(waypoint) ? { kind: "fleet", waypoint } : { kind: "section", section: "fleet" };
@@ -86,6 +91,7 @@ export function menuSectionOf(route: Route): Section | null {
     case "autopilot":
       return "autopilot";
     case "fleet":
+    case "routes":
       return "fleet";
     case "system":
       return "overview";
@@ -115,10 +121,18 @@ export function systemHref(symbol: string, ship?: string): string {
   return `#/system/${encodeURIComponent(symbol)}${ship === undefined ? "" : `/ship/${encodeURIComponent(ship)}`}`;
 }
 
+/** The link to one system's map with a place picked (meta#521), dropped from the hash like a linked ship. */
+export function placeHref(symbol: string, waypoint: string): string {
+  return `#/system/${encodeURIComponent(symbol)}/place/${encodeURIComponent(waypoint)}`;
+}
+
 /** The link to the Fleet section filtered to one waypoint: `#/fleet/<waypoint symbol>`, encoded like `systemHref`. */
 export function fleetHref(waypoint: string): string {
   return `#/fleet/${encodeURIComponent(waypoint)}`;
 }
+
+/** The link to the Routes view of Fleet. */
+export const ROUTES_HREF = "#/fleet/routes";
 
 /** The link to one Autopilot tab: `#/autopilot/<tab>`. A tab click sets it, so it is a history entry. */
 export function autopilotHref(tab: AutopilotTab): string {
@@ -132,9 +146,11 @@ function hrefOf(route: Route): string {
     case "ship":
       return shipHref(route.symbol, route.tool);
     case "system":
-      return systemHref(route.symbol, route.ship);
+      return route.place === undefined ? systemHref(route.symbol, route.ship) : placeHref(route.symbol, route.place);
     case "fleet":
       return fleetHref(route.waypoint);
+    case "routes":
+      return ROUTES_HREF;
     case "section":
       return sectionHref(route.section);
   }

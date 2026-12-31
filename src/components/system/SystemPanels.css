@@ -235,3 +235,48 @@
 .lcars-system__fit:focus-visible {
   text-decoration: underline;
 }
+
+/* The construction block of a place (meta#521) and the mark of a waypoint under construction: the yellow of the map's construction badge. */
+.lcars-construction__material {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem var(--gap-sm);
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-left: 3px solid var(--lcars-yellow);
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lcars-construction__material[aria-pressed="true"] {
+  background: var(--lcars-row-selected);
+}
+
+.lcars-construction__material .lcars-system__gauge-track {
+  grid-column: 1 / -1;
+}
+
+.lcars-construction__material .lcars-system__gauge-fill {
+  background: var(--lcars-yellow);
+}
+
+.lcars-construction__material + .lcars-system__line {
+  display: block;
+  margin: 0.25rem 0 0.4rem;
+}
+
+.lcars-construction__read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-sm);
+  margin: var(--gap-sm) 0 0;
+}
+
+.lcars-system__construction {
+  color: var(--lcars-yellow);
+}

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { Contract } from "../../api/agentService";
+import type { Contract, ContractMoney } from "../../api/agentService";
 import type { ContractDecision } from "../../api/automationService";
 import { shipHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
@@ -11,9 +11,11 @@ import type { Actions } from "./ContractsSection";
 const NOT_DELIVERED_REASON = "Deliver all required cargo first";
 
 const cr = (v: number | string) => (typeof v === "number" ? `${formatNumber(v)} cr` : v);
+/** Spending is 0 or less on the wire and shown without its sign; `null` is unknown. */
+const spentWords = (spent: number | null) => (spent === null ? "—" : cr(Math.abs(spent)));
 
 /** The one button of a card, and under it, as text, why it is disabled (the same words as its `title`). */
-function ActionButton({ accent, label, disabled, reason, onClick }: { accent: "green" | "orange"; label: string; disabled: boolean; reason: string | undefined; onClick?: () => void }) {
+export function ActionButton({ accent, label, disabled, reason, onClick }: { accent: "green" | "orange"; label: string; disabled: boolean; reason: string | undefined; onClick?: () => void }) {
   const reasonId = useId();
   return (
     <div className="lcars-contracts__action">
@@ -38,12 +40,13 @@ function Cell({ name, value }: { name: string; value: string }) {
   );
 }
 
-function MoneyCells({ money }: { money: Money }) {
+function MoneyCells({ money, spent }: { money: Money; spent?: number | null }) {
   return (
     <dl className="lcars-contracts__money">
       <Cell name="Payment" value={cr(money.onAccepted + money.onFulfilled)} />
       <Cell name="Paid on accept" value={cr(money.onAccepted)} />
       <Cell name="Paid on fulfil" value={cr(money.onFulfilled)} />
+      {spent !== undefined && <Cell name="Spent so far" value={spentWords(spent)} />}
       <Cell name="Expected cost" value={cr(money.expectedCost)} />
       <Cell name="Expected profit" value={cr(money.expectedProfit)} />
     </dl>
@@ -94,7 +97,7 @@ function ShipLine({ ships, decision }: { ships: readonly string[] | undefined; d
   );
 }
 
-export function RunningCard({ contract, actions, ships }: { contract: Contract; actions: Actions; ships: readonly string[] | undefined }) {
+export function RunningCard({ contract, actions, ships, spent }: { contract: Contract; actions: Actions; ships: readonly string[] | undefined; spent: number | null }) {
   // A contract with no deliver terms has nothing left to deliver, so Fulfill is open.
   const allDelivered = (contract.terms.deliver ?? []).every((d) => d.unitsFulfilled >= d.unitsRequired);
   const reason = actions.reason ?? (allDelivered ? undefined : NOT_DELIVERED_REASON);
@@ -103,18 +106,19 @@ export function RunningCard({ contract, actions, ships }: { contract: Contract; 
       <p className="lcars-contracts__when">Due {formatWhen(contract.terms.deadline)}</p>
       <Terms contract={contract} />
       <ShipLine ships={ships} decision={actions.decisions.get(contract.id)} />
-      <MoneyCells money={moneyOf(contract, actions.decisionsReason === undefined ? actions.decisions : undefined)} />
+      <MoneyCells money={moneyOf(contract, actions.decisionsReason === undefined ? actions.decisions : undefined)} spent={spent} />
       <ActionButton accent="orange" label="Fulfill" disabled={actions.busy || !allDelivered} reason={reason} onClick={() => { actions.onFulfill(contract.id); }} />
     </Shell>
   );
 }
 
-export function OfferedCard({ contract, actions }: { contract: Contract; actions: Actions }) {
+export function OfferedCard({ contract, actions, saysNext }: { contract: Contract; actions: Actions; saysNext: boolean }) {
   const decision = actions.decisions.get(contract.id);
   const money = <MoneyCells money={moneyOf(contract, actions.decisionsReason === undefined ? actions.decisions : undefined)} />;
+  const acceptBy = decision?.status === "declined" ? (decision.acceptBy ?? contract.deadlineToAccept) : contract.deadlineToAccept;
   const when = (
     <p className="lcars-contracts__when">
-      Accept by {formatWhen(decision?.status === "declined" ? (decision.acceptBy ?? contract.deadlineToAccept) : contract.deadlineToAccept)} · Due {formatWhen(contract.terms.deadline)}
+      Accept by {formatWhen(acceptBy)} · Due {formatWhen(contract.terms.deadline)}
     </p>
   );
   // An offer the autopilot holds a row for never reaches the direct agent-service Accept. A `declined` row goes through the
@@ -138,6 +142,8 @@ export function OfferedCard({ contract, actions }: { contract: Contract; actions
         <Terms contract={contract} />
         {money}
         <p className="lcars-contracts__passed">{passedOverWords(decision.reason)}</p>
+        {/* A passed-over offer holds the one place until it lapses (meta#512). */}
+        {saysNext && <p className="lcars-contracts__passed">The next contract can be requested after {formatWhen(acceptBy)}</p>}
         <ActionButton
           accent="green"
           label="Accept anyway"
@@ -164,8 +170,8 @@ export function OfferedCard({ contract, actions }: { contract: Contract; actions
   );
 }
 
-/** A finished contract: what was paid, what was delivered, the expected profit where one is stored. No real profit: nothing stores a cost. */
-export function HistoryCard({ row, decisions }: { row: HistoryRow; decisions: DecisionsById }) {
+/** A finished contract: what was delivered and paid, what was spent and the difference (the money ledger, `made`), the expected profit where one is stored. */
+export function HistoryCard({ row, decisions, made }: { row: HistoryRow; decisions: DecisionsById; made: ContractMoney | undefined }) {
   const facts = historyFacts(row, decisions);
   return (
     <Shell contract={row.contract}>
@@ -180,6 +186,8 @@ export function HistoryCard({ row, decisions }: { row: HistoryRow; decisions: De
       <dl className="lcars-contracts__money">
         <Cell name="Outcome" value={row.outcome === "fulfilled" ? "Fulfilled" : "Ran out"} />
         <Cell name="Paid" value={cr(facts.paid)} />
+        <Cell name="Spent" value={spentWords(made?.spent ?? null)} />
+        <Cell name="Difference" value={cr(made?.net ?? "—")} />
         <Cell name="Expected profit" value={cr(facts.expectedProfit)} />
       </dl>
     </Shell>

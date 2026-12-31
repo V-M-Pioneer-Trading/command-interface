@@ -3,8 +3,10 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type Anomaly, type ShipEvaluation } from "../../api/automationService";
+import { AlertProvider } from "../../context/AlertProvider";
 import { queryKeys } from "../../hooks/queryKeys";
 import { StatusTab } from "./StatusTab";
+import { fleetEarnings } from "../../testing/earnings";
 
 const ship = (symbol: string) =>
   ({
@@ -14,7 +16,7 @@ const ship = (symbol: string) =>
     cargo: { units: 0, capacity: 1 },
   }) as Ship;
 const anomaly = (dedupeKey: string, detectedAt = "2026-12-10T10:00:00Z", over: Partial<Anomaly> = {}) =>
-  ({ id: `${dedupeKey}-${detectedAt}`, type: "earnings_stalled", dedupeKey, detectedAt, detail: { minutes: 60 }, deliveredAt: null, deliveryAttempts: 0, ...over }) as Anomaly;
+  ({ id: `${dedupeKey}-${detectedAt}`, type: "earnings_stalled", dedupeKey, detectedAt, detail: { minutes: 60 }, deliveredAt: null, deliveryAttempts: 0, acknowledgement: null, ...over }) as Anomaly;
 const digest = (...anomalies: Anomaly[]) => ({ anomalies, events: [] });
 const evaluation = (shipSymbol: string) =>
   ({
@@ -31,7 +33,9 @@ function mount() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <StatusTab />
+      <AlertProvider>
+        <StatusTab />
+      </AlertProvider>
     </QueryClientProvider>,
   );
 }
@@ -56,7 +60,7 @@ const heading = (name: "Problem" | "Ship") => within(card(name)).getByRole("head
 const why = () => screen.getByRole("button", { name: "Why this and not something else?" });
 
 beforeEach(() => {
-  vi.spyOn(automationService, "getMetricsContext").mockResolvedValue({ rollups: [], events: [] });
+  vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([]));
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
   getDigest().mockResolvedValue(digest());
   getShips().mockResolvedValue([ship("S-1"), ship("S-2")]);
@@ -116,17 +120,31 @@ describe("Status tab: the pick", () => {
     expect(heading("Ship")).toBe("S-2");
   });
 
-  it("gives the pick of a row that is gone to the first row, for good", async () => {
-    const problems = getDigest().mockResolvedValue(digest(anomaly("a"), anomaly("b", "2026-12-10T09:00:00Z", { type: "ship_idle" })));
+  it("gives the pick of a ship that is gone to the first row, for good", async () => {
+    const ships = getShips();
+    mount();
+    await settle();
+    fireEvent.click(row("S-2"));
+    ships.mockResolvedValue([ship("S-1")]);
+    await pollShips();
+    expect(heading("Ship")).toBe("S-1");
+    ships.mockResolvedValue([ship("S-1"), ship("S-2")]);
+    await pollShips();
+    expect(heading("Ship")).toBe("S-1");
+  });
+
+  it("keeps the pick of a problem that is gone, says so, and shows it again when it is listed again", async () => {
+    const both = digest(anomaly("a"), anomaly("b", "2026-12-10T09:00:00Z", { type: "ship_idle" }));
+    const problems = getDigest().mockResolvedValue(both);
     mount();
     await settle();
     fireEvent.click(row("Ship idle"));
     problems.mockResolvedValue(digest(anomaly("a")));
     await pollDigest();
-    expect(heading("Problem")).toBe("Earnings stalled");
-    problems.mockResolvedValue(digest(anomaly("c", "2026-12-10T11:00:00Z", { type: "market_stale" }), anomaly("a")));
+    expect(card("Problem").textContent).toBe("This problem is no longer in the digest.");
+    problems.mockResolvedValue(both);
     await pollDigest();
-    expect(heading("Problem")).toBe("Earnings stalled");
+    expect(heading("Problem")).toBe("Ship idle");
   });
 });
 

@@ -64,7 +64,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Jump a ship in orbit at a jump gate to the gate waypoint of a connected system. Buys one antimatter at the market price. */
+        /** @description Jump a ship in orbit at a jump gate to the gate waypoint of a connected system. Buys one antimatter at the market price. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Jump"];
         delete?: never;
         options?: never;
@@ -149,7 +149,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Refuel a docked ship at a waypoint with a market that sells fuel. */
+        /** @description Refuel a docked ship at a waypoint with a market that sells fuel. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Refuel"];
         delete?: never;
         options?: never;
@@ -166,7 +166,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Install a mount from the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait and the mount in the hold, and charges a flat fee per mount. */
+        /** @description Install a mount from the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait and the mount in the hold, and charges a flat fee per mount. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["InstallMount"];
         delete?: never;
         options?: never;
@@ -183,7 +183,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Remove an installed mount to the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait, and charges a flat fee per mount. */
+        /** @description Remove an installed mount to the cargo hold. The game requires the ship docked at a waypoint with a Shipyard trait, and charges a flat fee per mount. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["RemoveMount"];
         delete?: never;
         options?: never;
@@ -200,7 +200,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Install a module from the cargo hold ("The module must be in your cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). */
+        /** @description Install a module from the cargo hold ("The module must be in your cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["InstallModule"];
         delete?: never;
         options?: never;
@@ -217,7 +217,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Remove an installed module ("The module will be placed in cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). */
+        /** @description Remove an installed module ("The module will be placed in cargo."). The game documents no dock or shipyard rule for modules; its fee is per slot the module occupies (Shipyard.json:39). A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["RemoveModule"];
         delete?: never;
         options?: never;
@@ -304,6 +304,23 @@ export interface paths {
         put?: never;
         /** @description Jettison cargo into space: the goods are lost. The game decides whether the ship may; nothing is checked here. */
         post: operations["Jettison"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleet/v1/ships/{shipSymbol}/construction/supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Give units of a good in the ship's hold to the construction site it is at: one game call, and the game decides what it accepts. After a 5xx or no answer the goods may have been taken: read the hold and the site again before another press. */
+        post: operations["SupplyConstruction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -421,7 +438,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Chart the waypoint the ship is at. The answer also goes into the stored universe data. */
+        /** @description Chart the waypoint the ship is at. The answer also goes into the stored universe data. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Chart"];
         delete?: never;
         options?: never;
@@ -439,7 +456,7 @@ export interface paths {
         /** @description What repairing this ship would cost now. A read of the game, so it needs `fleet:control` like a mutation; no hand-control gate. */
         get: operations["RepairPrice"];
         put?: never;
-        /** @description Repair the ship at a shipyard; costs credits. The game decides; nothing is checked here. */
+        /** @description Repair the ship at a shipyard; costs credits. The game decides; nothing is checked here. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Repair"];
         delete?: never;
         options?: never;
@@ -457,7 +474,7 @@ export interface paths {
         /** @description What scrapping this ship would pay now. A read of the game, so it needs `fleet:control` like a mutation; no hand-control gate. */
         get: operations["ScrapPrice"];
         put?: never;
-        /** @description Scrap the ship at a shipyard: it is gone for good and the game pays out its value. The game decides; nothing is checked here. */
+        /** @description Scrap the ship at a shipyard: it is gone for good and the game pays out its value. The game decides; nothing is checked here. A work label (`X-Work-Kind` with `X-Work-Cycle`, `X-Work-Contract` optional, and the route of the work in `X-Work-From`, `X-Work-To` and `X-Work-Good`, each optional on its own; all 1-64 printable ASCII characters 0x20-0x7E, sent once) is passed to agent-service, which stores it with the ledger entry; without one the action counts as made by hand. An invalid or half label is a 400. */
         post: operations["Scrap"];
         delete?: never;
         options?: never;
@@ -919,6 +936,39 @@ export interface components {
             /** Format: int32 */
             units: number;
         };
+        ConstructionMaterial: {
+            tradeSymbol: string;
+            /** Format: double */
+            required: number;
+            /** Format: double */
+            fulfilled: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSite: {
+            symbol: string;
+            isComplete: boolean;
+            materials: components["schemas"]["ConstructionMaterial"][];
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSupplyResponse: {
+            data?: {
+                cargo?: components["schemas"]["ShipCargo"];
+                construction?: components["schemas"]["ConstructionSite"];
+            } & {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionSupplyRequestBody: {
+            /** @description The waypoint of the site the ship is at. */
+            waypointSymbol: string;
+            tradeSymbol: string;
+            /** Format: int32 */
+            units: number;
+        };
         ContractTerms: {
             deadline?: string;
         } & {
@@ -1263,6 +1313,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1489,6 +1545,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1535,6 +1597,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1581,6 +1649,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1627,6 +1701,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1673,6 +1753,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -1885,6 +1971,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JettisonResponse"];
+                };
+            };
+            /** @description The ship is on autopilot: take manual control first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+            /** @description The autopilot state could not be confirmed; the ship was not acted on. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandControlErrorBody"];
+                };
+            };
+        };
+    };
+    SupplyConstruction: {
+        parameters: {
+            query?: never;
+            header: {
+                Authorization: string;
+            };
+            path: {
+                shipSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConstructionSupplyRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionSupplyResponse"];
                 };
             };
             /** @description The ship is on autopilot: take manual control first. */
@@ -2168,6 +2300,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -2243,6 +2381,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
@@ -2318,6 +2462,12 @@ export interface operations {
             query?: never;
             header: {
                 Authorization: string;
+                "X-Work-Kind"?: string;
+                "X-Work-Cycle"?: string;
+                "X-Work-Contract"?: string;
+                "X-Work-From"?: string;
+                "X-Work-To"?: string;
+                "X-Work-Good"?: string;
             };
             path: {
                 shipSymbol: string;
