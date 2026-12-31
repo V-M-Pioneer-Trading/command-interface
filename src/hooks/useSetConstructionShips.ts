@@ -11,11 +11,16 @@ export function useSetConstructionShips(systemSymbol: string) {
   const queryClient = useQueryClient();
   const { getToken } = useOperator();
   const mutationKey = queryKeys.constructionShips(systemSymbol);
+  const readsAnswered = () => queryClient.getQueryState(queryKeys.constructionProject(systemSymbol))?.dataUpdateCount;
   const mutation = useMutation({
     mutationKey,
     retry: false,
     networkMode: "always",
-    mutationFn: async (ships: number) => automationService.setConstructionShips(systemSymbol, ships, await getToken()),
+    // Answers how many project reads had answered when the PUT returned: a later one has read the number back.
+    mutationFn: async (ships: number) => {
+      await automationService.setConstructionShips(systemSymbol, ships, await getToken());
+      return readsAnswered();
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.constructionProject(systemSymbol) }),
   });
   const running = useIsMutating({ mutationKey }) > 0;
@@ -23,5 +28,5 @@ export function useSetConstructionShips(systemSymbol: string) {
     if (queryClient.isMutating({ mutationKey }) > 0) return;
     mutation.mutate(ships);
   };
-  return { press, running, sent: mutation.isSuccess, error: mutation.error === null ? null : mutation.error.message };
+  return { press, running, unanswered: mutation.isSuccess && mutation.data === readsAnswered(), error: mutation.error === null ? null : mutation.error.message };
 }

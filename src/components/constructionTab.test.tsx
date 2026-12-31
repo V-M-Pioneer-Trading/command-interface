@@ -290,6 +290,18 @@ describe("what it still needs (meta#590)", () => {
     await waitFor(() => { expect(tab().queryByText(/not read back/)).toBeNull(); });
   });
 
+  it("says nothing of an unread press once a read answered it and a later poll got 503", async () => {
+    await open();
+    read = () => Promise.resolve(answer({ ships: 2 }));
+    fireEvent.click(count(2));
+    await waitFor(() => { expect(count(2).getAttribute("aria-pressed")).toBe("true"); });
+    await waitFor(() => { expect(count(3).disabled).toBe(false); });
+    read = () => Promise.reject(new ApiError(503, "busy"));
+    await reread();
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(tab().queryByText(/not read back/)).toBeNull();
+  });
+
   it("says when a later read did not answer and shows no old number, but keeps the answer through a 503", async () => {
     await open();
     read = () => Promise.reject(new ApiError(503, "busy"));
