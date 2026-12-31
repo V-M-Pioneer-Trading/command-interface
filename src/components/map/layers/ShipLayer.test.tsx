@@ -49,7 +49,7 @@ describe("ShipLayer", () => {
   it("puts the chip under the ship where beside it would leave the canvas", () => {
     const c = render(
       <svg>
-        <ShipLayer ships={[placed(-1)]} scale={1} selectedSymbol={null} span={{ left: 40, right: 500 }} />
+        <ShipLayer ships={[placed(-1)]} scale={1} selectedSymbol={null} span={{ left: 60, right: 500 }} />
       </svg>,
     ).container;
     const use = c.querySelector("use");

@@ -27,6 +27,7 @@ const operator = (extra: Partial<Operator> = {}): Operator => ({
 const ship = (symbol: string, system = "X1-A", status: "DOCKED" | "IN_ORBIT" | "IN_TRANSIT" = "DOCKED", waypoint = `${system}-A1`) =>
   ({
     symbol,
+    frame: { symbol: "FRAME_PROBE" },
     nav: { systemSymbol: system, waypointSymbol: waypoint, status, route: { destination: { symbol: `${system}-Z9` } } },
     fuel: { current: 50, capacity: 100 },
     cargo: { units: 0, capacity: 40 },
