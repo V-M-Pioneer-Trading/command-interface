@@ -15,6 +15,8 @@ import { MapStrip, type GalaxyCounts, type SystemCounts } from "./MapStrip";
 import { readPanelHidden, writePanelHidden } from "./panelHidden";
 import { NOTHING_PICKABLE, galaxyPickable } from "./pickTargets";
 import { SidePanel, type Tab } from "./SidePanel";
+import { useConstructionProject } from "../../hooks/useConstructionProject";
+import { ConstructionStrip } from "./ConstructionStrip";
 import { useOverviewLevel } from "./useOverviewLevel";
 import { lastShownSystem, markShownSystem } from "./startDecision";
 import { systemTypeOf } from "../../map/sprites/stars";
@@ -73,6 +75,16 @@ export function OverviewSection({ system, ship, place }: { system: string | null
     error: shipsQuery.error,
     data: ships,
   });
+
+  const project = useConstructionProject(typeof shown === "string" ? shown : null);
+  // A press of the strip block: it counts up, and the map drops its pick so the panel can show the tab.
+  const [constructionAsked, setConstructionAsked] = useState(0);
+  const openConstruction = () => {
+    writePanelHidden(false);
+    setPanelHidden(false);
+    setTab("construction");
+    setConstructionAsked((n) => n + 1);
+  };
 
   const counts: SystemCounts | null =
     shown != null && waypoints !== undefined && waypoints.length > 0
@@ -135,6 +147,9 @@ export function OverviewSection({ system, ship, place }: { system: string | null
         panelHidden={panelHidden}
         onPicked={setPicked}
         onBackToGalaxy={backToGalaxy}
+        project={project}
+        constructionAsked={constructionAsked}
+        onOpenConstruction={openConstruction}
         openingShip={shown === system ? ship : undefined}
         openingPlace={shown === system ? place : undefined}
         onShipOpened={shipOpened}
@@ -183,6 +198,7 @@ export function OverviewSection({ system, ship, place }: { system: string | null
         panelHidden={panelHidden}
         canHide={!picked}
         onTogglePanel={togglePanel}
+        construction={project && <ConstructionStrip view={project} onOpen={waypoints !== undefined && waypoints.length > 0 ? openConstruction : undefined} />}
       />
       {body}
     </div>

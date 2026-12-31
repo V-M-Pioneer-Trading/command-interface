@@ -23,6 +23,9 @@ const PUBLIC_READS: RegExp[] = [
   new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
   new RegExp(`^${AUTOMATION}/planner/(knobs|model|evaluation)$`),
   new RegExp(`^${AUTOMATION}/anomalies/digest$`),
+  // The stored site of a waypoint under construction (meta#521), and a system's construction project (meta#590).
+  new RegExp(`^${NAVIGATION}/waypoints/[^/]+/construction$`),
+  new RegExp(`^${AUTOMATION}/construction/[^/]+$`),
   /^\/api\/agent\/v1\/rank$/,
   /^\/api\/agent\/v1\/earnings(\/ships|\/contracts|\/routes)?$/,
   new RegExp(`^${NAVIGATION}/systems$`),
@@ -171,6 +174,20 @@ describe("a signed-out visitor's traffic (meta#199)", () => {
 
     expect(screen.getByText("Not stored yet")).toBeTruthy();
     expect(screen.queryByText("No goods for sale here")).toBeNull();
+  });
+
+  it("the Construction tab, a material picked: the public project read and what it is made from, nothing else", async () => {
+    seen = installWorld(undefined, { building: true });
+    window.location.hash = "#/system/X1-A";
+    mountApp();
+    for (let i = 0; i < 6; i++) await act(() => vi.advanceTimersByTimeAsync(1_000));
+    await press(/^Construction · /);
+    await press(/IRON_ORE/);
+    for (let t = 0; t < TEN_MINUTES_MS; t += STEP_MS) await act(() => vi.advanceTimersByTimeAsync(STEP_MS));
+
+    expect(seen.some((r) => r.path === `${AUTOMATION}/construction/X1-A`)).toBe(true);
+    expect(seen.filter((r) => r.method !== "GET" || r.authorization !== null)).toEqual([]);
+    expect(seen.map((r) => r.path.split("?")[0] ?? "").filter((p) => !PUBLIC_READS.some((re) => re.test(p)))).toEqual([]);
   });
 
   it("the list names every service's health probe", async () => {

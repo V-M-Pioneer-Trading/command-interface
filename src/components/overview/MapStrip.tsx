@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { NO_ANSWER, averageWords, useAutopilotFacts } from "../autopilot/useAutopilotFacts";
 import { noneOpenWords } from "../autopilot/openProblems";
 import { PillButton } from "../common/PillButton";
@@ -32,7 +33,10 @@ export function MapStrip({
   panelHidden,
   canHide = true,
   onTogglePanel,
+  construction = null,
 }: {
+  /** The Construction block (meta#590), in a system with a project. */
+  construction?: ReactNode;
   symbol: string | null;
   counts: SystemCounts | null;
   galaxy?: GalaxyCounts | null;
@@ -71,6 +75,7 @@ export function MapStrip({
           {counts.ships !== undefined && <span className="lcars-overview-strip__count">Ships <b>{counts.ships}</b></span>}
         </>
       )}
+      {construction}
       <div className="lcars-overview-strip__right" role="group" aria-label="Status">
         <div className="lcars-overview-strip__cell lcars-overview-strip__cell--earnings">
           <span className="lcars-overview-strip__value">{creditsPerHour}</span>

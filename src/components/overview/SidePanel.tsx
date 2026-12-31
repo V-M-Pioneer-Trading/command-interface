@@ -15,7 +15,7 @@ import type { Pickable } from "./pickTargets";
 import { SystemsList } from "./SystemsList";
 import type { SystemRow } from "./systemRows";
 
-export type Tab = "activity" | "problems" | "ships" | "waypoints" | "systems";
+export type Tab = "activity" | "problems" | "ships" | "waypoints" | "construction" | "systems";
 const SYSTEM_TABS: readonly Tab[] = ["activity", "problems", "ships", "waypoints"];
 const GALAXY_TABS: readonly Tab[] = ["activity", "problems", "systems"];
 
@@ -41,7 +41,10 @@ export function SidePanel({
   lists,
   pickable,
   onPick,
+  construction,
 }: {
+  /** The Construction tab's content (meta#590): given only in a system with a project, and the tab is there only then. */
+  construction?: ReactNode;
   tab: Tab;
   onTab: (tab: Tab) => void;
   systemSymbol: string | null;
@@ -58,18 +61,22 @@ export function SidePanel({
     activity: "Activity",
     problems: `Problems · ${openProblems}`,
     ships: shipCount === undefined ? "Ships" : `Ships ${String(shipCount)}`,
+    construction: "Construction",
     waypoints: waypointCount === undefined ? "Waypoints" : `Waypoints ${String(waypointCount)}`,
   };
+  const shown: Tab = tab === "construction" && construction === undefined ? "activity" : tab;
+  const tabs = lists.kind === "galaxy" ? GALAXY_TABS : construction === undefined ? SYSTEM_TABS : [...SYSTEM_TABS, "construction" as const];
   const title =
-    tab === "activity" ? "Activity" : tab === "problems" ? "Open problems" : tab === "systems" ? "Systems" : (systemSymbol ?? labels[tab]);
+    shown === "construction" ? "Construction" : shown === "activity" ? "Activity" : shown === "problems" ? "Open problems" : shown === "systems" ? "Systems" : (systemSymbol ?? labels[shown]);
 
   let body: ReactNode;
-  if (tab === "activity") body = <ActivityTab pickable={pickable} onPick={onPick} />;
-  else if (tab === "problems") body = <ProblemsTab pickable={pickable} onPick={onPick} />;
+  if (shown === "construction") body = construction;
+  else if (shown === "activity") body = <ActivityTab pickable={pickable} onPick={onPick} />;
+  else if (shown === "problems") body = <ProblemsTab pickable={pickable} onPick={onPick} />;
   else if (lists.kind === "galaxy") {
     body = lists.note !== null ? <p className="lcars-query-state lcars-query-state--muted">{lists.note}</p> : <SystemsList rows={lists.rows} onOpen={lists.onOpen} />;
   } else if (lists.kind === "note") body = <p className="lcars-query-state lcars-query-state--muted">{lists.note}</p>;
-  else if (tab === "ships" && systemSymbol !== null) {
+  else if (shown === "ships" && systemSymbol !== null) {
     body = (
       <ShipsList
         systemSymbol={systemSymbol}
@@ -91,11 +98,11 @@ export function SidePanel({
 
   return (
     <>
-      <JoinedButtons label="Overview" accent="tan" options={lists.kind === "galaxy" ? GALAXY_TABS : SYSTEM_TABS} value={tab} onChange={onTab} labelOf={(t) => labels[t]} />
+      <JoinedButtons label="Overview" accent="tan" options={tabs} value={shown} onChange={onTab} labelOf={(t) => labels[t]} />
       <Panel
         title={title}
-        accent={tab === "problems" ? "lavender" : "orange"}
-        className={`lcars-overview__panel${tab === "ships" || tab === "waypoints" || tab === "systems" ? " lcars-system__list" : ""}`}
+        accent={shown === "problems" ? "lavender" : shown === "construction" ? "tan" : "orange"}
+        className={`lcars-overview__panel${shown === "ships" || shown === "waypoints" || shown === "systems" || shown === "construction" ? " lcars-system__list" : ""}`}
       >
         {body}
       </Panel>

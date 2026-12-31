@@ -148,6 +148,7 @@ export function useShipActions(symbol: string | null) {
     const { kind } = action;
     // The stored site too: the supply's answer updated it (or the game's refusal means it is out of date).
     if (action.kind === "supply") void queryClient.invalidateQueries({ queryKey: queryKeys.construction(action.waypointSymbol) });
+    if (action.kind === "supply") void queryClient.invalidateQueries({ queryKey: queryKeys.constructionProject() });
     if (kind === "negotiate") {
       holdPress(NEGOTIATE_HOLD);
       settlePress(NEGOTIATE_HOLD);

@@ -123,6 +123,7 @@ function stub() {
     const hours = world.rollups;
     return hours === "fail" ? Promise.reject(new Error("earnings down")) : Promise.resolve(fleetEarnings(hours === null ? [[false, null]] : hours.length === 0 ? [[false, 0]] : hours.map((net): [boolean, number] => [true, net]), {}, hours === null ? null : undefined));
   });
+  vi.spyOn(automationService, "getConstructionProject").mockResolvedValue(null);
   vi.spyOn(automationService, "getAnomaliesDigest").mockImplementation(() =>
     world.digest === "fail"
       ? Promise.reject(new Error("down"))
@@ -688,7 +689,7 @@ describe("OverviewSection routes", () => {
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
     expect(keys()).toEqual([
-      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["earnings"]', '["knownSystems"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
+      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["constructionProject","X1-A"]', '["earnings"]', '["knownSystems"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
     ]);
   });
 });
