@@ -319,7 +319,8 @@ export interface paths {
          *     nothing; on a ship with a leftover task it drops that task and logs one `manual_task_dropped` (never a second
          *     `ship_manual_control_taken`). In live mode or a confirmed cycle the autopilot also takes a ship itself, after five
          *     refusals (`denied`) in a row of the ship's own action: `ship_manual_control_taken` then carries
-         *     `actor: "system:autopilot"` and `reason: "repeated_denied"`, and only an operator hands the ship back.
+         *     `actor: "system:autopilot"` and `reason: "repeated_denied"`, and only an operator hands the ship back. It also takes a
+         *     ship whose purchase or sale stayed unclear for 30 minutes (meta#606): `reason: "trade_unclear"`.
          */
         post: operations["TakeManualControl"];
         delete?: never;
@@ -878,7 +879,7 @@ export interface components {
          *     A new emitter cannot compile without extending it.
          * @enum {string}
          */
-        AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow" | "ship_condition_low";
+        AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "trade_unclear" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow" | "ship_condition_low";
         /** @description A listed anomaly, and the operator's acknowledgement of its problem (the anomalies of one `dedupeKey`), or null. */
         Anomaly: {
             id: string;
