@@ -102,6 +102,7 @@ export const queryKeys = {
   systemMarkets: (systemSymbol: string) => ["systemMarkets", systemSymbol] as const,
   opportunities: (systemSymbol: string) => ["opportunities", systemSymbol] as const,
   goodHistory: (systemSymbol: string, goodSymbol: string) => ["goodHistory", systemSymbol, goodSymbol] as const,
+  supplyChain: (systemSymbol: string, goodSymbol: string) => ["supplyChain", systemSymbol, goodSymbol] as const,
   knobs: () => ["knobs"] as const,
   plannerModel: () => ["plannerModel"] as const,
 };

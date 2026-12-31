@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GoodName } from "../../common/GoodName";
 import { useIsFetching, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { Panel } from "../../common/Panel";
+import { MarketSupply } from "../../supply/MarketSupply";
 import { PillButton } from "../../common/PillButton";
 import { QueryState } from "../../common/QueryState";
 import { contractGroups } from "../../contracts/contractView";
@@ -253,6 +254,21 @@ export function Middle({ facts, actions }: ToolProps) {
                 <GoodName symbol={pick} size={48} />
               </h3>
               {o.notTradedHere && <p className="lcars-ship__hint">Not traded here</p>}
+              {market !== undefined && (
+                <MarketSupply
+                  system={ship.nav.systemSymbol}
+                  good={pick}
+                  market={market}
+                  pick={(symbol) => {
+                    const name = <GoodName symbol={symbol} size={24} />;
+                    return inventory.some((i) => i.symbol === symbol) || marketOnly.some((g) => g.symbol === symbol) ? (
+                      <button type="button" className="lcars-supply__good" onClick={() => { choose(symbol); }}>{name}</button>
+                    ) : (
+                      name
+                    );
+                  }}
+                />
+              )}
               <div role="group" aria-label="Action" className="lcars-cargo__actions">
                 {o.offers.map((offer) => (
                   <button

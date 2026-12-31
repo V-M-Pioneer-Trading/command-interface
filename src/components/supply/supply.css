@@ -1,0 +1,63 @@
+/* "Made from" (meta#523): the mock's nested blocks, one indent per step, the raw goods marked. */
+.lcars-supply__label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--lcars-gray, #9a9aa5);
+}
+
+.lcars-supply__note,
+.lcars-supply__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lcars-supply__list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lcars-supply__list .lcars-supply__list {
+  margin: 3px 0 0 14px;
+}
+
+.lcars-supply__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 5px 8px;
+  background: #0c0c10;
+  border-left: 3px solid #33333e;
+}
+
+.lcars-supply__item--raw {
+  border-left-color: #ffbb88;
+}
+
+.lcars-supply__where {
+  font-size: 0.75rem;
+  color: #9a9aa5;
+  text-transform: none;
+}
+
+.lcars-supply__good {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.lcars-supply__market {
+  color: #a9b4ff;
+}

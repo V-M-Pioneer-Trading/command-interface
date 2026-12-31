@@ -18,6 +18,7 @@ const MARKET = "/api/market/v1";
 const PUBLIC_READS: RegExp[] = [
   new RegExp(`^${MARKET}/systems/[^/]+/(markets|opportunities)$`),
   new RegExp(`^${MARKET}/systems/[^/]+/goods/[^/]+/history$`),
+  new RegExp(`^${MARKET}/goods/[^/]+/supply-chain$`),
   new RegExp(`^${AGENT}(/agent|/ships|/contracts)?$`),
   new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
   new RegExp(`^${AUTOMATION}/planner/(knobs|model|evaluation)$`),

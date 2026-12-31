@@ -6,6 +6,8 @@ import { shortSymbol } from "../../utils/spaceTraders";
 import { GoodName } from "../common/GoodName";
 import { Panel } from "../common/Panel";
 import { QueryState } from "../common/QueryState";
+import { MadeFrom } from "../supply/MadeFrom";
+import { UsedFor } from "../supply/UsedFor";
 import { PriceChart } from "./PriceChart";
 import { ageWords, extremes, goodRows, isOld, marketRows, type MarketRow } from "./tradingView";
 
@@ -22,7 +24,13 @@ export function Prices({ system, markets, now, good, market, onGood, onMarket }:
   onMarket: (waypoint: string) => void;
 }) {
   const goods = goodRows(markets);
-  const shown = goods.find((g) => g.good === good)?.good;
+  // A good named by "Made from" may have no stored market here: it is shown all the same.
+  const shown = good ?? undefined;
+  const pick = (symbol: string) => (
+    <button type="button" className="lcars-supply__good" onClick={() => { onGood(symbol); }}>
+      <GoodName symbol={symbol} size={24} />
+    </button>
+  );
   return (
     <div className="lcars-fleet__columns lcars-trading__columns">
       <Panel title="Goods" accent="tan" className="lcars-trading__goods-panel">
@@ -37,7 +45,6 @@ export function Prices({ system, markets, now, good, market, onGood, onMarket }:
           ))}
         </ul>
       </Panel>
-      {/* meta#523 puts "Made from" beside the card. */}
       <div className="lcars-trading__side lcars-trading__side--prices">
         {shown === undefined ? (
           <p className="lcars-trading__none">Pick a good to see its price at each market.</p>
@@ -45,6 +52,13 @@ export function Prices({ system, markets, now, good, market, onGood, onMarket }:
           <GoodCard key={shown} system={system} good={shown} rows={marketRows(markets, shown)} now={now} market={market} onMarket={onMarket} />
         )}
       </div>
+      {shown !== undefined && (
+        <aside className="lcars-trading__made" aria-label="Supply chain">
+          <span className="lcars-supply__label">Made from</span>
+          <MadeFrom key={shown} system={system} good={shown} pick={pick} />
+          <UsedFor system={system} good={shown} pick={pick} />
+        </aside>
+      )}
     </div>
   );
 }
@@ -74,7 +88,8 @@ function GoodCard({ system, good, rows, now, market, onMarket }: {
           {bestPaid !== null && `best paid at ${places(bestPaid, (r) => r.buysAt)} · ${formatNumber(bestPaid)}`}
         </span>
       </div>
-      <div className="lcars-trading__markets">
+      {rows.length === 0 && <p className="lcars-trading__none">No stored market of {system} trades it.</p>}
+      {rows.length > 0 && <div className="lcars-trading__markets">
         <div className="lcars-trading__market lcars-trading__head" aria-hidden="true">
           <span>Market</span><span>Type</span><span>Sells at</span><span>Buys at</span><span>Read</span>
         </div>
@@ -87,7 +102,7 @@ function GoodCard({ system, good, rows, now, market, onMarket }: {
             <span className={isOld(r.readAt, now) ? "lcars-trading__old" : undefined} data-label="ago">{ageWords(r.readAt, now)}</span>
           </button>
         ))}
-      </div>
+      </div>}
       {picked && (
         <>
           <div className="lcars-trading__history">

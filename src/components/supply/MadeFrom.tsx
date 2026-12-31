@@ -1,0 +1,52 @@
+import { placeHref } from "../../routing/route";
+import { shortSymbol } from "../../utils/spaceTraders";
+import { RAW_WORDS, inputsOf, supplyTree, type SupplyNode } from "../../utils/supplyChain";
+import { SupplyRead } from "./SupplyRead";
+import type { PickGood } from "./words";
+
+/** What `good` is made from, nested down to the raw goods, each with the stored markets of `system` that make it (meta#523). */
+export function MadeFrom({ system, good, pick }: { system: string; good: string; pick: PickGood }) {
+  return (
+    <SupplyRead system={system} good={good}>
+      {(read) => {
+        if (!read.known) return <p className="lcars-supply__note">What it is made from is not known yet.</p>;
+        if (inputsOf(good, read.goods)?.length === 0) return <p className="lcars-supply__note">{RAW_WORDS}</p>;
+        const stored = read.marketsStored !== 0;
+        const links = (symbols: readonly string[]) =>
+          symbols.map((w, i) => (
+            <span key={w}>
+              {i > 0 && ", "}
+              <a className="lcars-supply__market" href={placeHref(system, w)}>{shortSymbol(w, system)}</a>
+            </span>
+          ));
+        const where = (node: SupplyNode) => {
+          const made = read.goods.find((g) => g.symbol === node.symbol)?.exportedBy ?? [];
+          if (node.raw) return <>{RAW_WORDS}{made.length > 0 && <> · sold at {links(made)}</>}</>;
+          if (node.again) return "Inputs listed above";
+          if (!stored) return null;
+          return made.length > 0 ? <>Made at {links(made)}</> : `No stored market of ${system} makes it`;
+        };
+        const list = (nodes: SupplyNode[], label?: string) => (
+          <ul className="lcars-supply__list" aria-label={label}>
+            {nodes.map((node) => (
+              <li key={node.symbol}>
+                <div className={`lcars-supply__item${node.raw ? " lcars-supply__item--raw" : ""}`}>
+                  {pick(node.symbol)}
+                  <span className="lcars-supply__where">{where(node)}</span>
+                </div>
+                {node.inputs.length > 0 && list(node.inputs)}
+              </li>
+            ))}
+          </ul>
+        );
+        return (
+          <>
+            {!stored && <p className="lcars-supply__note">Where it is made in {system} is not stored yet.</p>}
+            {list(supplyTree(good, read.goods), `Inputs of ${good}`)}
+            {read.truncated && <p className="lcars-supply__note">The list was cut.</p>}
+          </>
+        );
+      }}
+    </SupplyRead>
+  );
+}

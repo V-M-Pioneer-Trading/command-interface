@@ -8,6 +8,9 @@ import { useReadSite } from "../../hooks/useReadSite";
 import { readAge, type SiteRead } from "../../utils/construction";
 import { formatNumber } from "../../utils/formatNumber";
 import { PillButton } from "../common/PillButton";
+import { tradingHref } from "../../routing/route";
+import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
+import { MadeFrom } from "../supply/MadeFrom";
 import { elsewhereWords, goodsOf } from "../overview/placeTool";
 
 /**
@@ -21,6 +24,7 @@ export function ConstructionBlock({ waypoint, waypoints, read }: { waypoint: str
   const now = useNow();
   const site = useReadSite(waypoint);
   const [picked, setPicked] = useState<string | null>(null);
+  const system = systemSymbolFromWaypoint(waypoint) ?? "";
   const reason = gateReason(operator, SCOPE_UNIVERSE_REFRESH);
 
   const markets = waypoints.filter((w) => w.traits.some((t) => t.symbol === "MARKETPLACE")).map((w) => w.symbol);
@@ -70,9 +74,21 @@ export function ConstructionBlock({ waypoint, waypoints, read }: { waypoint: str
                   </span>
                 </button>
                 {picked === m.tradeSymbol && (
-                  <p className="lcars-system__line">
-                    {sellers.length > 0 ? sellers.join(" · ") : lookingUp ? "Looking up stored prices…" : "No market with a stored price sells this"}
-                  </p>
+                  <>
+                    <p className="lcars-system__line">
+                      {sellers.length > 0 ? sellers.join(" · ") : lookingUp ? "Looking up stored prices…" : "No market with a stored price sells this"}
+                    </p>
+                    <span className="lcars-supply__label">Made from</span>
+                    <MadeFrom
+                      system={system}
+                      good={m.tradeSymbol}
+                      pick={(good) => (
+                        <a className="lcars-supply__good" href={tradingHref(system, good)}>
+                          <GoodName symbol={good} size={24} />
+                        </a>
+                      )}
+                    />
+                  </>
                 )}
               </li>
             ))}

@@ -5,7 +5,9 @@ import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { useStoredMarketsQuery } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
+import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { PillButton } from "../common/PillButton";
+import { MarketSupply } from "../supply/MarketSupply";
 import { goodsOf, elsewhereWords, priceWords, shipsWithGood, type GoodRow } from "./placeTool";
 import "./PlaceTools.css";
 
@@ -86,6 +88,19 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
           <p className="lcars-place-tool__elsewhere">
             Elsewhere: {elsewhere.length > 0 ? elsewhere.join(" · ") : lookingUp ? "looking up stored prices…" : "no stored prices at other markets"}
           </p>
+          <MarketSupply
+            system={systemSymbolFromWaypoint(waypoint.symbol) ?? ""}
+            good={good.symbol}
+            market={read.data}
+            pick={(symbol) => {
+              const name = <GoodName symbol={symbol} size={24}>{wordsOf(symbol)}</GoodName>;
+              return goods.some((g) => g.symbol === symbol) ? (
+                <button type="button" className="lcars-supply__good" onClick={() => { setPicked(symbol); }}>{name}</button>
+              ) : (
+                name
+              );
+            }}
+          />
           {aboard.map((s) => (
             <p key={s.symbol}>
               <a href={shipHref(s.symbol, "cargo")}>{s.symbol}: open its cargo ›</a>
