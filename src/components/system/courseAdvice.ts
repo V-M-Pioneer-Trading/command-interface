@@ -46,9 +46,13 @@ export function courseAdvice({
     said.push(`${modeWord(own)} is the ship's mode, but the tank is ${String(short)} short. ${modeWord(start)} reaches ${to} on ${String(reach)} fuel and takes longer.`);
   }
 
-  const fits = need > 0 && need <= tank.capacity;
-  if (need > tank.capacity) said.push(`Even a full tank is ${String(need - tank.capacity)} short in ${modeWord(own)}.`);
-  const then = fits ? ` to fly in ${modeWord(own)}` : "";
+  // Fuel is named only when a full tank would make a wanted mode reach: the own one, or, with nothing reaching, Drift.
+  const fits = need <= tank.capacity;
+  if (!fits) {
+    said.push(`The way is longer than the tank in ${modeWord(own)}: even a full tank is ${String(need - tank.capacity)} short.`);
+    if (start !== null) return said.join(" ");
+  }
+  const then = ` to fly in ${modeWord(fits ? own : "DRIFT")}`;
   const { here, docked, hasMarket, sells, nearest } = places;
   if (sells === true) {
     said.push(docked ? `Refuel here${then}.` : `Fuel is sold at ${here}: dock and refuel${then}.`);
