@@ -3,7 +3,7 @@ import type { ShipActions } from "../../hooks/useShipActions";
 import type { TaskRead } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
 import { bigShipSpriteId } from "../../map/sprites/ships";
-import { ShipSprite } from "../common/ShipSprite";
+import { SpriteIcon } from "../common/SpriteIcon";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { Panel } from "../common/Panel";
 import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
@@ -58,7 +58,7 @@ export function ShipPanel({
   return (
     <Panel accent="orange" className="lcars-system__detail">
       <div className="lcars-system__head">
-        <ShipSprite id={bigShipSpriteId(ship.frame.symbol, ship.symbol, ship)} size={96} />
+        <SpriteIcon id={bigShipSpriteId(ship.frame.symbol, ship.symbol, ship)} size={96} />
         <div className="lcars-system__head-text">
           <h2 className="lcars-system__name">
             <a href={shipHref(ship.symbol)}>

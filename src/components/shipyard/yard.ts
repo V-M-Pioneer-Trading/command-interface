@@ -9,6 +9,12 @@ export const UNPRICED_NOTE =
 /** What the screen says for a field the yard did not give. */
 const NONE = "—";
 
+/** A part of a type's fit, as the card lists it. */
+export interface YardPart {
+  symbol: string | undefined;
+  words: string;
+}
+
 /** One ship type of a yard, every field already worded for the screen. */
 export interface YardShip {
   type: string;
@@ -24,6 +30,8 @@ export interface YardShip {
   engine: string;
   modules: string;
   mounts: string;
+  /** The parts behind those four words; an empty list leaves the words alone ("—" or "None"). */
+  fit: { reactor: YardPart[]; engine: YardPart[]; modules: YardPart[]; mounts: YardPart[] };
   /** "<cargo> · <fuel> · <crew>". */
   capacity: string;
 }
@@ -68,6 +76,11 @@ function namesOf(list: unknown): string {
   return names.length === 0 ? "None" : names.join(", ");
 }
 
+const partOfYard = (part: unknown, words: string | undefined): YardPart[] =>
+  words === undefined ? [] : [{ symbol: text(field(part, "symbol")), words }];
+
+const partsOf = (list: unknown): YardPart[] => (records(list) ?? []).flatMap((e) => partOfYard(e, text(e.name)));
+
 /** "<cargo> · <fuel> · <crew>": cargo is the sum of the cargo holds among the modules, fuel the frame's tank, crew its capacity. */
 function capacityWords(ship: Record<string, unknown>): string {
   const modules = records(ship.modules);
@@ -109,6 +122,12 @@ export function readYard(shipyard: Shipyard): YardRead {
         engine: engineWords(entry?.engine),
         modules: namesOf(entry?.modules),
         mounts: namesOf(entry?.mounts),
+        fit: {
+          reactor: partOfYard(entry?.reactor, text(field(entry?.reactor, "name"))),
+          engine: partOfYard(entry?.engine, text(field(entry?.engine, "name")) === undefined ? undefined : engineWords(entry?.engine)),
+          modules: partsOf(entry?.modules),
+          mounts: partsOf(entry?.mounts),
+        },
         capacity: capacityWords(entry ?? {}),
       },
     ];

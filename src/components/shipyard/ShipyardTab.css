@@ -118,6 +118,22 @@
   text-align: left;
 }
 
+.lcars-shipyard__parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.2rem 0.75rem;
+  margin: 0;
+  padding: 0.2rem 0;
+  list-style: none;
+}
+
+.lcars-shipyard__parts li {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
 .lcars-shipyard__pay {
   display: flex;
   flex-direction: column;

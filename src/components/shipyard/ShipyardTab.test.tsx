@@ -15,6 +15,7 @@ import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { PlaceHarness } from "../../testing/PlaceHarness";
 import { HELD_REASON } from "./buyGate";
 import { UNPRICED_NOTE } from "./yard";
+import { partSpriteId } from "../../map/sprites/parts";
 
 // The Shipyard tab of the waypoint panel with its services spied. The first describe holds the four pins that were written for the
 // waypoint panel's Buy (the spend path moved here intact): their titles and `expect` lines are unchanged, and the
@@ -954,5 +955,40 @@ describe("ShipyardSection, every disabled control says why in a line under the b
     await waitFor(() => { expect(buyButton().disabled).toBe(false); });
     const card = screen.getByRole("region", { name: /card$/ });
     expect(within(card).queryByText(/Not enough credits|Checking|Could not read|Log in|under way/)).toBeNull();
+  });
+});
+
+describe("ShipyardSection, the fit as glyphs", () => {
+  const glyphs = (label: string) =>
+    [...(screen.getByText(label).nextElementSibling?.querySelectorAll("li") ?? [])].map((li) => [
+      li.textContent,
+      li.querySelector("svg")?.getAttribute("data-sprite") ?? null,
+      li.querySelector("svg")?.getAttribute("aria-hidden") ?? null,
+    ]);
+
+  it("lists the fit of a priced type with a glyph before each name, and text alone for a part the art does not know", async () => {
+    yardData = {
+      shipTypes: [{ type: "SHIP_PROBE" }],
+      ships: [
+        {
+          type: "SHIP_PROBE",
+          purchasePrice: 100,
+          reactor: { symbol: "REACTOR_SOLAR_I", name: "Solar Reactor I" },
+          engine: { symbol: "ENGINE_IMPULSE_DRIVE_I", name: "Impulse Drive I", speed: 3 },
+          modules: [{ symbol: "MODULE_CARGO_HOLD_II", name: "Cargo Hold II" }, { symbol: "MODULE_NEW_I", name: "New Box" }],
+          mounts: [],
+        },
+      ],
+    };
+    mount();
+    openTab();
+    await row(/Probe/);
+    expect(glyphs("Reactor")).toEqual([["Solar Reactor I", partSpriteId("REACTOR_SOLAR_I"), "true"]]);
+    expect(glyphs("Engine")).toEqual([["Impulse Drive I · speed 3", partSpriteId("ENGINE_IMPULSE_DRIVE_I"), "true"]]);
+    expect(glyphs("Modules")).toEqual([
+      ["Cargo Hold II", partSpriteId("MODULE_CARGO_HOLD_II"), "true"],
+      ["New Box", null, null],
+    ]);
+    expect(fact("Mounts")).toBe("None");
   });
 });

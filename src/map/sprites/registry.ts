@@ -19,6 +19,7 @@ import {
   makeTank,
   makeWell,
 } from "./generators";
+import { partSprite } from "./parts";
 import { BADGE_SPRITES, shipSprite } from "./ships";
 import { STAR_SOURCES } from "./stars";
 
@@ -250,7 +251,7 @@ BADGE_SPRITES.forEach((sprite) => registry.set(sprite.id, sprite));
 export const SPRITES = registry;
 
 export function getSprite(id: string): Sprite | null {
-  return registry.get(id) ?? shipSprite(id);
+  return registry.get(id) ?? shipSprite(id) ?? partSprite(id);
 }
 
 export function waypointSpriteId(symbol: string, type: string): string {

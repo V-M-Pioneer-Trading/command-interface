@@ -126,7 +126,7 @@ Two more workflows keep the spec copies current (meta#174):
 | `src/map/spriteIds.ts` | Which sprite ids a map draws, from its layout nodes and ships (structural types), shared by `SystemCanvas` | `map/sprites/*` |
 | `src/map/sprites/pixel.ts` | Grids, palettes, grid→rect compilation, noise, shading | nothing |
 | `src/map/sprites/generators.ts` | Procedural body/structure generators | `pixel`, `rand` |
-| `src/map/sprites/ships.ts`, `shipArt.json` | Ship sprites from the art data (the runtime copy of meta's `docs/design/command-interface-redesign/art/ship-art.json`: a grid per frame, the livery rule, the part glyphs), built on first use and cached by id; the big top view with the marks of what is fitted; `shipDrawing` (id and size on the map); badge sprites; ship type→frame table (`frameOfType`, for a yard type no ship of ours has been priced at), badge labels | `pixel` |
+| `src/map/sprites/ships.ts`, `shipArt.json` | Ship sprites from the art data (the runtime copy of meta's `docs/design/command-interface-redesign/art/ship-art.json`: a grid per frame, the livery rule, the part glyphs), built on first use and cached by id; `sprites/parts.ts`: the glyph of a part by the table of symbols (`partOf`, `partSpriteId`; tier pips under it, none for a part without a tier), drawn outside the map by `components/common/SpriteIcon.tsx` (`SpriteIcon` for any sprite, `size` for a ship, `scale` in whole px per cell for a glyph; `PartGlyph`), always `aria-hidden`, so the name must stand beside it or label its control; the big top view with the marks of what is fitted; `shipDrawing` (id and size on the map); badge sprites; ship type→frame table (`frameOfType`, for a yard type no ship of ours has been priced at), badge labels | `pixel` |
 | `src/map/sprites/stars.ts` | The system's star (meta#591): `SYSTEM_TYPES` (the game's `SystemType`; the service's schema says only `string`), one sprite per type and the neutral `star-UNKNOWN` (not read, unknown), `starSpriteId`, `STAR_BASE_SIZE` 34, `systemTypeOf`. A new type needs a look (`Record<SystemType, …>`) | `pixel`, `rand` |
 | `src/map/sprites/registry.ts` | Compiled sprite registry, id scheme, per-type base sizes | `pixel`, `rand`, `generators`, `ships`, `stars` |
 | `src/components/common/QueryState.tsx` | The four things a panel says when it has no data | nothing |
@@ -515,7 +515,8 @@ keep its label below 2× zoom. Add the type to `WAYPOINT_TYPES` in
 `sprites/pixel.test.ts`.
 
 **A ship frame** → its grid in `sprites/shipArt.json` (meta's art first) and its
-pinned checksum in `sprites/ships.test.ts`.
+pinned checksum in `sprites/ships.test.ts`. A part glyph is the same: `parts.glyphs`
+and `parts.symbolContains` there, pinned in `sprites/parts.test.ts`.
 
 **A ship type** (one the yards sell) → one line in `TYPE_FRAME` (`sprites/ships.ts`), the frame it is built on.
 

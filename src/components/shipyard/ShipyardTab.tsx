@@ -12,10 +12,10 @@ import { autopilotHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
-import { ShipSprite } from "../common/ShipSprite";
+import { PartGlyph, SpriteIcon } from "../common/SpriteIcon";
 import { dataOnly } from "../ship/dataOnly";
 import { buyGate } from "./buyGate";
-import { UNPRICED_NOTE, readYard, type YardShip } from "./yard";
+import { UNPRICED_NOTE, readYard, type YardPart, type YardShip } from "./yard";
 import "./ShipyardTab.css";
 
 /** The mutation key of a ship purchase, so a purchase in flight at one yard blocks Buy at every yard. */
@@ -128,14 +128,14 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
       <section className="lcars-shipyard__detail" aria-label={`${chosen.name} card`}>
         <h4 className="lcars-shipyard__sub">{chosen.name}</h4>
         <div className="lcars-shipyard__head">
-          <ShipSprite id={chosen.spriteId} size={64} />
+          <SpriteIcon id={chosen.spriteId} size={64} />
           {chosen.description !== "" && <p className="lcars-shipyard__blurb">{chosen.description}</p>}
         </div>
         <Fact label="Frame">{chosen.frame}</Fact>
-        <Fact label="Reactor">{chosen.reactor}</Fact>
-        <Fact label="Engine">{chosen.engine}</Fact>
-        <Fact label="Modules">{chosen.modules}</Fact>
-        <Fact label="Mounts">{chosen.mounts}</Fact>
+        <Parts label="Reactor" parts={chosen.fit.reactor} none={chosen.reactor} />
+        <Parts label="Engine" parts={chosen.fit.engine} none={chosen.engine} />
+        <Parts label="Modules" parts={chosen.fit.modules} none={chosen.modules} />
+        <Parts label="Mounts" parts={chosen.fit.mounts} none={chosen.mounts} />
         <Fact label="Cargo · Fuel · Crew">{chosen.capacity}</Fact>
         <Fact label="Supply">{chosen.supply}</Fact>
 
@@ -205,5 +205,25 @@ export function ShipyardTab({ symbol }: { symbol: string }) {
     <QueryState query={source} empty="No ship types known" notConfigured="No ship types known">
       {(yard) => <YardBody symbol={symbol} yard={yard} />}
     </QueryState>
+  );
+}
+
+/** A part of the fit, or a list of them: each glyph before its name; without parts the yard's word ("—", "None") stands. */
+function Parts({ label, parts, none }: { label: string; parts: YardPart[]; none: string }) {
+  return (
+    <Fact label={label}>
+      {parts.length === 0 ? (
+        none
+      ) : (
+        <ul className="lcars-shipyard__parts">
+          {parts.map((part, i) => (
+            <li key={`${String(i)}-${part.words}`}>
+              <PartGlyph symbol={part.symbol} scale={2} />
+              {part.words}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Fact>
   );
 }
