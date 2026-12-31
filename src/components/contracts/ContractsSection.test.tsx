@@ -575,9 +575,9 @@ describe("why a running contract waits (meta#193)", () => {
 });
 
 describe("a contract and its price (meta#607)", () => {
-  const PUT_OFF = "Put off because of the price: it is taken up again when a newer price makes it pay, and runs out at its deadline otherwise";
+  const PUT_OFF = "Put off because of the price: it can be taken up again once a newer price makes it pay, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline";
 
-  it("says a put-off contract is put off, taken up again at a newer price, and runs out otherwise", async () => {
+  it("says a put-off contract can be taken up again, not that it will be", async () => {
     mount([contract("RUN00001", { accepted: true })], signedIn([SCOPE_FLEET_CONTROL]), undefined, [
       // The spec copy here does not list `put-off` yet.
       decision("RUN00001", { status: "accepted", reason: null, acceptBy: null, acceptable: false, waiting: "put-off" as ContractDecision["waiting"] }),

@@ -2,6 +2,7 @@ import type { EventLogEntry } from "../../api/automationService";
 import { finiteNumber, nonEmptyString, type Detail } from "../../utils/eventLog";
 import { workKindLabel } from "../fleet/fleetView";
 import { tradeOf } from "./anomalyWording";
+import { PUT_OFF_WORDS } from "../contracts/decisionWords";
 
 /** Longest value of a `key: value` pair in a summary; longer is cut and ends in "…". */
 const VALUE_CUT = 40;
@@ -121,7 +122,7 @@ const aboardText = (detail: Detail): string => {
 };
 
 const ENDED_REASONS: ReadonlyMap<unknown, string> = new Map([
-  ["deadline-passed", "its deadline passed before it was delivered"],
+  ["deadline-passed", "its deadline passed before it was completed"],
   ["missing", "the game no longer lists it"],
 ]);
 
@@ -168,7 +169,7 @@ const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Ma
       const ship = nonEmptyString(d.shipSymbol);
       const contract = contractName(d.contractId);
       const why = tooDearText(d);
-      return ship === null || contract === null || why === null ? null : `${ship} put contract ${contract} off: ${why}, and no other market pays in time${aboardText(d)}`;
+      return ship === null || contract === null || why === null ? null : `${ship} put contract ${contract} off: ${why}, and ${PUT_OFF_WORDS.noMarket}${aboardText(d)}`;
     },
   ],
   [
@@ -177,7 +178,7 @@ const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Ma
       const ship = nonEmptyString(d.shipSymbol);
       const contract = contractName(d.contractId);
       if (ship === null || contract === null) return null;
-      return `${ship} gave up contract ${contract}: ${ENDED_REASONS.get(d.reason) ?? "it can no longer be delivered"}${aboardText(d)}`;
+      return `${ship} gave up contract ${contract}: ${ENDED_REASONS.get(d.reason) ?? "it can no longer be completed"}${aboardText(d)}`;
     },
   ],
   [

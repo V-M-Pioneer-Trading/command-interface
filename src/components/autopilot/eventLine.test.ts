@@ -135,9 +135,14 @@ describe("eventSummary of a contract that is not bought at a loss (meta#607)", (
 
   it("says why a contract was given up undelivered (meta#601)", () => {
     const ended = { shipSymbol: "S-1", contractId: "abcdef123456", tradeSymbol: "IRON", unitsAboard: 5, reason: "deadline-passed" };
-    expect(eventSummary(event("1", "contract_ended_undelivered", ended))).toBe("S-1 gave up contract abcdef12: its deadline passed before it was delivered; 5 IRON stays aboard");
+    expect(eventSummary(event("1", "contract_ended_undelivered", ended))).toBe("S-1 gave up contract abcdef12: its deadline passed before it was completed; 5 IRON stays aboard");
     expect(eventSummary(event("1", "contract_ended_undelivered", { ...ended, reason: "missing", unitsAboard: 0 }))).toBe("S-1 gave up contract abcdef12: the game no longer lists it");
-    expect(eventSummary(event("1", "contract_ended_undelivered", { ...ended, reason: undefined, unitsAboard: undefined }))).toBe("S-1 gave up contract abcdef12: it can no longer be delivered");
+    expect(eventSummary(event("1", "contract_ended_undelivered", { ...ended, reason: undefined, unitsAboard: undefined }))).toBe("S-1 gave up contract abcdef12: it can no longer be completed");
+  });
+
+  it("does not say goods were undelivered when only the fulfil came too late", () => {
+    const atFulfil = { shipSymbol: "S-1", contractId: "abcdef123456", tradeSymbol: "IRON", unitsAboard: 0, reason: "deadline-passed" };
+    expect(eventSummary(event("1", "contract_ended_undelivered", atFulfil))).toBe("S-1 gave up contract abcdef12: its deadline passed before it was completed");
   });
 
   it("keeps the generic pairs when the ship, the contract or the market is missing", () => {

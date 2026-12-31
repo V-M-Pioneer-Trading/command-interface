@@ -41,6 +41,12 @@ export function notAcceptableWords(decision: ContractDecision): string | undefin
   return reason === null ? "Not acceptable now" : (own(NOT_ACCEPTABLE, reason) ?? `Not acceptable: ${reason}`);
 }
 
+/** What says when a put-off contract comes back (meta#607), in one place: both change with the service's rule for a half-bought contract. */
+export const PUT_OFF_WORDS = {
+  card: "Put off because of the price: it can be taken up again once a newer price makes it pay, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline",
+  noMarket: "no other market pays in time",
+};
+
 // `put-off` (meta#607) is named here so that the words hold before and after the spec lists it.
 type Waiting = WaitingReason | "put-off";
 
@@ -51,7 +57,7 @@ export function lossWords({ expectedProfit }: ContractDecision): string | undefi
 }
 
 const WAITING: Record<Waiting, string> = {
-  "put-off": "Put off because of the price: it is taken up again when a newer price makes it pay, and runs out at its deadline otherwise",
+  "put-off": PUT_OFF_WORDS.card,
   "reserve-floor": "Waiting: buying the goods would take credits below the reserve floor (credit.reserveFloor)",
   "pinned-away": "Waiting: every ship that could work it is pinned to other work",
   manual: "Waiting: the ships that could work it are under manual control",
