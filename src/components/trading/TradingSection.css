@@ -1,0 +1,388 @@
+/* The Trading section (meta#489, mock trading.html): a list capped in width with the picked row's card beside it. */
+.lcars-trading {
+  container-type: inline-size;
+  overflow-y: auto;
+}
+
+.lcars-fleet .lcars-trading__name {
+  color: var(--lcars-green);
+}
+
+.lcars-trading__views {
+  margin-left: auto;
+}
+
+.lcars-trading__systems {
+  --band-menu-accent: var(--lcars-lavender);
+}
+
+.lcars-trading__systems > .lcars-band-menu__popover {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.lcars-trading__list-panel,
+.lcars-trading__goods-panel {
+  flex: 0 1 640px;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+}
+
+.lcars-trading__goods-panel {
+  flex-basis: 320px;
+}
+
+.lcars-trading__side {
+  flex: 0 1 440px;
+  min-width: 300px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.lcars-trading__side--prices {
+  flex-basis: 560px;
+}
+
+.lcars-trading__list,
+.lcars-trading__markets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-trading__row,
+.lcars-trading__goodrow,
+.lcars-trading__market {
+  display: grid;
+  gap: 0.75rem;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: none;
+  border-left: 4px solid transparent;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  font-size: 0.85rem;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.lcars-trading__row {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px 76px 84px;
+}
+
+.lcars-trading__goodrow {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.lcars-trading__goodrow > span:last-child {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-trading__market {
+  grid-template-columns: 56px minmax(0, 1fr) 72px 72px 70px;
+  background: var(--lcars-panel-fill);
+}
+
+.lcars-trading__row > :nth-child(n + 3),
+.lcars-trading__market > :nth-child(n + 3) {
+  text-align: right;
+}
+
+.lcars-trading__row[aria-pressed="true"] {
+  background: var(--lcars-green-dark);
+  border-left-color: var(--lcars-green);
+}
+
+.lcars-trading__goodrow[aria-pressed="true"],
+.lcars-trading__market[aria-pressed="true"] {
+  background: var(--lcars-tan-dark);
+  border-left-color: var(--lcars-tan);
+}
+
+.lcars-trading__row--old {
+  opacity: 0.55;
+}
+
+.lcars-trading__head {
+  min-height: 1.5rem;
+  background: none;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-trading__good {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.lcars-trading__state,
+.lcars-trading__type {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.lcars-trading .lcars-trading__gain {
+  color: var(--lcars-green);
+}
+
+.lcars-trading .lcars-trading__old {
+  color: var(--lcars-yellow);
+}
+
+.lcars-trading__foot,
+.lcars-trading__none {
+  margin: 0;
+  padding: var(--gap-sm) 0.9rem;
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-trading__nothing {
+  max-width: 640px;
+  padding: var(--gap-md);
+  background: var(--lcars-row);
+}
+
+.lcars-trading__nothing h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.2rem;
+}
+
+.lcars-trading__nothing p {
+  margin: 0;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-trading__title {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
+  text-transform: uppercase;
+}
+
+.lcars-trading__good-head {
+  flex-wrap: wrap;
+}
+
+.lcars-trading__best {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  text-transform: uppercase;
+}
+
+.lcars-trading__prices {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.lcars-trading__price {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--gap-sm);
+  background: var(--lcars-panel-fill);
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.lcars-trading__price b {
+  color: var(--lcars-text);
+  font-size: 1.2rem;
+}
+
+.lcars-trading__history {
+  padding: var(--gap-sm);
+  background: var(--lcars-panel-fill);
+}
+
+.lcars-trading__history > p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  color: var(--lcars-text-dim);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.lcars-trading__chart {
+  margin: 0.25rem 0 0;
+}
+
+.lcars-trading__chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.lcars-trading__chart text {
+  fill: var(--lcars-text-dim);
+  font-size: 10px;
+  font-family: var(--font-body);
+}
+
+.lcars-trading__axis {
+  stroke: var(--lcars-bar-track);
+}
+
+.lcars-trading__line {
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.lcars-trading__line--buy {
+  stroke: var(--lcars-tan);
+}
+
+.lcars-trading__line--sell {
+  stroke: var(--lcars-green);
+}
+
+.lcars-trading__chart text.lcars-trading__end {
+  font-weight: 700;
+}
+
+.lcars-trading__chart text.lcars-trading__end--buy {
+  fill: var(--lcars-tan);
+}
+
+.lcars-trading__chart text.lcars-trading__end--sell {
+  fill: var(--lcars-green);
+}
+
+.lcars-trading__gap {
+  fill: var(--lcars-green);
+  fill-opacity: 0.16;
+}
+
+.lcars-trading__chart figcaption {
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.lcars-trading__key--buy {
+  color: var(--lcars-tan);
+}
+
+.lcars-trading__key--sell {
+  color: var(--lcars-green);
+}
+
+.lcars-trading__ship {
+  padding: 0.4rem 0.6rem;
+  color: var(--lcars-tan);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* The two ways on from a card, joined like a button group. */
+.lcars-trading__actions {
+  display: flex;
+  gap: 3px;
+}
+
+.lcars-trading__action {
+  flex: 1;
+  padding: 0.55rem 0.75rem;
+  border: none;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: var(--lcars-blue);
+  color: var(--lcars-text-on-light);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.lcars-trading__action--prices {
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: var(--lcars-tan);
+}
+
+.lcars-trading__action--alone {
+  align-self: flex-start;
+  flex: none;
+  border-radius: var(--radius-pill);
+}
+
+/* Too narrow for two columns: the card goes under the list and the view scrolls as one. */
+@container (max-width: 980px) {
+  .lcars-trading__columns {
+    flex: none;
+    flex-direction: column;
+  }
+
+  .lcars-trading__list-panel,
+  .lcars-trading__goods-panel,
+  .lcars-trading__side {
+    flex: none;
+    min-width: 0;
+    max-width: 640px;
+  }
+}
+
+/* A phone: each row on two or three lines, the numbers with their names. */
+@container (max-width: 520px) {
+  .lcars-trading__head {
+    display: none;
+  }
+
+  .lcars-trading__list-panel > .lcars-panel__body {
+    padding-top: 1.6rem;
+  }
+
+  .lcars-trading__row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.15rem 0.5rem;
+    padding-block: 0.4rem;
+  }
+
+  .lcars-trading__row > .lcars-trading__good {
+    grid-column: 1 / -1;
+  }
+
+  .lcars-trading__path {
+    grid-column: 1 / -1;
+  }
+
+  .lcars-trading__row > :nth-child(n + 3) {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .lcars-trading__market {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.15rem 0.5rem;
+    padding-block: 0.4rem;
+  }
+
+  .lcars-trading__market > :nth-child(n + 3) {
+    text-align: left;
+  }
+
+  .lcars-trading [data-label]::after {
+    content: " " attr(data-label);
+    color: var(--lcars-text-dim);
+    font-size: 0.65rem;
+    font-weight: 400;
+  }
+
+  .lcars-trading__actions {
+    flex-wrap: wrap;
+  }
+}

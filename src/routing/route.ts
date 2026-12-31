@@ -101,7 +101,7 @@ export function menuSectionOf(route: Route): Section | null {
 }
 
 /** Sections that exist. Each section ticket adds its id here and its render branch in `SectionCell`; the rest are disabled in the menu. */
-export const BUILT_SECTIONS: readonly Section[] = ["overview", "fleet", "autopilot", "contracts"];
+export const BUILT_SECTIONS: readonly Section[] = ["overview", "fleet", "autopilot", "trading", "contracts"];
 
 /** The link to one menu section: `#/<section>`. */
 export function sectionHref(section: Section): string {
