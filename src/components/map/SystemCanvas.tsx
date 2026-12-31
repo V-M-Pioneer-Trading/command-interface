@@ -2,12 +2,13 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useElementSize } from "../../hooks/useElementSize";
 import { useAnimationClock } from "../../hooks/useAnimationClock";
 import { useMapViewport } from "../../hooks/useMapViewport";
-import { ZOOM_STEP, iconScreenSize } from "../../map/viewport";
+import { ZOOM_STEP, iconScreenSize, project } from "../../map/viewport";
 import { cardAnchor } from "../../map/cardAnchor";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
 import { CROWD_PICKED_PX, NEAR_SCALE, arrangeShips, crowdListAnchor, drawsBig } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
+import { starSpriteId } from "../../map/sprites/stars";
 import { BADGE_LABEL, shipDrawing } from "../../map/sprites/ships";
 import { activeRingSymbol } from "../../map/activeRing";
 import type { Ship } from "../../api/agentService";
@@ -15,6 +16,7 @@ import type { Waypoint } from "../../api/navigationService";
 import { SpriteDefs } from "./SpriteDefs";
 import { MapControls } from "./MapControls";
 import { OrbitRingLayer } from "./layers/OrbitRingLayer";
+import { StarLayer } from "./layers/StarLayer";
 import { TransitPathLayer, type Transit } from "./layers/TransitPathLayer";
 import { CourseLayer } from "./layers/CourseLayer";
 import { WaypointLayer } from "./layers/WaypointLayer";
@@ -55,6 +57,7 @@ export type CanvasPick = { kind: "waypoint"; symbol: string } | { kind: "ship"; 
  * - `onZoomOutPastFit`: opt-in. A zoom-out gesture at the fitted view calls it (the section goes up to the galaxy level);
  *   the Zoom out button then stays enabled at the fit. Absent: a zoom-out at the fit does nothing and the button is disabled.
  * - `bar`: nodes shown in a row under the map, after the zoom buttons. Without it the zoom buttons float over the map.
+ * - `starType`: the system's type. A star stands at the game's (0, 0), under everything else; decoration only.
  * - `overlay`: nodes drawn over the map (the Overview map's Full map link, the System section's hint).
  * - `card`: a place's card, drawn as HTML next to the place it names (`card.symbol`), on the side with more room and clear of the place,
  *   following pan and zoom. The caller owns which card is open; the canvas keeps no selection and the card takes no pointer events,
@@ -77,6 +80,7 @@ export function SystemCanvas({
   bar,
   overlay,
   card,
+  starType,
 }: {
   waypoints: readonly Waypoint[];
   ships: readonly Ship[];
@@ -92,6 +96,8 @@ export function SystemCanvas({
   bar?: ReactNode;
   overlay?: ReactNode;
   card?: { symbol: string; children: ReactNode };
+  /** The system's type, for the star at (0, 0); not read or unknown draws the neutral star. */
+  starType?: string | null | undefined;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   // {id, x, y} in base coords — a 5x5 glyph can't state its own meaning.
@@ -183,7 +189,8 @@ export function SystemCanvas({
     .filter((a) => drawsBig(a.compact, a.ship.symbol === marks.ship, view.scale))
     .map((a) => shipDrawing(a.ship, true).id)
     .join(" ");
-  const spriteIds = useMemo(() => (bigIds === "" ? mapIds : [...mapIds, ...new Set(bigIds.split(" "))]), [mapIds, bigIds]);
+  const starId = starSpriteId(starType);
+  const spriteIds = useMemo(() => [starId, ...mapIds, ...(bigIds === "" ? [] : new Set(bigIds.split(" ")))], [starId, mapIds, bigIds]);
 
   // A drawn course: from where the ship is drawn to the destination's place in the layout (a moon's ends on its ring).
   const courseFrom = marks.ship === null ? undefined : arrangedShips.find((p) => p.ship.symbol === marks.ship)?.pos;
@@ -232,6 +239,8 @@ export function SystemCanvas({
           <SpriteDefs ids={spriteIds} />
           <g className="lcars-map__zoomed" transform={`translate(${String(view.tx)},${String(view.ty)}) scale(${String(view.scale)})`}>
             <OrbitRingLayer rings={shownRings} scale={view.scale} activeSymbol={activeRingSymbol(hovered, layout.index)} />
+            {/* The game's (0, 0) through the places' own fit: compression keeps the origin, and a moon's ring moves no parent. */}
+            <StarLayer at={project(layout.fit, 0, 0)} type={starType} scale={view.scale} />
             <TransitPathLayer transits={transits} scale={view.scale} />
             {showCourse && <CourseLayer from={courseFrom} to={courseTo} scale={view.scale} />}
             {/* Under the places and ships: a big ship's drawing is pressed where nothing else is. */}

@@ -16,6 +16,7 @@ import { readPanelHidden, writePanelHidden } from "./panelHidden";
 import { NOTHING_PICKABLE, galaxyPickable } from "./pickTargets";
 import { SidePanel, type Tab } from "./SidePanel";
 import { useOverviewLevel } from "./useOverviewLevel";
+import { systemTypeOf } from "../../map/sprites/stars";
 import "./OverviewSection.css";
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };
@@ -115,6 +116,7 @@ export function OverviewSection({ system, ship, place }: { system: string | null
       <MapScreen
         key={shown}
         symbol={shown}
+        starType={systemTypeOf(systemsQuery.data?.data, shown)}
         waypoints={waypoints}
         rows={rows}
         ships={ships}

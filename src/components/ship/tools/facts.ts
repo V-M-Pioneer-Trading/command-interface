@@ -13,6 +13,7 @@ import type { Market, Shipyard, SystemWaypointsResponse, Waypoint } from "../../
 import type { QueryStateSource } from "../../common/QueryState";
 import { jumpDrawn, warpDrawn } from "../leaveSystem";
 import { useConstructionSites, type ConstructionView } from "../../../hooks/useConstructionSites";
+import { systemTypeOf } from "../../../map/sprites/stars";
 
 const NO_WAYPOINTS: readonly Waypoint[] = [];
 
@@ -44,6 +45,8 @@ export interface ShipFacts {
   credits: number | undefined;
   /** The other ships at the ship's waypoint (none for a ship under way). */
   sharing: Ship[];
+  /** The ship's system's type, from the known-systems list; `undefined` while that is not read. */
+  systemType: string | null | undefined;
   /** The destination picked on the Fly map (the course, drawn and not sent), or null. Held by `ShipScreen`, so the Fly row can say it while another tool shows. */
   destination: string | null;
 }
@@ -76,12 +79,14 @@ export function useShipFacts(ship: Ship, ships: readonly Ship[], destination: st
   // Reads of controls that sit in one tool but were mounted under every hash before the tools: Negotiate's stored
   // waypoints (the contracts read above is its other one) and Jump/Warp's known systems (a ship in orbit that can leave).
   useStoredSystemWaypointsQuery(ship.nav.systemSymbol);
-  useKnownSystemsQuery({ enabled: status === "IN_ORBIT" && (jumpDrawn(ship) || warpDrawn(ship)) });
+  const known = useKnownSystemsQuery({ enabled: status === "IN_ORBIT" && (jumpDrawn(ship) || warpDrawn(ship)) });
+  // The Fly map's star: a list the app has read already is used, none is asked for it (meta#591).
+  const systemType = systemTypeOf(known.data?.data, ship.nav.systemSymbol);
 
   // A ship under way carries its destination in `nav.waypointSymbol`: only ships that are not under way are "here".
   const sharing = inTransit
     ? []
     : ships.filter((s) => s.symbol !== ship.symbol && s.nav.status !== "IN_TRANSIT" && s.nav.waypointSymbol === ship.nav.waypointSymbol);
 
-  return { ship, ships, waypointsQuery, waypointData, here, hasMarketplace, construction, atMarket, marketQuery, shipyard, yard, contracts, credits: agent?.credits, sharing, destination };
+  return { ship, ships, waypointsQuery, waypointData, here, hasMarketplace, construction, atMarket, marketQuery, shipyard, yard, contracts, credits: agent?.credits, sharing, destination, systemType };
 }

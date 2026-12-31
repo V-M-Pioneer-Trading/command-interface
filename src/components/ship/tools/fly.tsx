@@ -160,6 +160,7 @@ export function Middle({ facts, actions, course }: ToolProps) {
         <QueryState query={facts.waypointsQuery} empty="No waypoints">
           {() => (
             <SystemCanvas
+              starType={facts.systemType}
               waypoints={facts.construction.waypoints}
               construction={facts.construction.marks}
               ships={[ship]}

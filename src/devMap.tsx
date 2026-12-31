@@ -132,6 +132,7 @@ export function DevMap() {
     <div style={{ height: "100vh", padding: "1rem", background: "var(--lcars-bg)" }}>
       <SystemCanvas
         waypoints={WAYPOINTS}
+        starType="ORANGE_STAR"
         ships={ALL_SHIPS}
         kindOf={kindOf}
         marks={{
