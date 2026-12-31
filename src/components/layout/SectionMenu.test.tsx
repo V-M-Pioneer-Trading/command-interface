@@ -28,14 +28,11 @@ describe("SectionMenu", () => {
     expect(current.map((b) => b.textContent)).toEqual(["02Fleet"]);
   });
 
-  it("disables the unbuilt entry with a reason; Overview, Fleet, Autopilot and Contracts are enabled without one", () => {
+  it("enables all five entries, each without a reason", () => {
     render(<SectionMenu current="overview" />);
     const buttons = screen.getAllByRole<HTMLButtonElement>("button");
-    const disabled = buttons.filter((b) => b.disabled);
-    expect(disabled).toHaveLength(1);
-    for (const b of disabled) expect(b.title).toMatch(/not built yet/);
     const enabled = buttons.filter((b) => !b.disabled);
-    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "02Fleet", "03Autopilot", "05Contracts"]);
+    expect(enabled.map((b) => b.textContent)).toEqual(["01Overview", "02Fleet", "03Autopilot", "04Trading", "05Contracts"]);
     for (const b of enabled) expect(b.title).toBe("");
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
@@ -118,13 +115,11 @@ describe("SectionMenu", () => {
       screen.getAllByRole<HTMLButtonElement>("button").forEach((b, i) => {
         const name = b.textContent;
         const cs = getComputedStyle(b);
-        expect(b.disabled, `${name} disabled`).toBe(i === 3);
-        expect(cs.color, `${name} text`).toBe(b.disabled ? "var(--lcars-text-dim)" : "var(--lcars-text-on-light)");
+        expect(b.disabled, `${name} disabled`).toBe(false);
+        expect(cs.color, `${name} text`).toBe("var(--lcars-text-on-light)");
         expect(cs.gap, `${name} gap`).toBe("0.5rem");
         const bg = cs.getPropertyValue("background");
-        // A disabled block is its --block-color at 35% over black (checked below through --block-color).
-        if (b.disabled) expect(bg, `${name} disabled fill`).toMatch(/^color-mix\(in srgb, var\(--block-color\) 35%/);
-        else expect(token(bg === "var(--block-color)" ? cs.getPropertyValue("--block-color") : bg), `${name} fill`).toBe(fills[i]);
+        expect(token(bg === "var(--block-color)" ? cs.getPropertyValue("--block-color") : bg), `${name} fill`).toBe(fills[i]);
         if (i !== 0) expect(token(cs.getPropertyValue("--block-color")), `${name} --block-color`).toBe(fills[i]);
         expect(cs.fontSize, `${name} label size`).toBe("13px");
         expect(cs.fontWeight, `${name} label weight`).toBe("700");

@@ -14,7 +14,10 @@ vi.mock("@clerk/clerk-react", () => ({
 const AGENT = "/api/agent/v1/copy";
 const AUTOMATION = "/api/automation/v1";
 const NAVIGATION = "/api/navigation/v1";
+const MARKET = "/api/market/v1";
 const PUBLIC_READS: RegExp[] = [
+  new RegExp(`^${MARKET}/systems/[^/]+/(markets|opportunities)$`),
+  new RegExp(`^${MARKET}/systems/[^/]+/goods/[^/]+/history$`),
   new RegExp(`^${AGENT}(/agent|/ships|/contracts)?$`),
   new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
   new RegExp(`^${AUTOMATION}/planner/(knobs|model|evaluation)$`),
@@ -79,6 +82,8 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
     fireEvent.click(screen.getByRole("button", { name: /^Shipyard/ }));
     await act(() => vi.advanceTimersByTimeAsync(1_000));
   }],
+  ["trading, a row picked", "#/trading", async () => { await press("Opportunities"); await press(/IRON_ORE/); }],
+  ["trading prices, a good picked", "#/trading", async () => { await press("Prices"); await press(/IRON_ORE/); }],
   ["services menu", "#/overview", async () => { await press(/services/); }],
   [
     "Replan dialog, Evaluate",
@@ -101,6 +106,8 @@ const MUST_ASK: Record<string, string> = {
   "contracts History": "/api/agent/v1/earnings/contracts",
   "fleet routes": "/api/agent/v1/earnings/routes?window=6h",
   "fleet routes, the old hash, since the reset": "/api/agent/v1/earnings/routes?window=reset",
+  "trading, a row picked": "/systems/X1-A/goods/IRON_ORE/history",
+  "trading prices, a good picked": "/systems/X1-A/goods/IRON_ORE/history",
   "autopilot knobs": "/autopilot/events",
   "autopilot model": "/planner/model",
   "ship Cargo, good picked": "/waypoints/X1-A-C3/market",

@@ -1,0 +1,772 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "description": "Prices, price history and trade opportunities of SpaceTraders markets",
+    "title": "market-service",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Market prices",
+      "name": "Market"
+    }
+  ],
+  "paths": {
+    "/api/market/health": {
+      "get": {
+        "operationId": "health_1",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "health-controller"
+        ]
+      }
+    },
+    "/api/market/v1/goods/{goodSymbol}/supply-chain": {
+      "get": {
+        "description": "Stored data only, for everybody: never a game call. `goods` is the asked good first, then everything it is made from, step by step down to goods nothing is made from, each once; `madeFrom` is empty for such a raw good. `usedFor` is what is made directly from the asked good. While no chain is stored `known` is false, `madeFrom` and `usedFor` are absent: not known yet, which is not raw. With `system`, every good lists the waypoints of that system whose stored market exports and imports it; a market that is not stored (`marketsStored` counts those that are) may trade it too. No prices.",
+        "operationId": "supplyChain",
+        "parameters": [
+          {
+            "description": "Trade good symbol, e.g. FAB_MATS",
+            "in": "path",
+            "name": "goodSymbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "System symbol, e.g. X1-FQ86: adds where each good is traded there",
+            "in": "query",
+            "name": "system",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyChain"
+                }
+              }
+            },
+            "description": "The chain"
+          },
+          "400": {
+            "description": "Malformed good or system symbol"
+          },
+          "401": {
+            "description": "auth-service says a presented token is not active"
+          },
+          "503": {
+            "description": "The store or auth-service is unavailable"
+          }
+        },
+        "summary": "What a good is made from and what it is used for",
+        "tags": [
+          "Market"
+        ]
+      }
+    },
+    "/api/market/v1/systems/{systemSymbol}/goods/{goodSymbol}/history": {
+      "get": {
+        "description": "Stored data only, for everybody: never a game call. For each market: its last point before `from` (the price in force at the start), then its points from `from` to `to`, oldest first. The window holds the newest 2000 points at most over all markets, and `truncated` says whether older ones were left out; the answer's `from` is then the time of the oldest kept one, and each market's price in force there is given. Markets are sorted by waypoint symbol; one with no point up to `to` is left out.",
+        "operationId": "systemPriceHistory",
+        "parameters": [
+          {
+            "description": "System symbol, e.g. X1-FQ86",
+            "in": "path",
+            "name": "systemSymbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Trade good symbol, e.g. FUEL",
+            "in": "path",
+            "name": "goodSymbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Start of the window, ISO-8601 instant; default 24 hours before `to`",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "End of the window, ISO-8601 instant; default now",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemPriceHistory"
+                }
+              }
+            },
+            "description": "The history"
+          },
+          "400": {
+            "description": "Malformed system or good symbol, or window"
+          },
+          "401": {
+            "description": "auth-service says a presented token is not active"
+          },
+          "503": {
+            "description": "The store or auth-service is unavailable"
+          }
+        },
+        "summary": "The price history of a good across a system's markets",
+        "tags": [
+          "Market"
+        ]
+      }
+    },
+    "/api/market/v1/systems/{systemSymbol}/markets": {
+      "get": {
+        "description": "Stored data only, for everybody: never a game call. Sorted by waypoint symbol; empty when nothing is stored.",
+        "operationId": "systemMarkets",
+        "parameters": [
+          {
+            "description": "System symbol, e.g. X1-FQ86",
+            "in": "path",
+            "name": "systemSymbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemMarkets"
+                }
+              }
+            },
+            "description": "The stored markets"
+          },
+          "400": {
+            "description": "Malformed system symbol"
+          },
+          "401": {
+            "description": "auth-service says a presented token is not active"
+          },
+          "503": {
+            "description": "The store or auth-service is unavailable"
+          }
+        },
+        "summary": "Every stored market of a system",
+        "tags": [
+          "Market"
+        ]
+      }
+    },
+    "/api/market/v1/systems/{systemSymbol}/opportunities": {
+      "get": {
+        "description": "Stored data only, for everybody: never a game call. A good bought where it is an `EXPORT` or `EXCHANGE` (at `purchasePrice`) and sold where it is an `IMPORT` or `EXCHANGE` (at `sellPrice`), with `difference` above zero. Largest difference first; `truncated` says whether the limit left some out. `buyReadAt` and `sellReadAt` say when the two prices were read: drop rows too old for you. `distance` is absent while the coordinates are unknown. Rows are recomputed when one of their two markets is read.",
+        "operationId": "opportunities",
+        "parameters": [
+          {
+            "description": "System symbol, e.g. X1-FQ86",
+            "in": "path",
+            "name": "systemSymbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most rows to answer, 1 to 1000",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemOpportunities"
+                }
+              }
+            },
+            "description": "The opportunities"
+          },
+          "400": {
+            "description": "Malformed system symbol or limit"
+          },
+          "401": {
+            "description": "auth-service says a presented token is not active"
+          },
+          "503": {
+            "description": "The store or auth-service is unavailable"
+          }
+        },
+        "summary": "The trade opportunities of a system",
+        "tags": [
+          "Market"
+        ]
+      }
+    },
+    "/api/market/v1/waypoints/{symbol}/goods/{goodSymbol}/history": {
+      "get": {
+        "description": "Stored data only, for everybody: never a game call. A point is written when a price changed, and points are kept until the game resets. Oldest first; the newest 1000 at most, and `truncated` says whether older ones were left out. `lastSeenAt` is when the stored current price was read, absent when none is stored. Empty when nothing is stored.",
+        "operationId": "priceHistory",
+        "parameters": [
+          {
+            "description": "Waypoint symbol, e.g. X1-FQ86-B29",
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Trade good symbol, e.g. FUEL",
+            "in": "path",
+            "name": "goodSymbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistory"
+                }
+              }
+            },
+            "description": "The history"
+          },
+          "400": {
+            "description": "Malformed waypoint or good symbol"
+          },
+          "401": {
+            "description": "auth-service says a presented token is not active"
+          },
+          "503": {
+            "description": "The store or auth-service is unavailable"
+          }
+        },
+        "summary": "The price history of a good at a market",
+        "tags": [
+          "Market"
+        ]
+      }
+    },
+    "/api/market/v1/waypoints/{symbol}/market": {
+      "get": {
+        "description": "A visitor gets the stored market at any age and never causes a game call. A signed-in caller gets the stored one if the game was asked within the last 60 seconds, else it is read live. `forceRefresh=true` always reads live. A live answer without prices has no `tradeGoods`; stored prices are not replaced by it.",
+        "operationId": "market",
+        "parameters": [
+          {
+            "description": "Waypoint symbol, e.g. X1-FQ86-B29",
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Read live from the game; needs a signed-in caller",
+            "in": "query",
+            "name": "forceRefresh",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Market"
+                }
+              }
+            },
+            "description": "The market"
+          },
+          "400": {
+            "description": "Malformed waypoint symbol"
+          },
+          "401": {
+            "description": "Not stored and the caller is anonymous, or auth-service says a presented token is not active"
+          },
+          "404": {
+            "description": "Waypoint has no marketplace"
+          },
+          "502": {
+            "description": "st-gateway answered with something unreadable"
+          },
+          "503": {
+            "description": "The store or auth-service is unavailable, or relayed from st-gateway: no SpaceTraders credential configured"
+          },
+          "504": {
+            "description": "st-gateway did not answer"
+          },
+          "4XX": {
+            "description": "Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers"
+          }
+        },
+        "summary": "A waypoint's market",
+        "tags": [
+          "Market"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "health-controller"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "store": {
+            "type": "string"
+          }
+        }
+      },
+      "Market": {
+        "type": "object",
+        "properties": {
+          "exchange": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeGood"
+            }
+          },
+          "exports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeGood"
+            }
+          },
+          "imports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeGood"
+            }
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "tradeGoods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MarketTradeGood"
+            }
+          }
+        },
+        "required": [
+          "exchange",
+          "exports",
+          "imports",
+          "readAt",
+          "symbol"
+        ]
+      },
+      "MarketTradeGood": {
+        "type": "object",
+        "properties": {
+          "activity": {
+            "type": "string"
+          },
+          "purchasePrice": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sellPrice": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "supply": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "tradeVolume": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchasePrice",
+          "sellPrice",
+          "symbol",
+          "tradeVolume",
+          "type"
+        ]
+      },
+      "Opportunity": {
+        "type": "object",
+        "properties": {
+          "buyReadAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "buyTradeVolume": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "buyWaypointSymbol": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distance": {
+            "type": "number",
+            "format": "double"
+          },
+          "good": {
+            "type": "string"
+          },
+          "purchasePrice": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sellPrice": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sellReadAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sellTradeVolume": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sellWaypointSymbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "buyReadAt",
+          "buyTradeVolume",
+          "buyWaypointSymbol",
+          "difference",
+          "good",
+          "purchasePrice",
+          "sellPrice",
+          "sellReadAt",
+          "sellTradeVolume",
+          "sellWaypointSymbol"
+        ]
+      },
+      "PriceHistory": {
+        "type": "object",
+        "properties": {
+          "goodSymbol": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricePoint"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "waypointSymbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goodSymbol",
+          "points",
+          "truncated",
+          "waypointSymbol"
+        ]
+      },
+      "PricePoint": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "purchasePrice": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sellPrice": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "at",
+          "purchasePrice",
+          "sellPrice"
+        ]
+      },
+      "PriceSeries": {
+        "type": "object",
+        "properties": {
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricePoint"
+            }
+          },
+          "waypointSymbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "points",
+          "waypointSymbol"
+        ]
+      },
+      "SupplyChain": {
+        "type": "object",
+        "properties": {
+          "goodSymbol": {
+            "type": "string"
+          },
+          "goods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplyChainGood"
+            }
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "marketsStored": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "systemSymbol": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "usedFor": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplyChainGood"
+            }
+          }
+        },
+        "required": [
+          "goodSymbol",
+          "goods",
+          "known",
+          "truncated"
+        ]
+      },
+      "SupplyChainGood": {
+        "type": "object",
+        "properties": {
+          "exportedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "importedBy": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "madeFrom": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ]
+      },
+      "SystemMarkets": {
+        "type": "object",
+        "properties": {
+          "markets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Market"
+            }
+          },
+          "systemSymbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markets",
+          "systemSymbol"
+        ]
+      },
+      "SystemOpportunities": {
+        "type": "object",
+        "properties": {
+          "opportunities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Opportunity"
+            }
+          },
+          "systemSymbol": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "opportunities",
+          "systemSymbol",
+          "truncated"
+        ]
+      },
+      "SystemPriceHistory": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "goodSymbol": {
+            "type": "string"
+          },
+          "markets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceSeries"
+            }
+          },
+          "systemSymbol": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "goodSymbol",
+          "markets",
+          "systemSymbol",
+          "to",
+          "truncated"
+        ]
+      },
+      "TradeGood": {
+        "type": "object",
+        "properties": {
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ]
+      }
+    }
+  }
+}

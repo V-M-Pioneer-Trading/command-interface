@@ -249,6 +249,14 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${automation}/anomalies/digest`)
     return options.problem ? json({ anomalies: [anomaly(options.problem)], events: [] }) : json({ error: "not configured" }, 404);
 
+  const market = "/api/market/v1/systems";
+  const stored = (symbol: string, type: string) => ({ symbol, readAt: "2026-12-14T10:00:00Z", imports: [], exports: [], exchange: [], tradeGoods: [{ symbol: "IRON_ORE", type, tradeVolume: 50, purchasePrice: 10, sellPrice: 15 }] });
+  if (path === `${market}/${SYSTEM}/markets`) return json({ systemSymbol: SYSTEM, markets: [stored(MARKET_WP, "EXPORT"), stored(YARD_WP, "IMPORT")] });
+  if (path === `${market}/${SYSTEM}/opportunities`)
+    return json({ systemSymbol: SYSTEM, truncated: false, opportunities: [{ good: "IRON_ORE", buyWaypointSymbol: MARKET_WP, sellWaypointSymbol: YARD_WP, purchasePrice: 10, sellPrice: 15, difference: 5, buyTradeVolume: 50, sellTradeVolume: 50, distance: 14, buyReadAt: "2026-12-14T10:00:00Z", sellReadAt: "2026-12-14T10:00:00Z" }] });
+  if (path === `${market}/${SYSTEM}/goods/IRON_ORE/history`)
+    return json({ systemSymbol: SYSTEM, goodSymbol: "IRON_ORE", from: "2026-12-10T00:00:00Z", to: "2026-12-14T10:00:00Z", truncated: false, markets: [{ waypointSymbol: MARKET_WP, points: [{ at: "2026-12-12T10:00:00Z", purchasePrice: 10, sellPrice: 15 }] }] });
+
   if (path === `${navigation}/systems`) return json({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: ["X1-FAR"], gate: `${YARD_WP}-G` }, { symbol: "X1-FAR", charted: true, x: 30, y: 40, type: "RED_STAR", connections: [], gate: "X1-FAR-I1" }] });
   if (path === `${navigation}/systems/${SYSTEM}/waypoints`) return json({ data: WAYPOINTS.map((w) => (options.building === true && w.symbol === MARKET_WP ? { ...w, isUnderConstruction: true } : w)) });
   if (path === `${navigation}/waypoints/${MARKET_WP}/construction`)
