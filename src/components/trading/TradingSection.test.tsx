@@ -168,7 +168,18 @@ describe("Trading, Made from (meta#523)", () => {
     fireEvent.click(within(list).getByRole("button", { name: "HYDROCARBON" }));
     const card = await screen.findByRole("region", { name: "Prices of HYDROCARBON" });
     expect(card.textContent).toContain("No stored market of X1-A trades it.");
+    expect(document.activeElement).toBe(within(card).getByRole("heading"));
     await vi.waitFor(() => { expect(reads("/supply-chain")).toBe(2); });
+  });
+
+  it("says a failed read once", async () => {
+    world({ supply: () => json({ error: { message: "the store is unavailable" } }, 503) });
+    mount();
+    await rows();
+    fireEvent.click(screen.getByRole("button", { name: "Prices" }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Goods" })).getByRole("button", { name: /FUEL/ }));
+    await screen.findByText("the store is unavailable");
+    expect(screen.getAllByText("the store is unavailable")).toHaveLength(1);
   });
 
   it("opens the good a link names, on its system", async () => {

@@ -419,6 +419,6 @@
   max-height: 100%;
   overflow-y: auto;
   padding: 1rem;
-  background: #15151c;
+  background: var(--lcars-row);
 }
 

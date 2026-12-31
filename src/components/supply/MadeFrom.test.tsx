@@ -62,6 +62,17 @@ describe("Made from", () => {
     expect(screen.queryByRole("list")).toBeNull();
   });
 
+  it("says a good no service knows is not known, and a real good with no use is raw", async () => {
+    read.mockResolvedValue(chain("NOSUCHGOOD", { NOSUCHGOOD: [[]] }));
+    mount(block("NOSUCHGOOD"));
+    expect(await screen.findByText("NOSUCHGOOD is not a known good.")).toBeTruthy();
+    expect(screen.queryByText(/Raw/)).toBeNull();
+    cleanup();
+    read.mockResolvedValue(chain("FUEL", { FUEL: [[]] }));
+    mount(block("FUEL"));
+    expect(await screen.findByText("Raw: mined, siphoned or bought")).toBeTruthy();
+  });
+
   it("says not known yet, which is not raw", async () => {
     read.mockResolvedValue({ goodSymbol: "FAB_MATS", known: false, truncated: false, goods: [{ symbol: "FAB_MATS" }] });
     mount(block());
@@ -113,6 +124,7 @@ describe("Market tool (meta#523)", () => {
     const made = await screen.findByText(/Made here from/);
     expect(made.textContent).toBe("Made here from Iron ore");
     fireEvent.click(within(made).getByRole("button", { name: "Iron ore" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Iron ore" }));
     const needed = await screen.findByText(/Needed here to make/);
     // Only what this market exports: not STEEL.
     expect(needed.textContent).toBe("Needed here to make Iron");

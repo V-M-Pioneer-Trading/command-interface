@@ -1,5 +1,6 @@
 import type { Market } from "../../api/marketService";
 import { useGoodHistoryQuery } from "../../hooks/queries";
+import { useFocusAfterPick } from "../../hooks/useFocusAfterPick";
 import { placeHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { shortSymbol } from "../../utils/spaceTraders";
@@ -26,8 +27,9 @@ export function Prices({ system, markets, now, good, market, onGood, onMarket }:
   const goods = goodRows(markets);
   // A good named by "Made from" may have no stored market here: it is shown all the same.
   const shown = good ?? undefined;
+  const { picked: namedPicked, heading: headingOfPick } = useFocusAfterPick();
   const pick = (symbol: string) => (
-    <button type="button" className="lcars-supply__good" onClick={() => { onGood(symbol); }}>
+    <button type="button" className="lcars-supply__good" onClick={() => { namedPicked(); onGood(symbol); }}>
       <GoodName symbol={symbol} size={24} />
     </button>
   );
@@ -49,7 +51,7 @@ export function Prices({ system, markets, now, good, market, onGood, onMarket }:
         {shown === undefined ? (
           <p className="lcars-trading__none">Pick a good to see its price at each market.</p>
         ) : (
-          <GoodCard key={shown} system={system} good={shown} rows={marketRows(markets, shown)} now={now} market={market} onMarket={onMarket} />
+          <GoodCard key={shown} headingRef={headingOfPick} system={system} good={shown} rows={marketRows(markets, shown)} now={now} market={market} onMarket={onMarket} />
         )}
       </div>
       {shown !== undefined && (
@@ -63,7 +65,8 @@ export function Prices({ system, markets, now, good, market, onGood, onMarket }:
   );
 }
 
-function GoodCard({ system, good, rows, now, market, onMarket }: {
+function GoodCard({ system, good, rows, now, market, onMarket, headingRef }: {
+  headingRef: (element: HTMLElement | null) => void;
   system: string;
   good: string;
   rows: readonly MarketRow[];
@@ -81,7 +84,7 @@ function GoodCard({ system, good, rows, now, market, onMarket }: {
   return (
     <section className="lcars-fleet__card lcars-trading__card" aria-label={`Prices of ${good}`}>
       <div className="lcars-fleet__card-head lcars-trading__good-head">
-        <h3 className="lcars-trading__title"><GoodName symbol={good} size={48} /></h3>
+        <h3 className="lcars-trading__title" ref={headingRef} tabIndex={-1}><GoodName symbol={good} size={48} /></h3>
         <span className="lcars-trading__best">
           {cheapest !== null && `cheapest at ${places(cheapest, (r) => r.sellsAt)} · ${formatNumber(cheapest)}`}
           {cheapest !== null && bestPaid !== null && "   ·   "}

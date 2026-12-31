@@ -16,6 +16,8 @@ import { OverviewSection } from "./overview/OverviewSection";
 import { resetPanelHidden } from "./overview/panelHidden";
 import { resetStartDecision } from "./overview/startDecision";
 import { ShipSection } from "./ship/ShipSection";
+import { SectionCell } from "./layout/SectionCell";
+import { useRoute } from "../routing/route";
 import { goodSprites } from "../testing/sprites";
 
 // meta#521: construction sites on the map and the place panel, "Read site" / "Read again", and Supply in Cargo.
@@ -335,5 +337,23 @@ describe("Made from under a construction material (meta#523)", () => {
     expect(list.getByRole("link", { name: "IRON" }).getAttribute("href")).toBe("#/trading/X1-A/IRON");
     expect(list.getByRole("link", { name: "M1" }).getAttribute("href")).toBe(`#/system/X1-A/place/${M1}`);
     expect(marketService.getSupplyChain).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the market link under a material, on the real map screen (meta#523)", () => {
+  function Routed() {
+    return <SectionCell route={useRoute()} />;
+  }
+  afterEach(() => { window.history.replaceState(null, "", "/"); });
+
+  it("picks that market on the map already open", async () => {
+    window.history.replaceState(null, "", `#/system/${SYSTEM}/place/${GATE}`);
+    mount(<Routed />, visitor);
+    await screen.findByRole("region", { name: "Construction" });
+    fireEvent.click(await block().findByRole("button", { name: /FAB_MATS/ }));
+    fireEvent.click(await block().findByRole("link", { name: "M1" }));
+    await waitFor(() => { expect(panel().queryByRole("region", { name: "Construction" })).toBeNull(); });
+    expect(screen.getByRole("complementary").textContent).toContain("M1");
+    await waitFor(() => { expect(window.location.hash).toBe(`#/system/${SYSTEM}`); });
   });
 });

@@ -2189,6 +2189,7 @@ describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
     await pick("FUEL");
     const made = await screen.findByText(/Made here from/);
     fireEvent.click(within(made).getByRole("button", { name: "IRON_ORE" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "IRON_ORE" }));
     expect((await screen.findByText(/Needed here to make/)).textContent).toBe("Needed here to make FUEL");
     expect(read).toHaveBeenCalledTimes(2);
   });

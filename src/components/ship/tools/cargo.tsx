@@ -7,6 +7,7 @@ import { PillButton } from "../../common/PillButton";
 import { QueryState } from "../../common/QueryState";
 import { contractGroups } from "../../contracts/contractView";
 import { useStoredMarketsQuery } from "../../../hooks/queries";
+import { useFocusAfterPick } from "../../../hooks/useFocusAfterPick";
 import { supplyNote, useSupplyHold, useSupplyHoldRelease } from "../../../hooks/purchaseHold";
 import { placeHref } from "../../../routing/route";
 import { systemSymbolFromWaypoint } from "../../../utils/spaceTraders";
@@ -57,6 +58,7 @@ export function Middle({ facts, actions }: ToolProps) {
   const [contractId, setContractId] = useState("");
   const [targetShip, setTargetShip] = useState("");
   const [held, setHeld] = useState<Held[] | null>(null);
+  const { picked: namedPicked, heading: headingOfPick } = useFocusAfterPick();
 
   // The construction site where the ship is (not one it flies to): its stored need, and after an unclear supply the hold.
   const siteAt = ship.nav.status === "IN_TRANSIT" ? undefined : ship.nav.waypointSymbol;
@@ -250,7 +252,7 @@ export function Middle({ facts, actions }: ToolProps) {
             <p className="lcars-ship__hint">Pick a good from the list.</p>
           ) : (
             <>
-              <h3 className="lcars-cargo__title">
+              <h3 className="lcars-cargo__title" ref={headingOfPick} tabIndex={-1}>
                 <GoodName symbol={pick} size={48} />
               </h3>
               {o.notTradedHere && <p className="lcars-ship__hint">Not traded here</p>}
@@ -262,7 +264,7 @@ export function Middle({ facts, actions }: ToolProps) {
                   pick={(symbol) => {
                     const name = <GoodName symbol={symbol} size={24} />;
                     return inventory.some((i) => i.symbol === symbol) || marketOnly.some((g) => g.symbol === symbol) ? (
-                      <button type="button" className="lcars-supply__good" onClick={() => { choose(symbol); }}>{name}</button>
+                      <button type="button" className="lcars-supply__good" onClick={() => { namedPicked(); choose(symbol); }}>{name}</button>
                     ) : (
                       name
                     );

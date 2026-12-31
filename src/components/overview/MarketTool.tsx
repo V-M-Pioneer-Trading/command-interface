@@ -4,6 +4,7 @@ import { NotStoredError } from "../../api/client";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { useStoredMarketsQuery } from "../../hooks/queries";
+import { useFocusAfterPick } from "../../hooks/useFocusAfterPick";
 import { shipHref } from "../../routing/route";
 import { systemSymbolFromWaypoint } from "../../utils/spaceTraders";
 import { PillButton } from "../common/PillButton";
@@ -25,6 +26,7 @@ const wordsOf = (symbol: string) => {
  */
 export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint; waypoints: readonly Waypoint[]; ships: readonly Ship[] | undefined }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const { picked: namedPicked, heading: headingOfPick } = useFocusAfterPick();
   const [read] = useStoredMarketsQuery([waypoint.symbol], { enabled: true });
   const others = waypoints.filter((w) => w.symbol !== waypoint.symbol && w.traits.some((t) => t.symbol === "MARKETPLACE")).map((w) => w.symbol);
   const stored = useStoredMarketsQuery(others, { enabled: picked !== null });
@@ -74,7 +76,7 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
       </section>
       {good !== undefined && (
         <section className="lcars-place-tool__card" aria-label={`${wordsOf(good.symbol)} card`}>
-          <h3 className="lcars-place-tool__card-title">
+          <h3 className="lcars-place-tool__card-title" ref={headingOfPick} tabIndex={-1}>
             <GoodName symbol={good.symbol} size={48}>{wordsOf(good.symbol)}</GoodName>
           </h3>
           {good.pay === undefined ? (
@@ -95,7 +97,7 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
             pick={(symbol) => {
               const name = <GoodName symbol={symbol} size={24}>{wordsOf(symbol)}</GoodName>;
               return goods.some((g) => g.symbol === symbol) ? (
-                <button type="button" className="lcars-supply__good" onClick={() => { setPicked(symbol); }}>{name}</button>
+                <button type="button" className="lcars-supply__good" onClick={() => { namedPicked(); setPicked(symbol); }}>{name}</button>
               ) : (
                 name
               );
