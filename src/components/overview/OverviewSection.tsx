@@ -149,6 +149,7 @@ export function OverviewSection({ system, ship, place }: { system: string | null
         onBackToGalaxy={backToGalaxy}
         project={project}
         constructionAsked={constructionAsked}
+        onOpenConstruction={openConstruction}
         openingShip={shown === system ? ship : undefined}
         openingPlace={shown === system ? place : undefined}
         onShipOpened={shipOpened}
@@ -197,7 +198,7 @@ export function OverviewSection({ system, ship, place }: { system: string | null
         panelHidden={panelHidden}
         canHide={!picked}
         onTogglePanel={togglePanel}
-        construction={project && <ConstructionStrip view={project} onOpen={openConstruction} />}
+        construction={project && <ConstructionStrip view={project} onOpen={waypoints !== undefined && waypoints.length > 0 ? openConstruction : undefined} />}
       />
       {body}
     </div>

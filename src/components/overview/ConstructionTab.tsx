@@ -84,6 +84,11 @@ export function ConstructionTab({
           />
         </div>
         <p className="lcars-construction-tab__note">{countWords(ships, readAt, place, now)}</p>
+        {set.sent && !set.running && view.stale && (
+          <p className="lcars-query-state lcars-query-state--error" role="status">
+            Sent, but not read back yet: the number shown is from before the press.
+          </p>
+        )}
         {set.error !== null && (
           <p className="lcars-query-state lcars-query-state--error" role="alert">
             The number was not confirmed: {set.error}

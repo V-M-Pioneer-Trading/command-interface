@@ -12,6 +12,8 @@ export interface ConstructionView {
   /** `null` when the last read did not answer: an old number is not shown. */
   materials: readonly ConstructionMaterial[] | null;
   ships: number | null;
+  /** The last read was answered "ask later" (503): the numbers are the earlier answer's. */
+  stale: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export function useConstructionProject(systemSymbol: string | null): Constructio
   });
   const project = query.data?.project;
   if (!project) return null;
-  const failed = query.isError && !(query.error instanceof ApiError && query.error.status === 503);
-  return { project, materials: failed ? null : project.materials, ships: failed ? null : (query.data?.ships ?? null) };
+  const stale = query.isError && query.error instanceof ApiError && query.error.status === 503;
+  const failed = query.isError && !stale;
+  return { project, materials: failed ? null : project.materials, ships: failed ? null : (query.data?.ships ?? null), stale };
 }

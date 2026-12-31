@@ -36,6 +36,13 @@ const CARD_MARGIN_PX = 14;
 /** A body's drawn radius at zoom 1, in base units. Injected into the layout modules so they stay free of sprite metrics. */
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 
+/** The lines under each label, for the room chips leave them: a seller under construction has both. */
+function withSellers(construction: ReadonlyMap<string, string> | undefined, sellers: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  const lines = new Map(construction);
+  for (const [symbol, words] of sellers) lines.set(symbol, [lines.get(symbol), words].filter((w) => w !== undefined).join(" · "));
+  return lines;
+}
+
 /** What the map marks: the picked ship (orange ring), the picked waypoint (white), a course's destination (blue). */
 export interface CanvasMarks {
   ship: string | null;
@@ -196,7 +203,7 @@ export function SystemCanvas({
     scale: view.scale,
     picked: marks.ship,
     canvas: { left: -view.tx / view.scale, top: -view.ty / view.scale, right: (width - view.tx) / view.scale, bottom: (height - view.ty) / view.scale },
-    words: labelBoxes(labelled, view.scale, sellers ? new Map([...(construction ?? []), ...sellers]) : construction),
+    words: labelBoxes(labelled, view.scale, sellers ? withSellers(construction, sellers) : construction),
     blocks: crowdBlocks,
     moving: new Set(ships.filter((s) => parkedWaypoint(s) === undefined).map((s) => s.symbol)),
   });

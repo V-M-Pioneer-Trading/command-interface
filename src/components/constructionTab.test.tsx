@@ -9,6 +9,7 @@ import { ApiError, NotStoredError } from "../api/client";
 import { marketService } from "../api/marketService";
 import { navigationService, type SystemWaypointsResponse } from "../api/navigationService";
 import { queryKeys } from "../hooks/queryKeys";
+import * as chipPlace from "./map/chipPlace";
 import { installMapSize, uninstallMapSize } from "../testing/mapSize";
 import { fleetEarnings } from "../testing/earnings";
 import { OverviewSection } from "./overview/OverviewSection";
@@ -240,7 +241,7 @@ describe("what it still needs (meta#590)", () => {
     vi.spyOn(navigationService, "readConstructionSite").mockResolvedValue({ symbol: GATE, site: { isComplete: false, readAt: READ_AT, materials: [] } });
     mount();
     await screen.findByRole("button", { name: /^Construction · / });
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${GATE} · JUMP_GATE`) }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${GATE} · JUMP_GATE`) }));
     fireEvent.click(await panel().findByRole("button", { name: "Read again" }));
     await waitFor(() => { expect(automationService.getConstructionProject).toHaveBeenCalledTimes(2); });
   });
@@ -248,9 +249,45 @@ describe("what it still needs (meta#590)", () => {
   it("links the place panel's block to the tab", async () => {
     mount();
     await screen.findByRole("button", { name: /^Construction · / });
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${GATE} · JUMP_GATE`) }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${GATE} · JUMP_GATE`) }));
     fireEvent.click(await panel().findByRole("button", { name: "Construction tab ›" }));
     expect(tab().getByText("Jump gate · I1")).toBeTruthy();
+  });
+
+  it("the place panel's link opens a folded panel on the tab", async () => {
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Hide panel" }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${GATE} · JUMP_GATE`) }));
+    fireEvent.click(await panel().findByRole("button", { name: "Construction tab ›" }));
+    expect(tab().getByText("Jump gate · I1")).toBeTruthy();
+  });
+
+  it("reserves room for both lines where a seller is under construction itself", async () => {
+    vi.spyOn(marketService, "getSupplyChain").mockResolvedValue({
+      goodSymbol: "FAB_MATS", known: true, truncated: false, marketsStored: 1, goods: [{ symbol: "FAB_MATS", madeFrom: [], exportedBy: [GATE] }],
+    });
+    const boxes = vi.spyOn(chipPlace, "labelBoxes");
+    const t = await open();
+    fireEvent.click(t.getByRole("button", { name: /FAB_MATS/ }));
+    await waitFor(() => { expect(boxes.mock.lastCall?.[2]?.get(GATE)).toBe("Under construction · 40 % · Sells FAB_MATS"); });
+  });
+
+  it("the strip block is shut with a reason where there is no map to open the tab on", async () => {
+    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue({ data: [] } as unknown as SystemWaypointsResponse);
+    mount();
+    const block = await screen.findByRole<HTMLButtonElement>("button", { name: /^Construction · / });
+    expect(block.disabled).toBe(true);
+    expect(block.title).toBe("The tab needs the system's map, which is not shown");
+  });
+
+  it("says when the number was sent but not read back", async () => {
+    await open();
+    read = () => Promise.reject(new ApiError(503, "busy"));
+    fireEvent.click(count(2));
+    expect(await tab().findByText("Sent, but not read back yet: the number shown is from before the press.")).toBeTruthy();
+    read = () => Promise.resolve(answer({ ships: 2 }));
+    await reread();
+    await waitFor(() => { expect(tab().queryByText(/not read back/)).toBeNull(); });
   });
 
   it("says when a later read did not answer and shows no old number, but keeps the answer through a 503", async () => {

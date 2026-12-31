@@ -14,6 +14,10 @@
   cursor: pointer;
 }
 
+.lcars-construction-strip:disabled {
+  cursor: default;
+}
+
 .lcars-construction-strip__label,
 .lcars-construction-strip__ships {
   color: var(--lcars-text-dim);

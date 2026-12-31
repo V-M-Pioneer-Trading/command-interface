@@ -23,5 +23,5 @@ export function useSetConstructionShips(systemSymbol: string) {
     if (queryClient.isMutating({ mutationKey }) > 0) return;
     mutation.mutate(ships);
   };
-  return { press, running, error: mutation.error === null ? null : mutation.error.message };
+  return { press, running, sent: mutation.isSuccess, error: mutation.error === null ? null : mutation.error.message };
 }

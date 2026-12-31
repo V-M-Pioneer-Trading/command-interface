@@ -5,11 +5,17 @@ import { typeWords } from "../system/typeCopy";
 import "./ConstructionTab.css";
 
 /** "Construction · Jump gate · 41 % · 2 ships" on the strip (meta#590): a button that opens the tab. */
-export function ConstructionStrip({ view, onOpen }: { view: ConstructionView; onOpen: () => void }) {
+export function ConstructionStrip({ view, onOpen }: { view: ConstructionView; onOpen: (() => void) | undefined }) {
   const { project, materials, ships } = view;
   const percent = materials === null || project.readAt === null ? null : percentOf(materials);
   return (
-    <button type="button" className="lcars-construction-strip" onClick={onOpen}>
+    <button
+      type="button"
+      className="lcars-construction-strip"
+      disabled={onOpen === undefined}
+      title={onOpen === undefined ? "The tab needs the system's map, which is not shown" : undefined}
+      onClick={onOpen}
+    >
       <span className="lcars-construction-strip__label">Construction</span>
       {" · "}
       <b>{typeWords(project.type)}</b>

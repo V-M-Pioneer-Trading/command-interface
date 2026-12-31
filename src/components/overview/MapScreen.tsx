@@ -57,7 +57,10 @@ export function MapScreen({
   starType,
   project,
   constructionAsked,
+  onOpenConstruction,
 }: {
+  /** The strip block's action: the panel unfolds on the Construction tab and the pick is dropped. */
+  onOpenConstruction: () => void;
   /** The system's construction project (meta#590), `null` in a system without one. */
   project: ConstructionView | null;
   /** Counts up on each press of the strip's Construction block. */
@@ -186,9 +189,7 @@ export function MapScreen({
         waypoint={pickedWaypoint}
         waypoints={waypoints}
         site={construction.sites.get(pickedWaypoint.symbol)}
-        onOpenConstruction={
-          project?.project.waypoint === pickedWaypoint.symbol ? () => { onTab("construction"); setPick(null); } : undefined
-        }
+        onOpenConstruction={project?.project.waypoint === pickedWaypoint.symbol ? onOpenConstruction : undefined}
         ships={shipsView}
         tool={tool}
         onTool={chooseTool}

@@ -19,7 +19,8 @@ export function percentOf(materials: readonly { required: number; fulfilled: num
   const required = materials.reduce((sum, m) => sum + m.required, 0);
   if (required <= 0) return null;
   const there = materials.reduce((sum, m) => sum + Math.min(m.required, m.fulfilled), 0);
-  return Math.floor((there / required) * 100);
+  // Times 100 first: 1160 / 4000 * 100 is 28.999….
+  return Math.floor((there * 100) / required);
 }
 
 /** The mark of a waypoint under construction, on the map and in the list. */
