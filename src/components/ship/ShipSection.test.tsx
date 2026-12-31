@@ -373,7 +373,8 @@ describe("ShipSection docked at a market", () => {
 });
 
 describe("ShipSection in orbit", () => {
-  beforeEach(() => { fleet = [ship("S-1", "IN_ORBIT")]; });
+  beforeEach(() => {
+    vi.spyOn(marketService, "getSystemMarkets").mockResolvedValue({ systemSymbol: "X1-A", markets: [] }); fleet = [ship("S-1", "IN_ORBIT")]; });
 
   it("dock calls fleetService.dock", async () => {
     const dock = vi.spyOn(fleetService, "dock").mockResolvedValue({});
@@ -2325,51 +2326,106 @@ describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
     expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
   });
 
-  it("elsewhere: after a pick, the stored prices of the other markets that trade the good, never the ship's own market", async () => {
+  const READ = new Date().toISOString();
+  const storedAt = (symbol: string, pay?: number, get?: number, readAt = READ) => ({
+    symbol,
+    readAt,
+    imports: [],
+    exports: [],
+    exchange: [{ symbol: "IRON_ORE" }],
+    ...(pay === undefined ? {} : { tradeGoods: [{ symbol: "IRON_ORE", type: "EXCHANGE", tradeVolume: 10, purchasePrice: pay, sellPrice: get }] }),
+  });
+  const systemMarkets = (...markets: unknown[]) =>
+    vi.spyOn(marketService, "getSystemMarkets").mockResolvedValue({ systemSymbol: "X1-A", markets } as never);
+  const elsewhere = () => screen.findByRole("list", { name: "Elsewhere" });
+  const openPicked = async () => {
     vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(twoMarkets);
-    const getMarket = vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) =>
-      symbol === OTHER_MARKET
-        ? Promise.resolve({ tradeGoods: [{ symbol: "IRON_ORE", purchasePrice: 12, sellPrice: 7 }] } as unknown as Market)
-        : Promise.resolve(market),
-    );
+    mount("S-1", operator(), "cargo");
+    await pick("IRON_ORE");
+  };
+
+  it("elsewhere: after a pick, one read of the system, the other markets with price and age, never the ship's own", async () => {
+    const read = systemMarkets(storedAt(WP, 10, 5), storedAt(OTHER_MARKET, 12, 7));
+    const getMarket = vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(twoMarkets);
     mount("S-1", operator(), "cargo");
     await screen.findByText("10cr");
-    expect(getMarket).not.toHaveBeenCalledWith(OTHER_MARKET);
+    expect(read).not.toHaveBeenCalled();
     await pick("IRON_ORE");
-    await screen.findByText(`Elsewhere: ${OTHER_MARKET} sells at 12cr · buys at 7cr`);
-    expect(document.querySelector(".lcars-cargo__head")?.textContent).toBe("GoodSells atBuys atIn hold");
-    expect(getMarket).toHaveBeenCalledWith(OTHER_MARKET);
-    expect(getMarket.mock.calls.filter(([s]) => s === WP).every((c) => c.length === 2)).toBe(true);
+    expect((await elsewhere()).textContent).toBe(`${OTHER_MARKET} sells at 12cr · buys at 7cr · read under 1 min ago`);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(getMarket).not.toHaveBeenCalledWith(OTHER_MARKET);
   });
 
-  it("elsewhere: a market not stored, stored without prices, or without the good leaves it out, and none says so", async () => {
+  it("where to go: a ship that holds the good sells at the market's buying price, with the distance from the ship", async () => {
+    systemMarkets(storedAt(OTHER_MARKET, 12, 7));
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    await openPicked();
+    expect(await screen.findByText(`Where to go to sell: ${OTHER_MARKET} buys at 7cr · 7 units from the ship`)).toBeTruthy();
+    expect(screen.queryByText(/Where to go to buy/)).toBeNull();
+  });
+
+  it("where to go: here, when this market pays as much", async () => {
+    systemMarkets(storedAt(OTHER_MARKET, 12, 4));
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    await openPicked();
+    expect(await screen.findByText("Where to go to sell: here, at 5cr. No other stored market pays more.")).toBeTruthy();
+  });
+
+  it("where to go: a good not aboard is bought at the market's selling price", async () => {
+    vi.spyOn(marketService, "getSystemMarkets").mockResolvedValue({
+      systemSymbol: "X1-A",
+      markets: [{ ...storedAt(OTHER_MARKET), tradeGoods: [{ symbol: "FUEL", type: "EXCHANGE", tradeVolume: 4, purchasePrice: 2, sellPrice: 9 }], exchange: [{ symbol: "FUEL" }] }],
+    });
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(withFuel);
     vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(twoMarkets);
-    vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) =>
-      symbol === OTHER_MARKET ? Promise.reject(new NotStoredError(401)) : Promise.resolve(market),
-    );
     mount("S-1", operator(), "cargo");
-    await screen.findByText("10cr");
-    await pick("IRON_ORE");
-    await screen.findByText("Elsewhere: no stored prices at other markets");
-    cleanup();
-    vi.spyOn(navigationService, "getMarket").mockImplementation((symbol: string) =>
-      Promise.resolve(symbol === OTHER_MARKET ? ({} as Market) : market),
-    );
-    mount("S-1", operator(), "cargo");
-    await screen.findByText("10cr");
-    await pick("IRON_ORE");
-    await screen.findByText("Elsewhere: no stored prices at other markets");
+    await pick("FUEL");
+    expect(await screen.findByText(`Where to go to buy: ${OTHER_MARKET} sells at 2cr · 7 units from the ship`)).toBeTruthy();
+  });
+
+  it("elsewhere: a price older than 30 minutes is shown as old, not hidden", async () => {
+    systemMarkets(storedAt(OTHER_MARKET, 12, 7, new Date(Date.now() - 31 * 60_000).toISOString()));
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    await openPicked();
+    expect((await elsewhere()).textContent).toBe(`${OTHER_MARKET} sells at 12cr · buys at 7cr · old price, read 31 min ago`);
+    expect(screen.getByText(/Where to go to sell/).textContent).toContain("old price, read 31 min ago");
+  });
+
+  it("elsewhere: a system with no stored prices says so, once, and names no place", async () => {
+    systemMarkets();
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    await openPicked();
+    expect(await screen.findByText("Elsewhere: no market of X1-A has stored prices.")).toBeTruthy();
+    expect(screen.queryByText(/Where to go/)).toBeNull();
+    expect(screen.getAllByText(/stored prices/)).toHaveLength(1);
+  });
+
+  it("elsewhere: stored markets without a read price are counted, not listed", async () => {
+    systemMarkets(storedAt(WP, 10, 5), storedAt(OTHER_MARKET));
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    await openPicked();
+    expect(await screen.findByText("Elsewhere: no other market with a stored price trades it. 1 more stored market trades it, with no price read.")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Elsewhere" })).toBeNull();
+  });
+
+  it("elsewhere: a failed read says so", async () => {
+    vi.spyOn(marketService, "getSystemMarkets").mockRejectedValue(new ApiError(500, "market down"));
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    await openPicked();
+    expect(await screen.findByText("Elsewhere: market prices not read. market down")).toBeTruthy();
   });
 
   it("in orbit there is no market part, the ticket says a dock is needed, and Jettison still works; the ship's own waypoint is another market", async () => {
     fleet = [ship("S-1", "IN_ORBIT")];
+    systemMarkets(storedAt(WP, 10, 5));
     vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
     const jettison = vi.spyOn(fleetService, "jettison").mockResolvedValue({});
     mount("S-1", operator(), "cargo");
     await pick("IRON_ORE");
     expect(screen.queryByText("Also on this market")).toBeNull();
     await screen.findByText("Buying and selling need a market dock.");
-    await screen.findByText(`Elsewhere: ${WP} sells at 10cr · buys at 5cr`);
+    expect((await screen.findByRole("list", { name: "Elsewhere" })).textContent).toContain(`${WP} sells at 10cr · buys at 5cr`);
     fireEvent.click(btn("Jettison"));
     fireEvent.click(btn("Jettison 5 IRON_ORE — lost for good"));
     await waitFor(() => { expect(jettison).toHaveBeenCalledWith("S-1", "IRON_ORE", 5, "tok"); });

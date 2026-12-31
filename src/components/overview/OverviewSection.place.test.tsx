@@ -5,6 +5,7 @@ import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
+import { marketService } from "../../api/marketService";
 import { ApiError, NotStoredError } from "../../api/client";
 import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
@@ -44,6 +45,9 @@ const ship = (symbol: string, status: string, at: string, inventory: { symbol: s
 const operator: Operator = { isLoaded: true, isSignedIn: true, signOut: () => Promise.resolve(), getToken: () => Promise.resolve("tok"), can: () => true };
 const food = (pay: number, get: number) => ({ tradeGoods: [{ symbol: "FOOD", purchasePrice: pay, sellPrice: get }] }) as unknown as Market;
 
+const storedAt = (symbol: string, pay: number, get: number) =>
+  ({ symbol, readAt: new Date().toISOString(), imports: [], exports: [], exchange: [], tradeGoods: [{ symbol: "FOOD", type: "EXCHANGE", tradeVolume: 10, purchasePrice: pay, sellPrice: get }] });
+let stored: ReturnType<typeof storedAt>[];
 let fleet: Ship[];
 let markets: Record<string, Market | Error>;
 
@@ -52,7 +56,8 @@ beforeEach(() => {
   resetStartDecision();
   installMapSize();
   fleet = [ship("S-1", "DOCKED", M1, [{ symbol: "FOOD", units: 3 }]), ship("S-2", "IN_ORBIT", M1, [{ symbol: "FOOD", units: 3 }]), ship("S-3", "DOCKED", Y1)];
-  markets = { [M1]: food(5, 4), [M2]: food(7, 6) };
+  markets = { [M1]: food(5, 4) };
+  stored = [storedAt(M1, 5, 4), storedAt(M2, 7, 6)];
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve(fleet));
   vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
@@ -62,6 +67,7 @@ beforeEach(() => {
     return m === undefined ? Promise.reject(new NotStoredError(401)) : m instanceof Error ? Promise.reject(m) : Promise.resolve(m);
   });
   vi.spyOn(navigationService, "getShipyard").mockResolvedValue({ shipTypes: [{ type: "SHIP_MINING_DRONE" }], ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }] });
+  vi.spyOn(marketService, "getSystemMarkets").mockImplementation(() => Promise.resolve({ systemSymbol: SYSTEM, markets: stored }));
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
   vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]]));
@@ -193,7 +199,10 @@ describe("the Market tool", () => {
     expect(card.getByText("Sells at 5")).toBeTruthy();
     expect(goodSprites(card.getByRole("heading"))).toEqual(["good-FOOD 48"]);
     expect(card.getByText("Buys at 4")).toBeTruthy();
-    expect(await card.findByText(`Elsewhere: ${M2} sells at 7 · buys at 6`)).toBeTruthy();
+    expect((await card.findByRole("list", { name: "Elsewhere" })).textContent).toBe(`${M2} sells at 7cr · buys at 6cr · read under 1 min ago`);
+    // Both directions are named: no ship is picked here. M2 pays 6 for a ship's goods against 4 here; here sells for less than M2.
+    expect(card.getByText(`Where to go to sell: ${M2} buys at 6cr · 40 units from here`)).toBeTruthy();
+    expect(card.getByText("Where to go to buy: here, at 5cr. No other stored market sells it for less.")).toBeTruthy();
     // S-1 is docked here with the good; S-2 is in orbit, S-3 is elsewhere.
     expect(card.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["#/ship/S-1/cargo"]);
   });

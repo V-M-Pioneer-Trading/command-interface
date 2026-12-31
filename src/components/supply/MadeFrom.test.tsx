@@ -73,6 +73,13 @@ describe("Made from", () => {
     expect(await screen.findByText("Raw: mined, siphoned or bought")).toBeTruthy();
   });
 
+  it("says of a frame, known from the ship art only, that its inputs are not known", async () => {
+    read.mockResolvedValue(chain("FRAME_FRIGATE", { FRAME_FRIGATE: [[]] }));
+    mount(block("FRAME_FRIGATE"));
+    expect(await screen.findByText("Nothing is known about what FRAME_FRIGATE is made from.")).toBeTruthy();
+    expect(screen.queryByText(/not a known good|Raw/)).toBeNull();
+  });
+
   it("says not known yet, which is not raw", async () => {
     read.mockResolvedValue({ goodSymbol: "FAB_MATS", known: false, truncated: false, goods: [{ symbol: "FAB_MATS" }] });
     mount(block());

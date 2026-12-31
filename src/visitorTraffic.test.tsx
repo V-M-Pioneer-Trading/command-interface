@@ -111,7 +111,7 @@ const MUST_ASK: Record<string, string> = {
   "trading prices, a good picked": "/systems/X1-A/goods/IRON_ORE/history",
   "autopilot knobs": "/autopilot/events",
   "autopilot model": "/planner/model",
-  "ship Cargo, good picked": "/waypoints/X1-A-C3/market",
+  "ship Cargo, good picked": "/api/market/v1/systems/X1-A/markets",
   "system, the Shipyard tab of a waypoint": "/waypoints/X1-A-C3/shipyard",
   "ship in orbit Fly, Other systems, a system picked": "/systems/X1-FAR/waypoints",
 };
