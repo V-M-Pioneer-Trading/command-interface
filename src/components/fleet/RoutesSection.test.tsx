@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client";
 import { queryKeys } from "../../hooks/queryKeys";
 import { hourEnd, routeEarnings, routeRow } from "../../testing/earnings";
 import { RoutesSection } from "./RoutesSection";
+import { goodSprites } from "../../testing/sprites";
 
 const n = (v: number) => v.toLocaleString();
 const MINING = routeRow({ kind: "mining", from: "X1-A-B1", to: "X1-A-H1", sold: ["IRON_ORE"], cycles: 3, averageSeconds: 2_040 }, 1_200);
@@ -53,6 +54,14 @@ describe("RoutesSection", () => {
     await open();
     expect(strip().textContent).toContain(`2 routes · net ${n(1800)} cr/h`);
     expect(read).toHaveBeenCalledWith("6h");
+  });
+
+  it("words a route's row in plain text, and puts each good's sprite on its card", async () => {
+    await open(routeEarnings([routeRow({ kind: "mining", from: "X1-A-B1", to: "X1-A-H1", sold: ["IRON_ORE", "COPPER_ORE", "ALUMINUM_ORE"] }, 100)]));
+    expect(within(list()).getByRole("button", { name: /Iron ore, copper ore, aluminum ore/ })).toBeTruthy();
+    expect(goodSprites(list())).toEqual([]);
+    expect(card().textContent).toContain("Mining · Iron ore, copper ore, aluminum ore");
+    expect(goodSprites(card())).toEqual(["good-IRON_ORE 24", "good-COPPER_ORE 24", "good-ALUMINUM_ORE 24"]);
   });
 
   it("lists best first with By hand last, a loss marked", async () => {

@@ -17,6 +17,7 @@ import { queryKeys } from "../../hooks/queryKeys";
 import { AlertBanner } from "../layout/AlertBanner";
 import { ContractsSection } from "./ContractsSection";
 import { formatWhen } from "./contractView";
+import { goodSprites } from "../../testing/sprites";
 
 // No request reaches a service: the reads and both mutations are spied.
 const signedIn = (scopes: string[]): Operator => ({
@@ -684,7 +685,9 @@ describe("History", () => {
     expect(newest.getByText("100")).toBeTruthy();
     expect(oldest.getByText("Fulfilled")).toBeTruthy();
     expect(oldest.getByText(n(1000))).toBeTruthy();
-    expect(oldest.getByText(`${n(10)} × IRON_ORE → X1-A-B2`)).toBeTruthy();
+    const terms = rows[1]?.querySelector(".lcars-contracts__row-deliver > span");
+    expect(terms?.textContent).toBe(`${n(10)} × IRON_ORE → X1-A-B2`);
+    expect(terms && goodSprites(terms)).toEqual(["good-IRON_ORE 24"]);
   });
 });
 
@@ -885,7 +888,9 @@ describe("the list and the card (meta#403)", () => {
     history();
     await waitFor(() => { expect(within(card()).getByText(`${n(300)} cr`)).toBeTruthy(); });
     expect(within(card()).getByText(`${n(1000)} cr`)).toBeTruthy();
-    expect(within(card()).getByText("IRON_ORE → X1-A-B2: 10/10")).toBeTruthy();
+    const term = within(card()).getByRole("listitem");
+    expect(term.textContent).toBe("IRON_ORE → X1-A-B2: 10/10");
+    expect(goodSprites(term)).toEqual(["good-IRON_ORE 24"]);
     expect(within(card()).getByText("Fulfilled")).toBeTruthy();
     pick("OLD00001");
     expect(within(card()).getByText("Ran out")).toBeTruthy();

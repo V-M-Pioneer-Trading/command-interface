@@ -1,0 +1,1735 @@
+{
+"about": "One 12x12 sprite per trade good that is not a ship part. '.' is empty; each sprite has its own palette.",
+"order": [
+"IRON_ORE",
+"COPPER_ORE",
+"ALUMINUM_ORE",
+"SILVER_ORE",
+"GOLD_ORE",
+"PLATINUM_ORE",
+"URANITE_ORE",
+"MERITIUM_ORE",
+"IRON",
+"COPPER",
+"ALUMINUM",
+"SILVER",
+"GOLD",
+"PLATINUM",
+"URANITE",
+"MERITIUM",
+"PRECIOUS_STONES",
+"QUARTZ_SAND",
+"SILICON_CRYSTALS",
+"DIAMONDS",
+"AMMONIA_ICE",
+"ICE_WATER",
+"LIQUID_HYDROGEN",
+"LIQUID_NITROGEN",
+"HYDROCARBON",
+"FUEL",
+"ANTIMATTER",
+"EXOTIC_MATTER",
+"FAB_MATS",
+"PLASTICS",
+"FERTILIZERS",
+"FABRICS",
+"MACHINERY",
+"EQUIPMENT",
+"SHIP_PLATING",
+"SHIP_PARTS",
+"POLYNUCLEOTIDES",
+"BIOCOMPOSITES",
+"EXPLOSIVES",
+"LAB_INSTRUMENTS",
+"AMMUNITION",
+"FOOD",
+"SUPERGRAINS",
+"CLOTHING",
+"JEWELRY",
+"MEDICINE",
+"DRUGS",
+"MOOD_REGULATORS",
+"GENE_THERAPEUTICS",
+"VIRAL_AGENTS",
+"FIREARMS",
+"ASSAULT_RIFLES",
+"LASER_RIFLES",
+"MILITARY_EQUIPMENT",
+"ELECTRONICS",
+"MICROPROCESSORS",
+"ADVANCED_CIRCUITRY",
+"NEURAL_CHIPS",
+"AI_MAINFRAMES",
+"HOLOGRAPHICS",
+"CYBER_IMPLANTS",
+"NANOBOTS",
+"ROBOTIC_DRONES",
+"QUANTUM_STABILIZERS",
+"QUANTUM_DRIVES",
+"GRAVITON_EMITTERS",
+"MICRO_FUSION_GENERATORS",
+"SHIP_SALVAGE",
+"RELIC_TECH",
+"NOVEL_LIFEFORMS",
+"BOTANICAL_SPECIMENS",
+"CULTURAL_ARTIFACTS"
+],
+"goods": {
+"IRON_ORE": {
+"rows": [
+"............",
+"....kkkk....",
+"...kaaaak...",
+"..kaaxcaak..",
+".kaaaaaxabk.",
+".kaxcaaabbk.",
+".kaaaaxcbbk.",
+".kabaaaabbk.",
+"..kbbaxbbk..",
+"...kbbbbk...",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#6f6a66",
+"b": "#45423f",
+"c": "#a09b98",
+"k": "#05070c",
+"x": "#b8643c"
+}
+},
+"COPPER_ORE": {
+"rows": [
+"............",
+".....kk.....",
+"....kcak.kk.",
+"..kkaaaakak.",
+".kaaxcaaaak.",
+".kaaaaaxabk.",
+"kaaxcaaabbk.",
+"kabaaxcabbk.",
+".kbbaaabbk..",
+"..kkbbbkk...",
+"....kkk.....",
+"............"
+],
+"palette": {
+"a": "#6f6a66",
+"b": "#45423f",
+"c": "#a09b98",
+"k": "#05070c",
+"x": "#e08a4a"
+}
+},
+"ALUMINUM_ORE": {
+"rows": [
+"............",
+"............",
+"...kkkkk....",
+"..kcaaaakk..",
+".kcaxcaaaak.",
+"kaaaaaaxcak.",
+"kaaxcaaaabbk",
+"kabaaaxcabbk",
+".kbbaaaabbk.",
+"..kkbbbbkk..",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#77736f",
+"b": "#4a4745",
+"c": "#aaa7a4",
+"k": "#05070c",
+"x": "#c9d3dc"
+}
+},
+"SILVER_ORE": {
+"rows": [
+"............",
+"....kkkk....",
+"...kaaaak...",
+"..kaaxcaak..",
+".kaaaaaxabk.",
+".kaxcaaabbk.",
+".kaaaaxcbbk.",
+".kabaaaabbk.",
+"..kbbaxbbk..",
+"...kbbbbk...",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#5f6470",
+"b": "#3b3e45",
+"c": "#9095a0",
+"k": "#05070c",
+"x": "#e6edf5"
+}
+},
+"GOLD_ORE": {
+"rows": [
+"............",
+".....kk.....",
+"....kcak.kk.",
+"..kkaaaakak.",
+".kaaxcaaaak.",
+".kaaaaaxabk.",
+"kaaxcaaabbk.",
+"kabaaxcabbk.",
+".kbbaaabbk..",
+"..kkbbbkk...",
+"....kkk.....",
+"............"
+],
+"palette": {
+"a": "#6a6258",
+"b": "#423d37",
+"c": "#999086",
+"k": "#05070c",
+"x": "#ffc83a"
+}
+},
+"PLATINUM_ORE": {
+"rows": [
+"............",
+"............",
+"...kkkkk....",
+"..kcaaaakk..",
+".kcaxcaaaak.",
+"kaaaaaaxcak.",
+"kaaxcaaaabbk",
+"kabaaaxcabbk",
+".kbbaaaabbk.",
+"..kkbbbbkk..",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#5c6268",
+"b": "#393d40",
+"c": "#8b9197",
+"k": "#05070c",
+"x": "#a8f0e8"
+}
+},
+"URANITE_ORE": {
+"rows": [
+"............",
+"....kkkk....",
+"...kaaaak...",
+"..kaaxcaak..",
+".kaaaaaxabk.",
+".kaxcaaabbk.",
+".kaaaaxcbbk.",
+".kabaaaabbk.",
+"..kbbaxbbk..",
+"...kbbbbk...",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#55604e",
+"b": "#353c30",
+"c": "#808e77",
+"k": "#05070c",
+"x": "#9dff5a"
+}
+},
+"MERITIUM_ORE": {
+"rows": [
+"............",
+".....kk.....",
+"....kcak.kk.",
+"..kkaaaakak.",
+".kaaxcaaaak.",
+".kaaaaaxabk.",
+"kaaxcaaabbk.",
+"kabaaxcabbk.",
+".kbbaaabbk..",
+"..kkbbbkk...",
+"....kkk.....",
+"............"
+],
+"palette": {
+"a": "#5a5270",
+"b": "#383345",
+"c": "#88809f",
+"k": "#05070c",
+"x": "#d08aff"
+}
+},
+"IRON": {
+"rows": [
+"............",
+"............",
+"....kkkkk...",
+"...kcccak...",
+"..kaaaaabk..",
+"..kkkkkkkk..",
+".kccak.kccak",
+"kaaabkkaaabk",
+"kbbbbkkbbbbk",
+"kkkkkkkkkkkk",
+"............",
+"............"
+],
+"palette": {
+"a": "#8a8f99",
+"b": "#545860",
+"c": "#ccced2",
+"k": "#05070c"
+}
+},
+"COPPER": {
+"rows": [
+"............",
+"............",
+"....kkkkk...",
+"...kcccak...",
+"..kaaaaabk..",
+"..kkkkkkkk..",
+".kccak.kccak",
+"kaaabkkaaabk",
+"kbbbbkkbbbbk",
+"kkkkkkkkkkkk",
+"............",
+"............"
+],
+"palette": {
+"a": "#d9824a",
+"b": "#954d1f",
+"c": "#ebc9b3",
+"k": "#05070c"
+}
+},
+"ALUMINUM": {
+"rows": [
+"............",
+"............",
+"............",
+"..kkkkkkkk..",
+".kcccccccak.",
+"kcaaaaaaaabk",
+"kaaaaaaaabbk",
+"kbbbbbbbbbbk",
+"kkkkkkkkkkkk",
+"............",
+"............",
+"............"
+],
+"palette": {
+"a": "#c3ccd6",
+"b": "#677e97",
+"c": "#e7eaee",
+"k": "#05070c"
+}
+},
+"SILVER": {
+"rows": [
+"............",
+"............",
+"............",
+"..kkkkkkkk..",
+".kcccccccak.",
+"kcaaaaaaaabk",
+"kaaaaaaaabbk",
+"kbbbbbbbbbbk",
+"kkkkkkkkkkkk",
+"............",
+"............",
+"............"
+],
+"palette": {
+"a": "#dfe6ee",
+"b": "#6d8db1",
+"c": "#e5eaf0",
+"k": "#05070c"
+}
+},
+"GOLD": {
+"rows": [
+"............",
+"............",
+"....kkkkk...",
+"...kcccak...",
+"..kaaaaabk..",
+"..kkkkkkkk..",
+".kccak.kccak",
+"kaaabkkaaabk",
+"kbbbbkkbbbbk",
+"kkkkkkkkkkkk",
+"............",
+"............"
+],
+"palette": {
+"a": "#f2b830",
+"b": "#a97a0b",
+"c": "#f5dea8",
+"k": "#05070c"
+}
+},
+"PLATINUM": {
+"rows": [
+"............",
+"............",
+"............",
+"..kkkkkkkk..",
+".kcccccccak.",
+"kcaaaaaaaabk",
+"kaaaaaaaabbk",
+"kbbbbbbbbbbk",
+"kkkkkkkkkkkk",
+"............",
+"............",
+"............"
+],
+"palette": {
+"a": "#9fe0d8",
+"b": "#3ab3a5",
+"c": "#e1f4f2",
+"k": "#05070c"
+}
+},
+"URANITE": {
+"rows": [
+"............",
+"..kk..kk..kk",
+".kgak.gak.ga",
+".kaak.aak.aa",
+".kaak.aak.aa",
+".kxxk.xxk.xx",
+".kaak.aak.aa",
+".kaak.aak.aa",
+".kabk.abk.ab",
+".kbbk.bbk.bb",
+"..kk..kk..kk",
+"............"
+],
+"palette": {
+"a": "#6f8a5a",
+"b": "#455638",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#9dff5a"
+}
+},
+"MERITIUM": {
+"rows": [
+"............",
+"....kkkk....",
+"..kkccaakk..",
+".kccaaaaabk.",
+".kcaaggaabk.",
+".kaagggaabk.",
+".kaagggabbk.",
+".kaaaggabbk.",
+".kbaaaabbbk.",
+"..kkbbbbkk..",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#8a5fd0",
+"b": "#522b91",
+"c": "#d3c4eb",
+"g": "#fff2b0",
+"k": "#05070c"
+}
+},
+"PRECIOUS_STONES": {
+"rows": [
+"............",
+"....kkkk....",
+"...kchcak...",
+"..kcaaaabk..",
+"...kaabbk...",
+".kkkkabkkkk.",
+"kxhxkkkkyhyk",
+"kxxxxkkyyyyk",
+".kxxk..kyyk.",
+"..kk....kk..",
+"............",
+"............"
+],
+"palette": {
+"a": "#e0508a",
+"b": "#a01c51",
+"c": "#f1bfd3",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#4aa8ff",
+"y": "#5ad07a"
+}
+},
+"QUARTZ_SAND": {
+"rows": [
+"............",
+"............",
+"............",
+".....kk.....",
+"....kcak....",
+"...kcaaak...",
+"..kcaaxaak..",
+".kcaaaaaabk.",
+"kaaxaaaxaabk",
+"kbbbbbbbbbbk",
+".kkkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#e6d6a8",
+"b": "#c09c37",
+"c": "#f5f0e0",
+"k": "#05070c",
+"x": "#fff6d8"
+}
+},
+"SILICON_CRYSTALS": {
+"rows": [
+"............",
+".....k......",
+"....kck.....",
+"....kcak.k..",
+".k..kcakkck.",
+"kck.kaakcak.",
+"kcakkaakaak.",
+"kaakkabkaak.",
+"kabkkabkabk.",
+"kbbkkbbkbbk.",
+".kkkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#8fb8e8",
+"b": "#286ec1",
+"c": "#deeaf7",
+"k": "#05070c"
+}
+},
+"DIAMONDS": {
+"rows": [
+"............",
+"............",
+"..kkkkkkkk..",
+".kchcccaabk.",
+"kchcaaaaaabk",
+".kcaaaaaabk.",
+"..kcaaaabk..",
+"...kcaabk...",
+"....kabk....",
+".....kk.....",
+"............",
+"............"
+],
+"palette": {
+"a": "#bfeaff",
+"b": "#16b2ff",
+"c": "#d8f1fd",
+"h": "#ffffff",
+"k": "#05070c"
+}
+},
+"AMMONIA_ICE": {
+"rows": [
+"............",
+"............",
+"..kkkkkkkk..",
+".kchhcccak..",
+"kcccccaaakk.",
+"kchaaaaaakbk",
+"kcaaaaaaakbk",
+"kcaaaaaaakbk",
+"kaaaaaaaakbk",
+"kkkkkkkkkkk.",
+"............",
+"............"
+],
+"palette": {
+"a": "#bfe8d0",
+"b": "#49be79",
+"c": "#e2f3e9",
+"h": "#ffffff",
+"k": "#05070c"
+}
+},
+"ICE_WATER": {
+"rows": [
+"............",
+"....kk......",
+"...kxxk.....",
+"...kxxk.....",
+"....kk......",
+"..kkkkkkkk..",
+".kchccaaabk.",
+".kcaaaaaabk.",
+".kcaaaaaabk.",
+".kaaaaaabbk.",
+"..kkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#9fd4ff",
+"b": "#028eff",
+"c": "#d8edfd",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#4aa8ff"
+}
+},
+"LIQUID_HYDROGEN": {
+"rows": [
+"............",
+"....kkkk....",
+"...kxxxxk...",
+"..kkkkkkkk..",
+"..kchaaabk..",
+"..kcaaaabk..",
+"..kcyyyybk..",
+"..kcaaaabk..",
+"..kcaaaabk..",
+"..kaaaabbk..",
+"..kkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#6fa8e8",
+"b": "#1d66b7",
+"c": "#ddeaf8",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#33415a",
+"y": "#dff0ff"
+}
+},
+"LIQUID_NITROGEN": {
+"rows": [
+"............",
+"............",
+".kkkkkkkkkk.",
+"kchcaaaaaabk",
+"kcaayaayaabk",
+"kcaayaayaabk",
+"kaaayaayabbk",
+"kbbbbbbbbbbk",
+".kkkkkkkkkk.",
+"..kk....kk..",
+"............",
+"............"
+],
+"palette": {
+"a": "#8fd0c8",
+"b": "#40998e",
+"c": "#e3f2f0",
+"h": "#ffffff",
+"k": "#05070c",
+"y": "#dffaf5"
+}
+},
+"HYDROCARBON": {
+"rows": [
+"............",
+"...kkkkkk...",
+"..kccccaak..",
+"..kkkkkkkk..",
+"..kcaaaabk..",
+"..kxxxxxxk..",
+"..kcaaaabk..",
+"..kcaaaabk..",
+"..kxxxxxxk..",
+"..kaaaabbk..",
+"...kkkkkk...",
+"............"
+],
+"palette": {
+"a": "#5a4a3a",
+"b": "#382e24",
+"c": "#87715b",
+"k": "#05070c",
+"x": "#e0a030"
+}
+},
+"FUEL": {
+"rows": [
+"............",
+"....kkk.....",
+"...kxxxk.kk.",
+"..kkkkkkkak.",
+"..kchaaaabk.",
+"..kcaayaabk.",
+"..kcayyyabk.",
+"..kcaayaabk.",
+"..kcaaaaabk.",
+"..kaaaabbbk.",
+"..kkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#d04a3a",
+"b": "#852b20",
+"c": "#e2a39b",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#33333e",
+"y": "#ffe08a"
+}
+},
+"ANTIMATTER": {
+"rows": [
+"............",
+"....kkkk....",
+"..kkccaakk..",
+".kchaaaaabk.",
+".kcaagggabk.",
+"kcaaggggaabk",
+"kcaaggggaabk",
+".kaaaggaabk.",
+".kbaaaaabbk.",
+"..kkbbbbkk..",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#7a4ad0",
+"b": "#49248b",
+"c": "#c1ade6",
+"g": "#fff2b0",
+"h": "#ffffff",
+"k": "#05070c"
+}
+},
+"EXOTIC_MATTER": {
+"rows": [
+"............",
+"....kkkk....",
+"..kkaaaakk..",
+".kaakkkkaak.",
+".kakccckkak.",
+"kakckkkckkak",
+"kakckgkckak.",
+"kakckkcckak.",
+".kakcccckak.",
+".kaakkkkaak.",
+"..kkaaaakk..",
+"....kkkk...."
+],
+"palette": {
+"a": "#d04ac0",
+"c": "#e6addf",
+"g": "#fff2b0",
+"k": "#05070c"
+}
+},
+"FAB_MATS": {
+"rows": [
+"............",
+".kkkkkkkkkk.",
+".kccccccaak.",
+".kkkkaakkkk.",
+"....kaak....",
+"....kaak....",
+"....kaak....",
+"....kaak....",
+".kkkkaakkkk.",
+".kaaaaaabbk.",
+".kkkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#c98a4b",
+"b": "#845627",
+"c": "#e1c5aa",
+"k": "#05070c"
+}
+},
+"PLASTICS": {
+"rows": [
+"............",
+"............",
+"....kkkk....",
+"...kcaabk...",
+"...kaabbk...",
+".kkkkkkkkkk.",
+"kxxxxkkyyyyk",
+"kxxxxkkyyyyk",
+"kxxxxkkyyyyk",
+".kkkk..kkkk.",
+"............",
+"............"
+],
+"palette": {
+"a": "#e8e0d0",
+"b": "#b19660",
+"c": "#f1ede4",
+"k": "#05070c",
+"x": "#5a8ad0",
+"y": "#e0508a"
+}
+},
+"FERTILIZERS": {
+"rows": [
+"............",
+"....kkkk....",
+"...kxxxxk...",
+"....kaak....",
+"...kcaaak...",
+"..kcaaaaak..",
+".kcaayyaabk.",
+".kcaayyaabk.",
+".kaaaaaabbk.",
+".kbaaaabbbk.",
+"..kkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#b89a6a",
+"b": "#7a613a",
+"c": "#ded2bf",
+"k": "#05070c",
+"x": "#7a5a3a",
+"y": "#5ad07a"
+}
+},
+"FABRICS": {
+"rows": [
+"............",
+"............",
+"..kkkkkkkkk.",
+".kcckccccak.",
+"kcaakaaaaabk",
+"kcxakaxaxabk",
+"kcaakaaaaabk",
+"kabbkaxaxabk",
+".kbbkaaaabbk",
+"..kkkkkkkkk.",
+"............",
+"............"
+],
+"palette": {
+"a": "#c86a8a",
+"b": "#8b3351",
+"c": "#e9cad4",
+"k": "#05070c",
+"x": "#f0d0dc"
+}
+},
+"MACHINERY": {
+"rows": [
+"............",
+"....kkkk....",
+".kk.kaak.kk.",
+".kakkaakkak.",
+"..kaaaaaak..",
+"kkaakkkkaakk",
+"kaaakhhkaabk",
+"kkaakkkkabkk",
+"..kaaaabbk..",
+".kakkabkkbk.",
+".kk.kbbk.kk.",
+"....kkkk...."
+],
+"palette": {
+"a": "#9aa0a8",
+"b": "#5c636b",
+"h": "#ffffff",
+"k": "#05070c"
+}
+},
+"EQUIPMENT": {
+"rows": [
+"............",
+"............",
+"....kkkk....",
+"...kk..kk...",
+".kkkkkkkkkk.",
+"kcccccccaabk",
+"kcaaaxxaaabk",
+"kaaaaxxaabbk",
+"kaaaaaaaabbk",
+"kbbbbbbbbbbk",
+".kkkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#d06a3a",
+"b": "#854020",
+"c": "#e2b29b",
+"k": "#05070c",
+"x": "#33333e"
+}
+},
+"SHIP_PLATING": {
+"rows": [
+"............",
+"............",
+"...kkkkkkkk.",
+"..kccccccak.",
+".kkkkkkkkbk.",
+".kccccccakk.",
+"kkkkkkkkbk..",
+"kccccccakk..",
+"kaaaaaabk...",
+"kkkkkkkkk...",
+"............",
+"............"
+],
+"palette": {
+"a": "#8a96a8",
+"b": "#515c6d",
+"c": "#d4d8de",
+"k": "#05070c"
+}
+},
+"SHIP_PARTS": {
+"rows": [
+"............",
+"..kkkkkk....",
+".kccaaaak...",
+".kaaaaaak...",
+"..kkaakk....",
+"...kaak.kkk.",
+"...kaakkxxxk",
+"...kaakxxhxk",
+"..kkaakkxxxk",
+".kaaaaak.kk.",
+".kkkkkkk....",
+"............"
+],
+"palette": {
+"a": "#aab2bc",
+"c": "#e8eaed",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#ff9900"
+}
+},
+"POLYNUCLEOTIDES": {
+"rows": [
+"............",
+"..kk....kk..",
+".kaak..kxxk.",
+"..kaakkxxk..",
+"...kaxxak...",
+"...kxaaxk...",
+"..kxxkkaak..",
+".kxxk..kaak.",
+"..kxxkkaak..",
+"...kxaaxk...",
+"...kaxxak...",
+"..kaak.kxxk."
+],
+"palette": {
+"a": "#5ad0c0",
+"k": "#05070c",
+"x": "#e0508a"
+}
+},
+"BIOCOMPOSITES": {
+"rows": [
+"............",
+"....kkkk....",
+"..kkxxxxkk..",
+".kxxkkkkxxk.",
+".kxkcaakkxk.",
+".kxkaackkxk.",
+".kxkaaakkxk.",
+".kxkkaakxxk.",
+".kxxkkkkxxk.",
+"..kkxxxxkk..",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#5ab86a",
+"c": "#afd9b6",
+"k": "#05070c",
+"x": "#8a7a5a"
+}
+},
+"EXPLOSIVES": {
+"rows": [
+".......kg...",
+"......kk.g..",
+".....kk.....",
+".kkk.kkk.kkk",
+"kcakkcakkcak",
+"kaakkaakkaak",
+"kxxxxxxxxxxk",
+"kaakkaakkaak",
+"kaakkaakkaak",
+"kabkkabkkabk",
+".kkk.kkk.kkk",
+"............"
+],
+"palette": {
+"a": "#d04a3a",
+"b": "#852b20",
+"c": "#e2a39b",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#33333e"
+}
+},
+"LAB_INSTRUMENTS": {
+"rows": [
+"............",
+"....kkkk....",
+"....khck....",
+"....kcak....",
+"....kcak....",
+"...kcaaak...",
+"..kcaaaaak..",
+".kcxxxxxxbk.",
+".kxxxgxxxbk.",
+".kxxxxxxbbk.",
+"..kkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#d8e4ee",
+"b": "#6091ba",
+"c": "#e3ebf2",
+"g": "#fff2b0",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#5ad07a"
+}
+},
+"AMMUNITION": {
+"rows": [
+"............",
+".kk..kk..kk.",
+"kxxkkxxkkxxk",
+"kxxkkxxkkxxk",
+"kcakkcakkcak",
+"kcakkcakkcak",
+"kaakkaakkaak",
+"kaakkaakkaak",
+"kabkkabkkabk",
+"kbbkkbbkkbbk",
+"kkkkkkkkkkkk",
+"............"
+],
+"palette": {
+"a": "#c9a04a",
+"b": "#836627",
+"c": "#e1cfa8",
+"k": "#05070c",
+"x": "#d86a3a"
+}
+},
+"FOOD": {
+"rows": [
+"............",
+"............",
+"..kkkkkkkk..",
+".kccccccaak.",
+".kkkkkkkkkk.",
+".kcaaaaaabk.",
+".kxxxxxxxxk.",
+".kxxhxxxxxk.",
+".kcaaaaaabk.",
+".kkkkkkkkkk.",
+"............",
+"............"
+],
+"palette": {
+"a": "#c8c8d0",
+"b": "#757588",
+"c": "#e9e9ec",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#d04a3a"
+}
+},
+"SUPERGRAINS": {
+"rows": [
+".....kk.....",
+"....kcak....",
+"...kakkak...",
+"..kcakkaak..",
+"...kakkak...",
+"..kcakkaak..",
+"...kakkak...",
+"....kaak....",
+".kk..kxk.kk.",
+"kxxk.kxkkxxk",
+".kxxkkxkxxk.",
+"..kkxxxxkk.."
+],
+"palette": {
+"a": "#e8c04a",
+"c": "#f4e6bf",
+"k": "#05070c",
+"x": "#7aa84a"
+}
+},
+"CLOTHING": {
+"rows": [
+"............",
+"..kkk..kkk..",
+".kcaakkaaak.",
+"kcaaaaaaaabk",
+"kaakaaaakabk",
+".kkkcaaakkk.",
+"...kcaaak...",
+"...kcaaak...",
+"...kaaabk...",
+"...kaabbk...",
+"...kkkkkk...",
+"............"
+],
+"palette": {
+"a": "#5a8ad0",
+"b": "#295390",
+"c": "#bed0ea",
+"k": "#05070c"
+}
+},
+"JEWELRY": {
+"rows": [
+"............",
+".....kk.....",
+"....kxxk....",
+"....kxhk....",
+"...kkkkkk...",
+"..kcak.kabk.",
+".kcak...kabk",
+".kak.....kbk",
+".kaak...kabk",
+"..kaakkkabk.",
+"...kkbbbkk..",
+".....kkk...."
+],
+"palette": {
+"a": "#f2b830",
+"b": "#a97a0b",
+"c": "#f5dea8",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#5ad0ff"
+}
+},
+"MEDICINE": {
+"rows": [
+"............",
+"............",
+"....kkkk....",
+".kkkk..kkkk.",
+"kcccccccaabk",
+"kcaaaxxaaabk",
+"kcaaxxxxaabk",
+"kaaaaxxaabbk",
+"kaaaaaaaabbk",
+"kbbbbbbbbbbk",
+".kkkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#f0f0f0",
+"b": "#959595",
+"c": "#ebebeb",
+"k": "#05070c",
+"x": "#d83a3a"
+}
+},
+"DRUGS": {
+"rows": [
+"............",
+"............",
+"......kkkk..",
+".....kxxxxk.",
+"....kxxhxxk.",
+"...kaxxxxk..",
+"..kaaaxxk...",
+".kcaaaak....",
+".kcaaak.....",
+".kaaak......",
+"..kkk.......",
+"............"
+],
+"palette": {
+"a": "#f0f0f0",
+"c": "#ebebeb",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#d83a8a"
+}
+},
+"MOOD_REGULATORS": {
+"rows": [
+"............",
+"....kkkk....",
+"....kxxk....",
+"...kkkkkk...",
+"...kchaak...",
+"...kcaaak...",
+"...kyyyyk...",
+"...kyhyyk...",
+"...kcaaak...",
+"...kaaabk...",
+"...kkkkkk...",
+"............"
+],
+"palette": {
+"a": "#e8a04a",
+"b": "#a86515",
+"c": "#f4dcbf",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#f0f0f0",
+"y": "#5a8ad0"
+}
+},
+"GENE_THERAPEUTICS": {
+"rows": [
+"............",
+"....kkkk....",
+"....kxxk....",
+"...kkkkkk...",
+"...kchaak...",
+"...kcxaak...",
+"...kcaxak...",
+"...kcxaak...",
+"...kcaxak...",
+"...kaaabk...",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#bfe8d0",
+"b": "#49be79",
+"c": "#e2f3e9",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#2a8a5a"
+}
+},
+"VIRAL_AGENTS": {
+"rows": [
+"............",
+"..k..kk..k..",
+"...kkaakk...",
+".k.kaaaak.k.",
+"..kaaxaaak..",
+".kaaaaaxaak.",
+".kaxaaaaaak.",
+"..kaaaxaak..",
+".k.kaaaak.k.",
+"...kkaakk...",
+"..k..kk..k..",
+"............"
+],
+"palette": {
+"a": "#8ad04a",
+"k": "#05070c",
+"x": "#d04a3a"
+}
+},
+"FIREARMS": {
+"rows": [
+"............",
+"............",
+".kkkkkkkkk..",
+"kcaaaaaaaak.",
+"kaaaaaaaabk.",
+".kkkkaakkk..",
+"....kaakxk..",
+"....kaakk...",
+"....kaak....",
+"....kabk....",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#6a6e78",
+"b": "#42444a",
+"c": "#9fa2aa",
+"k": "#05070c",
+"x": "#8a5a3a"
+}
+},
+"ASSAULT_RIFLES": {
+"rows": [
+"............",
+"............",
+"..........k.",
+".kk.....kkak",
+"kaakkkkkaak.",
+"kaaaaaaaak..",
+".kkaakkakk..",
+"..kaak.kk...",
+"..kabk......",
+"..kkk.......",
+"............",
+"............"
+],
+"palette": {
+"a": "#5a5e66",
+"b": "#383a3f",
+"k": "#05070c"
+}
+},
+"LASER_RIFLES": {
+"rows": [
+"............",
+"............",
+"............",
+".kkkkkkkkk.g",
+"kcaaaaaaaakg",
+"kaxxaaaaaak.",
+".kkaakkkkk..",
+"..kaak......",
+"..kabk......",
+"..kkk.......",
+"............",
+"............"
+],
+"palette": {
+"a": "#6a7088",
+"b": "#424554",
+"c": "#a6aab8",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#ff5a5a"
+}
+},
+"MILITARY_EQUIPMENT": {
+"rows": [
+"............",
+"............",
+"...kkkkkk...",
+"..kccaaaak..",
+".kcaaaaaabk.",
+".kcaaaaaabk.",
+"kkkkkkkaabk.",
+"kxxhxxkaabk.",
+"kkkkkkkabbk.",
+".k....kbbk..",
+"......kkk...",
+"............"
+],
+"palette": {
+"a": "#6a7a4a",
+"b": "#424c2e",
+"c": "#99a978",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#33415a"
+}
+},
+"ELECTRONICS": {
+"rows": [
+"............",
+"............",
+".kkkkkkkkkk.",
+"kaaaaaaaaaak",
+"kaxxakkaayak",
+"kaxxakkaaaak",
+"kaaaaaayayak",
+"kayakkkaaaak",
+"kaaakxkayaak",
+"kaaaaaaaaaak",
+".kkkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#3a8a5a",
+"k": "#05070c",
+"x": "#33333e",
+"y": "#f2b830"
+}
+},
+"MICROPROCESSORS": {
+"rows": [
+"............",
+"..k.k.k.k...",
+".kkkkkkkkk..",
+"kkaaaaaaakk.",
+".kaaaaaaak..",
+"kkaaxxxaakk.",
+".kaaxhxaak..",
+"kkaaxxxaakk.",
+".kaaaaaaak..",
+"kkaaaaaaakk.",
+".kkkkkkkkk..",
+"..k.k.k.k..."
+],
+"palette": {
+"a": "#44444e",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#8a8f99"
+}
+},
+"ADVANCED_CIRCUITRY": {
+"rows": [
+"............",
+"..k.k.k.k...",
+".kkkkkkkkk..",
+"kkaxaaaxakk.",
+".kaaxaxaak..",
+"kkaaaxaaakk.",
+".kaxxgxxak..",
+"kkaaaxaaakk.",
+".kaaxaxaak..",
+"kkaxaaaxakk.",
+".kkkkkkkkk..",
+"..k.k.k.k..."
+],
+"palette": {
+"a": "#2a5a8a",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#f2b830"
+}
+},
+"NEURAL_CHIPS": {
+"rows": [
+"............",
+"..k.k.k.k...",
+".kkkkkkkkk..",
+"kkaaaaaaakk.",
+".kaaxxxaak..",
+"kkaxxgxxakk.",
+".kaxgxgxak..",
+"kkaxxgxxakk.",
+".kaaxxxaak..",
+"kkaaaaaaakk.",
+".kkkkkkkkk..",
+"..k.k.k.k..."
+],
+"palette": {
+"a": "#5a3a7a",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#ff8ad0"
+}
+},
+"AI_MAINFRAMES": {
+"rows": [
+"............",
+"..kkkkkkkk..",
+"..kaaaaaak..",
+"..kxgxxxxk..",
+"..kaaaaaak..",
+"..kxxgxxxk..",
+"..kaaaaaak..",
+"..kxxxxgxk..",
+"..kaaaaaak..",
+"..kxgxxxxk..",
+"..kkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#44444e",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#2a2a32"
+}
+},
+"HOLOGRAPHICS": {
+"rows": [
+"............",
+".....kk.....",
+"....kcak....",
+"...kcaaak...",
+"..kcaaaaak..",
+".kcaaaaaaak.",
+".kkkkkkkkkk.",
+"...g..x..y..",
+"..g...x...y.",
+".g....x....y",
+"............",
+"............"
+],
+"palette": {
+"a": "#c8d8ee",
+"c": "#e1e9f4",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#5ad0ff",
+"y": "#ff8ad0"
+}
+},
+"CYBER_IMPLANTS": {
+"rows": [
+"............",
+"............",
+"...kkkkkk...",
+"..kccccaak..",
+".kcakkkkaak.",
+"kcakxxxxkabk",
+"kcakxghxkabk",
+".kakxxxxkbk.",
+"..kkkkkkkk..",
+"...kbbbbk...",
+"....kkkk....",
+"............"
+],
+"palette": {
+"a": "#a8b0ba",
+"b": "#616c7a",
+"c": "#e8eaed",
+"g": "#fff2b0",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#33a0d0"
+}
+},
+"NANOBOTS": {
+"rows": [
+"............",
+"..kk....kk..",
+".kcak..kcak.",
+"kkaakkkkaakk",
+".kggk..kggk.",
+"k.kk.kk.kk.k",
+"............",
+".....kk.....",
+"....kcak....",
+"...kkaakk...",
+"....kggk....",
+"...k.kk.k..."
+],
+"palette": {
+"a": "#a8d0e8",
+"c": "#e0edf5",
+"g": "#fff2b0",
+"k": "#05070c"
+}
+},
+"ROBOTIC_DRONES": {
+"rows": [
+"kkk......kkk",
+"kcak....kcak",
+".kkak..kakk.",
+"...kakkak...",
+"...kaaaak...",
+"...kaxhak...",
+"...kaaaak...",
+"...kakkak...",
+".kkak..kakk.",
+"kaak....kaak",
+"kkk......kkk",
+"............"
+],
+"palette": {
+"a": "#8a96a8",
+"c": "#d4d8de",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#33a0d0"
+}
+},
+"QUANTUM_STABILIZERS": {
+"rows": [
+"............",
+"...kkkkkk...",
+"..kaaaaaak..",
+".kaakkkkaak.",
+"kaak.kk.kaak",
+"kak.kggk.kak",
+"kak.kggk.kak",
+"kaak.kk.kaak",
+".kaakkkkabk.",
+"..kaaaabbk..",
+"...kkkkkk...",
+"............"
+],
+"palette": {
+"a": "#5a8ad0",
+"b": "#295390",
+"g": "#fff2b0",
+"k": "#05070c"
+}
+},
+"QUANTUM_DRIVES": {
+"rows": [
+"............",
+"....kkkk....",
+"...kcaaak...",
+"..kcaaaaak..",
+".kxxxxxxxxk.",
+".kcaaaaaabk.",
+".kcaaaaaabk.",
+".kxxxxxxxxk.",
+"..kaaaabbk..",
+"..kkgkkgkk..",
+"...kg..gk...",
+"....g..g...."
+],
+"palette": {
+"a": "#7a6ad0",
+"b": "#3f2f94",
+"c": "#d4cfee",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#33333e"
+}
+},
+"GRAVITON_EMITTERS": {
+"rows": [
+"............",
+".g...kk...g.",
+"..g.kcak.g..",
+".g.kcaaak.g.",
+"...kaaaak...",
+"....kaak....",
+"....kxxk....",
+"...kaaaak...",
+"..kcaaaaak..",
+".kaaaaaabbk.",
+".kkkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#8a5fd0",
+"b": "#522b91",
+"c": "#d3c4eb",
+"g": "#fff2b0",
+"k": "#05070c",
+"x": "#33333e"
+}
+},
+"MICRO_FUSION_GENERATORS": {
+"rows": [
+"............",
+"..kkkkkkkk..",
+".kaaaaaaaak.",
+".kakkkkkkak.",
+".kakcggckak.",
+".kakgggggak.",
+".kakgggggak.",
+".kakcggckak.",
+".kakkkkkkak.",
+".kbbbbbbbbk.",
+"..kkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#8a8f99",
+"b": "#545860",
+"c": "#ccced2",
+"g": "#fff2b0",
+"k": "#05070c"
+}
+},
+"SHIP_SALVAGE": {
+"rows": [
+"............",
+"....kkk.....",
+"...kcaak....",
+"..kcaaaak...",
+"..kaakkak.g.",
+".kcaak.k.g..",
+".kaaak......",
+".kaakk.kk...",
+".kaak.kcak..",
+".kabkkaabk..",
+"..kbbbbbk...",
+"...kkkkk...."
+],
+"palette": {
+"a": "#8a7a6a",
+"b": "#564c42",
+"c": "#bab0a7",
+"g": "#fff2b0",
+"k": "#05070c"
+}
+},
+"RELIC_TECH": {
+"rows": [
+"............",
+".....kk.....",
+"....kcak....",
+"....kaak....",
+"...kcaaak...",
+"...kaxxak...",
+"...kaaaak...",
+"...kaxaak...",
+"..kcaaaabk..",
+"..kaaxaabk..",
+".kkkkkkkkkk.",
+"............"
+],
+"palette": {
+"a": "#4a6a6a",
+"b": "#2e4242",
+"c": "#739999",
+"k": "#05070c",
+"x": "#5affd0"
+}
+},
+"NOVEL_LIFEFORMS": {
+"rows": [
+"............",
+"............",
+"...kkk..kk..",
+"..kaaakkaak.",
+".kaxaaaaxak.",
+".kaaaaaaaak.",
+"kaaaakkaaabk",
+"kaaakxxkaabk",
+".kaaakkabbk.",
+".kkbbbbbkk..",
+"...kkkkk....",
+"............"
+],
+"palette": {
+"a": "#6ad0a0",
+"b": "#2f9464",
+"k": "#05070c",
+"x": "#1a1a22"
+}
+},
+"BOTANICAL_SPECIMENS": {
+"rows": [
+"............",
+"....kk.kk...",
+"...kxxkxxk..",
+"....kxxxk...",
+".....kxk....",
+"...kkkkkk...",
+"..kch.x.ak..",
+"..kc.xx.ak..",
+"..kcyyyyak..",
+"..kayyyybk..",
+"..kkkkkkkk..",
+"............"
+],
+"palette": {
+"a": "#c8e0ee",
+"b": "#4998c7",
+"c": "#e1edf4",
+"h": "#ffffff",
+"k": "#05070c",
+"x": "#5ab86a",
+"y": "#7a5a3a"
+}
+},
+"CULTURAL_ARTIFACTS": {
+"rows": [
+"............",
+"....kkkk....",
+"...kccaak...",
+"....kaak....",
+"...kcaaak...",
+"..kcaaaaak..",
+".kcaxxxxabk.",
+".kaaaaaabbk.",
+"..kaxxxabk..",
+"...kaabbk...",
+"...kkkkkk...",
+"............"
+],
+"palette": {
+"a": "#c8784a",
+"b": "#824928",
+"c": "#e0bda8",
+"k": "#05070c",
+"x": "#3a6a9a"
+}
+}
+}
+}

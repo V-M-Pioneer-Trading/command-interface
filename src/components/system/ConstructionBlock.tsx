@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GoodName } from "../common/GoodName";
 import type { Waypoint } from "../../api/navigationService";
 import { SCOPE_UNIVERSE_REFRESH, gateReason, useOperator } from "../../context/OperatorContext";
 import { useStoredMarketsQuery } from "../../hooks/queries";
@@ -58,7 +59,9 @@ export function ConstructionBlock({ waypoint, waypoints, read }: { waypoint: str
                   aria-pressed={picked === m.tradeSymbol}
                   onClick={() => { setPicked(m.tradeSymbol); }}
                 >
-                  <span>{m.tradeSymbol}</span>
+                  <span>
+                    <GoodName symbol={m.tradeSymbol} size={24} />
+                  </span>
                   <span>
                     {formatNumber(m.fulfilled)} of {formatNumber(m.required)}
                   </span>

@@ -11,6 +11,7 @@ import { navigationService, type Market, type SystemWaypointsResponse } from "..
 import type { ShipTool } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
+import { goodSprites } from "../../testing/sprites";
 
 const WP = "X1-A-A1";
 const OTHER = "X1-A-B2";
@@ -261,6 +262,8 @@ describe("ShipSection docked at a market", () => {
     mount("S-1", operator(), "cargo");
     await screen.findByText("10cr");
     await pick("IRON_ORE");
+    expect(goodSprites(found(".lcars-cargo__row"))).toEqual(["good-IRON_ORE 24"]);
+    expect(goodSprites(found(".lcars-cargo__ticket"))).toEqual(["good-IRON_ORE 48"]);
     fireEvent.click(btn("Buy"));
     expect(buy).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "4" } });
@@ -928,11 +931,11 @@ describe("ShipSection outfitting (meta#196)", () => {
   const YARD = "X1-A-C3";
   const reqs = (power: number, crew: number, slots: number) => ({ power, crew, slots });
   const held = (symbol: string, name: string) => ({ symbol, name, description: "", units: 1 });
-  const inHold = [held("MOUNT_SENSOR", "Sensor"), held("MODULE_CREW", "Crew quarters"), held("MODULE_BIG", "Big bay"), held("MODULE_MYSTERY", "Mystery box")];
+  const inHold = [held("MOUNT_SENSOR_ARRAY_I", "Sensor"), held("MODULE_CREW", "Crew quarters"), held("MODULE_BIG", "Big bay"), held("MODULE_MYSTERY", "Mystery box")];
   /** A ship of ours that carries the parts the hold parts' requirements are read from. */
   const reference = () =>
     ship("S-2", "DOCKED", WP, {
-      mounts: [{ ...part("MOUNT_SENSOR"), requirements: reqs(2, 0, 0) }],
+      mounts: [{ ...part("MOUNT_SENSOR_ARRAY_I"), requirements: reqs(2, 0, 0) }],
       modules: [{ ...module_("MODULE_CREW", 1), requirements: reqs(1, 0, 1) }, { ...module_("MODULE_BIG", 3), requirements: reqs(1, 0, 3) }],
     } as never);
   const rig = (extra: Partial<Ship> = {}, status: Status = "DOCKED", waypoint = YARD) =>
@@ -1051,12 +1054,13 @@ describe("ShipSection outfitting (meta#196)", () => {
     fireEvent.click(btn("Mount 2 · free"));
     const sensor = row("Sensor");
     expect(within(sensor).getByRole("button", { name: "Install" })).toBeTruthy();
+    expect(goodSprites(sensor)).toEqual([expect.stringMatching(/^part-t_sensor-\d 24$/)]);
     expect(screen.queryByText("Crew quarters")).toBeNull();
     await within(sensor).findByText("fee 500 credits");
     fireEvent.click(within(sensor).getByRole("button", { name: "Install" }));
     fireEvent.click(btn("Confirm"));
     await waitFor(() => { expect(fleetService.installMount).toHaveBeenCalledTimes(1); });
-    expect(fleetService.installMount).toHaveBeenCalledWith("S-1", "MOUNT_SENSOR", "tok");
+    expect(fleetService.installMount).toHaveBeenCalledWith("S-1", "MOUNT_SENSOR_ARRAY_I", "tok");
     expect(fleetService.installModule).not.toHaveBeenCalled();
     await screen.findByText("Click a part to see what it is.");
   });

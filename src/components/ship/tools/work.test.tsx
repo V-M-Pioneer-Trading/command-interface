@@ -17,6 +17,7 @@ import { ShipSection } from "../ShipSection";
 import type { ShipFacts } from "./facts";
 import type { Course } from "./types";
 import { useWork, type JobId } from "./useWork";
+import { goodSprites } from "../../../testing/sprites";
 
 /**
  * The Work tool (meta#398). Criterion 1, per job: the conditions the card lists are the gate's own, so a job shown Ready is
@@ -355,5 +356,7 @@ describe("the Work tool on the Ship screen", () => {
     await screen.findByText("Survey found 1 spot: IRON_ORE");
     await pick(/^Mine/);
     await waitFor(() => { expect(document.querySelector(".lcars-survey-card")).toBeTruthy(); });
+    const card = document.querySelector(".lcars-survey-card");
+    expect(card && goodSprites(card)).toEqual(["good-IRON_ORE 24"]);
   });
 });

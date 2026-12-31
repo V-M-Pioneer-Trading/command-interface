@@ -1,0 +1,26 @@
+/* A good's name with its sprite. The words keep the baseline of the line; the sprite is centred on it. */
+.lcars-good {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+}
+
+.lcars-good > svg {
+  flex: none;
+  align-self: center;
+}
+
+/* A list row keeps its height: the 24 px sprite takes no more of the line than the words and reaches into the padding. */
+.lcars-good > svg[width="24"] {
+  margin-block: -4px;
+}
+
+/* On a card the words stand at the middle of the 48 px sprite, not at its top. */
+.lcars-good:has(> svg[width="48"]) {
+  align-items: center;
+}
+
+/* The Cargo list's name column is narrow on a phone: a long symbol breaks and does not run into the prices. */
+.lcars-cargo__good .lcars-good {
+  overflow-wrap: anywhere;
+}

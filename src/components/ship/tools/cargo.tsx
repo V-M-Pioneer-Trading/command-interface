@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GoodName } from "../../common/GoodName";
 import { useIsFetching, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { Panel } from "../../common/Panel";
 import { PillButton } from "../../common/PillButton";
@@ -162,7 +163,9 @@ export function Middle({ facts, actions }: ToolProps) {
         aria-pressed={pick === symbol}
         onClick={() => { choose(symbol); }}
       >
-        <span className="lcars-cargo__good">{symbol}</span>
+        <span className="lcars-cargo__good">
+          <GoodName symbol={symbol} size={24} />
+        </span>
         {atMarket && <span>{pay === undefined ? "–" : cr(pay)}</span>}
         {atMarket && <span>{get === undefined ? "–" : cr(get)}</span>}
         <span>{units === 0 ? "–" : units}</span>
@@ -246,7 +249,9 @@ export function Middle({ facts, actions }: ToolProps) {
             <p className="lcars-ship__hint">Pick a good from the list.</p>
           ) : (
             <>
-              <h3 className="lcars-cargo__title">{pick}</h3>
+              <h3 className="lcars-cargo__title">
+                <GoodName symbol={pick} size={48} />
+              </h3>
               {o.notTradedHere && <p className="lcars-ship__hint">Not traded here</p>}
               <div role="group" aria-label="Action" className="lcars-cargo__actions">
                 {o.offers.map((offer) => (

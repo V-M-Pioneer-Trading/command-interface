@@ -64,6 +64,8 @@ export interface RowWords {
   dot: string;
   path: string;
   goods: string;
+  /** The goods `goods` names, one per comma word; none where it names no good. */
+  symbols?: readonly string[];
   /** For a row that is no route: what its money is. */
   what: string | null;
 }
@@ -95,6 +97,7 @@ export function rowWords(r: RouteRow): RowWords {
         dot: r.kind ?? "unknown",
         path: scout ? `Markets of ${r.from ?? "?"}` : `${r.from ?? "?"} → ${r.to ?? (r.kind === "mining" ? "no market yet" : "?")}`,
         goods: scout ? "prices" : good === null ? "nothing sold yet" : sentence(good),
+        ...(!scout && good !== null && { symbols: r.good === null ? r.sold : [r.good] }),
         what: null,
       };
     }

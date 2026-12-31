@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { GoodName } from "../common/GoodName";
 import "./ShipLists.css";
 import { useCountdown } from "../../hooks/useCountdown";
 import { formatCountdown } from "../../utils/spaceTraders";
@@ -18,7 +20,12 @@ function SurveyCard({ survey, disabled, reason, onExtract }: SurveyActions & { s
   return (
     <li className={`lcars-survey-card ${expired ? "is-expired" : ""}`}>
       <div className="lcars-survey-card__deposits">
-        {survey.deposits.map((d) => d.symbol).join(", ")}
+        {survey.deposits.map((d, i) => (
+          <Fragment key={i}>
+            {i > 0 && ", "}
+            <GoodName symbol={d.symbol} size={24} />
+          </Fragment>
+        ))}
       </div>
       <div className="lcars-survey-card__meta">
         <span>{survey.size}</span>
