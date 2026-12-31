@@ -251,6 +251,8 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
 
   const market = "/api/market/v1/systems";
   const stored = (symbol: string, type: string) => ({ symbol, readAt: "2026-12-14T10:00:00Z", imports: [], exports: [], exchange: [], tradeGoods: [{ symbol: "IRON_ORE", type, tradeVolume: 50, purchasePrice: 10, sellPrice: 15 }] });
+  if (path === "/api/market/v1/goods/IRON_ORE/supply-chain")
+    return json({ goodSymbol: "IRON_ORE", known: true, truncated: false, marketsStored: 2, goods: [{ symbol: "IRON_ORE", madeFrom: [] }], usedFor: [] });
   if (path === `${market}/${SYSTEM}/markets`) return json({ systemSymbol: SYSTEM, markets: [stored(MARKET_WP, "EXPORT"), stored(YARD_WP, "IMPORT")] });
   if (path === `${market}/${SYSTEM}/opportunities`)
     return json({ systemSymbol: SYSTEM, truncated: false, opportunities: [{ good: "IRON_ORE", buyWaypointSymbol: MARKET_WP, sellWaypointSymbol: YARD_WP, purchasePrice: 10, sellPrice: 15, difference: 5, buyTradeVolume: 50, sellTradeVolume: 50, distance: 14, buyReadAt: "2026-12-14T10:00:00Z", sellReadAt: "2026-12-14T10:00:00Z" }] });

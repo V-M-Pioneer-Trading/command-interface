@@ -22,7 +22,8 @@ const OLD_TAB = new Map<string, ShipTool>([["market", "cargo"], ["systems", "par
  * A route with a parameter is a new arm, so the compiler finds every `switch` that must learn it.
  */
 export type Route =
-  | { kind: "section"; section: Section }
+  /** `good` is `#/trading/<system>/<good>` (meta#523): Trading opens on that good's prices. */
+  | { kind: "section"; section: Section; good?: { system: string; symbol: string } }
   | { kind: "ship"; symbol: string; tool?: ShipTool }
   | { kind: "system"; symbol: string; ship?: string; place?: string }
   | { kind: "fleet"; waypoint: string }
@@ -79,6 +80,11 @@ export function parseHash(hash: string): Route {
   }
   if (name === "autopilot" && param === "model") return { kind: "autopilot", tab: "knobs", knobClass: "model" };
   if (name === "autopilot") return { kind: "autopilot", tab: AUTOPILOT_TABS.find((t) => t === param) ?? "status" };
+  if (name === "trading") {
+    const system = decoded(param);
+    const symbol = decoded(tabParam);
+    if (system && symbol) return { kind: "section", section: "trading", good: { system, symbol } };
+  }
   const section = SECTIONS.find((s) => s === name);
   return section ? { kind: "section", section } : OVERVIEW;
 }
@@ -106,6 +112,11 @@ export const BUILT_SECTIONS: readonly Section[] = ["overview", "fleet", "autopil
 /** The link to one menu section: `#/<section>`. */
 export function sectionHref(section: Section): string {
   return `#/${section}`;
+}
+
+/** The link to one good's prices in Trading, dropped from the hash once opened. */
+export function tradingHref(system: string, good: string): string {
+  return `#/trading/${encodeURIComponent(system)}/${encodeURIComponent(good)}`;
 }
 
 /** The link to one ship: `#/ship/<symbol>`, or `#/ship/<symbol>/<tool>` for one of its tools. The symbol is encoded, so whoever parses the route must decode it. */
@@ -152,7 +163,7 @@ function hrefOf(route: Route): string {
     case "routes":
       return ROUTES_HREF;
     case "section":
-      return sectionHref(route.section);
+      return route.good === undefined ? sectionHref(route.section) : tradingHref(route.good.system, route.good.symbol);
   }
 }
 

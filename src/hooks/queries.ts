@@ -388,6 +388,18 @@ export function useGoodHistoryQuery(systemSymbol: string, goodSymbol: string) {
   });
 }
 
+/** The supply chain of one good (meta#523): asked when its card or material is first opened, then kept. */
+export function useSupplyChainQuery(systemSymbol: string, goodSymbol: string, enabled = true) {
+  return useQuery({
+    ...storedMarketReads,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    enabled,
+    queryKey: queryKeys.supplyChain(systemSymbol, goodSymbol),
+    queryFn: () => marketService.getSupplyChain(systemSymbol, goodSymbol),
+  });
+}
+
 /** One ship's task from the shared read: a task, `null` (no task) or, while the read is unanswered or failed, the query's own state. */
 export function useShipTaskQuery(shipSymbol: string) {
   return useQuery({

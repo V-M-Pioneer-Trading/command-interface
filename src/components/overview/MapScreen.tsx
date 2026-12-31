@@ -85,6 +85,12 @@ export function MapScreen({
     if (openingPlace !== undefined) return { kind: "waypoint", symbol: openingPlace };
     return openingShip === undefined ? null : { kind: "ship", symbol: openingShip, course: null };
   });
+  // A place link pressed on this map (meta#523): the map is already mounted, so it is picked when it arrives.
+  const [linkedPlace, setLinkedPlace] = useState(openingPlace);
+  if (openingPlace !== linkedPlace) {
+    setLinkedPlace(openingPlace);
+    if (openingPlace !== undefined) setPick({ kind: "waypoint", symbol: openingPlace });
+  }
   const linked = openingShip ?? openingPlace;
   useEffect(() => {
     if (linked !== undefined) onShipOpened();

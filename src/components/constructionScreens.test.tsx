@@ -7,6 +7,7 @@ import { agentService, type Ship } from "../api/agentService";
 import { automationService } from "../api/automationService";
 import { ApiError, NotStoredError, WriteTimeoutError } from "../api/client";
 import { fleetService } from "../api/fleetService";
+import { marketService } from "../api/marketService";
 import { navigationService, type ConstructionSiteResponse, type Market, type SystemWaypointsResponse } from "../api/navigationService";
 import { HOLD_MARGIN_MS, resetSupplyHold } from "../hooks/purchaseHold";
 import { installMapSize, uninstallMapSize } from "../testing/mapSize";
@@ -15,6 +16,8 @@ import { OverviewSection } from "./overview/OverviewSection";
 import { resetPanelHidden } from "./overview/panelHidden";
 import { resetStartDecision } from "./overview/startDecision";
 import { ShipSection } from "./ship/ShipSection";
+import { SectionCell } from "./layout/SectionCell";
+import { useRoute } from "../routing/route";
 import { goodSprites } from "../testing/sprites";
 
 // meta#521: construction sites on the map and the place panel, "Read site" / "Read again", and Supply in Cargo.
@@ -90,6 +93,10 @@ beforeEach(() => {
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
+  vi.spyOn(marketService, "getSupplyChain").mockResolvedValue({
+    goodSymbol: "FAB_MATS", known: true, truncated: false, marketsStored: 1,
+    goods: [{ symbol: "FAB_MATS", madeFrom: ["IRON"], exportedBy: [] }, { symbol: "IRON", madeFrom: [], exportedBy: [M1] }],
+  });
   vi.spyOn(fleetService, "supplyConstruction").mockResolvedValue({ data: {} });
 });
 afterEach(() => {
@@ -316,5 +323,37 @@ describe("Supply in Cargo (meta#521)", () => {
     mount(<ShipSection symbol="S-1" tool="cargo" />);
     await screen.findByText(/Supply stays shut/);
     expect(screen.getByRole("link", { name: "the site's panel ›" }).getAttribute("href")).toBe(`#/system/${SYSTEM}/place/${GATE}`);
+  });
+});
+
+describe("Made from under a construction material (meta#523)", () => {
+  it("reads nothing before a material is picked, then lists what it is made from with links to the market and the good", async () => {
+    await overview(visitor);
+    await pickGate();
+    const material = await block().findByRole("button", { name: /FAB_MATS/ });
+    expect(marketService.getSupplyChain).not.toHaveBeenCalled();
+    fireEvent.click(material);
+    const list = within(await block().findByRole("list", { name: "Inputs of FAB_MATS" }));
+    expect(list.getByRole("link", { name: "IRON" }).getAttribute("href")).toBe("#/trading/X1-A/IRON");
+    expect(list.getByRole("link", { name: "M1" }).getAttribute("href")).toBe(`#/system/X1-A/place/${M1}`);
+    expect(marketService.getSupplyChain).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the market link under a material, on the real map screen (meta#523)", () => {
+  function Routed() {
+    return <SectionCell route={useRoute()} />;
+  }
+  afterEach(() => { window.history.replaceState(null, "", "/"); });
+
+  it("picks that market on the map already open", async () => {
+    window.history.replaceState(null, "", `#/system/${SYSTEM}/place/${GATE}`);
+    mount(<Routed />, visitor);
+    await screen.findByRole("region", { name: "Construction" });
+    fireEvent.click(await block().findByRole("button", { name: /FAB_MATS/ }));
+    fireEvent.click(await block().findByRole("link", { name: "M1" }));
+    await waitFor(() => { expect(panel().queryByRole("region", { name: "Construction" })).toBeNull(); });
+    expect(screen.getByRole("complementary").textContent).toContain("M1");
+    await waitFor(() => { expect(window.location.hash).toBe(`#/system/${SYSTEM}`); });
   });
 });

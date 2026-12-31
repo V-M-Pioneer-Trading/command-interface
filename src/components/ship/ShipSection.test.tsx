@@ -7,6 +7,7 @@ import { agentService, type Contract, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError, NotStoredError, WriteTimeoutError } from "../../api/client";
 import { fleetService, type ShipSurvey } from "../../api/fleetService";
+import { marketService } from "../../api/marketService";
 import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
 import type { ShipTool } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
@@ -2170,6 +2171,27 @@ describe("ShipSection Cargo: one list, one ticket (meta#397)", () => {
     expect(closest("IRON_ORE", "button").textContent).toBe("IRON_ORE10cr5cr5");
     expect(screen.getByText("Pick a good from the list.")).toBeTruthy();
     expect(screen.queryByRole("spinbutton")).toBeNull();
+  });
+
+  it("a picked good the market exports says what it is made here from, an import what it is needed here to make (meta#523)", async () => {
+    const goods = (...symbols: string[]) => symbols.map((symbol) => ({ symbol }));
+    vi.spyOn(navigationService, "getMarket").mockResolvedValue({ ...withFuel, exports: goods("FUEL"), imports: goods("IRON_ORE"), exchange: [] });
+    const read = vi.spyOn(marketService, "getSupplyChain").mockImplementation((_system, good) =>
+      Promise.resolve({
+        goodSymbol: good, known: true, truncated: false,
+        goods: [{ symbol: good, madeFrom: good === "FUEL" ? ["IRON_ORE"] : [] }],
+        usedFor: good === "IRON_ORE" ? [{ symbol: "FUEL" }] : [],
+      }),
+    );
+    mount("S-1", operator(), "cargo");
+    await screen.findByText("Also on this market");
+    expect(read).not.toHaveBeenCalled();
+    await pick("FUEL");
+    const made = await screen.findByText(/Made here from/);
+    fireEvent.click(within(made).getByRole("button", { name: "IRON_ORE" }));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "IRON_ORE" }));
+    expect((await screen.findByText(/Needed here to make/)).textContent).toBe("Needed here to make FUEL");
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("a hold good the market does not trade shows dashes, and its ticket says not traded here with no Buy or Sell", async () => {

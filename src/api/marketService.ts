@@ -9,6 +9,7 @@ export type Opportunity = Schemas["Opportunity"];
 export type SystemOpportunities = Schemas["SystemOpportunities"];
 export type SystemPriceHistory = Schemas["SystemPriceHistory"];
 export type PriceSeries = Schemas["PriceSeries"];
+export type SupplyChain = Schemas["SupplyChain"];
 
 const client = serviceClient<paths>(config.marketServiceUrl);
 
@@ -20,6 +21,9 @@ const BEFORE_ANY_RESET = "2000-01-01T00:00:00Z";
 export const marketService = {
   getSystemMarkets: (systemSymbol: string) =>
     unwrap(client.GET("/api/market/v1/systems/{systemSymbol}/markets", { params: { path: { systemSymbol } } })),
+  /** What a good is made from and used for, with the system's markets that export each good. */
+  getSupplyChain: (systemSymbol: string, goodSymbol: string) =>
+    unwrap(client.GET("/api/market/v1/goods/{goodSymbol}/supply-chain", { params: { path: { goodSymbol }, query: { system: systemSymbol } } })),
   getOpportunities: (systemSymbol: string) =>
     unwrap(client.GET("/api/market/v1/systems/{systemSymbol}/opportunities", { params: { path: { systemSymbol } } })),
   /** Every market's price changes of one good in a system, since the last reset. */
