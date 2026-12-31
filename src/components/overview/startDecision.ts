@@ -6,6 +6,14 @@
  */
 let decided = false;
 const registered = new Set<string>();
+let lastSystem: string | null = null;
+
+/** The system whose map was shown last: its name is the white one on the galaxy level. */
+export const lastShownSystem = (): string | null => lastSystem;
+
+export function markShownSystem(symbol: string): void {
+  lastSystem = symbol;
+}
 
 export const isStartDecided = (): boolean => decided;
 
@@ -24,4 +32,5 @@ export function claimRegistration(system: string): boolean {
 export function resetStartDecision(): void {
   decided = false;
   registered.clear();
+  lastSystem = null;
 }

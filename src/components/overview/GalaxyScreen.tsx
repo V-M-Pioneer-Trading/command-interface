@@ -30,6 +30,7 @@ export function GalaxyScreen({
   ships,
   tasks,
   home,
+  shown,
   tab,
   onTab,
   panelHidden,
@@ -41,6 +42,7 @@ export function GalaxyScreen({
   ships: readonly Ship[] | undefined;
   tasks: ReadonlyMap<string, TaskRead>;
   home: string | null;
+  shown: string | null;
   tab: Tab;
   onTab: (tab: Tab) => void;
   panelHidden: boolean;
@@ -66,6 +68,7 @@ export function GalaxyScreen({
             systems={res.data}
             ships={ships ?? NO_SHIPS}
             home={home}
+            shown={shown}
             kindOf={kindOfShip}
             kindOrder={KIND_ORDER}
             onOpen={onOpen}
