@@ -347,11 +347,12 @@ with generated props and no Clerk instance.
 order *is* stacking order:
 
 ```
-OrbitRingLayer → TransitPathLayer → CourseLayer → ShipHulls → WaypointLayer → ShipLayer → CrowdLayer → LabelLayer → ShipChips
+OrbitRingLayer → TransitPathLayer → CourseLayer → ShipHulls → WaypointLayer → ShipLayer → PlaceHits → CrowdLayer → LabelLayer → ShipChips
 ```
 
 Waypoint labels land on top of every icon; only the ships' name chips are painted over them (`ShipChips`,
-a copy that takes no pointer), so that no place's label covers a ship's name. A chip touches its ship on the right, left, under or above (`chipPlace.placeChips`):
+a copy that takes no pointer), so that no place's label covers a ship's name. Where a chip lies over a place's point, the press is the place's (`PlaceHits`).
+A chip touches its ship on the right, left, under or above (`chipPlace.placeChips`):
 the first inside the canvas that covers no other chip, preferably no words. Ships come after waypoints because an
 in-transit ship passing over a body is meant to take the click. A ship's name chip is part of
 its `ShipLayer` group, not of `LabelLayer`, so a click on the chip picks the ship (whatever

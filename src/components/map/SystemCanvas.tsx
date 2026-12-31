@@ -14,8 +14,9 @@ import { BADGE_LABEL, shipDrawing } from "../../map/sprites/ships";
 import { activeRingSymbol } from "../../map/activeRing";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
+import { PlaceHits } from "./layers/PlaceHits";
 import { SpriteDefs } from "./SpriteDefs";
-import { blockBoxes, labelBoxes, placeChips, raisedChips } from "./chipPlace";
+import { blockBoxes, chipBox, labelBoxes, placeChips, raisedChips } from "./chipPlace";
 import { MapControls } from "./MapControls";
 import { OrbitRingLayer } from "./layers/OrbitRingLayer";
 import { StarLayer } from "./layers/StarLayer";
@@ -298,6 +299,21 @@ export function SystemCanvas({
                 onBadgeHover: setBadgeTip,
               })}
             />
+            {onPick && (
+              <PlaceHits
+                nodes={shownNodes}
+                scale={view.scale}
+                chips={arrangedShips.flatMap((a) => {
+                  const at = chipPlaces.get(a.ship.symbol);
+                  return at ? [chipBox(a, a.ship.symbol === marks.ship, view.scale, at)] : [];
+                })}
+                onSelect={(node) => {
+                  setMapPick({ kind: "waypoint", symbol: node.symbol });
+                  onPick({ kind: "waypoint", symbol: node.symbol });
+                }}
+                onHover={setHovered}
+              />
+            )}
             <CrowdLayer
               crowds={crowds}
               scale={view.scale}

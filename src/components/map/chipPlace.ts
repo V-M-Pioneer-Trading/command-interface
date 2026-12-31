@@ -28,6 +28,18 @@ export interface ChipAt {
   y: number;
 }
 
+/**
+ * Padding around an icon's edge that also responds to hover/click, in screen px. Capped per node by `clearance`, the
+ * room it has before reaching another body's drawn icon: a flat inflation made small waypoints overhang their neighbours.
+ */
+const HIT_PAD_SCREEN = 5;
+
+/** A place's hit circle. */
+export function hitRadius(node: LayoutNode, scale: number): number {
+  const half = iconLocalSize(waypointBaseSize(node.type), scale) / 2;
+  return Math.max(half, Math.min(half + screenToLocal(HIT_PAD_SCREEN, scale), node.clearance));
+}
+
 export const labelText = (symbol: string): string => shortSymbol(symbol, systemSymbolFromWaypoint(symbol) ?? "");
 /** "Under construction" over "40 %": on one line it is cut off at the edge of the fitted map. */
 export const markLines = (mark: string): string[] => mark.split(" · ");
@@ -70,7 +82,7 @@ export function chipAt(text: string, clear: Extent, scale: number, picked: boole
   return { x: 0, y: side === "under" ? clear.bottom + gap + height / 2 : clear.top - gap - height / 2 };
 }
 
-const meets = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+export const meets = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const within = (a: Box, b: Box) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 const around = (x: number, y: number, halfWidth: number, halfHeight: number): Box => ({ left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight });
