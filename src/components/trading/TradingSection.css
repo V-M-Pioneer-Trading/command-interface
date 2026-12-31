@@ -162,7 +162,7 @@
   color: var(--lcars-text-dim);
 }
 
-/* A good's name is never broken: the price beside it goes under it where both do not fit. */
+/* The price goes under the good's name where both do not fit; a name breaks only when it is longer than a line. */
 .lcars-trading__card > .lcars-fleet__card-head {
   flex-wrap: wrap;
 }
@@ -170,6 +170,7 @@
 .lcars-trading__title {
   margin: 0;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 1.2rem;
   text-transform: uppercase;
 }
