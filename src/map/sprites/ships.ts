@@ -6,11 +6,11 @@
  */
 
 import art from "./shipArt.json";
+import { partOf } from "./parts";
 import { compileSprite, createPalette, makeGrid, setCell, spriteFromRows, lookup, type Grid, type Sprite } from "./pixel";
 
 const FRAME_ROWS: Record<string, string[]> = art.frames.rows;
 const FIXED: Record<string, string> = art.frames.fixed;
-const PART_KEYS = Object.entries(art.parts.symbolContains);
 
 /** A frame the data does not know: a plain hull. */
 const UNKNOWN_ROWS = [
@@ -69,7 +69,6 @@ export interface Fitted {
   modules?: readonly { symbol: string }[] | null | undefined;
 }
 
-const ROMAN = /_(I{1,3})$/;
 /** Cargo pods shown at most, however many tiers of hold are fitted. */
 const MAX_PODS = 4;
 
@@ -77,9 +76,11 @@ const MAX_PODS = 4;
 function fitKey({ mounts, modules }: Fitted): string {
   const tiers = new Map<string, number>();
   for (const { symbol } of [...(mounts ?? []), ...(modules ?? [])]) {
-    const kind = PART_KEYS.find(([part]) => symbol.includes(part))?.[1];
-    if (kind === undefined) continue;
-    const tier = ROMAN.exec(symbol)?.[1]?.length ?? 1;
+    const part = partOf(symbol);
+    if (part === null) continue;
+    const { kind } = part;
+    // On the hull a part without a tier counts as one.
+    const tier = Math.max(1, part.tier);
     const had = tiers.get(kind) ?? 0;
     tiers.set(kind, kind === "m_cargo" ? Math.min(MAX_PODS, had + tier) : Math.max(had, tier));
   }

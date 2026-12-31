@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import type { Ship } from "../../api/agentService";
 import type { Shipyard } from "../../api/navigationService";
 import type { ShipActions } from "../../hooks/useShipActions";
+import { PartGlyph } from "../common/SpriteIcon";
 import { bayLayout, blueprint, spanOf, type Blueprint } from "./blueprint";
 import { OutfitPanel, type OutfitTarget } from "./OutfitPanel";
 
@@ -39,6 +40,21 @@ function describe(pick: Pick, ship: Ship, plan: Blueprint): { name: string; kind
       return { name: plan.reactor.name, kind: "Reactor", text: plan.reactor.description };
     case "engine":
       return { name: plan.engine.name, kind: "Engine", text: plan.engine.description };
+  }
+}
+
+/** The symbol of the picked part; `undefined` for a free cell or point. */
+function symbolOf(pick: Pick, ship: Ship, plan: Blueprint): string | undefined {
+  switch (pick.kind) {
+    case "module":
+      return ship.modules?.[pick.index]?.symbol;
+    case "mount":
+      return plan.mounts[pick.index]?.symbol;
+    case "free":
+      return undefined;
+    case "reactor":
+    case "engine":
+      return plan[pick.kind].symbol;
   }
 }
 
@@ -116,7 +132,15 @@ export function SystemsTab({ ship, ships, actions, credits, shipyard, yard, whol
                   style={{ gridColumn: String(piece.column + 2), gridRow: `${String(piece.row + 2)} / span ${String(piece.rows)}` }}
                 >
                   <button type="button" className={cell(pick, c?.kind === "module" ? "module" : "free")} {...at(pick)}>
-                    {c?.kind === "module" ? c.part.name : "Free"}
+                    {c?.kind === "module" ? (
+                      // Under one another in a module of several rows, beside one another in one row.
+                      <span className={`lcars-blueprint__part${piece.rows > 1 ? " lcars-blueprint__part--tall" : ""}`}>
+                        <PartGlyph symbol={c.part.symbol} scale={2} />
+                        <span>{c.part.name}</span>
+                      </span>
+                    ) : (
+                      "Free"
+                    )}
                   </button>
                 </li>
               );
@@ -133,17 +157,26 @@ export function SystemsTab({ ship, ships, actions, credits, shipyard, yard, whol
                     aria-label={`Mount ${String(i + 1)} · ${mount ? mount.name : "free"}`}
                     {...at(pick)}
                   >
-                    {i + 1}
+                    <span className="lcars-blueprint__part">
+                      <PartGlyph symbol={mount?.symbol} scale={2} />
+                      {i + 1}
+                    </span>
                   </button>
                 </li>
               );
             })}
           </ul>
           <button type="button" className={cell({ kind: "reactor" }, "reactor")} style={{ gridColumn: "2 / 4", gridRow: String(tail) }} {...at({ kind: "reactor" })}>
-            Reactor · {plan.reactor.name}
+            <span className="lcars-blueprint__part">
+              <PartGlyph symbol={plan.reactor.symbol} scale={2} />
+              <span>Reactor · {plan.reactor.name}</span>
+            </span>
           </button>
           <button type="button" className={cell({ kind: "engine" }, "engine")} style={{ gridColumn: "2 / 4", gridRow: String(tail + 1) }} {...at({ kind: "engine" })}>
-            Engine · {plan.engine.name}
+            <span className="lcars-blueprint__part">
+              <PartGlyph symbol={plan.engine.symbol} scale={2} />
+              <span>Engine · {plan.engine.name}</span>
+            </span>
           </button>
         </div>
         <p className="lcars-blueprint__head">
@@ -154,8 +187,13 @@ export function SystemsTab({ ship, ships, actions, credits, shipyard, yard, whol
         <div className="lcars-blueprint__detail" aria-live="polite">
           {card ? (
             <>
-              <h3 className="lcars-blueprint__name">{card.name}</h3>
-              <p className="lcars-blueprint__kind">{card.kind}</p>
+              <div className="lcars-blueprint__title">
+                <PartGlyph symbol={symbolOf(picked, ship, plan)} scale={6} />
+                <div>
+                  <h3 className="lcars-blueprint__name">{card.name}</h3>
+                  <p className="lcars-blueprint__kind">{card.kind}</p>
+                </div>
+              </div>
               <p>{card.text}</p>
               {target && (
                 <OutfitPanel
@@ -182,6 +220,7 @@ export function SystemsTab({ ship, ships, actions, credits, shipyard, yard, whol
               {installedMounts.map(({ part, index }) => (
                 <li key={`mount-${String(index)}`}>
                   <button type="button" className={row({ kind: "mount", index }, "mount")} {...at({ kind: "mount", index })}>
+                    <PartGlyph symbol={part.symbol} scale={2} />
                     <span className="lcars-blueprint__row-name">{part.name}</span>
                   </button>
                 </li>
@@ -197,6 +236,7 @@ export function SystemsTab({ ship, ships, actions, credits, shipyard, yard, whol
               {modules.map((part, index) => (
                 <li key={`module-${String(index)}`}>
                   <button type="button" className={row({ kind: "module", index }, "module")} {...at({ kind: "module", index })}>
+                    <PartGlyph symbol={part.symbol} scale={2} />
                     <span className="lcars-blueprint__row-name">{part.name}</span>
                     <span className="lcars-blueprint__row-note">{slotsWord(spanOf(part))}</span>
                   </button>

@@ -51,6 +51,16 @@ describe("readYard", () => {
       reactor: "Fusion Reactor I",
       engine: "Ion Drive I · speed 30",
       modules: "Cargo Hold, Expanded Cargo Hold, Crew Quarters",
+      fit: {
+        reactor: [{ symbol: "REACTOR_FUSION_I", words: "Fusion Reactor I" }],
+        engine: [{ symbol: "ENGINE_ION_DRIVE_I", words: "Ion Drive I · speed 30" }],
+        modules: [
+          { symbol: "MODULE_CARGO_HOLD_I", words: "Cargo Hold" },
+          { symbol: "MODULE_CARGO_HOLD_II", words: "Expanded Cargo Hold" },
+          { symbol: "MODULE_CREW_QUARTERS_I", words: "Crew Quarters" },
+        ],
+        mounts: [{ symbol: "MOUNT_SENSOR_ARRAY_I", words: "Sensor Array I" }],
+      },
       mounts: "Sensor Array I",
       capacity: "55 · 80 · 8",
     });

@@ -1,6 +1,6 @@
 import { SHIP_EARNINGS_HOURS, type Ship } from "../../api/agentService";
 import { bigShipSpriteId } from "../../map/sprites/ships";
-import { ShipSprite } from "../common/ShipSprite";
+import { SpriteIcon } from "../common/SpriteIcon";
 import { ShipLinks } from "../ship/ShipLinks";
 import { GaugeCell } from "./GaugeCell";
 import { KindDot } from "./KindDot";
@@ -12,7 +12,7 @@ export function ShipCard({ ship, row, pause, earned }: { ship: Ship; row: FleetR
   return (
     <section className="lcars-fleet__card" aria-label="Ship">
       <h3 className="lcars-fleet__card-title">{row.symbol}</h3>
-      <ShipSprite id={bigShipSpriteId(ship.frame.symbol, ship.symbol, ship)} size={96} />
+      <SpriteIcon id={bigShipSpriteId(ship.frame.symbol, ship.symbol, ship)} size={96} />
       <p>{whereSentence(ship)}</p>
       <p>
         <KindDot kind={row.kind} />

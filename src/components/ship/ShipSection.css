@@ -941,3 +941,33 @@
   list-style: none;
   font-size: 0.85rem;
 }
+
+/* A part in a cell: its glyph beside the name, or over it in a module of several rows. */
+.lcars-blueprint__part {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  height: 100%;
+}
+
+.lcars-blueprint__part--tall {
+  flex-direction: column;
+}
+
+.lcars-blueprint__part > .lcars-glyph,
+.lcars-blueprint__row > .lcars-glyph,
+.lcars-blueprint__title > .lcars-glyph {
+  flex: none;
+}
+
+.lcars-blueprint__title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* The glyph has its own empty columns: the name takes the rest of the cell. */
+.lcars-blueprint__cell--module {
+  padding-inline: 1px;
+}
