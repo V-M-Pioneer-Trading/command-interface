@@ -1,4 +1,5 @@
 import { ApiError } from "../../api/client";
+import { formatNumber } from "../../utils/formatNumber";
 import type { ContractDecision, NotAcceptableReason, WaitingReason } from "../../api/automationService";
 
 /** The pure wording of what the autopilot decided about a contract (meta#193). */
@@ -40,7 +41,17 @@ export function notAcceptableWords(decision: ContractDecision): string | undefin
   return reason === null ? "Not acceptable now" : (own(NOT_ACCEPTABLE, reason) ?? `Not acceptable: ${reason}`);
 }
 
-const WAITING: Record<WaitingReason, string> = {
+// `put-off` (meta#607) is named here so that the words hold before and after the spec lists it.
+type Waiting = WaitingReason | "put-off";
+
+/** What a passed-over offer would lose, said before a press accepts it (meta#607); `undefined` when no loss is expected. */
+export function lossWords({ expectedProfit }: ContractDecision): string | undefined {
+  if (expectedProfit === null || expectedProfit >= 0) return undefined;
+  return `At the prices known when it was evaluated, this contract would lose ${formatNumber(-expectedProfit)} cr`;
+}
+
+const WAITING: Record<Waiting, string> = {
+  "put-off": "Put off because of the price: it is taken up again when a newer price makes it pay, and runs out at its deadline otherwise",
   "reserve-floor": "Waiting: buying the goods would take credits below the reserve floor (credit.reserveFloor)",
   "pinned-away": "Waiting: every ship that could work it is pinned to other work",
   manual: "Waiting: the ships that could work it are under manual control",
@@ -49,7 +60,7 @@ const WAITING: Record<WaitingReason, string> = {
 };
 
 /** Why an accepted contract has no ship yet; `null` when nothing holds it back. */
-export function waitingWords(waiting: WaitingReason | null): string | null {
+export function waitingWords(waiting: Waiting | null): string | null {
   if (waiting === null) return null;
   return own(WAITING, waiting) ?? `Waiting: ${waiting}`;
 }

@@ -574,6 +574,29 @@ describe("why a running contract waits (meta#193)", () => {
   });
 });
 
+describe("a contract and its price (meta#607)", () => {
+  const PUT_OFF = "Put off because of the price: it is taken up again when a newer price makes it pay, and runs out at its deadline otherwise";
+
+  it("says a put-off contract is put off, taken up again at a newer price, and runs out otherwise", async () => {
+    mount([contract("RUN00001", { accepted: true })], signedIn([SCOPE_FLEET_CONTROL]), undefined, [
+      // The spec copy here does not list `put-off` yet.
+      decision("RUN00001", { status: "accepted", reason: null, acceptBy: null, acceptable: false, waiting: "put-off" as ContractDecision["waiting"] }),
+    ]);
+    expect(await screen.findByText(PUT_OFF)).toBeTruthy();
+  });
+
+  it("says before a press on Accept anyway that the offer would lose money", async () => {
+    mount([contract("OFF00001")], signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001", { expectedProfit: -200 })]);
+    expect(await screen.findByText(`At the prices known when it was evaluated, this contract would lose ${n(200)} cr`)).toBeTruthy();
+  });
+
+  it.each([0, 300, null])("says nothing of a loss for an expected profit of %s", async (expectedProfit) => {
+    mount([contract("OFF00001")], signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001", { expectedProfit })]);
+    await screen.findByRole("button", { name: "Accept anyway" });
+    expect(screen.queryByText(/would lose/)).toBeNull();
+  });
+});
+
 describe("what the contracts read can answer", () => {
   it("signed out: the cards and the passed-over numbers are drawn from two reads that carry no token", async () => {
     mount(resolved([contract("OFF00001")]), signedOut, undefined, [decision("OFF00001")]);
