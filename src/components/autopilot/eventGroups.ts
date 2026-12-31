@@ -45,6 +45,8 @@ const GROUP_TYPES: Record<Exclude<EventGroup, "other">, string[]> = {
     "mining_no_market_found",
     "contract_purchase",
     "contract_purchase_skipped",
+    "contract_not_flyable",
+    "contract_deadline_unreachable",
     "contract_deliver",
     "contract_deliver_skipped",
     "scout_market_refresh",

@@ -61,6 +61,35 @@ describe("eventSummary", () => {
   });
 });
 
+describe("eventSummary of a contract a ship cannot work (meta#545)", () => {
+  const offer = { shipSymbol: "S-1", contractId: "abcdef123456", flightMode: "BURN" };
+
+  it("says which offer a ship left open and in which flight mode", () => {
+    expect(eventSummary(event("1", "contract_not_flyable", offer))).toBe(
+      "S-1 left contract abcdef12 open: in BURN mode it cannot fly it at a profit",
+    );
+    expect(eventSummary(event("1", "contract_not_flyable", { ...offer, flightMode: undefined }))).toBe(
+      "S-1 left contract abcdef12 open: in its flight mode it cannot fly it at a profit",
+    );
+  });
+
+  it("says why nothing was bought, with the arrival and the deadline it carries", () => {
+    const at = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const detail = { shipSymbol: "S-1", contractId: "abcdef123456", arrival: "2026-12-12T14:00:00Z", deadline: "2026-12-12T13:00:00Z" };
+    expect(eventSummary(event("1", "contract_deadline_unreachable", detail))).toBe(
+      `S-1 bought nothing for contract abcdef12: it cannot be delivered before the deadline (arrival ${at(detail.arrival)}, deadline ${at(detail.deadline)})`,
+    );
+    expect(eventSummary(event("1", "contract_deadline_unreachable", { ...detail, arrival: "soon" }))).toBe(
+      "S-1 bought nothing for contract abcdef12: it cannot be delivered before the deadline",
+    );
+  });
+
+  it("keeps the generic pairs when the ship or the contract is missing", () => {
+    expect(eventSummary(event("1", "contract_not_flyable", { contractId: "c1" }))).toBe("contractId: c1");
+    expect(eventSummary(event("1", "contract_deadline_unreachable", { shipSymbol: "S-1" }))).toBe("shipSymbol: S-1");
+  });
+});
+
 describe("groupEvents", () => {
   it("is empty for no events", () => {
     expect(groupEvents([])).toEqual([]);
