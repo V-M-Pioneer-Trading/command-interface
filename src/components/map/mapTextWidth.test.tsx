@@ -63,6 +63,8 @@ interface Measured {
   texts: Record<string, number>;
   /** Each ship pill's width minus its name's, px: negative when the name runs out of it. */
   spare: Record<string, number>;
+  /** Where each ship's pill is from its sprite: clear of it to a side, clear of it below, or over it. */
+  places: Record<string, "beside" | "under" | "over">;
 }
 
 /** Runs in the browser. */
@@ -70,13 +72,16 @@ const MEASURE = `
 document.fonts.ready.then(() => {
   const out = {};
   for (const id of ["at1", "at32"]) {
-    const texts = {}, spare = {};
+    const texts = {}, spare = {}, places = {};
     for (const text of document.querySelectorAll("#" + id + " text")) texts[text.textContent] = text.getBoundingClientRect().width;
     for (const chip of document.querySelectorAll("#" + id + " .lcars-map__ship-chip")) {
       const text = chip.querySelector("text");
-      spare[text.textContent] = chip.querySelector("rect").getBoundingClientRect().width - text.getBoundingClientRect().width;
+      const pill = chip.querySelector("rect").getBoundingClientRect();
+      spare[text.textContent] = pill.width - text.getBoundingClientRect().width;
+      const art = chip.parentElement.querySelector("use").getBoundingClientRect();
+      places[text.textContent] = pill.right <= art.left || pill.left >= art.right ? "beside" : pill.top >= art.bottom ? "under" : "over";
     }
-    out[id] = { texts, spare };
+    out[id] = { texts, spare, places };
   }
   document.body.setAttribute("data-measured", encodeURIComponent(JSON.stringify(out)));
 });`;
@@ -128,5 +133,8 @@ describe("text on the system map, in a real browser", () => {
     for (const measured of [at1, at32]) {
       for (const [name, spare] of Object.entries(measured.spare)) expect.soft(spare, name).toBeGreaterThan(0);
     }
+    // meta#579: pills beside their ship and, where that side leaves the canvas, under it were both measured, none over.
+    const places = [at1, at32].flatMap((measured) => Object.values(measured.places));
+    expect(new Set(places)).toEqual(new Set(["beside", "under"]));
   });
 });
