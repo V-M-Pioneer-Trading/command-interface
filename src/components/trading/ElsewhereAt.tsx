@@ -18,7 +18,7 @@ const unpricedWords = (n: number) =>
  * A picked good at the other stored markets of the system, and where to take it (meta#486). Mount it only once a good is
  * picked: it reads the system's stored markets, one cached answer for every good and place.
  */
-export function Elsewhere({ system, good, exclude, waypoints, from, fromWords, sides, here }: {
+export function Elsewhere({ system, good, exclude, waypoints, from, fromWords, sides, here, pricedHere }: {
   system: string;
   good: string;
   /** The market whose price the card already states, from its own read: never listed from this one. */
@@ -29,6 +29,8 @@ export function Elsewhere({ system, good, exclude, waypoints, from, fromWords, s
   sides: readonly Side[];
   /** The price the card states for this side, when it states one. */
   here: Partial<Record<Side, number | undefined>>;
+  /** The card's own market read has prices: the system's kept list, possibly older, must not deny that. */
+  pricedHere: boolean;
 }) {
   const query = useSystemMarketsQuery(system, { kept: true });
   const now = useNow();
@@ -40,7 +42,7 @@ export function Elsewhere({ system, good, exclude, waypoints, from, fromWords, s
     );
   }
   const { rows, unpriced, anyPrices } = elsewhereOf(query.data.markets, good, exclude);
-  if (!anyPrices) return <p className="lcars-elsewhere__note">Elsewhere: no market of {system} has stored prices.</p>;
+  if (!anyPrices && !pricedHere) return <p className="lcars-elsewhere__note">Elsewhere: no market of {system} has stored prices.</p>;
   if (rows.length === 0) {
     return <p className="lcars-elsewhere__note">Elsewhere: no other market with a stored price trades it.{unpricedWords(unpriced)}</p>;
   }

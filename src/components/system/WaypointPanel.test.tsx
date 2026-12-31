@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { agentService, type Ship } from "../../api/agentService";
 import { ApiError } from "../../api/client";
 import { automationService } from "../../api/automationService";
-import { navigationService, type Market, type Shipyard, type Waypoint } from "../../api/navigationService";
+import { marketService, type Market } from "../../api/marketService";
+import { navigationService, type Shipyard, type Waypoint } from "../../api/navigationService";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -81,7 +82,7 @@ beforeEach(() => {
   fleet = [];
   credits = 5000;
   vi.spyOn(navigationService, "getShipyard").mockResolvedValue(yard);
-  vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [{ symbol: "FOOD", purchasePrice: 2, sellPrice: 1 }] } as unknown as Market);
+  vi.spyOn(marketService, "getMarket").mockResolvedValue({ tradeGoods: [{ symbol: "FOOD", purchasePrice: 2, sellPrice: 1 }] } as unknown as Market);
   vi.spyOn(agentService, "getAgent").mockImplementation(() => Promise.resolve({ credits } as never));
   vi.spyOn(agentService, "getShips").mockResolvedValue([]);
   vi.spyOn(agentService, "purchaseShip").mockResolvedValue({} as never);
@@ -110,7 +111,7 @@ describe("WaypointPanel, the rows", () => {
     expect(row("Market").disabled && row("Shipyard").disabled).toBe(true);
     await act(async () => { await Promise.resolve(); });
     expect(navigationService.getShipyard).not.toHaveBeenCalled();
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
   });
 
   it("a dim row does nothing when pressed", async () => {
@@ -119,7 +120,7 @@ describe("WaypointPanel, the rows", () => {
     fireEvent.click(row("Shipyard"));
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByRole("region")).toBeNull();
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
     expect(navigationService.getShipyard).not.toHaveBeenCalled();
   });
 
@@ -136,11 +137,11 @@ describe("WaypointPanel, when the market and the yard are read", () => {
   it("reads the market once on the Market row, not on the pick", async () => {
     mount(BOTH);
     await act(async () => { await Promise.resolve(); });
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
     fireEvent.click(row("Market"));
     expect(await screen.findByText("Food")).toBeTruthy();
-    expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
-    expect(navigationService.getMarket).toHaveBeenCalledWith(BOTH);
+    expect(marketService.getMarket).toHaveBeenCalledTimes(1);
+    expect(marketService.getMarket).toHaveBeenCalledWith(BOTH);
   });
 
   it("reads nothing for a yard-only waypoint until the Shipyard row opens, then once through Shipyard, Map, Shipyard, Map", async () => {
@@ -197,7 +198,7 @@ describe("WaypointPanel, when the market and the yard are read", () => {
     expect(screen.getByRole("button", { name: /Probe/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: /Mining drone/ }).getAttribute("aria-pressed")).toBe("false");
     expect(reads()).toEqual(before);
-    expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
+    expect(marketService.getMarket).toHaveBeenCalledTimes(1);
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
   });
 
@@ -210,7 +211,7 @@ describe("WaypointPanel, when the market and the yard are read", () => {
     view.rerender(tree(BOTH_2));
     expect(row("Map").getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByRole("button", { name: /Mining drone/ })).toBeNull();
-    expect(navigationService.getMarket).not.toHaveBeenCalledWith(BOTH_2);
+    expect(marketService.getMarket).not.toHaveBeenCalledWith(BOTH_2);
     expect(navigationService.getShipyard).not.toHaveBeenCalledWith(BOTH_2);
     expect(navigationService.getShipyard).toHaveBeenCalledTimes(1);
   });

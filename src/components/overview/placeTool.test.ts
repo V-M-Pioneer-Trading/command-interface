@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { NotStoredError } from "../../api/client";
-import type { Market } from "../../api/navigationService";
+import type { Market } from "../../api/marketService";
 import type { Ship } from "../../api/agentService";
 import { elsewhereWords, goodsOf, marketKnown, marketWords, priceWords, shipsWithGood, toolRows } from "./placeTool";
 
-const market = (m: object) => m as unknown as Market;
+const market = (m: object) => ({ imports: [], exports: [], exchange: [], ...m }) as unknown as Market;
 
 describe("marketKnown and marketWords", () => {
   it("says prices were not read when nothing is cached or the read failed otherwise", () => {

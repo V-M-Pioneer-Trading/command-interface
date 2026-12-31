@@ -7,7 +7,8 @@ import { agentService, type Ship } from "../../../api/agentService";
 import { automationService } from "../../../api/automationService";
 import { ApiError } from "../../../api/client";
 import { fleetService } from "../../../api/fleetService";
-import { navigationService, type Market, type SystemWaypointsResponse } from "../../../api/navigationService";
+import { marketService, type Market } from "../../../api/marketService";
+import { navigationService, type SystemWaypointsResponse } from "../../../api/navigationService";
 import { ShipSection } from "../ShipSection";
 import { installMapSize, uninstallMapSize } from "../../../testing/mapSize";
 
@@ -125,7 +126,7 @@ beforeEach(() => {
   vi.spyOn(agentService, "getAgent").mockResolvedValue({ credits: 1000 } as never);
   vi.spyOn(agentService, "getContracts").mockResolvedValue([]);
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
-  vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+  vi.spyOn(marketService, "getMarket").mockResolvedValue(market);
   vi.spyOn(navigationService, "getShipyard").mockRejectedValue(new ApiError(401, "not stored"));
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
   vi.spyOn(fleetService, "orbit").mockResolvedValue({});
@@ -496,19 +497,19 @@ describe("Fly: the place card", () => {
   it("an uncharted place says it is not known: no deposit, no price, no No market", async () => {
     mount();
     await flyBar();
-    const marketReads = vi.mocked(navigationService.getMarket).mock.calls.length;
+    const marketReads = vi.mocked(marketService.getMarket).mock.calls.length;
     pickPlace("X1-A-U5");
     const card = screen.getByRole("status", { name: "Place X1-A-U5" });
     expect(card.textContent).toMatch(/not charted/i);
     expect(card.textContent).not.toMatch(/deposit|price|credits|\d\s?cr\b|No market/i);
     expect(within(card).queryByRole("list", { name: "Tags" })).toBeNull();
-    expect(vi.mocked(navigationService.getMarket).mock.calls.length).toBe(marketReads);
+    expect(vi.mocked(marketService.getMarket).mock.calls.length).toBe(marketReads);
   });
 
   it("a charted place with a MARKETPLACE trait is tagged Market, with its deposit, and lacks nothing", async () => {
     mount();
     await flyBar();
-    const marketReads = vi.mocked(navigationService.getMarket).mock.calls.length;
+    const marketReads = vi.mocked(marketService.getMarket).mock.calls.length;
     pickPlace("X1-A-D4");
     const card = within(screen.getByRole("status", { name: "Place X1-A-D4" }));
     const tags = card.getByRole("list", { name: "Tags" });
@@ -516,7 +517,7 @@ describe("Fly: the place card", () => {
     expect(names).toContain("Market");
     expect(names).toContain("Common metal");
     expect(card.queryByText("No market")).toBeNull();
-    expect(vi.mocked(navigationService.getMarket).mock.calls.length).toBe(marketReads);
+    expect(vi.mocked(marketService.getMarket).mock.calls.length).toBe(marketReads);
   });
 
   it("a charted place without a market says No market", async () => {

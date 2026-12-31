@@ -365,6 +365,7 @@ export function Middle({ facts, actions }: ToolProps) {
                   fromWords={ship.nav.status === "IN_TRANSIT" ? "from where the ship is heading" : "from the ship"}
                   sides={[o.aboard > 0 ? "sell" : "buy"]}
                   here={{ sell: o.tradeGood?.sellPrice, buy: o.tradeGood?.purchasePrice }}
+                  pricedHere={(market?.tradeGoods?.length ?? 0) > 0}
                 />
               </div>
             </>

@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { Ship } from "../../api/agentService";
 import type { FlightMode } from "../../api/fleetService";
-import type { Market } from "../../api/navigationService";
+import type { Market } from "../../api/marketService";
 import type { ShipActions } from "../../hooks/useShipActions";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { shortSymbol } from "../../utils/spaceTraders";

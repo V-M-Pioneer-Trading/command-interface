@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "../../api/client";
-import { marketService, type SupplyChain } from "../../api/marketService";
-import { navigationService, type Market, type Waypoint } from "../../api/navigationService";
+import { marketService, type SupplyChain, type Market } from "../../api/marketService";
+import type { Waypoint } from "../../api/navigationService";
 import { MarketTool } from "../overview/MarketTool";
 import { MadeFrom } from "./MadeFrom";
 import { UsedFor } from "./UsedFor";
@@ -113,7 +113,7 @@ describe("Market tool (meta#523)", () => {
     fireEvent.click(await screen.findByRole("button", { name }));
   };
   beforeEach(() => {
-    vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+    vi.spyOn(marketService, "getMarket").mockResolvedValue(market);
     read.mockImplementation((_system: string, good: string) =>
       Promise.resolve(
         good === "IRON"

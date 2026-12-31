@@ -1,5 +1,5 @@
 import type { Ship } from "../../api/agentService";
-import type { Market } from "../../api/navigationService";
+import type { Market } from "../../api/marketService";
 import type { ShipActions } from "../../hooks/useShipActions";
 import { shortSymbol } from "../../utils/spaceTraders";
 import { PillButton } from "../common/PillButton";

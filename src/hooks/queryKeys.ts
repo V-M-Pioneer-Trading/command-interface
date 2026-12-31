@@ -54,7 +54,7 @@ export const queryKeys = {
   readSite: (waypointSymbol: SymbolArg) => ["readSite", waypointSymbol] as const,
   /** The yard as navigation-service has it stored, read with no token (a miss answers 401, never an upstream call): the Parts tool's fee. Not `shipyard`: that read sends the session. */
   storedShipyard: (waypointSymbol: SymbolArg) => ["storedShipyard", waypointSymbol] as const,
-  /** A market as navigation-service has it stored, read with no token (a miss answers 401): the Cargo tool's "elsewhere" line. Not `market`: that read sends the session and polls. */
+  /** A market as market-service has it stored, read with no token (a miss answers 401): the Cargo tool's "elsewhere" line. Not `market`: that read sends the session and polls. */
   storedMarket: (waypointSymbol: SymbolArg) => ["storedMarket", waypointSymbol] as const,
   /** A system's waypoints as navigation-service has them stored, read with no token (a miss answers 401): the Warp dialog's second step. Not `systemWaypoints`: that read sends the session. */
   storedSystemWaypoints: (systemSymbol: SymbolArg) => ["storedSystemWaypoints", systemSymbol] as const,

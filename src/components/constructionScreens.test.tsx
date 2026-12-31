@@ -7,8 +7,8 @@ import { agentService, type Ship } from "../api/agentService";
 import { automationService } from "../api/automationService";
 import { ApiError, NotStoredError, WriteTimeoutError } from "../api/client";
 import { fleetService } from "../api/fleetService";
-import { marketService } from "../api/marketService";
-import { navigationService, type ConstructionSiteResponse, type Market, type SystemWaypointsResponse } from "../api/navigationService";
+import { marketService, type Market } from "../api/marketService";
+import { navigationService, type ConstructionSiteResponse, type SystemWaypointsResponse } from "../api/navigationService";
 import { HOLD_MARGIN_MS, resetSupplyHold } from "../hooks/purchaseHold";
 import { installMapSize, uninstallMapSize } from "../testing/mapSize";
 import { fleetEarnings } from "../testing/earnings";
@@ -86,7 +86,7 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
   vi.spyOn(navigationService, "getConstructionSite").mockImplementation(() => Promise.resolve(stored));
   vi.spyOn(navigationService, "readConstructionSite").mockImplementation(() => Promise.resolve(site(5)));
-  vi.spyOn(navigationService, "getMarket").mockImplementation((symbol) =>
+  vi.spyOn(marketService, "getMarket").mockImplementation((symbol) =>
     symbol === M1 ? Promise.resolve({ tradeGoods: [{ symbol: "FAB_MATS", purchasePrice: 7, sellPrice: 6 }] } as unknown as Market) : Promise.reject(new NotStoredError(401)),
   );
   vi.spyOn(navigationService, "getShipyard").mockRejectedValue(new ApiError(401, "not stored"));
@@ -188,7 +188,7 @@ describe("a waypoint under construction on the map (meta#521)", () => {
     await overview();
     await pickGate();
     const material = await block().findByRole("button", { name: /FAB_MATS/ });
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
     expect(goodSprites(material)).toEqual(["good-FAB_MATS 24"]);
     fireEvent.click(material);
     await block().findByText(`${M1} sells at 7 · buys at 6`);

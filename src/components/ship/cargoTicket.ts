@@ -1,5 +1,5 @@
 import type { Contract, Ship } from "../../api/agentService";
-import type { Market } from "../../api/navigationService";
+import type { Market } from "../../api/marketService";
 
 /** The rules of the Cargo tool's ticket: what a picked good can do in this ship's state, and how many units each action takes. Pure; the tool only draws it. */
 export type CargoAction = "buy" | "sell" | "deliver" | "supply" | "transfer" | "jettison";

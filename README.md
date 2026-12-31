@@ -32,14 +32,13 @@ flowchart LR
 
     subgraph backends["Sibling services — see the meta repo"]
         agent["agent-service :8080<br/>agent · ships · contracts · trade"]
-        nav["navigation-service :8081<br/>waypoints · market · shipyard"]
-        market["market-service :3006<br/>markets, empty so far"]
+        nav["navigation-service :8081<br/>waypoints · shipyard"]
+        market["market-service :3006<br/>markets and prices"]
         fleet["fleet-service :3001<br/>ship actions"]
         auto["automation-service :3003<br/>autopilot · knobs"]
     end
 
-    app -. "health probe only" .-> market
-    app --> agent & nav & fleet & auto
+    app --> agent & nav & market & fleet & auto
     agent & nav & fleet & auto --> gw["st-gateway :3002<br/>rate limit + priority queue"]
     gw --> st["SpaceTraders API"]
     app -. "health probe only" .-> gw
@@ -53,8 +52,8 @@ on screen is polled and thrown away.
 | Service | What this app asks it for | Reachable without credentials? |
 | --- | --- | --- |
 | **agent-service** `:8080` | Agent stats, ship list, contracts (the stored copy, `/copy/...`), cargo purchase/sale, ship purchase, earnings from the money ledger (fleet, ships, routes, contracts) | Reads yes (a visitor reads the stored copy; before its first reconcile the answer is "Not stored yet"), writes need a Clerk session |
-| **navigation-service** `:8081` | System waypoints, market and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
-| **market-service** `:3006` | Nothing yet — health probe only | Health probe is public |
+| **navigation-service** `:8081` | System waypoints and shipyard data | Yes — serves its SQLite cache; a session upgrades it to a live fetch-on-miss |
+| **market-service** `:3006` | A waypoint's market, a system's stored markets, opportunities and price history | Yes — stored data; a session upgrades a waypoint's market to a live read when the stored one is over 60 s old |
 | **fleet-service** `:3001` | Orbit, dock, navigate, survey, extract, refuel, transfer, jettison, negotiate contract, siphon, refine, scan (systems, waypoints, ships), chart, repair, scrap (and the repair and scrap price reads), flight mode, contract delivery | Writes only (the app reads a ship's cooldown and cargo from the ship itself) — need `fleet:control` |
 | **automation-service** `:3003` | Autopilot arm/pause/abort, per-ship task state, planner knobs, anomaly digest, contract decisions, Evaluate, Assign (one confirmed cycle) and the hand accept of a passed-over contract | Reads yes (the contract decisions and Evaluate too, since meta#199), autopilot writes need `fleet:control`, knob writes need `planner:advise` |
 | **auth-service** `:8082` | Nothing directly — health probe only. Every authenticated request to the services above is verified through it | Health probe is public |
@@ -88,7 +87,7 @@ browser can no longer promote itself by declaring a header.
 flowchart TD
     start["A panel wants data"] --> pub{"Which read?"}
     pub -- "stored copy, automation reads" --> send["Send it with no header"]
-    pub -- "navigation-service reads" --> nav["Send it — with the<br/>session if there is one"]
+    pub -- "navigation-service and market reads" --> nav["Send it — with the<br/>session if there is one"]
     nav --> send
     send --> resp{"Response"}
     resp -- "2xx" --> render["Render it"]
@@ -118,7 +117,7 @@ origin. Copy `.env.example` to `.env.local` to point at non-default URLs.
 | `VITE_CLERK_PUBLISHABLE_KEY` | *none* | **Required.** Public by design — it names the instance and authorizes nothing. Without it the app renders a setup message instead of the dashboard. The backends' committed dev keypair does not cover the browser: minting a session needs a real Clerk development instance. |
 | `VITE_AGENT_SERVICE_URL` | `http://localhost:8080/api/agent/v1` | |
 | `VITE_NAVIGATION_SERVICE_URL` | `http://localhost:8081/api/navigation/v1` | |
-| `VITE_MARKET_SERVICE_URL` | `http://localhost:3006/api/market/v1` | Health probe only |
+| `VITE_MARKET_SERVICE_URL` | `http://localhost:3006/api/market/v1` | Markets, prices and the health probe |
 | `VITE_FLEET_SERVICE_URL` | `http://localhost:3001/api/fleet/v1` | |
 | `VITE_AUTOMATION_SERVICE_URL` | `http://localhost:3003/api/automation/v1` | |
 | `VITE_AUTH_SERVICE_URL` | `http://localhost:8082` | Health probe only |

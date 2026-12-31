@@ -6,8 +6,8 @@ import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
 import { fleetService } from "../../api/fleetService";
-import { marketService } from "../../api/marketService";
-import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { marketService, type Market } from "../../api/marketService";
+import { navigationService, type SystemWaypointsResponse } from "../../api/navigationService";
 import { parseHash } from "../../routing/route";
 import { ShipSection } from "./ShipSection";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
@@ -105,8 +105,8 @@ async function openRequests(hash: string, s: Ship, afterOpen?: () => Promise<voi
     calls.push(`navigationService.getSystemWaypoints(${JSON.stringify(a)})`);
     return Promise.resolve(waypoints);
   });
-  vi.spyOn(navigationService, "getMarket").mockImplementation((...a: unknown[]) => {
-    calls.push(`navigationService.getMarket(${JSON.stringify(a)})`);
+  vi.spyOn(marketService, "getMarket").mockImplementation((...a: unknown[]) => {
+    calls.push(`marketService.getMarket(${JSON.stringify(a)})`);
     return Promise.resolve({ tradeGoods: [] } as unknown as Market);
   });
   vi.spyOn(marketService, "getSystemMarkets").mockImplementation((...a: unknown[]) => {
@@ -169,7 +169,7 @@ describe("the Cargo tool's elsewhere line (meta#397, criterion 5)", () => {
       const set = await openRequests(hash, docked);
       cleanup();
       calls = [];
-      expect(set.filter((c) => c.startsWith("marketService.") || (c.includes(OTHER_MARKET) && c.startsWith("navigationService.getMarket")))).toEqual([]);
+      expect(set.filter((c) => c.startsWith("marketService.") && (!c.startsWith("marketService.getMarket(") || c.includes(OTHER_MARKET)))).toEqual([]);
     }
   });
 });

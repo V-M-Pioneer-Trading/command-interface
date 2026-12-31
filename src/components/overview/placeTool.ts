@@ -1,5 +1,5 @@
 import { NotStoredError } from "../../api/client";
-import type { Market } from "../../api/navigationService";
+import type { Market } from "../../api/marketService";
 import type { Ship } from "../../api/agentService";
 import { formatNumber } from "../../utils/formatNumber";
 
@@ -18,7 +18,7 @@ export function marketKnown(read: { data?: Market | undefined; error?: unknown }
   return read.error instanceof NotStoredError ? { state: "never" } : { state: "unread" };
 }
 
-/** One line of the market's state, with no age (the store does not send one): the Market row's subtitle and the panel's line. */
+/** One line of the market's state, with no age (`readAt` is not shown): the Market row's subtitle and the panel's line. */
 export function marketWords(known: MarketKnown): string {
   switch (known.state) {
     case "unread":
@@ -69,7 +69,7 @@ export interface GoodRow {
 export function goodsOf(market: Market): GoodRow[] {
   const priced = market.tradeGoods ?? [];
   if (priced.length > 0) return priced.map((g) => ({ symbol: g.symbol, pay: g.purchasePrice, get: g.sellPrice }));
-  const symbols = [...(market.imports ?? []), ...(market.exports ?? []), ...(market.exchange ?? [])].flatMap((g) => (g.symbol === undefined ? [] : [g.symbol]));
+  const symbols = [...market.imports, ...market.exports, ...market.exchange].map((g) => g.symbol);
   return [...new Set(symbols)].map((symbol) => ({ symbol, pay: undefined, get: undefined }));
 }
 

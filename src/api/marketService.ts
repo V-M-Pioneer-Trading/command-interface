@@ -1,10 +1,12 @@
+import { storedRead } from "./client";
 import { config } from "./config";
-import { serviceClient, unwrap } from "./serviceClient";
+import { bearer, serviceClient, unwrap, type AuthToken } from "./serviceClient";
 import type { components, paths } from "../generated/market-service";
 
 // Types keep the spec's schema names. Call sites import them from here.
 type Schemas = components["schemas"];
 export type Market = Schemas["Market"];
+export type MarketTradeGood = Schemas["MarketTradeGood"];
 export type Opportunity = Schemas["Opportunity"];
 export type SystemOpportunities = Schemas["SystemOpportunities"];
 export type SystemPriceHistory = Schemas["SystemPriceHistory"];
@@ -17,8 +19,21 @@ const client = serviceClient<paths>(config.marketServiceUrl);
 // any reset gives the whole of it.
 const BEFORE_ANY_RESET = "2000-01-01T00:00:00Z";
 
-// Stored data only, public, never a game call: no token is sent. Reads only, there is nothing to write here.
+// Reads only, there is nothing to write here. All of them are public and send no header, except `getMarket` with a token.
 export const marketService = {
+  // A waypoint's market (meta#480). Without a token: the stored one at any age, else 401 ("not stored"), never a game
+  // call. A session adds a live read when the game was last asked over 60 s ago. `forceRefresh` is never sent.
+  getMarket: (waypointSymbol: string, authToken?: AuthToken) =>
+    storedRead(
+      unwrap(
+        client.GET("/api/market/v1/waypoints/{symbol}/market", {
+          params: { path: { symbol: waypointSymbol } },
+          ...bearer(authToken),
+        }),
+      ),
+      401,
+    ),
+  // The reads below are of stored data only, never a game call: no token is sent.
   getSystemMarkets: (systemSymbol: string) =>
     unwrap(client.GET("/api/market/v1/systems/{systemSymbol}/markets", { params: { path: { systemSymbol } } })),
   /** What a good is made from and used for, with the system's markets that export each good. */

@@ -93,6 +93,7 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
             fromWords="from here"
             sides={["sell", "buy"]}
             here={{ sell: good.get, buy: good.pay }}
+            pricedHere={priced}
           />
           <MarketSupply
             system={systemSymbolFromWaypoint(waypoint.symbol) ?? ""}

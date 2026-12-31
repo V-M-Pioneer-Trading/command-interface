@@ -6,7 +6,8 @@ import { LOG_IN_REASON, OperatorContext, type Operator } from "../../context/Ope
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
 import { fleetService } from "../../api/fleetService";
-import { navigationService, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { marketService, type Market } from "../../api/marketService";
+import { navigationService, type SystemWaypointsResponse } from "../../api/navigationService";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { fleetEarnings } from "../../testing/earnings";
 import { resetPanelHidden } from "./panelHidden";
@@ -91,7 +92,7 @@ beforeEach(() => {
     vi.spyOn(agentService, "getFleetEarnings").mockResolvedValue(fleetEarnings([[true, 0]])),
     vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints),
     vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never),
-    vi.spyOn(navigationService, "getMarket").mockResolvedValue(fuelMarket),
+    vi.spyOn(marketService, "getMarket").mockResolvedValue(fuelMarket),
     vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]),
     vi.spyOn(automationService, "getPlannerModel"),
     vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null),
@@ -151,8 +152,8 @@ describe("ship panel: state", () => {
     mount();
     await pickShip();
     const refuel = await state().findByRole("button", { name: "Refuel · 71 fuel · 72 cr" });
-    expect(navigationService.getMarket).toHaveBeenCalledTimes(1);
-    expect(navigationService.getMarket).toHaveBeenCalledWith(at("E50"));
+    expect(marketService.getMarket).toHaveBeenCalledTimes(1);
+    expect(marketService.getMarket).toHaveBeenCalledWith(at("E50"));
     expect(commands()).toEqual([]);
     fireEvent.click(refuel);
     await waitFor(() => { expect(fleetService.refuel).toHaveBeenCalledWith("S-1", "tok"); });
@@ -160,7 +161,7 @@ describe("ship panel: state", () => {
 
   it("says the price is not read yet when nothing is stored", async () => {
     current = ship("DOCKED", 329);
-    vi.mocked(navigationService.getMarket).mockRejectedValue(new Error("not stored"));
+    vi.mocked(marketService.getMarket).mockRejectedValue(new Error("not stored"));
     mount();
     await pickShip();
     expect(await state().findByRole("button", { name: "Refuel · 71 fuel · price not read yet" })).toBeTruthy();
@@ -223,7 +224,7 @@ describe("ship panel: a course", () => {
 
   it("names the nearest market when the place has none that is known to sell fuel", async () => {
     current = ship("DOCKED", 0);
-    vi.mocked(navigationService.getMarket).mockResolvedValue({ symbol: at("E50"), tradeGoods: [] });
+    vi.mocked(marketService.getMarket).mockResolvedValue({ symbol: at("E50"), tradeGoods: [] } as unknown as Market);
     mount();
     await plot("B43");
     expect(await course().findByText(/E50 sells no fuel\. The nearest market is at B6, 64 units away\./)).toBeTruthy();
@@ -249,7 +250,7 @@ describe("ship panel: a course", () => {
     expect(rowText("Drift")).toBe("Drift1 fuelreaches");
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(readCount()).toBe(before);
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
     expect(automationService.getPlannerModel).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Contract, Ship } from "../../api/agentService";
-import type { Market } from "../../api/navigationService";
+import type { Market } from "../../api/marketService";
 import { offersFor, quoteFor, type OffersInput, type QuoteInput } from "./cargoTicket";
 
 const WP = "X1-A-A1";

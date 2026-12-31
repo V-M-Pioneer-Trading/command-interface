@@ -30,7 +30,7 @@ export function refreshIfTimedOut(err: unknown, refresh: () => unknown): void {
 export const NOT_STORED_NOTE = "Not stored yet";
 
 /**
- * A stored read that found nothing: agent-service's copy answering 503 (no copy yet, `Retry-After`) or navigation-service
+ * A stored read that found nothing: agent-service's copy answering 503 (no copy yet, `Retry-After`), or navigation-service or market-service
  * answering 401 on a miss with no session to fetch live. Still an `ApiError` with its status, so retry rules keyed on
  * the status hold; `QueryState` and the screens that draw an error themselves show it as a muted note instead.
  */

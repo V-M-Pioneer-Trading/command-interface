@@ -6,8 +6,8 @@ import { OperatorContext, type Operator } from "../../context/OperatorContext";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService } from "../../api/automationService";
 import { fleetService } from "../../api/fleetService";
-import { marketService } from "../../api/marketService";
-import { navigationService, type Market, type Shipyard, type SystemWaypointsResponse } from "../../api/navigationService";
+import { marketService, type Market } from "../../api/marketService";
+import { navigationService, type Shipyard, type SystemWaypointsResponse } from "../../api/navigationService";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { resetPanelHidden, writePanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
@@ -60,8 +60,8 @@ beforeEach(() => {
   vi.spyOn(agentService, "getShips").mockImplementation(() => { record("agentService.getShips", []); return Promise.resolve([ship]); });
   vi.spyOn(navigationService, "getSystemWaypoints").mockImplementation((...a: unknown[]) => { record("navigationService.getSystemWaypoints", a); return Promise.resolve(waypoints); });
   vi.spyOn(navigationService, "getSystems").mockImplementation(() => { record("navigationService.getSystems", []); return Promise.resolve({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never); });
-  vi.spyOn(navigationService, "getMarket").mockImplementation((...a: unknown[]) => {
-    record("navigationService.getMarket", a);
+  vi.spyOn(marketService, "getMarket").mockImplementation((...a: unknown[]) => {
+    record("marketService.getMarket", a);
     return Promise.resolve({ tradeGoods: [{ symbol: "FOOD", purchasePrice: 5, sellPrice: 4 }] } as unknown as Market);
   });
   vi.spyOn(navigationService, "getShipyard").mockImplementation((...a: unknown[]) => {
@@ -139,11 +139,11 @@ describe("Overview's request set (meta#401)", () => {
     await pick(BOTH);
     fireEvent.click(row("Market"));
     await settle();
-    expect(placeReads()).toEqual([`navigationService.getMarket(["${BOTH}"])`]);
-    expect(sorted().filter((c) => !mounted.includes(c))).toEqual([`navigationService.getMarket(["${BOTH}"])`]);
+    expect(placeReads()).toEqual([`marketService.getMarket(["${BOTH}"])`]);
+    expect(sorted().filter((c) => !mounted.includes(c))).toEqual([`marketService.getMarket(["${BOTH}"])`]);
     fireEvent.click(await screen.findByRole("button", { name: /^Food/ }));
     await settle();
-    expect(placeReads()).toEqual([`marketService.getSystemMarkets(["${SYSTEM}"])`, `navigationService.getMarket(["${BOTH}"])`]);
+    expect(placeReads()).toEqual([`marketService.getMarket(["${BOTH}"])`, `marketService.getSystemMarkets(["${SYSTEM}"])`]);
   });
 
   it("another place and its good, minutes later, read nothing more of the system", async () => {

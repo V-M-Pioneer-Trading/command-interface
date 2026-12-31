@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
   vi.spyOn(navigationService, "getConstructionSite").mockResolvedValue({ symbol: GATE, site: { isComplete: false, readAt: READ_AT, materials: [{ tradeSymbol: "FAB_MATS", required: 100, fulfilled: 40 }] } });
-  vi.spyOn(navigationService, "getMarket").mockRejectedValue(new NotStoredError(401));
+  vi.spyOn(marketService, "getMarket").mockRejectedValue(new NotStoredError(401));
   vi.spyOn(navigationService, "getShipyard").mockRejectedValue(new ApiError(401, "not stored"));
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
@@ -209,7 +209,7 @@ describe("what it still needs (meta#590)", () => {
     expect(sellerWords()).toEqual(["Sells FAB_MATS"]);
     await t.findByRole("list", { name: "Inputs of FAB_MATS" });
     expect(marketService.getSupplyChain).toHaveBeenCalledTimes(1);
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
     fireEvent.click(panel().getByRole("button", { name: /^Waypoints/ }));
     expect(sellerWords()).toEqual([]);
   });
@@ -223,7 +223,7 @@ describe("what it still needs (meta#590)", () => {
     fireEvent.click(t.getByRole("button", { name: /FAB_MATS/ }));
     await waitFor(() => { expect(sellerWords()).toEqual(["Sells FAB_MATS", "Sells FAB_MATS"]); });
     expect(marketService.getSupplyChain).toHaveBeenCalledTimes(1);
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
     expect(t.getByText(/^Sold at M1 · /)).toBeTruthy();
   });
 

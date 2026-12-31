@@ -7,7 +7,8 @@ import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { ApiError, NotStoredError } from "../../api/client";
 import { fleetService } from "../../api/fleetService";
-import { navigationService, type GateRefreshResponse, type Market, type SystemWaypointsResponse } from "../../api/navigationService";
+import { marketService, type Market } from "../../api/marketService";
+import { navigationService, type GateRefreshResponse, type SystemWaypointsResponse } from "../../api/navigationService";
 import { X1_PZ26 } from "../../map/x1Pz26.fixture";
 import { RESERVE_FLOOR_KNOB } from "../autopilot/knobCatalogue";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
@@ -132,7 +133,7 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getSystemWaypoints").mockResolvedValue(waypoints);
   // The list holds the system as charted: a `system` prop that is not listed would run the start rule instead.
   vi.spyOn(navigationService, "getSystems").mockResolvedValue({ data: [{ symbol: SYSTEM, charted: true, x: 0, y: 0, type: "ORANGE_STAR", connections: [] }] } as never);
-  vi.spyOn(navigationService, "getMarket").mockResolvedValue(market);
+  vi.spyOn(marketService, "getMarket").mockResolvedValue(market);
   vi.spyOn(navigationService, "getShipyard").mockResolvedValue({
     shipTypes: [{ type: "SHIP_MINING_DRONE" }],
     ships: [{ type: "SHIP_MINING_DRONE", purchasePrice: 3000 }],
@@ -595,10 +596,10 @@ describe("OverviewSection (system) market and shipyard", () => {
     await ready();
     fireEvent.click(mapButton(`${A1} · PLANET`));
     expect(panel().getByRole<HTMLButtonElement>("button", { name: /^Shipyard/ }).disabled).toBe(true);
-    expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(marketService.getMarket).not.toHaveBeenCalled();
     fireEvent.click(panel().getByRole("button", { name: /^Market/ }));
     expect(await screen.findByRole("button", { name: /^Food/ })).toBeTruthy();
-    expect(navigationService.getMarket).toHaveBeenCalledWith(A1);
+    expect(marketService.getMarket).toHaveBeenCalledWith(A1);
   });
 
   it("gives a waypoint with a market and a shipyard the three rows, Map chosen, and buys nothing before Confirm", async () => {
@@ -638,7 +639,7 @@ describe("OverviewSection (system) market and shipyard", () => {
   });
 
   it("says the market lists no goods for an answer with none", async () => {
-    vi.spyOn(navigationService, "getMarket").mockResolvedValue({ tradeGoods: [] } as unknown as Market);
+    vi.spyOn(marketService, "getMarket").mockResolvedValue({ tradeGoods: [], imports: [], exports: [], exchange: [] } as unknown as Market);
     mount();
     await ready();
     fireEvent.click(mapButton(`${A1} · PLANET`));
