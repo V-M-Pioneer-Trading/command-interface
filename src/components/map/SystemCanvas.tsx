@@ -5,7 +5,7 @@ import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP, iconScreenSize, project } from "../../map/viewport";
 import { cardAnchor } from "../../map/cardAnchor";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
-import { CROWD_PICKED_PX, NEAR_SCALE, arrangeShips, chipWidthPx, crowdListAnchor, drawsBig, parkedWaypoint, type Arranged } from "../../map/shipCrowds";
+import { CROWD_PICKED_PX, NEAR_SCALE, arrangeShips, crowdListAnchor, drawsBig, parkedWaypoint } from "../../map/shipCrowds";
 import { isLabelVisible } from "../../map/labelVisibility";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
@@ -15,7 +15,7 @@ import { activeRingSymbol } from "../../map/activeRing";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
 import { SpriteDefs } from "./SpriteDefs";
-import { blockBoxes, bodyBoxes, chipOf, chipSide, labelBoxes, movedChips, raisedChips } from "./chipPlace";
+import { blockBoxes, labelBoxes, placeChips, raisedChips } from "./chipPlace";
 import { MapControls } from "./MapControls";
 import { OrbitRingLayer } from "./layers/OrbitRingLayer";
 import { StarLayer } from "./layers/StarLayer";
@@ -182,33 +182,18 @@ export function SystemCanvas({
     [layout, hiddenTypes],
   );
 
-  // The chips that must leave their usual side to clear the words. Worked out from the parked ships alone, so it is done
-  // once per layout and zoom: a ship under way, which moves every frame, keeps its usual side.
-  const movedPlaces = useMemo(() => {
-    const parked = ships.filter((s) => parkedWaypoint(s) !== undefined);
-    const still = arrangeShips(placeShips(parked, layout.index, 0, { bodyRadius }), layout.index, {
-      scale: view.scale,
-      bodyRadius,
-      picked: marks.ship,
-      ...(pickedHalfPx !== undefined && { pickedHalfPx }),
-      ...(kindOf && { kindOf }),
-      ...(manual && { manual }),
-    });
-    const labelled = shownNodes.filter((n) => n.symbol === marks.destination || isLabelVisible(n, view.scale, { hovered: null, selected: marks.waypoint }));
-    return movedChips(still.ships, {
-      scale: view.scale,
-      picked: marks.ship,
-      span: { left: 0, right: width },
-      labels: labelBoxes(labelled, view.scale, construction),
-      blocks: blockBoxes(still.crowds, view.scale),
-      bodies: bodyBoxes(shownNodes, view.scale),
-    });
-  }, [ships, layout, shownNodes, width, view.scale, marks.ship, marks.waypoint, marks.destination, pickedHalfPx, kindOf, manual, construction]);
-  const span = { left: -view.tx / view.scale, right: (width - view.tx) / view.scale };
-  const chipPlaceOf = (a: Arranged<Ship>) => {
-    const { text, clear } = chipOf(a, a.ship.symbol === marks.ship, view.scale);
-    return movedPlaces.get(a.ship.symbol) ?? { side: chipSide(a.pos, clear, chipWidthPx(text), view.scale, span), drop: 0 };
-  };
+  // Every chip touches its ship. A parked ship's place does not depend on the clock or the pointer, so chips do not
+  // jump between frames.
+  const labelled = shownNodes.filter((n) => n.symbol === marks.destination || isLabelVisible(n, view.scale, { hovered: null, selected: marks.waypoint }));
+  const crowdBlocks = blockBoxes(crowds, view.scale);
+  const chipPlaces = placeChips(arrangedShips, {
+    scale: view.scale,
+    picked: marks.ship,
+    canvas: { left: -view.tx / view.scale, top: -view.ty / view.scale, right: (width - view.tx) / view.scale, bottom: (height - view.ty) / view.scale },
+    words: labelBoxes(labelled, view.scale, construction),
+    blocks: crowdBlocks,
+    moving: new Set(ships.filter((s) => parkedWaypoint(s) === undefined).map((s) => s.symbol)),
+  });
 
   // Only the symbols actually on screen get emitted into <defs>. Which sprites those are depends on *what* is on the
   // map, never on where it currently is, so this is keyed off `ships` rather than `placedShips`: keyed off the placed
@@ -304,8 +289,7 @@ export function SystemCanvas({
               ships={arrangedShips}
               scale={view.scale}
               selectedSymbol={marks.ship}
-              span={span}
-              moved={movedPlaces}
+              places={chipPlaces}
               {...(onPick && {
                 onSelect: (symbol) => {
                   setMapPick({ kind: "ship", symbol });
@@ -330,11 +314,10 @@ export function SystemCanvas({
             />
             {/* The chips again, over the words: no place's label may cover a ship's name. */}
             <ShipChips
-              ships={raisedChips(arrangedShips, view.scale, marks.ship, chipPlaceOf, blockBoxes(crowds, view.scale))}
+              ships={raisedChips(arrangedShips, view.scale, marks.ship, chipPlaces, crowdBlocks)}
               scale={view.scale}
               selectedSymbol={marks.ship}
-              span={span}
-              moved={movedPlaces}
+              places={chipPlaces}
             />
           </g>
         </svg>

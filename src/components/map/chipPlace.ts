@@ -1,7 +1,6 @@
 /**
  * Where a ship's name chip lies, and where the words of the places do: pure geometry in base units, shared by
- * `ShipLayer` (which draws the chip), `LabelLayer` (which draws the words) and `SystemCanvas` (which picks a chip's
- * side so it meets no words).
+ * `ShipLayer` (which draws the chip), `LabelLayer` (which draws the words) and `SystemCanvas` (which places the chips).
  */
 
 import { iconLocalSize, screenToLocal } from "../../map/viewport";
@@ -9,7 +8,7 @@ import { CHIP_GAP_PX, CHIP_HEIGHT_PX, CROWD_PICKED_PX, CROWD_SPRITE_PX, chipWidt
 import { paintedExtent, shipDrawing, type Extent } from "../../map/sprites/ships";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { shortSymbol, systemSymbolFromWaypoint } from "../../utils/spaceTraders";
-import type { LayoutNode, ShipPosition } from "../../map/systemLayout";
+import type { LayoutNode } from "../../map/systemLayout";
 import type { Ship } from "../../api/agentService";
 
 export const LABEL_FONT_PX = 10;
@@ -19,13 +18,14 @@ export const LABEL_LINE = 1.15;
 // The label face is condensed: no letter of a label is wider than this on average, the outline included.
 const LABEL_CHAR_PX = 5.5;
 
-/** -1 left of the ship, 1 right of it, 0 under it. */
-export type ChipSide = -1 | 0 | 1;
+/** The four places a chip can take beside its ship, in the order they are tried. */
+const SIDES = ["right", "left", "under", "above"] as const;
+export type ChipSide = (typeof SIDES)[number];
 
-/** Where a chip went to clear the words: its side, and for one under its ship how much farther down (base units). */
-export interface ChipMove {
-  side: ChipSide;
-  drop: number;
+/** A chip's centre, from its ship's. */
+export interface ChipAt {
+  x: number;
+  y: number;
 }
 
 export const labelText = (symbol: string): string => shortSymbol(symbol, systemSymbolFromWaypoint(symbol) ?? "");
@@ -42,6 +42,8 @@ export function drawnShip(ship: Ship, compact: boolean, picked: boolean, scale: 
   return { big, art, size: hull * (art.drawPx / art.hullPx), half: hull / 2 };
 }
 
+const chipText = (ship: Ship, label: Arranged<Ship>["label"]) => (label === "full" ? ship.symbol : numberOf(ship.symbol));
+
 /** A ship's chip: its words, and what it stays outside of round the ship's centre. */
 export function chipOf({ ship, pos, label, compact }: Arranged<Ship>, picked: boolean, scale: number) {
   const { big, art, size, half } = drawnShip(ship, compact, picked, scale);
@@ -53,29 +55,24 @@ export function chipOf({ ship, pos, label, compact }: Arranged<Ship>, picked: bo
     top: Math.min(-half, painted?.top ?? 0),
     bottom: Math.max(half, painted?.bottom ?? 0),
   };
-  return { text: label === "full" ? ship.symbol : numberOf(ship.symbol), clear };
+  return { text: chipText(ship, label), clear };
 }
 
-/** The side of the chip beside a ship: away from its body, unless it would leave the canvas there (then under it). */
-export function chipSide(pos: ShipPosition, clear: Extent, chipPx: number, scale: number, span: { left: number; right: number } | undefined): ChipSide {
-  const side = pos.side ?? 1;
-  const end = pos.x + (side > 0 ? clear.right : clear.left) + side * screenToLocal(CHIP_GAP_PX * 2 + chipPx, scale);
-  return span && (end < span.left || end > span.right) ? 0 : side;
-}
+export const chipSize = (text: string, scale: number) => ({ width: screenToLocal(chipWidthPx(text), scale), height: screenToLocal(CHIP_HEIGHT_PX, scale) });
 
-/** The chip's centre and size in the ship group's own coordinates: above a ship on a ring, else on its `side`. */
-export function chipRect(text: string, clear: Extent, scale: number, picked: boolean, onRing: boolean, side: ChipSide, drop = 0) {
-  const width = screenToLocal(chipWidthPx(text), scale);
-  const height = screenToLocal(CHIP_HEIGHT_PX, scale);
+/** The chip touching its ship on one side. */
+export function chipAt(text: string, clear: Extent, scale: number, picked: boolean, onRing: boolean, side: ChipSide): ChipAt {
+  const { width, height } = chipSize(text, scale);
   // The picked ship's ring reaches past its hull: a chip beside it keeps clear of the ring too.
   const gap = screenToLocal(picked && !onRing ? CHIP_GAP_PX * 2 : CHIP_GAP_PX, scale);
-  const x = onRing || side === 0 ? 0 : (side > 0 ? clear.right : clear.left) + side * (gap + width / 2);
-  const y = onRing ? clear.top - gap - height / 2 : side === 0 ? clear.bottom + gap + height / 2 + drop : 0;
-  return { x, y, width, height };
+  if (side === "right") return { x: clear.right + gap + width / 2, y: 0 };
+  if (side === "left") return { x: clear.left - gap - width / 2, y: 0 };
+  return { x: 0, y: side === "under" ? clear.bottom + gap + height / 2 : clear.top - gap - height / 2 };
 }
 
 const meets = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+const within = (a: Box, b: Box) => a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 const around = (x: number, y: number, halfWidth: number, halfHeight: number): Box => ({ left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight });
 
 /** The box of each line of words under the given places, as `LabelLayer` sets them. */
@@ -93,13 +90,6 @@ export function labelBoxes(nodes: readonly LayoutNode[], scale: number, marks: R
   });
 }
 
-/** The box of each place's icon. */
-export const bodyBoxes = (nodes: readonly LayoutNode[], scale: number): Box[] =>
-  nodes.map((node) => {
-    const half = iconLocalSize(waypointBaseSize(node.type), scale) / 2;
-    return around(node.x, node.y, half, half);
-  });
-
 /** The box of each crowd block. */
 export const blockBoxes = (crowds: readonly Crowd[], scale: number): Box[] =>
   crowds.flatMap((c) =>
@@ -112,73 +102,72 @@ export const blockBoxes = (crowds: readonly Crowd[], scale: number): Box[] =>
   );
 
 /** A ship's chip in the map's coordinates. */
-export function chipBox(arranged: Arranged<Ship>, picked: boolean, scale: number, side: ChipSide, drop = 0): Box {
-  const { text, clear } = chipOf(arranged, picked, scale);
-  const { x, y, width, height } = chipRect(text, clear, scale, picked, arranged.compact, side, drop);
-  return around(arranged.pos.x + x, arranged.pos.y + y, width / 2, height / 2);
+export function chipBox({ ship, pos, label }: Arranged<Ship>, picked: boolean, scale: number, at: ChipAt): Box {
+  const { width, height } = chipSize(chipText(ship, label), scale);
+  return around(pos.x + at.x, pos.y + at.y, width / 2, height / 2);
 }
 
 /**
- * The chips that leave their usual side, by ship: one whose usual place meets words or a crowd's block moves left,
- * right or under (and on down past the words there): a place on the canvas that meets no words, block or other ship,
- * and hides the least of any place's icon. With none free it stays (it is painted over the words). A chip on a crowd's ring has one place. Meant for the parked ships, once per layout.
+ * Where each ship's chip goes: always touching its ship, right, left, under or above it. The first of those that lies
+ * wholly inside the canvas and covers no other chip or crowd's block, preferably covering no place's words; a chip
+ * covers words rather than another chip. With no side wholly inside (a corner), it slides along its ship's edge until
+ * it is. A chip on a crowd's ring is above its ship. A ship under way (`moving`) is placed by the canvas alone, and is
+ * in no other chip's way: its passing moves no chip.
  */
-export function movedChips(
+export function placeChips(
   ships: readonly Arranged<Ship>[],
-  { scale, picked, span, labels, blocks, bodies }: {
+  { scale, picked, canvas, words, blocks, moving }: {
     scale: number;
     picked: string | null;
-    span: { left: number; right: number };
-    labels: readonly Box[];
+    /** What the canvas shows, in the map's coordinates. */
+    canvas: Box;
+    words: readonly Box[];
     blocks: readonly Box[];
-    bodies: readonly Box[];
+    moving: ReadonlySet<string>;
   },
-): Map<string, ChipMove> {
-  const moved = new Map<string, ChipMove>();
-  const usual = (a: Arranged<Ship>) => {
-    const { text, clear } = chipOf(a, a.ship.symbol === picked, scale);
-    return chipSide(a.pos, clear, chipWidthPx(text), scale, span);
+): Map<string, ChipAt> {
+  const places = new Map<string, ChipAt>();
+  const taken: Box[] = [...blocks];
+  const put = (a: Arranged<Ship>, at: ChipAt) => {
+    places.set(a.ship.symbol, at);
+    if (!moving.has(a.ship.symbol)) taken.push(chipBox(a, a.ship.symbol === picked, scale, at));
   };
-  const boxOf = (a: Arranged<Ship>, side: ChipSide, drop = 0) => chipBox(a, a.ship.symbol === picked, scale, side, drop);
-  for (const ship of ships) {
-    if (ship.compact) continue;
-    const first = usual(ship);
-    const at = boxOf(ship, first);
-    if (![...labels, ...blocks].some((b) => meets(at, b))) continue;
-    // The other ships: their hulls and their chips.
-    const others = ships
-      .filter((o) => o !== ship)
-      .flatMap((o) => {
-        const { half } = drawnShip(o.ship, o.compact, o.ship.symbol === picked, scale);
-        const at = moved.get(o.ship.symbol);
-        return [around(o.pos.x, o.pos.y, half, half), boxOf(o, at?.side ?? usual(o), at?.drop)];
-      });
-    const taken = [...labels, ...blocks, ...others];
-    // Under the ship the chip can also go on down, past the words it meets there.
-    const below = () => {
-      let drop = 0;
-      for (const b of [...taken].sort((x, y) => x.top - y.top)) {
-        const box = boxOf(ship, 0, drop);
-        if (meets(box, b)) drop += b.bottom - box.top + screenToLocal(1, scale);
-      }
-      return drop;
-    };
-    // Of the free places the one that hides the least of any place's icon; a tie goes left, right, under.
-    const [best] = ([-1, 1, 0] as const)
-      .map((side) => ({ side, drop: side === 0 ? below() : 0 }))
-      .map((move) => ({ move, box: boxOf(ship, move.side, move.drop) }))
-      .filter(({ box }) => box.left >= span.left && box.right <= span.right && !taken.some((b) => meets(box, b)))
-      .map(({ move, box }) => ({ move, hidden: bodies.reduce((sum, b) => sum + overlap(box, b), 0) }))
-      .sort((x, y) => x.hidden - y.hidden);
-    if (best) moved.set(ship.ship.symbol, best.move);
+  // The ring's chips have one place each: they are there before any other chooses.
+  for (const a of ships.filter((s) => s.compact)) {
+    const { text, clear } = chipOf(a, a.ship.symbol === picked, scale);
+    put(a, chipAt(text, clear, scale, a.ship.symbol === picked, true, "above"));
   }
-  return moved;
+  for (const a of ships.filter((s) => !s.compact)) {
+    const isPicked = a.ship.symbol === picked;
+    const { text, clear } = chipOf(a, isPicked, scale);
+    const boxOf = (at: ChipAt) => chipBox(a, isPicked, scale, at);
+    const sides = SIDES.map((side) => ({ side, at: chipAt(text, clear, scale, isPicked, false, side) }));
+    const inside = sides.filter(({ at }) => within(boxOf(at), canvas));
+    const under = moving.has(a.ship.symbol);
+    const free = under ? inside : inside.filter(({ at }) => !taken.some((b) => meets(boxOf(at), b)));
+    const clean = under ? free : free.filter(({ at }) => !words.some((b) => meets(boxOf(at), b)));
+    const best = clean[0] ?? free[0] ?? inside[0];
+    if (best) {
+      put(a, best.at);
+      continue;
+    }
+    // Along the edge only as far as the chip still touches the ship.
+    const { width, height } = chipSize(text, scale);
+    const slid = sides.map(({ side, at }) =>
+      side === "right" || side === "left"
+        ? { x: at.x, y: clamp(clamp(a.pos.y, canvas.top + height / 2, canvas.bottom - height / 2) - a.pos.y, clear.top - height / 2, clear.bottom + height / 2) }
+        : { x: clamp(clamp(a.pos.x, canvas.left + width / 2, canvas.right - width / 2) - a.pos.x, clear.left - width / 2, clear.right + width / 2), y: at.y },
+    );
+    // A ship off the canvas has no place inside it: its chip stays at its right.
+    put(a, slid.find((at) => within(boxOf(at), canvas)) ?? chipAt(text, clear, scale, isPicked, false, "right"));
+  }
+  return places;
 }
 
 /** The ships whose chip may be painted over the words: all but those on a crowd's block, which keeps its count in sight. */
-export function raisedChips(ships: readonly Arranged<Ship>[], scale: number, picked: string | null, placeOf: (a: Arranged<Ship>) => ChipMove, blocks: readonly Box[]): Arranged<Ship>[] {
+export function raisedChips(ships: readonly Arranged<Ship>[], scale: number, picked: string | null, places: ReadonlyMap<string, ChipAt>, blocks: readonly Box[]): Arranged<Ship>[] {
   return ships.filter((a) => {
-    const { side, drop } = placeOf(a);
-    return !blocks.some((b) => meets(chipBox(a, a.ship.symbol === picked, scale, side, drop), b));
+    const at = places.get(a.ship.symbol);
+    return at !== undefined && !blocks.some((b) => meets(chipBox(a, a.ship.symbol === picked, scale, at), b));
   });
 }

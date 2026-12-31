@@ -351,9 +351,8 @@ OrbitRingLayer → TransitPathLayer → CourseLayer → ShipHulls → WaypointLa
 ```
 
 Waypoint labels land on top of every icon; only the ships' name chips are painted over them (`ShipChips`,
-a copy that takes no pointer), so that no place's label covers a ship's name. A chip whose usual side meets
-words or a crowd's block moves left, right or under (`chipPlace.movedChips`, from the parked ships, once per layout
-and zoom). Ships come after waypoints because an
+a copy that takes no pointer), so that no place's label covers a ship's name. A chip touches its ship on the right, left, under or above (`chipPlace.placeChips`):
+the first inside the canvas that covers no other chip, preferably no words. Ships come after waypoints because an
 in-transit ship passing over a body is meant to take the click. A ship's name chip is part of
 its `ShipLayer` group, not of `LabelLayer`, so a click on the chip picks the ship (whatever
 is drawn on top takes the click: the chip over a waypoint picks the ship), except the picked ship's chip on a crowd's

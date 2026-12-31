@@ -1,7 +1,7 @@
 import { iconLocalSize, screenToLocal } from "../../../map/viewport";
-import { CHIP_FONT_PX, CROWD_SPRITE_PX, chipWidthPx, type Arranged } from "../../../map/shipCrowds";
-import { roleBadgeId, shipDrawing, type Extent } from "../../../map/sprites/ships";
-import { chipOf, chipRect, chipSide, drawnShip, type ChipMove, type ChipSide } from "../chipPlace";
+import { CHIP_FONT_PX, CROWD_SPRITE_PX, type Arranged } from "../../../map/shipCrowds";
+import { roleBadgeId, shipDrawing } from "../../../map/sprites/ships";
+import { chipAt, chipOf, chipSize, drawnShip, type ChipAt } from "../chipPlace";
 import { statusWord } from "../../common/statusWords";
 import type { ShipPosition } from "../../../map/systemLayout";
 import type { Ship } from "../../../api/agentService";
@@ -31,18 +31,15 @@ export function ShipLayer({
   ships,
   scale,
   selectedSymbol,
-  span,
-  moved,
+  places,
   onSelect,
   onBadgeHover,
 }: {
   ships: Arranged<Ship>[];
   scale: number;
   selectedSymbol: string | null;
-  /** The canvas's left and right edge in base coordinates: a chip that would be cut off beside its ship goes under it. */
-  span?: { left: number; right: number };
-  /** The chips that leave their usual side (`movedChips`). */
-  moved?: ReadonlyMap<string, ChipMove>;
+  /** Where each chip goes (`placeChips`); without one it is at its ship's right, above it on a ring. */
+  places?: ReadonlyMap<string, ChipAt>;
   onSelect?: (symbol: string, pos: ShipPosition) => void;
   onBadgeHover?: (tip: BadgeTip | null) => void;
 }) {
@@ -87,12 +84,10 @@ export function ShipLayer({
             </g>
             <ShipChip
               text={text}
-              clear={clear}
+              at={places?.get(ship.symbol) ?? chipAt(text, clear, scale, isSelected, compact, compact ? "above" : "right")}
               scale={scale}
               picked={isSelected}
               onRing={compact}
-              side={moved?.get(ship.symbol)?.side ?? chipSide(pos, clear, chipWidthPx(text), scale, span)}
-              drop={moved?.get(ship.symbol)?.drop}
             />
             {badge && (
               <use
@@ -165,33 +160,23 @@ export function ShipChips({
   ships,
   scale,
   selectedSymbol,
-  span,
-  moved,
+  places,
 }: {
   ships: readonly Arranged<Ship>[];
   scale: number;
   selectedSymbol: string | null;
-  span: { left: number; right: number };
-  moved: ReadonlyMap<string, ChipMove>;
+  places: ReadonlyMap<string, ChipAt>;
 }) {
   return (
     <g className="lcars-map__chips-over" aria-hidden="true">
       {ships.map((arranged) => {
         const { ship, pos, compact } = arranged;
         const isSelected = ship.symbol === selectedSymbol;
-        const { text, clear } = chipOf(arranged, isSelected, scale);
+        const at = places.get(ship.symbol);
+        if (!at) return null;
         return (
           <g key={ship.symbol} transform={`translate(${String(pos.x)}, ${String(pos.y)})`}>
-            <ShipChip
-              text={text}
-              clear={clear}
-              scale={scale}
-              picked={isSelected}
-              onRing={compact}
-              side={moved.get(ship.symbol)?.side ?? chipSide(pos, clear, chipWidthPx(text), scale, span)}
-              drop={moved.get(ship.symbol)?.drop}
-              copy
-            />
+            <ShipChip text={chipOf(arranged, isSelected, scale).text} at={at} scale={scale} picked={isSelected} onRing={compact} copy />
           </g>
         );
       })}
@@ -202,29 +187,22 @@ export function ShipChips({
 /** The ship's name pill in the ship group's own coordinates, at a counter-scaled size. */
 function ShipChip({
   text,
-  clear,
+  at: { x, y },
   scale,
   picked,
   onRing,
-  side,
-  drop,
   copy = false,
 }: {
   text: string;
-  /** What the chip stays outside of, round the ship's centre. */
-  clear: Extent;
+  at: ChipAt;
   scale: number;
   picked: boolean;
   /** The ship is on a crowd's ring. */
   onRing: boolean;
-  /** Beside the ship, left or right; 0: under it. Not read on a ring. */
-  side: ChipSide;
-  /** Under the ship: farther down, past words (`movedChips`). */
-  drop?: number | undefined;
   /** The paint-only copy over the words (`ShipChips`). */
   copy?: boolean;
 }) {
-  const { x, y, width, height } = chipRect(text, clear, scale, picked, onRing, side, drop);
+  const { width, height } = chipSize(text, scale);
   return (
     <g
       className={`${copy ? "lcars-map__chip-copy" : "lcars-map__ship-chip"}${picked ? " is-picked" : ""}`}
