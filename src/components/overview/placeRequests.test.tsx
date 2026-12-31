@@ -108,6 +108,7 @@ describe("Overview's request set (meta#401)", () => {
     expect(sorted()).toEqual([
       "agentService.getAgent([])",
       "agentService.getShips([])",
+      'automationService.getConstructionProject(["X1-A"])',
       "automationService.getShipTasks([])",
       "automationService.getStatus([])",
       'navigationService.getSystemWaypoints(["X1-A","tok"])',

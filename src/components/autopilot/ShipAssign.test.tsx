@@ -362,3 +362,41 @@ describe("ShipAssign: fix round 2", () => {
     expect(api.read).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("ShipAssign: a contract for a ship with cargo (meta#452)", () => {
+  const NOTE = "Cargo aboard that the contract does not ask for is sold first.";
+  const contract = () => evaluation({ proposal: { kind: "contract", target: "C1" } });
+  const carrying = (carries: boolean) => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <OperatorContext.Provider value={operator}>
+          <ShipAssign symbol="S-1" carries={carries} list />
+        </OperatorContext.Provider>
+      </QueryClientProvider>,
+    );
+  };
+
+  it("says so beside a proposed contract", async () => {
+    api.read.mockResolvedValue([contract()]);
+    carrying(true);
+    await assign();
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it("says so beside a contract in the other options, once the list is open", async () => {
+    carrying(true);
+    await assign();
+    expect(screen.queryByText(NOTE)).toBeNull();
+    fireEvent.click(why());
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it("says nothing for an empty hold", async () => {
+    api.read.mockResolvedValue([contract()]);
+    carrying(false);
+    await assign();
+    fireEvent.click(why());
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});

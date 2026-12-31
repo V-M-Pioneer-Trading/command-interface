@@ -123,6 +123,7 @@ function stub() {
     const hours = world.rollups;
     return hours === "fail" ? Promise.reject(new Error("earnings down")) : Promise.resolve(fleetEarnings(hours === null ? [[false, null]] : hours.length === 0 ? [[false, 0]] : hours.map((net): [boolean, number] => [true, net]), {}, hours === null ? null : undefined));
   });
+  vi.spyOn(automationService, "getConstructionProject").mockResolvedValue(null);
   vi.spyOn(automationService, "getAnomaliesDigest").mockImplementation(() =>
     world.digest === "fail"
       ? Promise.reject(new Error("down"))
@@ -253,6 +254,18 @@ describe("OverviewSection strip", () => {
     const cards = await screen.findAllByRole("listitem");
     expect(cards.filter((c) => c.classList.contains("lcars-overview-problems__card"))).toHaveLength(2);
     expect(await screen.findByText("2 open")).toBeTruthy();
+  });
+
+  it("words a worn ship on the Problems tab and links to its Parts", async () => {
+    vi.mocked(automationService.getAnomaliesDigest).mockResolvedValue({
+      anomalies: [anomaly("worn", "2026-12-10T10:00:00Z", { shipSymbol: "S-1", part: "engine", conditionPercent: 41, thresholdPercent: 50 }, "ship_condition_low")],
+      events: [],
+    });
+    mount(<OverviewSection system={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Problems · 1" }));
+    expect(screen.getByText("Ship condition low")).toBeTruthy();
+    expect(screen.getByText("Engine at 41 % on S-1 (limit 50 %)")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Repair in Parts ›" }).getAttribute("href")).toBe("#/ship/S-1/parts");
   });
 
   it("shows the latest credits per hour the Status chart draws as its newest point, for the same read", async () => {
@@ -676,7 +689,7 @@ describe("OverviewSection routes", () => {
     await waitFor(() => { expect(bandValues()).toEqual([credits(1234), "2"]); });
     await screen.findByRole("button", { name: "X1-A-C3 · GAS_GIANT" });
     expect(keys()).toEqual([
-      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["earnings"]', '["knownSystems"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
+      '["agent"]', '["anomaliesDigest"]', '["autopilotStatus"]', '["constructionProject","X1-A"]', '["earnings"]', '["knownSystems"]', '["shipTasks"]', '["ships"]', '["systemWaypoints","X1-A"]',
     ]);
   });
 });

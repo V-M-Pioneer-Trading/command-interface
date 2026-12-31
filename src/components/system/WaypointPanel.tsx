@@ -28,6 +28,7 @@ export function WaypointPanel({
   waypoint,
   waypoints,
   site,
+  onOpenConstruction,
   ships,
   tool,
   onTool,
@@ -40,6 +41,7 @@ export function WaypointPanel({
   waypoints: readonly Waypoint[];
   /** The construction site here, when the waypoint is under construction (meta#521). */
   site?: SiteRead | undefined;
+  onOpenConstruction?: (() => void) | undefined;
   /** This system's ships: loading, the error or the list. */
   ships: QueryStateSource<readonly Ship[]>;
   /** What the middle shows for this pick. */
@@ -73,7 +75,7 @@ export function WaypointPanel({
       )}
       <p className="lcars-system__line">{traits.includes("MARKETPLACE") && !traits.includes("UNCHARTED") ? marketWords(known) : tags.know}</p>
 
-      {site !== undefined && <ConstructionBlock key={waypoint.symbol} waypoint={waypoint.symbol} waypoints={waypoints} read={site} />}
+      {site !== undefined && <ConstructionBlock key={waypoint.symbol} waypoint={waypoint.symbol} waypoints={waypoints} read={site} onOpenTab={onOpenConstruction} />}
 
       <h3 className="lcars-system__sub">Our ships here</h3>
       <QueryState query={ships}>

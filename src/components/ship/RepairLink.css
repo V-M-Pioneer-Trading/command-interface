@@ -1,0 +1,7 @@
+.lcars-repair-link {
+  align-self: flex-start;
+  color: var(--lcars-yellow);
+  font-size: 0.8rem;
+  font-weight: bold;
+  text-transform: uppercase;
+}

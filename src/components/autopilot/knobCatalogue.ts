@@ -1,4 +1,5 @@
 import type { CalibratedModel, Knob, KnobClass } from "../../api/automationService";
+import { SHIP_CONDITION_KNOB } from "../ship/shipCondition";
 
 /**
  * What the Knobs tab knows about knob names, in one place. The API carries no groups yet (meta#194), so the
@@ -52,6 +53,9 @@ const POLICY_GROUPS: readonly { key: string; title: string; names: readonly stri
 /** The one Alerts knob that is not a threshold: how often the stored copy is checked against the game (meta#297). */
 const ALERT_TIMING = { key: "alert-timing", title: "Timing", names: ["reconcile.intervalMinutes"] } as const;
 
+/** The Alerts knob about the ships themselves (meta#527): the condition under which a ship is a problem. */
+const ALERT_SAFETY = { key: "alert-safety", title: "Safety", names: [SHIP_CONDITION_KNOB] } as const;
+
 /** Where a policy knob the map does not know is drawn: last, and only when there is one. */
 const OTHER_GROUP = { key: "other", title: "Other" } as const;
 
@@ -65,12 +69,15 @@ function policyGroups(policy: readonly Knob[]): KnobGroup[] {
   return groups.filter((g) => g.knobs.length > 0);
 }
 
-/** Alerts: the thresholds as one untitled flat group, then Timing; an empty group is not here. */
+/** Alerts: the thresholds as one untitled flat group, then Safety, then Timing; an empty group is not here. */
 function alertGroups(alerts: readonly Knob[]): KnobGroup[] {
-  const timing = alerts.filter((k) => (ALERT_TIMING.names as readonly string[]).includes(k.name));
-  const flat: KnobGroup = { key: "alert", title: null, knobs: alerts.filter((k) => !timing.includes(k)) };
-  const timed: KnobGroup = { key: ALERT_TIMING.key, title: ALERT_TIMING.title, knobs: timing };
-  return [flat, timed].filter((g) => g.knobs.length > 0);
+  const named = [ALERT_SAFETY, ALERT_TIMING].map(({ key, title, names }) => ({
+    key,
+    title,
+    knobs: alerts.filter((k) => (names as readonly string[]).includes(k.name)),
+  }));
+  const flat: KnobGroup = { key: "alert", title: null, knobs: alerts.filter((k) => !named.some((g) => g.knobs.includes(k))) };
+  return [flat, ...named].filter((g) => g.knobs.length > 0);
 }
 
 /** The one definition of "changed": the value is not the default. */

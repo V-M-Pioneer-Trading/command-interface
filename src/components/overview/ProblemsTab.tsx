@@ -4,6 +4,7 @@ import { AcknowledgeButton } from "../autopilot/AcknowledgeButton";
 import { ANOMALIES_NOT_CONFIGURED, noneOpenWords, splitProblems } from "../autopilot/openProblems";
 import { ProblemDetails } from "../common/Disclosure";
 import { QueryState } from "../common/QueryState";
+import { RepairLink } from "../ship/RepairLink";
 import { problemCards, type ProblemCard } from "./problemCards";
 import { whyNotPickable, type Pickable, type RowTarget } from "./pickTargets";
 import "./ProblemsTab.css";
@@ -48,6 +49,7 @@ export function ProblemsTab({ pickable, onPick }: { pickable: Pickable; onPick: 
                     <dt>Since</dt>
                     <dd>{formatEventTime(card.since)}</dd>
                   </dl>
+                  {card.repairShip !== undefined && <RepairLink symbol={card.repairShip} />}
                   {target !== null && (
                     <button
                       type="button"

@@ -486,6 +486,8 @@ export function useKnobsQuery() {
     queryKey: queryKeys.knobs(),
     queryFn: () => automationService.getKnobs(),
     refetchInterval: KNOBS_POLL_MS,
+    // Kept for the session: the Fleet card colours a ship's condition by the knob without reading it (meta#528).
+    gcTime: Infinity,
   });
 }
 

@@ -108,6 +108,8 @@ const FLEET_PICK = async () => { fireEvent.click(await screen.findByLabelText("S
 
 /** One entry per write call site (several controls where more than one screen sends it). */
 const CONTROLS: Record<string, Control[]> = {
+  // "Ships that work on it" on a system's Construction tab (meta#590): every block of the group.
+  "PUT /api/automation/v1/construction/{systemSymbol}/ships": [{ hash: "#/system/X1-A", world: { building: true }, reach: () => click(/^Construction · /), find: async () => within(await screen.findByRole("group", { name: "Ships that work on it" })).getAllByRole("button") }],
   "POST /api/agent/v1/copy/reconcile": [{ hash: "#/overview", reach: () => click(/services/), find: () => button("Reconcile with the game") }],
   "POST /api/agent/v1/contracts/{contractId}/accept": [
     { hash: "#/contracts", reach: pickContract("OFF00001"), find: () => button("Accept") },

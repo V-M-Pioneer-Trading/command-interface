@@ -4,6 +4,7 @@ import type { Waypoint } from "../../api/navigationService";
 import type { TaskRead } from "../../hooks/queries";
 import { useConstructionSites } from "../../hooks/useConstructionSites";
 import { useShipActions } from "../../hooks/useShipActions";
+import { useSupplyChainQuery } from "../../hooks/queries";
 import { JoinedToggles } from "../common/JoinedButtons";
 import type { QueryStateSource } from "../common/QueryState";
 import { kindOf } from "../fleet/fleetView";
@@ -15,6 +16,8 @@ import { WaypointPanel } from "../system/WaypointPanel";
 import { PlaceToolLayer } from "./PlaceToolLayer";
 import type { PlaceTool } from "./placeTool";
 import { SidePanel, type Tab } from "./SidePanel";
+import { ConstructionTab } from "./ConstructionTab";
+import type { ConstructionView } from "../../hooks/useConstructionProject";
 
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 const NO_SHIPS: Ship[] = [];
@@ -52,7 +55,16 @@ export function MapScreen({
   openingPlace,
   onShipOpened,
   starType,
+  project,
+  constructionAsked,
+  onOpenConstruction,
 }: {
+  /** The strip block's action: the panel unfolds on the Construction tab and the pick is dropped. */
+  onOpenConstruction: () => void;
+  /** The system's construction project (meta#590), `null` in a system without one. */
+  project: ConstructionView | null;
+  /** Counts up on each press of the strip's Construction block. */
+  constructionAsked: number;
   symbol: string;
   waypoints: readonly Waypoint[];
   rows: readonly HelmRow[];
@@ -91,6 +103,13 @@ export function MapScreen({
     setLinkedPlace(openingPlace);
     if (openingPlace !== undefined) setPick({ kind: "waypoint", symbol: openingPlace });
   }
+  const [seenAsked, setSeenAsked] = useState(constructionAsked);
+  if (constructionAsked !== seenAsked) {
+    setSeenAsked(constructionAsked);
+    setPick(null);
+  }
+  // The material picked on the Construction tab: its sellers are marked while the tab shows.
+  const [material, setMaterial] = useState<string | null>(null);
   const linked = openingShip ?? openingPlace;
   useEffect(() => {
     if (linked !== undefined) onShipOpened();
@@ -170,6 +189,7 @@ export function MapScreen({
         waypoint={pickedWaypoint}
         waypoints={waypoints}
         site={construction.sites.get(pickedWaypoint.symbol)}
+        onOpenConstruction={project?.project.waypoint === pickedWaypoint.symbol ? onOpenConstruction : undefined}
         ships={shipsView}
         tool={tool}
         onTool={chooseTool}
@@ -187,9 +207,28 @@ export function MapScreen({
         lists={{ kind: "ready", ships: shipsView, tasks, rows, marks: construction.marks }}
         pickable={pickable}
         onPick={choose}
+        {...(project && {
+          construction: (
+            <ConstructionTab
+              systemSymbol={symbol}
+              view={project}
+              material={material}
+              onMaterial={setMaterial}
+              onPickWaypoint={(s) => { choose({ kind: "waypoint", symbol: s }); }}
+            />
+          ),
+        })}
       />
     );
   }
+  const marked = tab === "construction" && pick === null ? project?.materials?.find((m) => m.tradeSymbol === material) : undefined;
+  // The same read "Made from" sends for the picked material, so no request of its own: the markets that export it.
+  const chain = useSupplyChainQuery(symbol, marked?.tradeSymbol ?? "", marked !== undefined);
+  const exporters = chain.data?.goods.find((g) => g.symbol === marked?.tradeSymbol)?.exportedBy ?? [];
+  const sellers =
+    marked === undefined
+      ? undefined
+      : new Map([...(marked.seller ? [marked.seller.waypoint] : []), ...exporters].map((w) => [w, `Sells ${marked.tradeSymbol}`]));
 
   return (
     <div className={`lcars-overview__body${panelHidden ? " lcars-overview__body--full" : ""}`}>
@@ -198,6 +237,7 @@ export function MapScreen({
           starType={starType}
           waypoints={construction.waypoints}
           construction={construction.marks}
+          sellers={sellers}
           ships={ships ?? NO_SHIPS}
           marks={{
             ship: pickedShip?.symbol ?? null,

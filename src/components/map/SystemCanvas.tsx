@@ -36,6 +36,13 @@ const CARD_MARGIN_PX = 14;
 /** A body's drawn radius at zoom 1, in base units. Injected into the layout modules so they stay free of sprite metrics. */
 const bodyRadius = (node: { type: string }) => waypointBaseSize(node.type) / 2;
 
+/** The lines under each label, for the room chips leave them: a seller under construction has both. */
+function withSellers(construction: ReadonlyMap<string, string> | undefined, sellers: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  const lines = new Map(construction);
+  for (const [symbol, words] of sellers) lines.set(symbol, [lines.get(symbol), words].filter((w) => w !== undefined).join(" · "));
+  return lines;
+}
+
 /** What the map marks: the picked ship (orange ring), the picked waypoint (white), a course's destination (blue). */
 export interface CanvasMarks {
   ship: string | null;
@@ -78,6 +85,7 @@ export function SystemCanvas({
   kindOf,
   manual,
   construction,
+  sellers,
   hiddenTypes,
   onZoomOutPastFit,
   bar,
@@ -92,6 +100,8 @@ export function SystemCanvas({
   kindOf?: (shipSymbol: string) => string;
   /** The words of each waypoint under construction (meta#521): a line under its label, so it shows at every zoom the label does. */
   construction?: ReadonlyMap<string, string>;
+  /** The words of each market that sells the material picked on the Construction tab (meta#590): a ring and a line. */
+  sellers?: ReadonlyMap<string, string> | undefined;
   /** Whether a ship is flown by hand: such a ship is never folded into a crowd, it is named in full at any zoom (`arrangeShips`). */
   manual?: (shipSymbol: string) => boolean;
   hiddenTypes?: ReadonlySet<string>;
@@ -185,13 +195,15 @@ export function SystemCanvas({
 
   // Every chip touches its ship. A parked ship's place does not depend on the clock or the pointer, so chips do not
   // jump between frames.
-  const labelled = shownNodes.filter((n) => n.symbol === marks.destination || isLabelVisible(n, view.scale, { hovered: null, selected: marks.waypoint }));
+  const labelled = shownNodes.filter(
+    (n) => n.symbol === marks.destination || sellers?.has(n.symbol) === true || isLabelVisible(n, view.scale, { hovered: null, selected: marks.waypoint }),
+  );
   const crowdBlocks = blockBoxes(crowds, view.scale);
   const chipPlaces = placeChips(arrangedShips, {
     scale: view.scale,
     picked: marks.ship,
     canvas: { left: -view.tx / view.scale, top: -view.ty / view.scale, right: (width - view.tx) / view.scale, bottom: (height - view.ty) / view.scale },
-    words: labelBoxes(labelled, view.scale, construction),
+    words: labelBoxes(labelled, view.scale, sellers ? withSellers(construction, sellers) : construction),
     blocks: crowdBlocks,
     moving: new Set(ships.filter((s) => parkedWaypoint(s) === undefined).map((s) => s.symbol)),
   });
@@ -326,6 +338,7 @@ export function SystemCanvas({
               hovered={hovered}
               selectedWaypoint={marks.waypoint}
               destination={destinationShown}
+              sellers={sellers}
               {...(construction && { marks: construction })}
             />
             {/* The chips again, over the words: no place's label may cover a ship's name. */}

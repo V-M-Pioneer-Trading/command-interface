@@ -30,6 +30,9 @@ export type ContractDecision = Schemas["ContractDecision"];
 export type NextContract = Schemas["NextContract"];
 export type NotAcceptableReason = Schemas["NotAcceptableReason"];
 export type WaitingReason = Schemas["WaitingReason"];
+export type ConstructionAnswer = Schemas["ConstructionAnswer"];
+export type ConstructionProject = Schemas["ConstructionProject"];
+export type ConstructionMaterial = Schemas["ConstructionMaterial"];
 
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
@@ -169,6 +172,19 @@ export const automationService = {
         params: { query: query({ windowMinutes, anomalyLimit, eventLimit }) },
       }),
       404,
+    ),
+  // A system's construction project (meta#590), public and from stored data: never a game call. `project: null` is a
+  // system without a site. A service without the route answers 404, `null` here: no tab.
+  getConstructionProject: (systemSymbol: string) =>
+    unwrapOrNull(client.GET("/api/automation/v1/construction/{systemSymbol}", { params: { path: { systemSymbol } } }), 404),
+  // How many ships are set on the system's site, 0 to 5 (`fleet:control`). One call; the screen reads the number back.
+  setConstructionShips: (systemSymbol: string, ships: number, authToken: AuthToken) =>
+    unwrap(
+      client.PUT("/api/automation/v1/construction/{systemSymbol}/ships", {
+        params: { path: { systemSymbol } },
+        body: { ships },
+        ...bearer(authToken),
+      }),
     ),
   // Marks a problem as seen, and takes that back (meta#513). Needs `fleet:control`; the answer is the mark, but the
   // screens read it from the digest.

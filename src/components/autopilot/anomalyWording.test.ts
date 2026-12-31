@@ -26,6 +26,10 @@ const FIXTURE: Record<AnomalyType, { detail: Record<string, unknown>; sentence: 
     detail: { shipSymbol: "S-1", source: "mining", request: "denied", consecutiveFailures: 10 },
     sentence: "10 identical denials in a row",
   },
+  ship_condition_low: {
+    detail: { shipSymbol: "S-1", part: "engine", conditionPercent: 41, thresholdPercent: 50 },
+    sentence: "Engine at 41 % on S-1 (limit 50 %)",
+  },
   copy_difference: {
     detail: { kind: "ship", subject: "S-1", fields: ["cargo", "fuel"], differenceId: 7 },
     sentence: "Ship S-1: cargo, fuel differed from the game; the stored copy now holds the game's values.",
@@ -96,6 +100,15 @@ describe("anomaly wording", () => {
     ["a field that is not text", { kind: "ship", subject: "S-1", fields: ["cargo", 3] }],
   ])("gives no sentence for copy_difference with %s", (_, detail) => {
     expect(anomalySentence("copy_difference", detail)).toBeNull();
+  });
+
+  it("titles a worn ship Ship condition low and names each part", () => {
+    expect(anomalyTitle("ship_condition_low")).toBe("Ship condition low");
+    const detail = { shipSymbol: "S-9", part: "frame", conditionPercent: 7, thresholdPercent: 30 };
+    expect(anomalySentence("ship_condition_low", detail)).toBe("Frame at 7 % on S-9 (limit 30 %)");
+    expect(anomalySentence("ship_condition_low", { ...detail, part: "reactor" })).toBe("Reactor at 7 % on S-9 (limit 30 %)");
+    expect(anomalySentence("ship_condition_low", { ...detail, part: "hull" })).toBeNull();
+    expect(anomalySentence("ship_condition_low", { ...detail, part: "constructor" })).toBeNull();
   });
 
   it("knows exactly the types of the fixture", () => {
