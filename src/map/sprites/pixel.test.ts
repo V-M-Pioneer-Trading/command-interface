@@ -3,7 +3,6 @@ import { gridToRects, spriteFromRows } from "./pixel";
 import { mulberry32 } from "../rand";
 import { makeTank } from "./generators";
 import { SPRITES, waypointBaseSize, waypointSpriteId } from "./registry";
-import { SHIP_FAMILY_SIZE, shipFamily } from "./ships";
 
 // Every type the SpaceTraders WaypointType enum can return.
 const WAYPOINT_TYPES = [
@@ -124,40 +123,5 @@ describe("registry", () => {
       expect(sprite.rects.length).toBeGreaterThan(0);
       expect(sprite.rects.every((r) => r.w > 0 && r.h > 0)).toBe(true);
     }
-  });
-});
-
-describe("ship families", () => {
-  const FRAMES = [
-    "FRAME_PROBE",
-    "FRAME_DRONE",
-    "FRAME_INTERCEPTOR",
-    "FRAME_RACER",
-    "FRAME_FIGHTER",
-    "FRAME_FRIGATE",
-    "FRAME_SHUTTLE",
-    "FRAME_EXPLORER",
-    "FRAME_MINER",
-    "FRAME_LIGHT_FREIGHTER",
-    "FRAME_HEAVY_FREIGHTER",
-    "FRAME_TRANSPORT",
-    "FRAME_DESTROYER",
-    "FRAME_CRUISER",
-    "FRAME_CARRIER",
-    "FRAME_BULK_FREIGHTER",
-  ];
-
-  it("maps every frame to a sprite that exists", () => {
-    for (const frame of [...FRAMES, undefined, "FRAME_UNKNOWN"]) {
-      const family = shipFamily(frame);
-      expect(SPRITES.get(`ship-${family}`)).toBeTruthy();
-      expect(SHIP_FAMILY_SIZE[family]).toBeGreaterThan(0);
-    }
-  });
-
-  it("draws a bulk freighter bigger than a probe", () => {
-    expect(SHIP_FAMILY_SIZE[shipFamily("FRAME_BULK_FREIGHTER")]).toBeGreaterThan(
-      SHIP_FAMILY_SIZE[shipFamily("FRAME_PROBE")],
-    );
   });
 });

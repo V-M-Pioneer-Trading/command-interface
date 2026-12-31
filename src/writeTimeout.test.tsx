@@ -123,7 +123,7 @@ describe("write timeout (meta#345 item 3)", () => {
 
   it("a Fleet batch: the hung ship times out, the remaining ships proceed, nothing is sent twice, the tasks are refreshed", async () => {
     const ship = (symbol: string) =>
-      ({ symbol, nav: { systemSymbol: "X1-A", waypointSymbol: "X1-A-A1", status: "DOCKED", route: { destination: { symbol: "X1-A-Z9" } } }, fuel: { current: 1, capacity: 2 }, cargo: { units: 0, capacity: 1 } }) as Ship;
+      ({ symbol, frame: { symbol: "FRAME_PROBE" }, nav: { systemSymbol: "X1-A", waypointSymbol: "X1-A-A1", status: "DOCKED", route: { destination: { symbol: "X1-A-Z9" } } }, fuel: { current: 1, capacity: 2 }, cargo: { units: 0, capacity: 1 } }) as Ship;
     vi.spyOn(agentService, "getShips").mockResolvedValue([ship("S-1"), ship("S-2")]);
     const row = (shipSymbol: string) => ({ shipSymbol, taskKind: "mining", phase: "EXTRACT", asteroidWaypoint: "X1-A-B1", contractId: null, manual: false }) as unknown as ShipTask;
     vi.spyOn(automationService, "getShipTasks").mockResolvedValue([row("S-1"), row("S-2")]);

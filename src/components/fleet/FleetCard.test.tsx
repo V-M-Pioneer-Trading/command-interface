@@ -8,6 +8,7 @@ import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { fleetService } from "../../api/fleetService";
 import { queryKeys } from "../../hooks/queryKeys";
+import { bigShipSpriteId } from "../../map/sprites/ships";
 import { FleetSection } from "./FleetSection";
 
 // meta#405: the card of the picked or ticked ships beside the table.
@@ -16,6 +17,7 @@ const operator: Operator = { isLoaded: true, isSignedIn: true, signOut: () => Pr
 const ship = (symbol: string, system = "X1-A", status = "DOCKED") =>
   ({
     symbol,
+    frame: { symbol: "FRAME_PROBE" },
     nav: { systemSymbol: system, waypointSymbol: `${system}-A1`, status, route: { destination: { symbol: `${system}-Z9` } } },
     fuel: { current: 50, capacity: 100 },
     cargo: { units: 10, capacity: 40 },
@@ -160,6 +162,8 @@ describe("the picked ship", () => {
     expect(card().getByText("Idle pool")).toBeTruthy();
     expect(card().queryByText(/failed/)).toBeNull();
     fireEvent.click(nameButton("S-2"));
+    // The picked ship, big, in the same livery as on the map and its own screen.
+    expect(document.querySelector("[data-sprite]")?.getAttribute("data-sprite")).toBe(bigShipSpriteId("FRAME_PROBE", "S-2", {}));
     expect(card().getByText("Under way to X1-B-Z9")).toBeTruthy();
     expect(card().getByText("Mining · extract")).toBeTruthy();
     expect(card().getByText("failed 3× in a row")).toBeTruthy();

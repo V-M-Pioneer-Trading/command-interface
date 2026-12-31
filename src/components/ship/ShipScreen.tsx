@@ -1,3 +1,5 @@
+import { shipSpriteId } from "../../map/sprites/ships";
+import { ShipSprite } from "../common/ShipSprite";
 import { useMemo, useState } from "react";
 import { useShipsQuery } from "../../hooks/queries";
 import { useShipActions } from "../../hooks/useShipActions";
@@ -51,6 +53,7 @@ function Strip({ ship, ships }: { ship: Ship; ships: readonly Ship[] }) {
       <ManualControlButton symbol={ship.symbol} />
       <PinMark symbol={ship.symbol} />
       <h2 className="lcars-ship__title">
+        <ShipSprite id={shipSpriteId(ship.frame.symbol, ship.symbol)} size={32} />
         {ship.symbol} · {nonEmpty(ship.frame.name) ?? ship.frame.symbol} · {nonEmpty(ship.registration.role) ?? "—"}
       </h2>
     </header>

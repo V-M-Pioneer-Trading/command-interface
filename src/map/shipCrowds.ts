@@ -17,6 +17,8 @@ export const CHIP_HEIGHT_PX = CHIP_FONT_PX + 6;
 
 /** The sprite of a ship on a ring, in px: ships in a crowd are drawn at one small size whatever their frame. */
 export const CROWD_SPRITE_PX = 12;
+/** The picked ship on a ring, in px: the big view at one size that reads, without burying the ring round it. */
+export const CROWD_PICKED_PX = 48;
 
 const BODY_GAP_PX = 6;
 /** The gap between two blocks of one row, screen px. */
@@ -43,8 +45,11 @@ export interface Box {
   bottom: number;
 }
 
-/** The biggest ship sprite's half size in px at a far zoom (a 20 unit hull at 6x), for the picked ship drawn at its own size. */
-export const FAR_SPRITE_HALF_PX = 18;
+/** The half size in px of the picked ship of a far crowd when the caller does not say: the biggest big view at 6x. */
+export const FAR_SPRITE_HALF_PX = 64;
+
+/** Whether a ship is drawn as the big top view: the picked one, and a ship named in full once the map is zoomed in. */
+export const drawsBig = (compact: boolean, picked: boolean, scale: number): boolean => picked || (!compact && scale >= NEAR_SCALE);
 
 /** What a ship takes up round its own centre, in screen px: the chip above the sprite (`spriteHalf` px, the small ring sprite by default). */
 export function crowdBox(chipText: string, spriteHalf = CROWD_SPRITE_PX / 2): Box {
@@ -118,6 +123,8 @@ export interface ArrangeOptions {
   /** Whether the operator flies this ship by hand: such a ship is never folded into a crowd (no block, no ring) and is named in full at any zoom. */
   manual?: (symbol: string) => boolean;
   picked: string | null;
+  /** Half the picked ship's drawn hull, screen px: its room under a far crowd and over a ring. */
+  pickedHalfPx?: number;
 }
 
 /** Symbols sort by number, so SHIP-2 comes before SHIP-10. */
@@ -149,7 +156,7 @@ function touchesDisc(box: Box, radius: number): boolean {
 export function arrangeShips<S extends PlaceableShip>(
   placed: readonly { ship: S; pos: ShipPosition }[],
   index: ReadonlyMap<string, LayoutNode>,
-  { scale, bodyRadius, kindOf, manual, picked }: ArrangeOptions,
+  { scale, bodyRadius, kindOf, manual, picked, pickedHalfPx = FAR_SPRITE_HALF_PX }: ArrangeOptions,
 ): { ships: Arranged<S>[]; crowds: Crowd[] } {
   // A manual ship is no member of any crowd: it does not count toward `CROWDED_OVER` and is drawn in no block and on no ring.
   const isManual = (symbol: string) => manual?.(symbol) ?? false;
@@ -205,8 +212,8 @@ export function arrangeShips<S extends PlaceableShip>(
       // The picked ship, kept at its own size and full name, sits under the body: the blocks are above it, so the two never meet.
       const pickedEntry = members.find((m) => m.ship.symbol === picked);
       if (pickedEntry) {
-        const y = radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX + CHIP_GAP_PX + FAR_SPRITE_HALF_PX;
-        crowd.bottom = y + FAR_SPRITE_HALF_PX;
+        const y = radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX + CHIP_GAP_PX + pickedHalfPx;
+        crowd.bottom = y + pickedHalfPx;
         ships.push({ ship: pickedEntry.ship, pos: { x: node.x, y: node.y + y / scale, angle: 0 }, label: "full", compact: false });
       }
       placeBlocks(-(radiusPx + BODY_GAP_PX + CHIP_HEIGHT_PX));
@@ -263,7 +270,7 @@ export function arrangeShips<S extends PlaceableShip>(
     // The blocks stay at any zoom, so the list opens at any zoom: above everything the rings and the picked ship's
     // full name take up, on the same side as the far blocks.
     const pickedAt = ships.find((a) => a.ship.symbol === picked && a.compact);
-    const pickedTop = pickedAt ? (pickedAt.pos.y - node.y) * scale + crowdBox(pickedAt.ship.symbol).top : 0;
+    const pickedTop = pickedAt ? (pickedAt.pos.y - node.y) * scale + crowdBox(pickedAt.ship.symbol, pickedHalfPx).top : 0;
     crowd.bottom = Math.max(radiusPx, ...taken.map((t) => t.bottom));
     placeBlocks(Math.min(0, pickedTop, ...taken.map((t) => t.top)) - BLOCK_GAP_PX - CHIP_HEIGHT_PX);
   }
