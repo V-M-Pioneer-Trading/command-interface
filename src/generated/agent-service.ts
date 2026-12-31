@@ -198,7 +198,10 @@ export interface paths {
         };
         /**
          * @description Per ship over a window: every ship with an entry in it. A ship that is not listed earned 0 when the window is `covered`, else it
-         *     is unknown. `noShip` is what belongs to no ship (contract payments).
+         *     is unknown. A contract payment (accept, fulfil) counts, whole, for the ship that has the ledger's ship entries under the
+         *     payment's work cycle label; a ship listed for one may have no other entry in the window. `noShip` is what belongs to no ship:
+         *     a payment without a label, or whose cycle has no ship entry or entries of several ships (an accept, sent before a ship has
+         *     the contract).
          */
         get: operations["GetShipEarnings"];
         put?: never;
@@ -259,7 +262,8 @@ export interface paths {
          * @description Earnings per route over a window: `1h` (steps of 5 min), `6h` (30 min) or `reset`, every entry of the current ledger
          *     (1 h, the oldest step shorter). A route is kind, from, to and good as the work label named them; a cycle's entries are all
          *     in one route. `not-named` (per kind), `by-hand` and `unattributed` hold the rest, so the rows' `net` adds up to the total's.
-         *     `netPerHour` is over the counted time. Callers of one window share one read, and count against the limit of 20 waiting.
+         *     `netPerHour` is over the counted time. One answer per window is worked out and served again for 5 seconds (`end` says when
+         *     it was worked out; a new agent or ledger is read at once). Callers of one read share it, and count against the limit of 20 waiting.
          */
         get: operations["GetRouteEarnings"];
         put?: never;
@@ -316,7 +320,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description When the copy was last reconciled, whether a reconcile runs, when this process started, and the newest difference. */
+        /**
+         * @description When the copy was last reconciled, whether a reconcile runs, when this process started, and the newest difference.
+         *     `lastReconciledAt` is null while there is no copy: before the first reconcile, and from a seen game reset until the copy is replaced.
+         */
         get: operations["GetCopy"];
         put?: never;
         post?: never;
@@ -338,6 +345,10 @@ export interface paths {
         /**
          * @description Compares the copy with the game and takes the game's value, as the caller (their Authorization is forwarded, so the
          *     gateway lane follows them). A call while a reconcile runs joins it. Answers when it is done; a failure relays st-gateway's answer.
+         *
+         *     A game reset (a later `resetDate` from auth-service) empties the copy: every copy read is then a 503 with `Retry-After`, and
+         *     the service runs this reconcile by itself until one has stored the new universe. Nothing of that replacement is recorded as a
+         *     difference.
          */
         post: operations["Reconcile"];
         delete?: never;
