@@ -53,6 +53,13 @@
   cursor: all-scroll;
 }
 
+/* Everything in here rides the zoom, so sizes are divided by it. `body`'s letter spacing is inherited as a fixed length
+   (0.03em of 16 px) and would not be: at 32x it is 15 px between two letters (meta#583). Each text resolves its own
+   here, against its counter-scaled font size: 0.48 px at the 10 px of the map's texts, as before at 1x. */
+.lcars-map__zoomed text {
+  letter-spacing: 0.048em;
+}
+
 /* ── Map layers ─────────────────────────────────────────────────────────── */
 
 .lcars-map__waypoint,

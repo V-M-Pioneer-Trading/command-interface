@@ -334,6 +334,9 @@ contract is running), the API response layer, the hooks, and every section and
 small component that decides what a panel says when it has no data. The dev map
 harness is the manual level above that — every hit-testing and overlap number quoted here was measured there.
 
+One test measures the map's text in a real browser: it needs Chrome or Edge on the machine (`CHROME_BIN` names another
+one). It downloads nothing; CI's Ubuntu image has Chrome.
+
 ## Known limitations
 
 Things this implementation deliberately does not do, or does not do yet.
