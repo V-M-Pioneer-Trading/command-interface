@@ -41,12 +41,12 @@ export function notAcceptableWords(decision: ContractDecision): string | undefin
   return reason === null ? "Not acceptable now" : (own(NOT_ACCEPTABLE, reason) ?? `Not acceptable: ${reason}`);
 }
 
-/** What says when a put-off contract comes back (meta#607), in one place: both change with the service's rule for a half-bought contract. */
+/** What says when a put-off contract comes back (meta#607), in one place: true with nothing bought and for a half-bought contract, where only the rest counts. */
 export const PUT_OFF_WORDS = {
-  card: "Put off because of the price: it can be taken up again once a newer price makes it pay. If it is not taken up, it runs out at its deadline",
+  card: "Put off because of the price: it can be taken up again once a newer price makes buying worthwhile. If it is not taken up, it runs out at its deadline",
   /** The same for a contract the autopilot accepted itself: one accepted by hand goes before mining whatever it earns. */
-  ownCard: "Put off because of the price: it can be taken up again once a newer price makes it pay, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline",
-  noMarket: "no other market pays in time",
+  ownCard: "Put off because of the price: it can be taken up again once a newer price makes buying worthwhile, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline",
+  noMarket: "no other market is worth buying from in time",
 };
 
 // `put-off` (meta#607) is named here so that the words hold before and after the spec lists it.

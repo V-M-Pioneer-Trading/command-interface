@@ -113,7 +113,7 @@ describe("eventSummary of an unclear trade (meta#606)", () => {
 
 describe("eventSummary of a contract that is not bought at a loss (meta#607)", () => {
   const dear = { shipSymbol: "S-1", contractId: "abcdef123456", tradeSymbol: "IRON", market: "X1-A-M1", price: 44, loss: 1200 };
-  const lead = "at 44 credits each, IRON from X1-A-M1 would make the contract lose 1200 credits";
+  const lead = "at 44 credits each, getting the IRON still needed from X1-A-M1 would cost 1200 credits more than the contract pays for it";
 
   it("says why the ship goes to another market", () => {
     const moved = { ...dear, nextMarket: "X1-A-M2" };
@@ -122,14 +122,20 @@ describe("eventSummary of a contract that is not bought at a loss (meta#607)", (
       "S-1, contract abcdef12: X1-A-M1 shows no price for IRON; it goes on to X1-A-M2",
     );
     expect(eventSummary(event("1", "contract_market_changed", { ...moved, price: undefined, loss: undefined }))).toBe(
-      "S-1, contract abcdef12: IRON from X1-A-M1 would make the contract lose money; it goes on to X1-A-M2",
+      "S-1, contract abcdef12: getting the IRON still needed from X1-A-M1 would not pay; it goes on to X1-A-M2",
+    );
+  });
+
+  it("names no amount where the rest of a half-bought contract costs just what it still pays", () => {
+    expect(eventSummary(event("1", "contract_market_changed", { ...dear, loss: 0, nextMarket: "X1-A-M2" }))).toBe(
+      "S-1, contract abcdef12: at 44 credits each, getting the IRON still needed from X1-A-M1 would not pay; it goes on to X1-A-M2",
     );
   });
 
   it("says a contract is put off, and what stays aboard", () => {
-    expect(eventSummary(event("1", "contract_put_off", { ...dear, unitsAboard: 0 }))).toBe(`S-1 put contract abcdef12 off: ${lead}, and no other market pays in time`);
+    expect(eventSummary(event("1", "contract_put_off", { ...dear, unitsAboard: 0 }))).toBe(`S-1 put contract abcdef12 off: ${lead}, and no other market is worth buying from in time`);
     expect(eventSummary(event("1", "contract_put_off", { ...dear, price: null, loss: null, unitsAboard: 5 }))).toBe(
-      "S-1 put contract abcdef12 off: X1-A-M1 shows no price for IRON, and no other market pays in time; 5 IRON stays aboard",
+      "S-1 put contract abcdef12 off: X1-A-M1 shows no price for IRON, and no other market is worth buying from in time; 5 IRON stays aboard",
     );
   });
 

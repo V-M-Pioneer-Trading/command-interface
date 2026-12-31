@@ -111,7 +111,10 @@ function tooDearText(detail: Detail): string | null {
   const price = finiteNumber(detail.price);
   const loss = finiteNumber(detail.loss);
   const at = price === null ? "" : `at ${String(price)} credits each, `;
-  return `${at}${good} from ${market} would make the contract lose ${loss === null ? "money" : `${String(loss)} credits`}`;
+  // `loss` is measured against the whole contract, or for a half-bought one against what it still pays: the words hold
+  // for both, and name no amount where it is 0.
+  const cost = loss === null || loss <= 0 ? "not pay" : `cost ${String(loss)} credits more than the contract pays for it`;
+  return `${at}getting the ${good} still needed from ${market} would ${cost}`;
 }
 
 /** What stays in the hold of a ship that no longer works the contract; empty when none or not said. */

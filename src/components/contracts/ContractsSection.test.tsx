@@ -575,7 +575,7 @@ describe("why a running contract waits (meta#193)", () => {
 });
 
 describe("a contract and its price (meta#607)", () => {
-  const PUT_OFF = "Put off because of the price: it can be taken up again once a newer price makes it pay, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline";
+  const PUT_OFF = "Put off because of the price: it can be taken up again once a newer price makes buying worthwhile, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline";
 
   it("says a put-off contract can be taken up again, not that it will be", async () => {
     mount([contract("RUN00001", { accepted: true })], signedIn([SCOPE_FLEET_CONTROL]), undefined, [
@@ -589,7 +589,7 @@ describe("a contract and its price (meta#607)", () => {
     mount([contract("RUN00001", { accepted: true })], signedIn([SCOPE_FLEET_CONTROL]), undefined, [
       decision("RUN00001", { status: "accepted", reason: null, acceptBy: null, acceptable: false, operatorAccepted: true, waiting: "put-off" as ContractDecision["waiting"] }),
     ]);
-    expect(await screen.findByText("Put off because of the price: it can be taken up again once a newer price makes it pay. If it is not taken up, it runs out at its deadline")).toBeTruthy();
+    expect(await screen.findByText("Put off because of the price: it can be taken up again once a newer price makes buying worthwhile. If it is not taken up, it runs out at its deadline")).toBeTruthy();
   });
 
   it("says before a press on Accept anyway that the offer would lose money", async () => {
