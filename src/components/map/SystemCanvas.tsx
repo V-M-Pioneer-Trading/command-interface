@@ -212,7 +212,7 @@ export function SystemCanvas({
           {...bind}
         >
           <SpriteDefs ids={spriteIds} />
-          <g transform={`translate(${String(view.tx)},${String(view.ty)}) scale(${String(view.scale)})`}>
+          <g className="lcars-map__zoomed" transform={`translate(${String(view.tx)},${String(view.ty)}) scale(${String(view.scale)})`}>
             <OrbitRingLayer rings={shownRings} scale={view.scale} activeSymbol={activeRingSymbol(hovered, layout.index)} />
             <TransitPathLayer transits={transits} scale={view.scale} />
             {showCourse && <CourseLayer from={courseFrom} to={courseTo} scale={view.scale} />}

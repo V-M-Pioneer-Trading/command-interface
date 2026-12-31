@@ -166,6 +166,11 @@ These hold today. Breaking one is a design change, not a refactor.
 
 Stated so you can recognise a violation.
 
+**Map text**
+
+- Inside the zoomed group (`.lcars-map__zoomed`) no length is inherited from outside it: sizes are divided by the zoom,
+  an inherited `px` value is not. One CSS rule gives every text there its own `em` letter spacing (meta#583).
+
 **Sprites**
 
 - Every write into a sprite grid lands on **integer** row and column indices.
@@ -467,6 +472,8 @@ The manual level above the suite is `/dev-map.html`.
 
 ### Traps in this harness
 
+- **jsdom does no layout.** `map/mapTextWidth.test.tsx` renders the map in jsdom and measures its texts in the machine's
+  Chrome or Edge, headless (`CHROME_BIN` names another one); without a browser it fails. CI's Ubuntu image has Chrome.
 - **jsdom has no `ResizeObserver`.** `useElementSize` uses it, so anything that
   renders a map needs a stub before it will mount at all: call `installMapSize()` in
   `beforeEach` and `uninstallMapSize()` in `afterEach` (`src/testing/mapSize.ts`; it also
