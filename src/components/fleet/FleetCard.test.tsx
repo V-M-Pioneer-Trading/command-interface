@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../../context/AlertContext";
 import { OperatorContext, type Operator } from "../../context/OperatorContext";
@@ -7,6 +7,7 @@ import { shipEarnings } from "../../testing/earnings";
 import { agentService, type Ship } from "../../api/agentService";
 import { automationService, type ShipTask } from "../../api/automationService";
 import { fleetService } from "../../api/fleetService";
+import { useKnobsQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
 import { bigShipSpriteId } from "../../map/sprites/ships";
 import { FleetSection } from "./FleetSection";
@@ -273,6 +274,21 @@ describe("the condition line of the picked ship (meta#528)", () => {
     fleet = [ship("S-1")];
     await mount();
     expect(line().textContent).toBe("Condition · —");
+  });
+
+  it("still has the knobs the Knobs tab read long after it was left", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
+      const cache = new QueryClient();
+      const view = renderHook(() => useKnobsQuery(), { wrapper: ({ children }) => <QueryClientProvider client={cache}>{children}</QueryClientProvider> });
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      view.unmount();
+      await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+      expect(cache.getQueryData(queryKeys.knobs())).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses the knob's threshold when the knobs were read, 0 switching the warning off, and reads no knobs itself", async () => {

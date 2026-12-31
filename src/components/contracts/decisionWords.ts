@@ -13,9 +13,11 @@ export const PRESS_UNCONFIRMED_REASON = "The press is not confirmed yet; the aut
 export const CHECKING_DECISION_REASON = "Checking what the autopilot decided";
 export const DECISIONS_UNAVAILABLE_REASON = "Contract decisions are unavailable; the autopilot's view of this offer is not known. Try again shortly.";
 
-const PASSED_OVER: Record<NonNullable<ContractDecision["reason"]>, string> = {
+// `reserve-floor` (meta#472) is named here so that the words hold before and after the spec lists it.
+const PASSED_OVER: Record<NonNullable<ContractDecision["reason"]> | "reserve-floor", string> = {
   "below-threshold": "Passed over: expected profit below the minimum when it was evaluated",
   unworkable: `Passed over: ${NO_MARKET}`,
+  "reserve-floor": "Passed over: it would leave less than the reserve",
 };
 
 /** Why the autopilot passed a contract over; a reason this build does not know is shown as sent, never hidden. */

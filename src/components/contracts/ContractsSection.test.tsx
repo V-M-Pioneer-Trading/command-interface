@@ -242,6 +242,14 @@ describe("a declined offer, accepted anyway (meta#193)", () => {
     expect(screen.getByText("Passed over: no market sells it or no route reaches it")).toBeTruthy();
   });
 
+  it.each([
+    ["reserve-floor", "Passed over: it would leave less than the reserve"],
+    ["a-reason-of-tomorrow", "Passed over: a-reason-of-tomorrow"],
+  ])("words the decline reason %s", async (reason, words) => {
+    mount(offer(), signedIn([SCOPE_FLEET_CONTROL]), undefined, [decision("OFF00001", { reason: reason as "unworkable" })]);
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
   it("sends ONE press to automation-service, never to agent-service, and a second click while it runs sends nothing (A2)", async () => {
     const hand = vi.spyOn(automationService, "acceptContractByHand").mockReturnValue(new Promise(() => undefined));
     const agentAccept = vi.spyOn(agentService, "acceptContract");
