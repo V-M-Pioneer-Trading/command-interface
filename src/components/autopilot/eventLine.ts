@@ -95,7 +95,7 @@ const dateTimeText = (value: unknown): string | null => {
 
 const priceText = (value: unknown): string => {
   const price = finiteNumber(value);
-  return price === null ? "" : ` at ${String(price)} credits each`;
+  return price === null ? "" : ` (price seen: ${String(price)} credits)`;
 };
 
 /**
@@ -110,7 +110,7 @@ const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Ma
       const contract = contractName(d.contractId);
       if (ship === null || contract === null) return null;
       const mode = nonEmptyString(d.flightMode);
-      return `${ship} left contract ${contract} open: in ${mode ?? "its flight"} mode it cannot fly it at a profit`;
+      return `${ship} left contract ${contract} open: in ${mode ?? "its flight"} mode it cannot fly it, would earn too little or would cut into the reserve`;
     },
   ],
   [
@@ -121,8 +121,8 @@ const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Ma
       if (ship === null || contract === null) return null;
       const arrival = dateTimeText(d.arrival);
       const deadline = dateTimeText(d.deadline);
-      const times = arrival === null || deadline === null ? "" : ` (arrival ${arrival}, deadline ${deadline})`;
-      return `${ship} bought nothing for contract ${contract}: it cannot be delivered before the deadline${times}`;
+      const times = arrival === null || deadline === null ? "" : ` (expected last arrival ${arrival}, deadline ${deadline})`;
+      return `${ship} buys no more for contract ${contract}: what is still owed cannot be delivered before the deadline${times}`;
     },
   ],
   [

@@ -110,7 +110,7 @@ const ANOMALY_WORDING = {
     sentence: (d) => {
       const trade = tradeOf(d);
       if (trade?.units == null) return null;
-      return `Still unknown whether the ${trade.action} of ${String(trade.units)} ${trade.good} by ${trade.ship} happened. Check the ship, then hand it back.`;
+      return `At the time limit it was still unknown whether the ${trade.action} of ${String(trade.units)} ${trade.good} by ${trade.ship} happened. Check the ship; if you hold it, hand it back.`;
     },
   },
   // A worn ship (meta#527): the worst of frame, reactor and engine under the knob's threshold.
