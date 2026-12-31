@@ -1,6 +1,7 @@
 import type { EventLogEntry } from "../../api/automationService";
 import { finiteNumber, nonEmptyString, type Detail } from "../../utils/eventLog";
 import { workKindLabel } from "../fleet/fleetView";
+import { tradeOf } from "./anomalyWording";
 
 /** Longest value of a `key: value` pair in a summary; longer is cut and ends in "…". */
 const VALUE_CUT = 40;
@@ -84,10 +85,71 @@ function operatorAcceptSummary(detail: Detail): string | null {
   return contract === null ? who : `${contract.slice(0, 8)} ${who}`;
 }
 
+/** A contract id short enough to read and long enough to keep two contracts apart. */
+const contractName = (value: unknown): string | null => nonEmptyString(value)?.slice(0, 8) ?? null;
+
+const dateTimeText = (value: unknown): string | null => {
+  const time = typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isNaN(time) ? null : new Date(time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+};
+
+const priceText = (value: unknown): string => {
+  const price = finiteNumber(value);
+  return price === null ? "" : ` (price seen: ${String(price)} credits)`;
+};
+
+/**
+ * Events worded in a sentence. `null` when the ship or what it is about is missing: the generic pairs then show what
+ * there is. A field that is only extra is left out of the sentence.
+ */
+const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Map([
+  [
+    "contract_not_flyable",
+    (d: Detail) => {
+      const ship = nonEmptyString(d.shipSymbol);
+      const contract = contractName(d.contractId);
+      if (ship === null || contract === null) return null;
+      const mode = nonEmptyString(d.flightMode);
+      return `${ship} left contract ${contract} open: in ${mode ?? "its flight"} mode it cannot fly it, would earn too little or would cut into the reserve`;
+    },
+  ],
+  [
+    "contract_deadline_unreachable",
+    (d: Detail) => {
+      const ship = nonEmptyString(d.shipSymbol);
+      const contract = contractName(d.contractId);
+      if (ship === null || contract === null) return null;
+      const arrival = dateTimeText(d.arrival);
+      const deadline = dateTimeText(d.deadline);
+      const times = arrival === null || deadline === null ? "" : ` (expected last arrival ${arrival}, deadline ${deadline})`;
+      return `${ship} buys no more for contract ${contract}: what is still owed cannot be delivered before the deadline${times}`;
+    },
+  ],
+  [
+    "trade_unclear_limit",
+    (d: Detail) => {
+      const trade = tradeOf(d);
+      if (trade?.units == null) return null;
+      return `${trade.ship}: still unknown whether the ${trade.action} of ${String(trade.units)} ${trade.good}${priceText(d.unitPrice)} happened`;
+    },
+  ],
+  [
+    "trade_unclear_settled",
+    (d: Detail) => {
+      const trade = tradeOf(d);
+      if (trade === null) return null;
+      // Nothing traded carries 0 units: the number would not say what was tried.
+      if (d.happened === false) return `${trade.ship}: the ${trade.action} of ${trade.good} did not happen`;
+      if (d.happened !== true || trade.units === null) return null;
+      return `${trade.ship}: the ${trade.action} of ${String(trade.units)} ${trade.good}${priceText(d.unitPrice)} did happen`;
+    },
+  ],
+]);
+
 /** One event as the Log words it: what happened, short. Empty for an event with no detail. */
 export function eventSummary(event: Pick<EventLogEntry, "type" | "detail">): string {
   const detail = event.detail;
-  const own = ASSIGNMENT_TYPES.has(event.type) ? assignmentSummary(detail) : event.type === "contract_accepted" ? operatorAcceptSummary(detail) : null;
+  const own = ASSIGNMENT_TYPES.has(event.type) ? assignmentSummary(detail) : event.type === "contract_accepted" ? operatorAcceptSummary(detail) : (SENTENCES.get(event.type)?.(detail) ?? null);
   return own ?? pairsSummary(detail);
 }
 

@@ -26,6 +26,10 @@ const FIXTURE: Record<AnomalyType, { detail: Record<string, unknown>; sentence: 
     detail: { shipSymbol: "S-1", source: "mining", request: "denied", consecutiveFailures: 10 },
     sentence: "10 identical denials in a row",
   },
+  trade_unclear: {
+    detail: { shipSymbol: "S-1", tradeSymbol: "IRON", action: "buy", units: 20, unitPrice: 5, contractId: "c1" },
+    sentence: "At the time limit it was still unknown whether the purchase of 20 IRON by S-1 happened. Check the ship; if you hold it, hand it back.",
+  },
   ship_condition_low: {
     detail: { shipSymbol: "S-1", part: "engine", conditionPercent: 41, thresholdPercent: 50 },
     sentence: "Engine at 41 % on S-1 (limit 50 %)",
@@ -79,6 +83,13 @@ describe("anomaly wording", () => {
     expect(anomalyTitle(type)).not.toMatch(/_/);
     expect(anomalyTitle(type)).not.toBe(type);
     expect(anomalySentence(type, FIXTURE[type].detail)).toBe(FIXTURE[type].sentence);
+  });
+
+  it("says a sale for a sale, and nothing when a field of an unclear trade is missing (meta#606)", () => {
+    const detail = { shipSymbol: "S-1", tradeSymbol: "IRON", action: "sell", units: 3 };
+    expect(anomalyTitle("trade_unclear")).toBe("Trade unclear");
+    expect(anomalySentence("trade_unclear", detail)).toBe("At the time limit it was still unknown whether the sale of 3 IRON by S-1 happened. Check the ship; if you hold it, hand it back.");
+    for (const field of Object.keys(detail)) expect(anomalySentence("trade_unclear", { ...detail, [field]: undefined })).toBeNull();
   });
 
   it("words copy_difference as Stored copy corrected, for a ship, a contract and the agent", () => {
