@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { refreshIfTimedOut } from "../../api/client";
 import { automationService, type Knob, type KnobClass } from "../../api/automationService";
 import { useAlerts } from "../../context/AlertContext";
@@ -122,11 +122,12 @@ export function KnobsTab({ modelAsked }: { modelAsked: boolean }) {
     },
   });
 
-  const save = (name: string, value: number) => { setMutation.mutate({ name, value }); };
-  // The button shuts only once the pending state renders; the mutation cache knows at once, so two clicks in the same
-  // instant send one Revert.
-  const revert = (name: string, value: number) => {
-    if (queryClient.isMutating({ mutationKey: queryKeys.knobSave() }) === 0) save(name, value);
+  // From the mutation cache, not this instance's `isPending`: a save outlives a visit to another tab.
+  const saving = useIsMutating({ mutationKey: queryKeys.knobSave() }) > 0;
+  // A button shuts only once the pending state renders; the cache knows at once, so two clicks in the same instant send
+  // one save.
+  const save = (name: string, value: number) => {
+    if (queryClient.isMutating({ mutationKey: queryKeys.knobSave() }) === 0) setMutation.mutate({ name, value });
   };
 
   /** A belief's row shows what the planner uses, "—" without an answer; any other knob its own value. */
@@ -150,13 +151,13 @@ export function KnobsTab({ modelAsked }: { modelAsked: boolean }) {
         title={spec?.label}
         lines={spec && <BeliefLines read={read} belief={belief} />}
         reason={gate}
-        saving={setMutation.isPending}
+        saving={saving}
         onText={(text) => { drafts.setText(knob, text); }}
         onSave={save}
       >
         {spec && <BeliefNote knobs={knobs} />}
         {spec?.key === "creditsPerCycle" && read.state === "answered" && <FieldTable model={read.model} />}
-        <KnobHistory events={events} knob={knob} userId={operator.userId} reason={gate} saving={setMutation.isPending} onRevert={revert} />
+        <KnobHistory events={events} knob={knob} userId={operator.userId} reason={gate} saving={saving} onRevert={save} />
       </KnobCard>
     );
   };

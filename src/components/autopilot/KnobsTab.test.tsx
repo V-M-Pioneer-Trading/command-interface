@@ -53,12 +53,12 @@ function show(who: string[] | Operator, knobs: Knob[] = [knob()], modelAsked = f
   if (!vi.isMockFunction(automationService.getEvents)) vi.spyOn(automationService, "getEvents").mockResolvedValue([]);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  const ui = (w: string[] | Operator, asked = modelAsked) => (
+  const ui = (w: string[] | Operator, asked = modelAsked, shown = true) => (
     <QueryClientProvider client={client}>
       <AlertProvider>
         <AlertBanner />
         <OperatorContext.Provider value={Array.isArray(w) ? signedIn(w) : w}>
-          <KnobsTab modelAsked={asked} />
+          {shown && <KnobsTab modelAsked={asked} />}
         </OperatorContext.Provider>
       </AlertProvider>
     </QueryClientProvider>
@@ -73,6 +73,11 @@ function show(who: string[] | Operator, knobs: Knob[] = [knob()], modelAsked = f
     as: (w: string[] | Operator) => { view.rerender(ui(w)); },
     /** The route turns to (or away from) `#/autopilot/model` while the tab stays mounted. */
     askModel: (asked: boolean) => { view.rerender(ui(who, asked)); },
+    /** Another tab, then the Knobs tab again: it mounts anew on the same query client. */
+    leaveAndReturn: () => {
+      view.rerender(ui(who, modelAsked, false));
+      view.rerender(ui(who));
+    },
     /** What a 15 s poll brings. */
     poll: (next: Knob[]) => act(async () => { client.setQueryData(queryKeys.knobs(), next); await tick(); }),
     refetch: () => act(async () => { await client.refetchQueries({ queryKey: queryKeys.knobs() }); await tick(); }),
@@ -865,6 +870,66 @@ describe("Knobs tab changes of the picked knob", () => {
     await screen.findByText("Changes could not be read");
     expect(card().queryByRole("list", { name: "Changes of this knob" })).toBeNull();
     expect(card().queryByText(/^Last changed by/)).toBeNull();
+  });
+});
+
+// meta#466
+describe("Knobs tab while a save is out", () => {
+  const at = () => [knob("minMargin", "policy", 3)];
+
+  it("sends one save for two clicks on Save in the same instant", async () => {
+    const setKnob = vi.spyOn(automationService, "setKnob").mockReturnValue(new Promise(() => undefined));
+    await show(me, at()).input();
+    type("5");
+    const save = button("Save");
+    act(() => {
+      save.click();
+      save.click();
+    });
+    await flush();
+    expect(setKnob.mock.calls).toEqual([["minMargin", 5, "t"]]);
+  });
+
+  describe.each([
+    ["Save", () => { type("5"); press("Save"); }],
+    ["Revert", () => { fireEvent.click(revert()); }],
+  ])("started by %s, after leaving the tab and coming back", (_, start) => {
+    const leaveDuringSave = async () => {
+      eventsAre([changed("2", "minMargin", 2, 3)]);
+      let answer: (saved: Knob) => void = () => undefined;
+      let fail: (err: Error) => void = () => undefined;
+      const setKnob = vi.spyOn(automationService, "setKnob").mockReturnValue(new Promise((resolve, reject) => { answer = resolve; fail = reject; }));
+      const view = show(me, at());
+      await screen.findByRole("list", { name: "Changes of this knob" });
+      start();
+      await vi.waitFor(() => { expect(setKnob).toHaveBeenCalledTimes(1); });
+      view.leaveAndReturn();
+      await screen.findByRole("list", { name: "Changes of this knob" });
+      return { setKnob, answer: (saved: Knob) => { answer(saved); }, fail: (err: Error) => { fail(err); } };
+    };
+    const shut = () => [button("Save"), revert()].map((b) => [b.disabled, b.title]);
+
+    it("keeps Save and Revert shut with the reason until it answered", async () => {
+      const { setKnob, answer } = await leaveDuringSave();
+      expect(shut()).toEqual([[true, "Saving\u2026"], [true, "Saving\u2026"]]);
+      submit();
+      fireEvent.click(revert());
+      await flush();
+      expect(setKnob).toHaveBeenCalledTimes(1);
+      await act(async () => { answer(knob("minMargin", "policy", 5)); await Promise.resolve(); });
+      await vi.waitFor(() => { expect(revert().disabled).toBe(false); });
+      type("7");
+      expect(button("Save").disabled).toBe(false);
+    });
+
+    it("opens both again and shows the error when it failed", async () => {
+      const { fail } = await leaveDuringSave();
+      await act(async () => { fail(new Error("Knob is out of range")); await Promise.resolve(); });
+      expect((await screen.findByText("Knob is out of range")).closest(".lcars-alert--error")).toBeTruthy();
+      await vi.waitFor(() => { expect(revert().disabled).toBe(false); });
+      type("7");
+      expect(button("Save").disabled).toBe(false);
+    });
   });
 });
 

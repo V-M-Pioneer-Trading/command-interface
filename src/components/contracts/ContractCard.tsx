@@ -43,7 +43,6 @@ function Cell({ name, value }: { name: string; value: string }) {
 function MoneyCells({ money, spent }: { money: Money; spent?: number | null }) {
   return (
     <dl className="lcars-contracts__money">
-      <Cell name="Payment" value={cr(money.onAccepted + money.onFulfilled)} />
       <Cell name="Paid on accept" value={cr(money.onAccepted)} />
       <Cell name="Paid on fulfil" value={cr(money.onFulfilled)} />
       {spent !== undefined && <Cell name="Spent so far" value={spentWords(spent)} />}
