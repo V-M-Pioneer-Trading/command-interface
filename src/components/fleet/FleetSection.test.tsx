@@ -22,6 +22,7 @@ const operator = (isSignedIn: boolean): Operator => ({
 const ship = (symbol: string, system: string, extra: Partial<{ fuelCap: number; transit: boolean }> = {}) =>
   ({
     symbol,
+    frame: { symbol: "FRAME_PROBE" },
     nav: {
       systemSymbol: system,
       waypointSymbol: `${system}-A1`,

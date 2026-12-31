@@ -12,9 +12,8 @@ import { autopilotHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { PillButton } from "../common/PillButton";
 import { QueryState, type QueryStateSource } from "../common/QueryState";
-import { SpriteDefs } from "../map/SpriteDefs";
+import { ShipSprite } from "../common/ShipSprite";
 import { dataOnly } from "../ship/dataOnly";
-import { Sprite } from "../system/Sprite";
 import { buyGate } from "./buyGate";
 import { UNPRICED_NOTE, readYard, type YardShip } from "./yard";
 import "./ShipyardTab.css";
@@ -117,9 +116,6 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
 
   return (
     <div className="lcars-shipyard__body">
-      <svg className="lcars-shipyard__defs" aria-hidden="true">
-        <SpriteDefs ids={[...new Set(ships.map((s) => s.spriteId))]} />
-      </svg>
       <section className="lcars-shipyard__list" aria-label="Ship types">
         <ul className="lcars-shipyard__rows">
           {ships.map((s) => (
@@ -132,7 +128,7 @@ function YardBody({ symbol, yard }: { symbol: string; yard: Shipyard }) {
       <section className="lcars-shipyard__detail" aria-label={`${chosen.name} card`}>
         <h4 className="lcars-shipyard__sub">{chosen.name}</h4>
         <div className="lcars-shipyard__head">
-          <Sprite id={chosen.spriteId} size={48} />
+          <ShipSprite id={chosen.spriteId} size={64} />
           {chosen.description !== "" && <p className="lcars-shipyard__blurb">{chosen.description}</p>}
         </div>
         <Fact label="Frame">{chosen.frame}</Fact>

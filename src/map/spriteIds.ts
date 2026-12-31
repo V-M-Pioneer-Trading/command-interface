@@ -2,7 +2,7 @@ import { waypointSpriteId } from "./sprites/registry";
 import { roleBadgeId, shipSpriteId, traitBadgeId } from "./sprites/ships";
 
 /**
- * Which sprites a map draws: one per waypoint, a badge per trait, one per ship family and role. Which sprites these
+ * Which sprites a map draws: one per waypoint, a badge per trait, one per ship frame and livery, one per role. Which sprites these
  * are depends on what is on the map, never on where it is, so a caller memoises on its waypoints and ships and does
  * not recompute per animation frame.
  */
@@ -12,7 +12,7 @@ export function mapSpriteIds(
     type: string;
     waypoint: { traits: readonly { symbol: string }[]; isUnderConstruction?: boolean | undefined };
   }[],
-  ships: readonly { frame: { symbol: string }; registration: { role: string } }[],
+  ships: readonly { symbol: string; frame: { symbol: string }; registration: { role: string } }[],
 ): string[] {
   const ids = new Set<string>();
   for (const node of nodes) {
@@ -27,7 +27,7 @@ export function mapSpriteIds(
     }
   }
   for (const ship of ships) {
-    ids.add(shipSpriteId(ship.frame.symbol));
+    ids.add(shipSpriteId(ship.frame.symbol, ship.symbol));
     const badge = roleBadgeId(ship.registration.role);
     if (badge) ids.add(badge);
   }

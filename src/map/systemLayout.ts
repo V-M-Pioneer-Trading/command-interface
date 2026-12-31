@@ -280,7 +280,7 @@ export function buildSystemLayout<W extends LayoutWaypoint>(
  * size, not be a constant: one that clears a gas giant would fling a moon's
  * ships onto its parent planet.
  */
-const SHIP_PARK_CLEARANCE = 10;
+const SHIP_PARK_CLEARANCE = 18;
 const DEFAULT_BODY_RADIUS = 8;
 
 function lerp(a: number, b: number, t: number): number {
@@ -313,6 +313,8 @@ export interface ShipPosition {
   y: number;
   /** Degrees; 0 = the sprite's own "up". */
   angle: number;
+  /** A parked ship left of its body is -1: its chip goes outward, away from the body. Else the chip is to the right. */
+  side?: -1 | 1;
 }
 
 /**
@@ -418,6 +420,7 @@ export function placeShips<S extends PlaceableShip>(
       ship,
       pos: {
         ...pos,
+        side: Math.cos(angle) < 0 ? -1 : 1,
         x: pos.x + Math.cos(angle) * radius,
         y: pos.y + Math.sin(angle) * radius,
       },

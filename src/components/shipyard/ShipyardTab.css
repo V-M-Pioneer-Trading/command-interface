@@ -22,14 +22,6 @@
   text-transform: uppercase;
 }
 
-/* Holds the sprite symbols the rows and the head draw with <use>; it takes no room. */
-.lcars-shipyard__defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-}
-
 .lcars-shipyard__list {
   display: flex;
   flex-direction: column;

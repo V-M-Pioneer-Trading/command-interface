@@ -19,7 +19,7 @@ import {
   makeTank,
   makeWell,
 } from "./generators";
-import { BADGE_SPRITES, SHIP_SPRITES } from "./ships";
+import { BADGE_SPRITES, shipSprite } from "./ships";
 
 const RAMPS = {
   ocean: ["#08203f", "#0f3a6b", "#1a5f9e", "#2f8ccc", "#5fb4e8"],
@@ -239,12 +239,12 @@ Object.entries(WAYPOINT_VARIANTS).forEach(([type, variants]) => {
   });
 });
 
-[...SHIP_SPRITES, ...BADGE_SPRITES].forEach((sprite) => registry.set(sprite.id, sprite));
+BADGE_SPRITES.forEach((sprite) => registry.set(sprite.id, sprite));
 
 export const SPRITES = registry;
 
 export function getSprite(id: string): Sprite | null {
-  return registry.get(id) ?? null;
+  return registry.get(id) ?? shipSprite(id);
 }
 
 export function waypointSpriteId(symbol: string, type: string): string {

@@ -5,10 +5,10 @@ import { useMapViewport } from "../../hooks/useMapViewport";
 import { ZOOM_STEP, iconScreenSize } from "../../map/viewport";
 import { cardAnchor } from "../../map/cardAnchor";
 import { MAP_FIT_PADDING, buildSystemLayout, placeShips, remainingFlight } from "../../map/systemLayout";
-import { arrangeShips, crowdListAnchor } from "../../map/shipCrowds";
+import { arrangeShips, crowdListAnchor, drawsBig } from "../../map/shipCrowds";
 import { waypointBaseSize } from "../../map/sprites/registry";
 import { mapSpriteIds } from "../../map/spriteIds";
-import { BADGE_LABEL } from "../../map/sprites/ships";
+import { BADGE_LABEL, shipDrawing } from "../../map/sprites/ships";
 import { activeRingSymbol } from "../../map/activeRing";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
@@ -120,9 +120,19 @@ export function SystemCanvas({
   const now = useAnimationClock(hasTransit);
   const placedShips = useMemo(() => placeShips(ships, layout.index, now, { bodyRadius }), [ships, layout, now]);
 
+  const pickedShip = ships.find((s) => s.symbol === marks.ship);
+  const pickedHalfPx = pickedShip && iconScreenSize(shipDrawing(pickedShip, true).hullPx, view.scale) / 2;
   const { ships: arrangedShips, crowds } = useMemo(
-    () => arrangeShips(placedShips, layout.index, { scale: view.scale, bodyRadius, picked: marks.ship, ...(kindOf && { kindOf }), ...(manual && { manual }) }),
-    [placedShips, layout, view.scale, marks.ship, kindOf, manual],
+    () =>
+      arrangeShips(placedShips, layout.index, {
+        scale: view.scale,
+        bodyRadius,
+        picked: marks.ship,
+        ...(pickedHalfPx !== undefined && { pickedHalfPx }),
+        ...(kindOf && { kindOf }),
+        ...(manual && { manual }),
+      }),
+    [placedShips, layout, view.scale, marks.ship, pickedHalfPx, kindOf, manual],
   );
 
   // From the ship's placed position (arrangeShips leaves a ship under way where it is placed, so this is where its
@@ -165,7 +175,13 @@ export function SystemCanvas({
   // Only the symbols actually on screen get emitted into <defs>. Which sprites those are depends on *what* is on the
   // map, never on where it currently is, so this is keyed off `ships` rather than `placedShips`: keyed off the placed
   // ships it was recomputed (and the whole <defs> tree reconciled) on every animation frame of every transit.
-  const spriteIds = useMemo(() => mapSpriteIds(layout.nodes, ships), [layout, ships]);
+  const mapIds = useMemo(() => mapSpriteIds(layout.nodes, ships), [layout, ships]);
+  // The big views on screen, as one string: the list of ids stays the same from frame to frame.
+  const bigIds = arrangedShips
+    .filter((a) => drawsBig(a.compact, a.ship.symbol === marks.ship, view.scale))
+    .map((a) => shipDrawing(a.ship, true).id)
+    .join(" ");
+  const spriteIds = useMemo(() => (bigIds === "" ? mapIds : [...mapIds, ...new Set(bigIds.split(" "))]), [mapIds, bigIds]);
 
   // A drawn course: from where the ship is drawn to the destination's place in the layout (a moon's ends on its ring).
   const courseFrom = marks.ship === null ? undefined : arrangedShips.find((p) => p.ship.symbol === marks.ship)?.pos;

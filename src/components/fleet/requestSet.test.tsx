@@ -26,6 +26,7 @@ const operator: Operator = {
 const ship = (symbol: string) =>
   ({
     symbol,
+    frame: { symbol: "FRAME_PROBE" },
     nav: { systemSymbol: "X1-A", waypointSymbol: "X1-A-A1", status: "DOCKED", route: { destination: { symbol: "X1-A-Z9" } } },
     fuel: { current: 50, capacity: 100 },
     cargo: { units: 10, capacity: 40 },

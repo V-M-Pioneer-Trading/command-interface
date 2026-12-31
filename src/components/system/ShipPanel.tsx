@@ -2,7 +2,8 @@ import type { Ship } from "../../api/agentService";
 import type { ShipActions } from "../../hooks/useShipActions";
 import type { TaskRead } from "../../hooks/queries";
 import { shipHref } from "../../routing/route";
-import { shipSpriteId } from "../../map/sprites/ships";
+import { bigShipSpriteId } from "../../map/sprites/ships";
+import { ShipSprite } from "../common/ShipSprite";
 import { nonEmpty } from "../../utils/nonEmpty";
 import { shortSymbol } from "../../utils/spaceTraders";
 import { JoinedButtons } from "../common/JoinedButtons";
@@ -21,7 +22,6 @@ import type { HelmWaypoint } from "../ship/helmRows";
 import type { Course } from "./pick";
 import { distanceUnits } from "./distance";
 import { Gauge } from "./Gauge";
-import { Sprite } from "./Sprite";
 import "./SystemPanels.css";
 
 const SWITCH = ["DOCKED", "IN_ORBIT"] as const;
@@ -69,7 +69,7 @@ export function ShipPanel({
   return (
     <Panel title={ship.symbol} accent="orange" className="lcars-system__detail">
       <div className="lcars-system__head">
-        <Sprite id={shipSpriteId(ship.frame.symbol)} />
+        <ShipSprite id={bigShipSpriteId(ship.frame.symbol, ship.symbol, ship)} size={96} />
         <div className="lcars-system__head-text">
           <span className="lcars-system__big">
             {nonEmpty(ship.registration.role) ?? "—"} · {nonEmpty(ship.frame.name) ?? ship.frame.symbol}

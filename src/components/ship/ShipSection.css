@@ -64,6 +64,9 @@
 }
 
 .lcars-ship__title {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
   margin-left: auto;
   font-size: 1.1rem;
   color: var(--lcars-orange);
