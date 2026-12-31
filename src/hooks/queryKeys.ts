@@ -98,6 +98,10 @@ export const queryKeys = {
     params ? (["anomaliesDigest", params] as const) : (["anomaliesDigest"] as const),
   /** The Log tab's read of every autopilot event (a fixed limit, so one key). */
   autopilotEvents: () => ["autopilotEvents"] as const,
+  /** market-service's stored reads of one system (meta#489): public, no token. */
+  systemMarkets: (systemSymbol: string) => ["systemMarkets", systemSymbol] as const,
+  opportunities: (systemSymbol: string) => ["opportunities", systemSymbol] as const,
+  goodHistory: (systemSymbol: string, goodSymbol: string) => ["goodHistory", systemSymbol, goodSymbol] as const,
   knobs: () => ["knobs"] as const,
   plannerModel: () => ["plannerModel"] as const,
 };

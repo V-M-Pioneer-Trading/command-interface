@@ -66,7 +66,7 @@ describe("SectionCell", () => {
     expect(screen.queryByText("overview section")).toBeNull();
   });
 
-  it.each(["overview", "trading"] as const)("shows Overview for %s", (s) => {
+  it.each(["overview"] as const)("shows Overview for %s", (s) => {
     render(<SectionCell route={section(s)} />);
     expect(screen.getByText("overview section")).toBeTruthy();
     expect(screen.queryByText("fleet section")).toBeNull();

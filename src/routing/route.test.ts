@@ -206,10 +206,10 @@ describe("useRoute", () => {
     await waitFor(() => { expect(result.current).toEqual(section("contracts")); });
   });
 
-  it("shows Overview for an unbuilt section, and for an unknown hash, and leaves the hash alone", async () => {
+  it("shows Overview for an unknown hash, and leaves the hash alone", async () => {
     const { result } = renderHook(() => useRoute());
-    act(() => { window.location.hash = "#/trading"; });
-    await waitFor(() => { expect(window.location.hash).toBe("#/trading"); });
+    act(() => { window.location.hash = "#/nowhere-yet"; });
+    await waitFor(() => { expect(window.location.hash).toBe("#/nowhere-yet"); });
     expect(result.current).toEqual(section("overview"));
     act(() => { window.location.hash = "#/nowhere"; });
     await waitFor(() => { expect(window.location.hash).toBe("#/nowhere"); });
@@ -376,8 +376,8 @@ describe("systemHref", () => {
 });
 
 describe("BUILT_SECTIONS", () => {
-  it("holds Overview, Fleet, Autopilot and Contracts", () => {
-    expect(BUILT_SECTIONS).toEqual(["overview", "fleet", "autopilot", "contracts"]);
+  it("holds Overview, Fleet, Autopilot, Trading and Contracts", () => {
+    expect(BUILT_SECTIONS).toEqual(["overview", "fleet", "autopilot", "trading", "contracts"]);
   });
 });
 

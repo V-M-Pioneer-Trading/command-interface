@@ -5,6 +5,7 @@ import { FleetSection } from "../fleet/FleetSection";
 import { RoutesSection } from "../fleet/RoutesSection";
 import { ShipSection } from "../ship/ShipSection";
 import { OverviewSection } from "../overview/OverviewSection";
+import { TradingSection } from "../trading/TradingSection";
 
 /** What the frame shows for a route: Fleet for `fleet`, Fleet at one waypoint for a `fleet` route, its Routes view for `routes`, Contracts for `contracts`, the Autopilot section on its tab, the Ship screen for a ship, the one map (Overview) on that system for a system, else the Overview section (a section nobody built shows it too). */
 export function SectionCell({ route }: { route: Route }) {
@@ -13,6 +14,8 @@ export function SectionCell({ route }: { route: Route }) {
       switch (route.section) {
         case "fleet":
           return <FleetSection />;
+        case "trading":
+          return <TradingSection />;
         case "contracts":
           return <ContractsSection />;
         default:

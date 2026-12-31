@@ -6,6 +6,7 @@ import { navigationService, type ConstructionSiteResponse } from "../api/navigat
 import { ApiError } from "../api/client";
 import { retryOnce } from "../api/retry";
 import { automationService } from "../api/automationService";
+import { marketService } from "../api/marketService";
 import { healthService } from "../api/healthService";
 import { useOperator, type Operator } from "../context/OperatorContext";
 import { queryKeys } from "./queryKeys";
@@ -356,6 +357,36 @@ const shipTasksQueryOptions = () =>
     retry: 1,
     refetchInterval: SHIP_TASK_POLL_MS,
   });
+
+/** Every ship's task, read once when the screen opens and not polled; `undefined` while unanswered or failed. */
+export function useShipTasksOnce(): readonly ShipTask[] | undefined {
+  const { status, data } = useQuery({ ...shipTasksQueryOptions(), refetchInterval: false });
+  return useMemo(() => (status === "success" ? (data ?? []) : undefined), [status, data]);
+}
+
+/**
+ * market-service's stored reads (meta#489): public, never a game call, asked once when the screen opens and not polled.
+ * No retry and no refetch on reconnect; opening the screen again after a minute asks again.
+ */
+const storedMarketReads = { retry: false, staleTime: 60_000, refetchOnReconnect: false, refetchOnWindowFocus: false } as const;
+
+export function useSystemMarketsQuery(systemSymbol: string) {
+  return useQuery({ ...storedMarketReads, queryKey: queryKeys.systemMarkets(systemSymbol), queryFn: () => marketService.getSystemMarkets(systemSymbol) });
+}
+
+export function useOpportunitiesQuery(systemSymbol: string) {
+  return useQuery({ ...storedMarketReads, queryKey: queryKeys.opportunities(systemSymbol), queryFn: () => marketService.getOpportunities(systemSymbol) });
+}
+
+/** The price history of one good in a system, all its markets at once: read when a row is first picked. */
+export function useGoodHistoryQuery(systemSymbol: string, goodSymbol: string) {
+  return useQuery({
+    ...storedMarketReads,
+    staleTime: Infinity,
+    queryKey: queryKeys.goodHistory(systemSymbol, goodSymbol),
+    queryFn: () => marketService.getGoodHistory(systemSymbol, goodSymbol),
+  });
+}
 
 /** One ship's task from the shared read: a task, `null` (no task) or, while the read is unanswered or failed, the query's own state. */
 export function useShipTaskQuery(shipSymbol: string) {
