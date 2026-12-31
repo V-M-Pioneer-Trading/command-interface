@@ -114,7 +114,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Anomalies and notable events inside a window. `windowMinutes` (default 60, max 10080), `anomalyLimit` (default 50, max 200), `eventLimit` (default 50, max 100); anything unusable is the default. */
+        /** @description Anomalies and notable events inside a window. A `ship_condition_low` detail is `{ shipSymbol, part (frame, reactor or engine), conditionPercent, thresholdPercent }`; the threshold is the knob `anomaly.shipConditionPercent` (0 is off). `windowMinutes` (default 60, max 10080), `anomalyLimit` (default 50, max 200), `eventLimit` (default 50, max 100); anything unusable is the default. */
         get: operations["AnomaliesDigest"];
         put?: never;
         post?: never;
@@ -171,6 +171,28 @@ export interface paths {
          *     CloudFront: it is reachable on the container network only.
          */
         get: operations["Heartbeat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/construction/{systemSymbol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The system's construction project, null in a system without a site: what is built, each material with its state, the
+         *     least the rest costs, what was supplied in the last 6 hours and how many ships are set on it. `supplied` comes from
+         *     changes of the stored count, up to the site's `readAt`. Its `since` can be older than 6 hours: a rise found after
+         *     nobody read the site counts from when the earlier count was last seen. Null where nobody read it within the 6 hours. From stored data only: never a game call.
+         */
+        get: operations["ConstructionProject"];
         put?: never;
         post?: never;
         delete?: never;
@@ -295,7 +317,9 @@ export interface paths {
          *     service's own machine token also holds `fleet:control`. Any ship may be taken, row or not, because live mode locks
          *     every ship to hand actions. A repeat take on a ship that is already manual and holds no task changes nothing and logs
          *     nothing; on a ship with a leftover task it drops that task and logs one `manual_task_dropped` (never a second
-         *     `ship_manual_control_taken`).
+         *     `ship_manual_control_taken`). In live mode or a confirmed cycle the autopilot also takes a ship itself, after five
+         *     refusals (`denied`) in a row of the ship's own action: `ship_manual_control_taken` then carries
+         *     `actor: "system:autopilot"` and `reason: "repeated_denied"`, and only an operator hands the ship back.
          */
         post: operations["TakeManualControl"];
         delete?: never;
@@ -533,6 +557,26 @@ export interface paths {
         put?: never;
         /** @description Takes the acknowledgement back. Harmless when there is none. */
         post: operations["UnacknowledgeAnomaly"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automation/v1/construction/{systemSymbol}/ships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description How many ships work on the system's site, 0 to 5, 0 by default. The body is `{ "ships": number }`. An event only when
+         *     it changes. While it is above 0 and the autopilot is armed, the service reads the site again at most every 5 minutes.
+         */
+        put: operations["SetConstructionShips"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -834,7 +878,7 @@ export interface components {
          *     A new emitter cannot compile without extending it.
          * @enum {string}
          */
-        AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow";
+        AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow" | "ship_condition_low";
         /** @description A listed anomaly, and the operator's acknowledgement of its problem (the anomalies of one `dedupeKey`), or null. */
         Anomaly: {
             id: string;
@@ -873,6 +917,95 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ConstructionSeller: {
+            waypoint: string;
+            /**
+             * Format: double
+             * @description The stored purchase price of one unit.
+             */
+            price: number;
+            /** @description When a ship of ours last read this market in person; null when none did. */
+            readAt: string | null;
+            /**
+             * Format: double
+             * @description The units still needed at this price.
+             */
+            leastCost: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * @description Units supplied between `since` and the project's `readAt`. `since` is the start of the 6 hour window where the count
+         *     there is known; else the last time the count before the rise was seen (older than the window, after a gap), or the
+         *     first time the site was seen.
+         */
+        ConstructionSupplied: {
+            /** Format: double */
+            units: number;
+            since: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionMaterial: {
+            tradeSymbol: string;
+            /** Format: double */
+            required: number;
+            /** Format: double */
+            fulfilled: number;
+            /** Format: double */
+            remaining: number;
+            /**
+             * @description `sold`: in this system. `no-seller`: among the markets read, and all are. `unknown`: none found, some unread.
+             * @enum {string}
+             */
+            state: "sold" | "no-seller" | "unknown";
+            /** @description Set when `sold`. */
+            seller: components["schemas"]["ConstructionSeller"] | null;
+            /**
+             * Format: double
+             * @description Set when `unknown`: how many markets of the system have no stored prices.
+             */
+            unreadMarkets: number | null;
+            /** @description Null when nobody read the site within the last 6 hours. */
+            supplied: components["schemas"]["ConstructionSupplied"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionProject: {
+            waypoint: string;
+            /** @description What it builds: the waypoint's type. */
+            type: string;
+            /** @description When the stored site was read; null when nobody read it, and then there are no numbers. */
+            readAt: string | null;
+            materials: components["schemas"]["ConstructionMaterial"][];
+            /** Format: double */
+            leastCost: number | null;
+            /** @description Materials still needed that `leastCost` leaves out, having no seller. */
+            notInCost: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionAnswer: {
+            systemSymbol: string;
+            /** @description False when the system's waypoints are not stored: whether it has a site is then not known. */
+            systemStored: boolean;
+            /**
+             * Format: double
+             * @description Ships set to work on the site, 0 to 5.
+             */
+            ships: number;
+            /** @description Null in a system without a site. */
+            project: components["schemas"]["ConstructionProject"] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        ConstructionShipsAnswer: {
+            systemSymbol: string;
+            /** Format: double */
+            ships: number;
+        } & {
+            [key: string]: unknown;
+        };
         /** @enum {string} */
         AutopilotStatus: "disarmed" | "armed" | "paused" | "aborted";
         /** @enum {string} */
@@ -904,7 +1037,7 @@ export interface components {
         /** @enum {string} */
         MiningPhase: "TRAVEL_TO_ASTEROID" | "SURVEY" | "EXTRACT" | "TRAVEL_TO_MARKET" | "SELL";
         /** @enum {string} */
-        ContractPhase: "CONTRACT_TRAVEL_TO_MARKET" | "CONTRACT_PURCHASE" | "CONTRACT_TRAVEL_TO_DESTINATION" | "CONTRACT_DELIVER" | "CONTRACT_FULFILL";
+        ContractPhase: "CONTRACT_TRAVEL_TO_SELL" | "CONTRACT_SELL" | "CONTRACT_TRAVEL_TO_MARKET" | "CONTRACT_PURCHASE" | "CONTRACT_TRAVEL_TO_DESTINATION" | "CONTRACT_DELIVER" | "CONTRACT_FULFILL";
         /** @enum {string} */
         ScoutPhase: "SCOUT_TRAVEL" | "SCOUT_REFRESH";
         TaskPhase: components["schemas"]["MiningPhase"] | components["schemas"]["ContractPhase"] | components["schemas"]["ScoutPhase"];
@@ -928,7 +1061,7 @@ export interface components {
             survey: components["schemas"]["SurveyData"] | null;
             /** @description Mining: the extracted good. Contract: the deliverable good. */
             tradeSymbol: string | null;
-            /** @description Mining: the sell market. Contract: the procurement market. */
+            /** @description Mining: the sell market. Contract: the procurement market; on the selling phases the sell market, or null before one is picked. */
             marketWaypoint: string | null;
             /**
              * @description Where the planner sent the ship: an asteroid field to mine, or a market to
@@ -957,6 +1090,11 @@ export interface components {
             destinationWaypoint: string | null;
             /** Format: double */
             unitsDelivered: number;
+            /**
+             * Format: double
+             * @description Contract: what the last purchase of this task paid per unit, which the reserve floor counts for the next one (meta#472).
+             */
+            paidUnitPrice?: number | null;
             /**
              * Format: date-time
              * @description Running tallies for the cycle in progress. A cycle spans many ticks and can
@@ -1025,7 +1163,7 @@ export interface components {
             survey: components["schemas"]["SurveyData"] | null;
             /** @description Mining: the extracted good. Contract: the deliverable good. */
             tradeSymbol: string | null;
-            /** @description Mining: the sell market. Contract: the procurement market. */
+            /** @description Mining: the sell market. Contract: the procurement market; on the selling phases the sell market, or null before one is picked. */
             marketWaypoint: string | null;
             /**
              * @description Where the planner sent the ship: an asteroid field to mine, or a market to
@@ -1054,6 +1192,11 @@ export interface components {
             destinationWaypoint: string | null;
             /** Format: double */
             unitsDelivered: number;
+            /**
+             * Format: double
+             * @description Contract: what the last purchase of this task paid per unit, which the reserve floor counts for the next one (meta#472).
+             */
+            paidUnitPrice?: number | null;
             /**
              * Format: date-time
              * @description Running tallies for the cycle in progress. A cycle spans many ticks and can
@@ -1139,10 +1282,10 @@ export interface components {
              */
             expectedProfit: number | null;
             /**
-             * @description Why it was declined: `unworkable` (nowhere to buy the good) or `below-threshold` (below the minimum when it was evaluated; the knob may have moved). Null for an accepted contract.
+             * @description Why it was declined: `unworkable` (nowhere to buy the good), `below-threshold` (below the minimum when it was evaluated; the knob may have moved) or `reserve-floor` (accepting it would have broken the reserve floor then). Null for an accepted contract.
              * @enum {string|null}
              */
-            reason: "unworkable" | "below-threshold" | null;
+            reason: "unworkable" | "below-threshold" | "reserve-floor" | null;
             /** @description The offer's deadline to accept; null for an accepted contract. */
             acceptBy: string | null;
             /** @description A declined offer the press would call the game for. False for an accepted contract: there is nothing to accept. */
@@ -1484,6 +1627,55 @@ export interface operations {
                 };
             };
             /** @description Armed, and no scheduler tick has completed recently */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ConstructionProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                systemSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionAnswer"];
+                };
+            };
+            /** @description not a system symbol */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description a store the project reads did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description too many reads are waiting: Retry-After says when to ask again */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2295,6 +2487,43 @@ export interface operations {
                 };
             };
             /** @description dedupeKey must be a string of 1 to 1000 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    SetConstructionShips: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                systemSymbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ships: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConstructionShipsAnswer"];
+                };
+            };
+            /** @description ships must be a whole number from 0 to 5; not a system symbol */
             400: {
                 headers: {
                     [name: string]: unknown;
