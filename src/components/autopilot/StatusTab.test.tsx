@@ -252,3 +252,21 @@ describe("Status tab: why this work", () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Status tab: a worn ship (meta#528)", () => {
+  it("words it and links to the ship's Parts, also for a ship the ships read does not hold", async () => {
+    const worn = (key: string, at: string, shipSymbol: string) =>
+      anomaly(key, at, { type: "ship_condition_low" as Anomaly["type"], detail: { shipSymbol, part: "engine", conditionPercent: 41, thresholdPercent: 50 } });
+    getDigest().mockResolvedValue(digest(worn("a", "2026-12-10T10:00:00Z", "S-2"), worn("b", "2026-12-10T09:00:00Z", "S-9"), anomaly("c", "2026-12-10T08:00:00Z", { type: "ship_idle", detail: { shipSymbol: "S-1" } })));
+    mount();
+    await settle();
+    const link = () => within(card("Problem")).queryByRole("link", { name: "Repair in Parts ›" });
+    expect(heading("Problem")).toBe("Ship condition low");
+    expect(card("Problem").textContent).toContain("Engine at 41 % on S-2 (limit 50 %)");
+    expect(link()?.getAttribute("href")).toBe("#/ship/S-2/parts");
+    fireEvent.click(row(/^S-9/));
+    expect(link()?.getAttribute("href")).toBe("#/ship/S-9/parts");
+    fireEvent.click(row("Ship idle"));
+    expect(link()).toBeNull();
+  });
+});

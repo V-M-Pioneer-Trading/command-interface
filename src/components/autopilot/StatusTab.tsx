@@ -20,6 +20,8 @@ import { ANOMALIES_NOT_CONFIGURED, noneOpenWords, problemPlace, splitProblems, t
 import { planRows, type PlanRow } from "./planRows";
 import { NO_ANSWER, averageWords, useAutopilotFacts } from "./useAutopilotFacts";
 import { ShipAssign } from "./ShipAssign";
+import { RepairLink } from "../ship/RepairLink";
+import { SHIP_CONDITION_TYPE } from "../ship/shipCondition";
 import "./StatusTab.css";
 
 const credits = (value: number | null) => (value === null ? NO_ANSWER : `${formatNumber(value)} cr`);
@@ -116,6 +118,7 @@ function ProblemCard({ problem, ships }: { problem: OpenProblem; ships: readonly
       </p>
       {problem.acknowledgement && <AcknowledgedBy {...problem.acknowledgement} />}
       {detail && <ProblemDetails title={title} detail={detail} />}
+      {problem.type === SHIP_CONDITION_TYPE && shipSymbol !== null && <RepairLink symbol={shipSymbol} />}
       {ship && <ShipLinks ship={ship} />}
       <AcknowledgeButton dedupeKey={problem.dedupeKey} acknowledged={Boolean(problem.acknowledgement)} />
     </section>
@@ -138,7 +141,7 @@ function ShipPlanCard({ ship, row, read }: { ship: Ship; row: PlanRow; read: Tas
         <dd>{noTarget ? "—" : (row.target ?? "No target yet")}</dd>
       </dl>
       {read?.pinnedKind && <p className="lcars-autopilot-status__pin">{pinWords(read.pinnedKind, row.kind === "manual", read.unable)}</p>}
-      <ShipAssign symbol={row.symbol} list />
+      <ShipAssign symbol={row.symbol} carries={ship.cargo.units > 0} list />
       <ShipLinks ship={ship} />
     </section>
   );

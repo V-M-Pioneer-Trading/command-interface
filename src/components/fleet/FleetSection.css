@@ -283,6 +283,11 @@
   text-transform: uppercase;
 }
 
+.lcars-fleet__low {
+  color: var(--lcars-yellow);
+  font-weight: bold;
+}
+
 .lcars-fleet__card-pin {
   color: var(--lcars-blue);
 }

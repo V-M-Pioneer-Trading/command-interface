@@ -76,7 +76,7 @@ function useCycleEnd(symbol: string, task: ShipTask | null | undefined, answered
  * after a cycle; never polled. With `list`, "Why this and not something else?" shows the same answer, each other option
  * with "Assign instead"; for everyone else that button reads, once per press, as before.
  */
-function Assign({ symbol, list }: { symbol: string; list: boolean }) {
+function Assign({ symbol, list, carries }: { symbol: string; list: boolean; carries: boolean }) {
   const operator = useOperator();
   const queryClient = useQueryClient();
   const { data: status } = useAutopilotStatusQuery();
@@ -176,6 +176,10 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
     );
   };
 
+  // A contract ship sells what the contract does not ask for before it works it (meta#452).
+  const sellsFirst =
+    carries && offer && (proposal?.kind === "contract" || (asked && others.some((o) => o.kind === "contract")));
+
   const why = () => {
     setAsked(true);
     // The answer read on open is the one shown; without it, one read per press.
@@ -198,6 +202,7 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
       )}
       {ended !== null && !running && <p role="status">{ended}</p>}
       {offer && proposalBlock()}
+      {sellsFirst && <p className="lcars-assign__note">Cargo aboard that the contract does not ask for is sold first.</p>}
       {press.isError && (
         <p role="alert">{REFUSAL_WORDS[press.error.message] ?? nonEmpty(press.error.message) ?? "Assigning failed"}</p>
       )}
@@ -238,6 +243,6 @@ function Assign({ symbol, list }: { symbol: string; list: boolean }) {
 }
 
 /** Keyed by the ship: an answer, a refusal or an open list is never shown for another. */
-export function ShipAssign({ symbol, list = false }: { symbol: string; list?: boolean }) {
-  return <Assign key={symbol} symbol={symbol} list={list} />;
+export function ShipAssign({ symbol, list = false, carries = false }: { symbol: string; list?: boolean; carries?: boolean }) {
+  return <Assign key={symbol} symbol={symbol} list={list} carries={carries} />;
 }
