@@ -1219,6 +1219,8 @@ export interface operations {
             /** @description Shipyard data */
             200: {
                 headers: {
+                    /** @description When the body was read from the game (ISO 8601 instant): the stored row's time, or now for a live read. Absent if the stored time is unreadable. */
+                    "X-Read-At"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1291,6 +1293,8 @@ export interface operations {
             /** @description Updated shipyard data */
             200: {
                 headers: {
+                    /** @description When the body was read from the game (ISO 8601 instant): the stored row's time, or now for a live read. Absent if the stored time is unreadable. */
+                    "X-Read-At"?: string;
                     [name: string]: unknown;
                 };
                 content: {
