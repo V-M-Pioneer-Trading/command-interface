@@ -8,6 +8,7 @@ import { PlaceCard } from "../../map/PlaceCard";
 import { SystemCanvas, type CanvasPick } from "../../map/SystemCanvas";
 import { shortSymbol } from "../../../utils/spaceTraders";
 import { DestinationList } from "../DestinationList";
+import { flyAction } from "../flightModes";
 import { helmRows, typeCounts, type HelmRow } from "../helmRows";
 import type { ShipFacts } from "./facts";
 import { OtherSystems } from "./flyOther";
@@ -78,8 +79,7 @@ export function Middle({ facts, actions, course }: ToolProps) {
 
   const fly = () => {
     if (!chosen) return;
-    const picked = mode !== null && mode !== ship.nav.flightMode ? { flightMode: mode } : {};
-    act({ kind: "navigate", waypointSymbol: chosen.symbol, orbitFirst: status === "DOCKED", ...picked }, () => { setDestination(null); setMode(null); });
+    act(flyAction(ship.nav, chosen.symbol, mode), () => { setDestination(null); setMode(null); });
   };
 
   // Two rows that always exist: the bar keeps one height with or without a picked course, so a pick never moves the map.

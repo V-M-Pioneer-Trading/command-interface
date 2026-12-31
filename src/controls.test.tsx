@@ -172,11 +172,11 @@ const CONTROLS: Record<string, Control[]> = {
 
   "POST /api/fleet/v1/ships/{shipSymbol}/orbit": [
     { hash: "#/ship/S-1", find: () => button("Go to orbit") },
-    { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Orbit") },
+    { hash: "#/system/X1-A", reach: pickShip("S-1"), find: () => button("Go to orbit") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/dock": [
     { hash: "#/ship/S-2", find: () => button("Dock") },
-    { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Docked") },
+    { hash: "#/system/X1-A", reach: pickShip("S-2"), find: () => button("Dock") },
   ],
   "POST /api/fleet/v1/ships/{shipSymbol}/navigate": [
     { hash: "#/ship/S-1", reach: pickOnFlyMap, find: () => button("Fly there") },

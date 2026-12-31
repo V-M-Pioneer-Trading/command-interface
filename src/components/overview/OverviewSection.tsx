@@ -50,6 +50,8 @@ export function OverviewSection({ system, ship, place }: { system: string | null
     if (lastShown !== undefined) setTab("activity");
   }
   const [panelHidden, setPanelHidden] = useState(readPanelHidden);
+  // Whether the map has a pick: the panel shows then, and "Hide panel" is not offered (meta#587).
+  const [picked, setPicked] = useState(false);
   const togglePanel = () => {
     writePanelHidden(!panelHidden);
     setPanelHidden(!panelHidden);
@@ -126,6 +128,7 @@ export function OverviewSection({ system, ship, place }: { system: string | null
         tab={tab}
         onTab={setTab}
         panelHidden={panelHidden}
+        onPicked={setPicked}
         onBackToGalaxy={backToGalaxy}
         openingShip={shown === system ? ship : undefined}
         openingPlace={shown === system ? place : undefined}
@@ -173,6 +176,7 @@ export function OverviewSection({ system, ship, place }: { system: string | null
         galaxy={galaxy}
         onBack={typeof shown === "string" ? backToGalaxy : null}
         panelHidden={panelHidden}
+        canHide={!picked}
         onTogglePanel={togglePanel}
       />
       {body}

@@ -280,3 +280,168 @@
 .lcars-system__construction {
   color: var(--lcars-yellow);
 }
+
+/* The ship panel (meta#587): name and ✕ in the head, the state with its switch, the flight modes. */
+.lcars-system__name {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.lcars-system__name a {
+  color: var(--lcars-orange);
+}
+
+.lcars-system__head-text {
+  flex: 1;
+}
+
+.lcars-system__close {
+  align-self: flex-start;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lcars-system__state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  padding: 0.6rem 0.75rem;
+  background: var(--lcars-bg);
+  border-left: 0.4rem solid var(--state-color);
+}
+
+.lcars-system__state--docked { --state-color: var(--lcars-green); }
+.lcars-system__state--orbit { --state-color: var(--lcars-blue-light); }
+.lcars-system__state--transit { --state-color: var(--lcars-yellow); }
+
+.lcars-system__state-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+}
+
+.lcars-system__state .lcars-system__where {
+  color: var(--state-color);
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lcars-system__course-head,
+.lcars-system__after {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--gap-sm);
+  margin: 0;
+}
+
+.lcars-system__after {
+  font-size: 0.85rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-system__after strong {
+  color: var(--lcars-text);
+}
+
+.lcars-system__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.lcars-system__modes legend {
+  padding: 0;
+  margin-bottom: 0.2rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-system__mode {
+  display: grid;
+  grid-template-columns: auto 4.5rem 5rem 1fr 2.2rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  padding: 0 0.6rem;
+  background: var(--lcars-bg);
+  border-left: 0.25rem solid transparent;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.lcars-system__mode input {
+  margin: 0;
+  accent-color: var(--lcars-green);
+}
+
+.lcars-system__mode.is-chosen {
+  background: var(--lcars-green-dark);
+  border-left-color: var(--lcars-green);
+}
+
+.lcars-system__mode.is-short {
+  color: var(--lcars-text-dim);
+  cursor: default;
+}
+
+.lcars-system__mode-name {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lcars-system__mode-reach {
+  text-align: right;
+  color: var(--lcars-text-dim);
+}
+
+.is-short .lcars-system__mode-reach {
+  color: var(--lcars-red-text);
+}
+
+.lcars-system__mode-own {
+  justify-self: end;
+  padding: 0 0.3rem;
+  background: var(--lcars-blue-light);
+  color: var(--lcars-text-on-light);
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.lcars-system__advice {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+/* A phone: the head's sprite shrinks so the name keeps its line, and a mode's answer wraps under its fuel. */
+@media (max-width: 48rem) {
+  .lcars-system__head > .lcars-ship-sprite {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .lcars-system__mode {
+    display: flex;
+    flex-wrap: wrap;
+    padding-block: 0.3rem;
+  }
+
+  .lcars-system__mode-reach {
+    margin-left: auto;
+  }
+}
