@@ -7,8 +7,9 @@ import { inBrowser } from "../../testing/inBrowser";
 import { installMapSize, uninstallMapSize } from "../../testing/mapSize";
 import { SystemCanvas } from "./SystemCanvas";
 
-// No label of a place covers a ship's name (seen on the live X1-BQ73: the jump gate's construction words lay over the
-// name of the ship parked there), the name covers no words either, and a crowd's block keeps its count and its press.
+// A ship's name chip touches its own ship, lies wholly on the canvas and is painted over the places' words (seen on the
+// live X1-BQ73: the jump gate's construction words lay over the name of the ship parked there), and a crowd's block
+// keeps its count and its press.
 
 const WAYPOINTS = X1_BQ73.map((w) => ({ ...w, traits: [] })) as unknown as Waypoint[];
 const GATE = "X1-BQ73-I61";
@@ -37,6 +38,7 @@ const CROWD = [
 const MARKS = new Map([[GATE, "Under construction · 16 %"]]);
 /** The map's canvas in a 1600x900 and a 1280x720 window. */
 const SIZES = [[1004, 616], [684, 436]] as const;
+const PHONE = [226, 204] as const;
 
 function draw(ships: Ship[], width: number, height: number, picked: string | null = null): string {
   installMapSize(width, height);
@@ -50,10 +52,8 @@ function draw(ships: Ship[], width: number, height: number, picked: string | nul
 }
 
 interface Measured {
-  /** `<words> under <chip>` for every label line a chip's painted copy lies over. */
-  covered: string[];
-  /** The labels whose words were looked at. */
-  words: string[];
+  /** Each ship's chip: px between it and its ship's drawing, and whether it lies wholly inside the canvas. */
+  chips: { name: string; gap: number; inside: boolean }[];
   /** Each ship whose chip is not whole: what is over its middle or ends is another ship or a block. */
   broken: string[];
   /** What a press at the middle and ends of each crowd block lands on. */
@@ -64,21 +64,22 @@ const MEASURE = `
 document.querySelectorAll("body > div").forEach((box, i) => {
   box.scrollIntoView();
   const rects = (selector) => [...box.querySelectorAll(selector)];
-  const meets = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
-  const lines = rects(".lcars-map__labels text").flatMap((t) => (t.children.length ? [...t.children] : [t]));
+  const frame = box.querySelector("svg").getBoundingClientRect();
+  const found = rects(".lcars-map__ship-chip").map((chip) => {
+    const pill = chip.querySelector("rect").getBoundingClientRect();
+    const hull = chip.closest(".lcars-map__ship").querySelector(":scope > g > use").getBoundingClientRect();
+    return {
+      name: chip.textContent,
+      gap: Math.max(pill.left - hull.right, hull.left - pill.right, pill.top - hull.bottom, hull.top - pill.bottom),
+      inside: pill.left >= frame.left - 0.5 && pill.right <= frame.right + 0.5 && pill.top >= frame.top - 0.5 && pill.bottom <= frame.bottom + 0.5,
+    };
+  });
   const chips = rects(".lcars-map__ship-chip");
-  const covered = [];
-  for (const line of lines) {
-    const range = document.createRange();
-    range.selectNodeContents(line);
-    const words = range.getBoundingClientRect();
-    for (const chip of chips) if (meets(words, chip.querySelector("rect").getBoundingClientRect())) covered.push(line.textContent + " under " + chip.textContent);
-  }
   const at = (r) => [0.08, 0.5, 0.92].map((f) => document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2));
   const broken = chips.filter((chip) => at(chip.querySelector("rect").getBoundingClientRect())
     .some((hit) => hit?.closest(".lcars-map__ship") !== chip.closest(".lcars-map__ship"))).map((c) => c.textContent);
   const blocks = rects(".lcars-map__crowd-block rect").flatMap((r) => at(r.getBoundingClientRect()).map((hit) => hit?.closest(".lcars-map__crowd") ? "crowd" : hit?.closest(".lcars-map__ship")?.getAttribute("aria-label") ?? "other"));
-  out[i] = { covered, words: lines.map((l) => l.textContent), broken, blocks };
+  out[i] = { chips: found, broken, blocks };
 });`;
 
 const measure = (maps: string[]) => Object.values(inBrowser(maps.join(""), MEASURE) as Record<string, Measured>);
@@ -89,10 +90,14 @@ afterEach(() => {
 });
 
 describe("a ship's chip and the places' words, in a real browser", () => {
-  it("at the fit every word reads and every chip is whole, unpicked", { timeout: 90_000 }, () => {
-    for (const found of measure(SIZES.map(([w, h]) => draw(FLEET, w, h)))) {
-      expect(found.words).toEqual(expect.arrayContaining(["I61", "Under construction", "16 %", "F52"]));
-      expect.soft(found.covered).toEqual([]);
+  it("at the fit each chip touches its ship, whole and inside the canvas, wide and phone", { timeout: 90_000 }, () => {
+    for (const found of measure([...SIZES, PHONE].map(([w, h]) => draw(FLEET, w, h)))) {
+      expect(found.chips.map((chip) => chip.name).sort()).toEqual(["RADOMSKY-1", "RADOMSKY-2"]);
+      for (const chip of found.chips) {
+        // The chip stays clear of the hull's square, which is wider than a slim hull's pixels.
+        expect.soft(chip.gap, chip.name).toBeLessThanOrEqual(10);
+        expect.soft(chip.inside, chip.name).toBe(true);
+      }
       expect.soft(found.broken).toEqual([]);
     }
   });
@@ -105,7 +110,7 @@ describe("a ship's chip and the places' words, in a real browser", () => {
   });
 
   it("the words take a chip's copy over them, picked and unpicked, wide and phone, and the copy takes no press", () => {
-    for (const [width, height] of [...SIZES, [226, 204] as const]) {
+    for (const [width, height] of [...SIZES, PHONE]) {
       for (const picked of [null, "RADOMSKY-2"]) {
         installMapSize(width, height);
         const { container } = render(

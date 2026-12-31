@@ -34,28 +34,12 @@ const draw = (a: Arranged<Ship>, scale = 1, selected: string | null = null) =>
 const num = (el: Element | null, name: string) => Number(el?.getAttribute(name));
 
 describe("ShipLayer", () => {
-  it.each([1, -1] as const)("puts a lone ship's chip beside its sprite (side %i), never over it", (side) => {
+  it("puts a lone ship's chip beside its sprite, never over it", () => {
     for (const scale of [1, 3]) {
-      const c = draw(placed(side), scale);
-      const use = c.querySelector("use");
-      const chip = c.querySelector(".lcars-map__ship-chip rect");
-      const half = num(use, "width") / 2;
-      if (side === 1) expect(num(chip, "x")).toBeGreaterThan(half);
-      else expect(num(chip, "x") + num(chip, "width")).toBeLessThan(-half);
+      const c = draw(placed(), scale);
+      expect(num(c.querySelector(".lcars-map__ship-chip rect"), "x")).toBeGreaterThan(num(c.querySelector("use"), "width") / 2);
       cleanup();
     }
-  });
-
-  it("puts the chip under the ship where beside it would leave the canvas", () => {
-    const c = render(
-      <svg>
-        <ShipLayer ships={[placed(-1)]} scale={1} selectedSymbol={null} span={{ left: 60, right: 500 }} />
-      </svg>,
-    ).container;
-    const use = c.querySelector("use");
-    const chip = c.querySelector(".lcars-map__ship-chip rect");
-    expect(num(chip, "x")).toBe(-num(chip, "width") / 2);
-    expect(num(chip, "y")).toBeGreaterThan(num(use, "height") / 2);
   });
 
   it("keeps a ring ship small with its chip above it", () => {
