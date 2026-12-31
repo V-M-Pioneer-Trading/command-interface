@@ -7,6 +7,7 @@ import { ApiError } from "../../api/client";
 import { queryKeys } from "../../hooks/queryKeys";
 import { hourEnd, routeEarnings, routeRow } from "../../testing/earnings";
 import { RoutesSection } from "./RoutesSection";
+import { goodSprites } from "../../testing/sprites";
 
 const n = (v: number) => v.toLocaleString();
 const MINING = routeRow({ kind: "mining", from: "X1-A-B1", to: "X1-A-H1", sold: ["IRON_ORE"], cycles: 3, averageSeconds: 2_040 }, 1_200);
@@ -53,6 +54,11 @@ describe("RoutesSection", () => {
     await open();
     expect(strip().textContent).toContain(`2 routes · net ${n(1800)} cr/h`);
     expect(read).toHaveBeenCalledWith("6h");
+  });
+
+  it("puts each good's sprite before its name in the route's row", async () => {
+    await open();
+    expect(goodSprites(list())).toEqual(["good-IRON_ORE 24"]);
   });
 
   it("lists best first with By hand last, a loss marked", async () => {

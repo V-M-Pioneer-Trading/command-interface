@@ -15,6 +15,7 @@ import { OverviewSection } from "./overview/OverviewSection";
 import { resetPanelHidden } from "./overview/panelHidden";
 import { resetStartDecision } from "./overview/startDecision";
 import { ShipSection } from "./ship/ShipSection";
+import { goodSprites } from "../testing/sprites";
 
 // meta#521: construction sites on the map and the place panel, "Read site" / "Read again", and Supply in Cargo.
 
@@ -181,6 +182,7 @@ describe("a waypoint under construction on the map (meta#521)", () => {
     await pickGate();
     const material = await block().findByRole("button", { name: /FAB_MATS/ });
     expect(navigationService.getMarket).not.toHaveBeenCalled();
+    expect(goodSprites(material)).toEqual(["good-FAB_MATS 24"]);
     fireEvent.click(material);
     await block().findByText(`${M1} sells at 7 · buys at 6`);
   });

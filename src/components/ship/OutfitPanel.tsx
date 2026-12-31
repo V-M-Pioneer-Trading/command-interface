@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GoodName } from "../common/GoodName";
 import type { ShipAction, ShipActions } from "../../hooks/useShipActions";
 import { PillButton } from "../common/PillButton";
 import { holdParts, removeControl, type Control, type OutfitContext, type PartKind } from "./outfit";
@@ -84,7 +85,9 @@ export function OutfitPanel({ ctx, target, actions, onDone }: { ctx: OutfitConte
     <ul className="lcars-outfit" aria-label="Parts in the hold">
       {parts.map((p) => (
         <li key={p.symbol} className="lcars-outfit__part">
-          <span className="lcars-outfit__name">{p.name}</span>
+          <span className="lcars-outfit__name">
+            <GoodName symbol={p.symbol} size={24}>{p.name}</GoodName>
+          </span>
           <Step
             id={p.symbol}
             label="Install"

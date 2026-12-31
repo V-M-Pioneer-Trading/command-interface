@@ -1,4 +1,5 @@
 import { formatNumber } from "../../utils/formatNumber";
+import { GoodName } from "../common/GoodName";
 import type { ShipsByContract } from "../../hooks/contractShips";
 import { formatWhen, rowWord, type HistoryRow } from "./contractView";
 import type { Contract } from "../../api/agentService";
@@ -10,7 +11,7 @@ function Deliver({ contract }: { contract: Contract }) {
     <span className="lcars-contracts__row-deliver">
       {(contract.terms.deliver ?? []).map((d, i) => (
         <span key={`${String(i)}-${d.tradeSymbol}-${d.destinationSymbol}`}>
-          {formatNumber(d.unitsRequired)} × {d.tradeSymbol} → {d.destinationSymbol}
+          {formatNumber(d.unitsRequired)} × <GoodName symbol={d.tradeSymbol} size={24} /> → {d.destinationSymbol}
         </span>
       ))}
     </span>

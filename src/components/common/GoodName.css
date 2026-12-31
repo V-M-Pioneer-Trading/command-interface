@@ -1,0 +1,11 @@
+/* A good's name with its sprite. The words keep the baseline of the line; the sprite is centred on it. */
+.lcars-good {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+}
+
+.lcars-good > svg {
+  flex: none;
+  align-self: center;
+}

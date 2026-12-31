@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GoodName } from "../common/GoodName";
 import { NotStoredError } from "../../api/client";
 import type { Ship } from "../../api/agentService";
 import type { Waypoint } from "../../api/navigationService";
@@ -56,7 +57,9 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
               {goods.map((g) => (
                 <li key={g.symbol}>
                   <button type="button" className="lcars-place-tool__good" aria-pressed={g.symbol === picked} onClick={() => { setPicked(g.symbol); }}>
-                    <span>{wordsOf(g.symbol)}</span>
+                    <span>
+                      <GoodName symbol={g.symbol} size={24}>{wordsOf(g.symbol)}</GoodName>
+                    </span>
                     <span>{g.pay === undefined ? "—" : String(g.pay)}</span>
                     <span>{g.get === undefined ? "—" : String(g.get)}</span>
                   </button>
@@ -69,7 +72,9 @@ export function MarketTool({ waypoint, waypoints, ships }: { waypoint: Waypoint;
       </section>
       {good !== undefined && (
         <section className="lcars-place-tool__card" aria-label={`${wordsOf(good.symbol)} card`}>
-          <h3 className="lcars-place-tool__card-title">{wordsOf(good.symbol)}</h3>
+          <h3 className="lcars-place-tool__card-title">
+            <GoodName symbol={good.symbol} size={48}>{wordsOf(good.symbol)}</GoodName>
+          </h3>
           {good.pay === undefined ? (
             <p>Prices need a ship docked here.</p>
           ) : (

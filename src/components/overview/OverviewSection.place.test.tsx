@@ -12,6 +12,7 @@ import { resetPanelHidden, writePanelHidden } from "./panelHidden";
 import { resetStartDecision } from "./startDecision";
 import { OverviewSection } from "./OverviewSection";
 import { fleetEarnings } from "../../testing/earnings";
+import { goodSprites } from "../../testing/sprites";
 
 // meta#401: the panel of a picked place (tags, three rows), what each row puts in the middle, and the Market tool's card.
 
@@ -180,6 +181,7 @@ describe("the Market tool", () => {
     const region = await open(M1);
     const good = await within(region).findByRole("button", { name: /^Food/ });
     expect(good.textContent).toBe("Food54");
+    expect(goodSprites(good)).toEqual(["good-FOOD 24"]);
     expect(region.querySelector(".lcars-place-tool__goods")).not.toBeNull();
     expect(within(region).queryByRole("region", { name: /card/ })).toBeNull();
   });
@@ -189,6 +191,7 @@ describe("the Market tool", () => {
     fireEvent.click(await within(region).findByRole("button", { name: /^Food/ }));
     const card = within(await within(region).findByRole("region", { name: "Food card" }));
     expect(card.getByText("Sells at 5")).toBeTruthy();
+    expect(goodSprites(card.getByRole("heading"))).toEqual(["good-FOOD 48"]);
     expect(card.getByText("Buys at 4")).toBeTruthy();
     expect(await card.findByText(`Elsewhere: ${M2} sells at 7 · buys at 6`)).toBeTruthy();
     // S-1 is docked here with the good; S-2 is in orbit, S-3 is elsewhere.

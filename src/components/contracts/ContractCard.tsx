@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { GoodName } from "../common/GoodName";
 import type { Contract, ContractMoney } from "../../api/agentService";
 import type { ContractDecision } from "../../api/automationService";
 import { shipHref } from "../../routing/route";
@@ -57,7 +58,7 @@ function Terms({ contract }: { contract: Contract }) {
     <ul className="lcars-contracts__terms">
       {(contract.terms.deliver ?? []).map((d, i) => (
         <li key={`${String(i)}-${d.tradeSymbol}-${d.destinationSymbol}`}>
-          {d.tradeSymbol} → {d.destinationSymbol}: {d.unitsFulfilled}/{d.unitsRequired}
+          <GoodName symbol={d.tradeSymbol} size={24} /> → {d.destinationSymbol}: {d.unitsFulfilled}/{d.unitsRequired}
         </li>
       ))}
     </ul>
@@ -178,7 +179,7 @@ export function HistoryCard({ row, decisions, made }: { row: HistoryRow; decisio
       <ul className="lcars-contracts__terms">
         {facts.delivered.map((d, i) => (
           <li key={`${String(i)}-${d.tradeSymbol}-${d.destinationSymbol}`}>
-            {d.tradeSymbol} → {d.destinationSymbol}: {d.unitsFulfilled}/{d.unitsRequired}
+            <GoodName symbol={d.tradeSymbol} size={24} /> → {d.destinationSymbol}: {d.unitsFulfilled}/{d.unitsRequired}
           </li>
         ))}
       </ul>
