@@ -165,12 +165,20 @@ describe("Autopilot › Routines (meta#630)", () => {
     expect(screen.getByText(new RegExp(words))).toBeTruthy();
   });
 
-  it("says a deployment without a fleet scheduler, and gives dashes for what is not known", async () => {
+  it("says a deployment without a fleet scheduler", async () => {
     rows = null;
-    vi.spyOn(agentService, "getRouteEarnings").mockResolvedValue(routeEarnings([], { covered: false }));
     await open();
     expect(screen.getByText(/no fleet scheduler/)).toBeTruthy();
-    expect(listRow("Mining").textContent).toContain("—");
+    expect(listRow("Mining").textContent).toContain("— ships");
+  });
+
+  it.each([
+    ["the window is not covered", { covered: false }],
+    ["nothing is counted yet", { countsSince: null }],
+  ])("gives a dash for the money while %s", async (_name, over) => {
+    vi.spyOn(agentService, "getRouteEarnings").mockResolvedValue(routeEarnings([], over));
+    await open();
+    expect(listRow("Mining").querySelector(".lcars-routines__numbers b")?.textContent).toBe("—");
   });
 
   it("counts no ship while the task read is not answered", async () => {
