@@ -55,7 +55,7 @@ function Panel({ symbol }: { symbol: string }) {
 describe("paused per-ship words (meta#345 item 2)", () => {
   it("pauseWords: both words only while paused with a pause state, else null", () => {
     const snap = (s: AutopilotSnapshot["status"]) => ({ mode: "live", status: s }) as AutopilotSnapshot;
-    expect(pauseWords(snap("paused"), task("S", "finishing"))).toBe("finishing step");
+    expect(pauseWords(snap("paused"), task("S", "finishing"))).toBe("finishing action");
     expect(pauseWords(snap("paused"), task("S", "waiting"))).toBe("waiting");
     expect(pauseWords(snap("paused"), task("S", null))).toBeNull();
     expect(pauseWords(snap("paused"), task("S"))).toBeNull();
@@ -66,10 +66,10 @@ describe("paused per-ship words (meta#345 item 2)", () => {
 
   it("the Fleet list shows both words while paused, none for a null or absent pause state", async () => {
     render(wrap(<FleetSection />));
-    await waitFor(() => { expect(rowOf("S-1").textContent).toContain("finishing step"); });
+    await waitFor(() => { expect(rowOf("S-1").textContent).toContain("finishing action"); });
     expect(rowOf("S-2").textContent).toContain("waiting");
-    expect(rowOf("S-3").textContent).not.toMatch(/finishing step|waiting/);
-    expect(rowOf("S-4").textContent).not.toMatch(/finishing step|waiting/);
+    expect(rowOf("S-3").textContent).not.toMatch(/finishing action|waiting/);
+    expect(rowOf("S-4").textContent).not.toMatch(/finishing action|waiting/);
   });
 
   it("the Fleet list shows neither word while the autopilot is not paused", async () => {
@@ -77,18 +77,18 @@ describe("paused per-ship words (meta#345 item 2)", () => {
     render(wrap(<FleetSection />));
     await screen.findByRole("table");
     await waitFor(() => { expect(within(screen.getByRole("table")).getAllByText(/extract/).length).toBe(4); });
-    expect(screen.queryByText("finishing step")).toBeNull();
+    expect(screen.queryByText("finishing action")).toBeNull();
     expect(screen.queryByText("waiting")).toBeNull();
   });
 
   it("the ship panel shows the word while paused and none when not paused", async () => {
     const view = render(wrap(<Panel symbol="S-1" />));
-    expect(await screen.findByText(/finishing step/)).toBeTruthy();
+    expect(await screen.findByText(/finishing action/)).toBeTruthy();
     view.unmount();
     status = "armed";
     render(wrap(<Panel symbol="S-1" />));
     await screen.findByText(/extract/);
-    expect(screen.queryByText(/finishing step/)).toBeNull();
+    expect(screen.queryByText(/finishing action/)).toBeNull();
   });
 
   it("the ship panel shows waiting for a waiting ship", async () => {
