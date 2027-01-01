@@ -419,6 +419,11 @@ export function useSupplyChainQuery(systemSymbol: string, goodSymbol: string, en
   });
 }
 
+/** The shared all-ships read as a query: a screen that must tell a 404 (`null`, no fleet scheduler) from no answer. */
+export function useShipTaskListQuery() {
+  return useQuery(shipTasksQueryOptions());
+}
+
 /** One ship's task from the shared read: a task, `null` (no task) or, while the read is unanswered or failed, the query's own state. */
 export function useShipTaskQuery(shipSymbol: string) {
   return useQuery({

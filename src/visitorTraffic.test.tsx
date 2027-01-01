@@ -61,6 +61,7 @@ const SCREENS: [string, string, (() => Promise<void>)?][] = [
   ["autopilot knobs", "#/autopilot/knobs"],
   ["autopilot model", "#/autopilot/model"],
   ["autopilot log", "#/autopilot/log"],
+  ["autopilot routines", "#/autopilot/routines"],
   ["contracts", "#/contracts"],
   ["contracts History", "#/contracts", async () => { await press("History"); }],
   ["ship", "#/ship/S-1"],
