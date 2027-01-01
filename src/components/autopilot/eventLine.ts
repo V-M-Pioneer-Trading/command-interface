@@ -1,7 +1,7 @@
 import type { EventLogEntry } from "../../api/automationService";
 import { finiteNumber, nonEmptyString, type Detail } from "../../utils/eventLog";
 import { workKindLabel } from "../fleet/fleetView";
-import { releaseWords } from "../../utils/constructionWords";
+import { releaseWords, skipWords } from "../../utils/constructionWords";
 import { leftoverOf, tradeOf } from "./anomalyWording";
 import { PUT_OFF_WORDS } from "../contracts/decisionWords";
 
@@ -136,8 +136,8 @@ const siteParts = (d: Detail) => {
   const units = finiteNumber(d.units);
   return { ship: nonEmptyString(d.shipSymbol), site: nonEmptyString(d.waypoint), good, goods: good === null || units === null ? null : `${String(units)} ${good}` };
 };
-const because = (reason: unknown): string => {
-  const why = releaseWords(reason);
+const because = (reason: unknown, words = releaseWords): string => {
+  const why = words(reason);
   return why === null ? "" : `: ${why}`;
 };
 
@@ -157,14 +157,14 @@ const CONSTRUCTION_SENTENCES: readonly (readonly [string, (d: Detail) => string 
       const { ship, site: market, goods } = siteParts(d);
       const price = finiteNumber(d.totalPrice);
       if (ship === null || market === null || goods === null) return null;
-      return `${ship} bought ${goods} for the construction site at ${market}${price === null ? "" : ` for ${String(price)} credits`}`;
+      return `${ship} bought ${goods} at ${market} for the construction site${price === null ? "" : ` (${String(price)} credits)`}`;
     },
   ],
   [
     "construction_purchase_skipped",
     (d) => {
       const { ship } = siteParts(d);
-      return ship === null ? null : `${ship} buys no more for the construction site${because(d.reason)}`;
+      return ship === null ? null : `${ship} buys no more for the construction site${because(d.reason, skipWords)}`;
     },
   ],
   [

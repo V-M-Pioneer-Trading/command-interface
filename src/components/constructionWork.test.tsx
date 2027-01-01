@@ -53,12 +53,32 @@ describe("construction as a kind of work", () => {
     expect(anomalySentence("construction_leftover", { shipSymbol: "S-1" })).toBeNull();
   });
 
+  const supply = { shipSymbol: "S-1", tradeSymbol: "IRON_ORE", action: "supply", units: 40, unitPrice: null };
+
+  it("words a supply whose outcome is unclear", () => {
+    expect(anomalySentence("trade_unclear", supply)).toBe(
+      "At the time limit it was still unknown whether the supply of 40 IRON_ORE by S-1 happened. Check the ship; if you hold it, hand it back.",
+    );
+  });
+
+  it.each([
+    ["trade_unclear_limit", supply, "S-1: still unknown whether the supply of 40 IRON_ORE happened"],
+    ["trade_unclear_settled", { ...supply, happened: true }, "S-1: the supply of 40 IRON_ORE did happen"],
+    ["trade_unclear_settled", { ...supply, units: 0, happened: false }, "S-1: the supply of IRON_ORE did not happen"],
+  ])("words %s of a supply", (type, detail, sentence) => {
+    expect(eventSummary({ type, detail })).toBe(sentence);
+  });
+
   const d = { shipSymbol: "S-1", waypoint: "X1-A-I1", tradeSymbol: "IRON_ORE", units: 40 };
 
   it.each([
     ["construction_assigned", { ...d, market: "X1-A-M1" }, "S-1 set to bring 40 IRON_ORE from X1-A-M1 to X1-A-I1", "ships"],
     ["construction_assigned", { ...d, market: null }, "S-1 set to bring the 40 IRON_ORE aboard to X1-A-I1", "ships"],
-    ["construction_purchase", { ...d, waypoint: "X1-A-M1", totalPrice: 500 }, "S-1 bought 40 IRON_ORE for the construction site at X1-A-M1 for 500 credits", "ships"],
+    ["construction_purchase", { ...d, waypoint: "X1-A-M1", totalPrice: 500 }, "S-1 bought 40 IRON_ORE at X1-A-M1 for the construction site (500 credits)", "ships"],
+    ["construction_purchase_skipped", { shipSymbol: "S-1", reason: "refused" }, "S-1 buys no more for the construction site: the market refused the next purchase", "ships"],
+    ["construction_purchase_skipped", { shipSymbol: "S-1", reason: "nothing-to-bring" }, "S-1 buys no more for the construction site: no further purchase was possible for it", "ships"],
+    ["construction_released", { shipSymbol: "S-1", waypoint: "X1-A-I1", reason: "nothing-to-bring" }, "S-1 left the construction site X1-A-I1: no further purchase was possible for it", "ships"],
+    ["construction_released", { shipSymbol: "S-1", waypoint: "X1-A-I1", reason: "refused" }, "S-1 left the construction site X1-A-I1: the site did not take it", "ships"],
     ["construction_purchase_skipped", { shipSymbol: "S-1", reason: "reserve-floor" }, "S-1 buys no more for the construction site: the money above the reserve buys no batch", "ships"],
     ["construction_supplied", { ...d, fulfilled: 40, required: 100 }, "S-1 supplied 40 IRON_ORE to X1-A-I1 (40 of 100 there)", "ships"],
     ["construction_supplied", d, "S-1 supplied 40 IRON_ORE to X1-A-I1", "ships"],

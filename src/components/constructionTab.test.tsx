@@ -397,7 +397,6 @@ describe("the ships on the site (meta#590)", () => {
   });
 
   it.each([
-    ["site-not-read", "read the site first"],
     ["no-seller", "no known market sells it"],
     ["no-ship", "no ship can take it"],
   ])("with no ship says why: %s", async (reason, words) => {
@@ -422,6 +421,44 @@ describe("the ships on the site (meta#590)", () => {
     const t = await open();
     expect(t.queryByText(/ships? on it/)).toBeNull();
     expect(t.getByText(/^0 is off/)).toBeTruthy();
+  });
+
+  it("at 0 with ships still on it says the site is off and what they still do", async () => {
+    withWorkers(0, [worker("S-1", "CONSTRUCTION_SUPPLY"), worker("S-2", "CONSTRUCTION_TRAVEL_TO_MARKET")]);
+    const t = await open();
+    expect(t.getByText(/^0 is off: the site is off, and nothing more is bought for it\./)).toBeTruthy();
+    expect(t.getByText("2 ships are still on it: each brings what it has aboard, if anything, then leaves.")).toBeTruthy();
+    expect(t.queryByText(/of 0 ships/)).toBeNull();
+    expect(workerLines()).toHaveLength(2);
+  });
+
+  it("with one ship still on a site at 0 says so in the singular", async () => {
+    withWorkers(0, [worker("S-1", "CONSTRUCTION_SUPPLY")]);
+    const t = await open();
+    expect(t.getByText("1 ship is still on it: it brings what it has aboard, if anything, then leaves.")).toBeTruthy();
+  });
+
+  it.each([
+    [2, "2 ships on it, 1 set", "1 more than set: it brings what it has aboard, if anything, then leaves."],
+    [3, "3 ships on it, 1 set", "2 more than set: they bring what they have aboard, if anything, then leave."],
+  ])("with %i ships for a number of 1 says the extra ones leave", async (n, head, sentence) => {
+    withWorkers(1, Array.from({ length: n }, (_, i) => worker(`S-${String(i + 1)}`, "CONSTRUCTION_SUPPLY")));
+    const t = await open();
+    expect(t.getByText(head)).toBeTruthy();
+    expect(t.getByText(sentence)).toBeTruthy();
+    expect(t.queryByText(/of 1 ship/)).toBeNull();
+  });
+
+  it("says to read a site first that was never read", async () => {
+    read = () => Promise.resolve(answer({ ships: 1 }, { workers: [], waitingFor: "site-not-read", readAt: null, materials: [] }));
+    const t = await open();
+    expect(t.getByText("No ship is on it: read the site first.")).toBeTruthy();
+  });
+
+  it("says to read a site again that was already read", async () => {
+    withWorkers(1, [], "site-not-read");
+    const t = await open();
+    expect(t.getByText("No ship is on it: read the site again first.")).toBeTruthy();
   });
 
   it("says a blocked material on its line", async () => {

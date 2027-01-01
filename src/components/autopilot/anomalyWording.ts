@@ -2,11 +2,11 @@ import { finiteNumber, nonEmptyString, typeInWords, type Detail } from "../../ut
 import { releaseWords } from "../../utils/constructionWords";
 import { SHIP_CONDITION_TYPE, isConditionPart, partTitle } from "../ship/shipCondition";
 
-const ACTION_WORDS: ReadonlyMap<unknown, string> = new Map([["buy", "purchase"], ["sell", "sale"]]);
+const ACTION_WORDS: ReadonlyMap<unknown, string> = new Map([["buy", "purchase"], ["sell", "sale"], ["supply", "supply"]]);
 
 /**
- * The trade a `trade_unclear` problem or event is about (meta#606): ship, good and "purchase" or "sale", `null` when
- * one of them is missing.
+ * The trade a `trade_unclear` problem or event is about (meta#606): ship, good and "purchase", "sale" or, on a
+ * construction site, "supply" (meta#589); `null` when one of them is missing.
  */
 export function tradeOf(detail: Detail): { ship: string; good: string; action: string; units: number | null } | null {
   const ship = nonEmptyString(detail.shipSymbol);
