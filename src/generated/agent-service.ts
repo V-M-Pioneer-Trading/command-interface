@@ -794,6 +794,16 @@ export interface components {
         HealthStatus: {
             /** @enum {string} */
             status: "ok";
+            /**
+             * @description Present while MongoDB (the ledger and the rank) does not answer; the service itself is up.
+             * @enum {string}
+             */
+            store?: "unavailable";
+            /**
+             * Format: double
+             * @description Present once bookings were dropped because the store did not take them in time: the ledger lacks that many.
+             */
+            lostBookings?: number;
         };
         FleetMoney: {
             /** Format: int64 */
