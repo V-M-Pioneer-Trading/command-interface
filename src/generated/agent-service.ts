@@ -804,6 +804,11 @@ export interface components {
              * @description Present once bookings were dropped because the store did not take them in time: the ledger lacks that many.
              */
             lostBookings?: number;
+            /**
+             * Format: double
+             * @description Present once history rows were dropped, because too many were waiting or the store refused them: the history lacks that many.
+             */
+            lostHistoryRows?: number;
             /** @description Present while the stored copy answers 503 because the game has not been read again: why. */
             copyBehind?: string;
         };
