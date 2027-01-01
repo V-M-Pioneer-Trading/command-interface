@@ -129,6 +129,17 @@ describe("Autopilot › Routines (meta#630)", () => {
     expect(screen.getByRole("region", { name: "Step" }).textContent).toMatch(/Goes to orbit.*ActionExtract.*Place—.*Phase nameEXTRACT/);
   });
 
+  it("says on a ship's line what is true after an Abort, and both reasons of a mixed failure", async () => {
+    vi.spyOn(automationService, "getStatus").mockResolvedValue({ status: "aborted", mode: null } as never);
+    rows = [task("S-8", "EXTRACT", { confirmedCycle: "interrupted", failureCount: 1, unrelatedFailureCount: 5 })];
+    await open();
+    fireEvent.click(within(stepOf("EXTRACT")).getByRole("button"));
+    const said = screen.getByRole("region", { name: "Step" }).textContent;
+    expect(said).toContain("Stopped: the autopilot is aborted and nothing is sent; arming Live resumes it");
+    expect(said).toContain("the action was refused or went wrong, and a service could not be reached");
+    expect(said).not.toMatch(/in Shadow|confirmed again/);
+  });
+
   it("shows a routine the interface has no words for: its name, no sentence, the names as they are", async () => {
     const construction: Routine = { kind: "construction", steps: [{ name: "HAUL", action: "haulBeams", place: "site", then: "end" }] };
     vi.spyOn(automationService, "getRoutines").mockResolvedValue([...ROUTINES, construction]);

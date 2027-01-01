@@ -60,7 +60,7 @@ function ShipOnStep({ ship, task, step, nodes, pause }: { ship: Ship | undefined
 /** What the ship waits for, in the words its own card uses. */
 function Waits({ view, ship, pause }: { view: Parameters<typeof useStepState>[0]; ship: Ship; pause: string | null }) {
   const { stopped, failure, wait } = useStepState(view, ship, pause);
-  const words = [stopped ? "Stopped: nothing is sent until a cycle is confirmed again" : pause, failure, wait].filter((w) => w !== null);
+  const words = [stopped === null ? pause : `Stopped: ${stopped}`, failure, wait].filter((w) => w !== null);
   return words.length === 0 ? null : <span className="lcars-routines__waits">{words.join(" · ")}</span>;
 }
 
