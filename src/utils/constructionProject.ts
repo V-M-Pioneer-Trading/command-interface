@@ -21,8 +21,13 @@ export function progressWords(readAt: string | null, materials: readonly Constru
 const unreadWords = (n: number | null): string =>
   n === null ? "not every market is read yet" : `${formatNumber(n)} market${n === 1 ? "" : "s"} not read yet`;
 
-/** One material's line under its bar. */
+/** One material's line under its bar; a material the service holds back says since when (meta#590). */
 export function stateWords(m: ConstructionMaterial, systemSymbol: string, now: number): string {
+  const words = sellerWords(m, systemSymbol, now);
+  return m.remaining > 0 && m.blockedSince ? `${words} · not bought since ${since(m.blockedSince, now)} until the site is read again` : words;
+}
+
+function sellerWords(m: ConstructionMaterial, systemSymbol: string, now: number): string {
   if (m.remaining <= 0) return "Complete";
   if (m.state === "no-seller") return "No seller found in this system";
   if (m.state !== "sold" || m.seller === null) return `Unknown · ${unreadWords(m.unreadMarkets)}`;

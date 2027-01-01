@@ -123,3 +123,29 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.lcars-construction-tab__workers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.lcars-construction-tab__workers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--gap-sm);
+  padding: 0.2rem 0;
+  border-top: 1px solid var(--lcars-pill-ring);
+}
+
+.lcars-construction-tab__workers a {
+  color: var(--lcars-blue-light);
+}
+
+.lcars-construction-tab__workers span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

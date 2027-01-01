@@ -31,6 +31,7 @@ function partsOf(task: ShipTask): [from: string | null, to: string | null, good:
     case "mining":
       return [task.asteroidWaypoint, task.marketWaypoint, null];
     case "contract":
+    case "construction":
       return [task.marketWaypoint, task.destinationWaypoint, task.tradeSymbol];
     case "scout":
       return [task.asteroidWaypoint === null ? null : systemOf(task.asteroidWaypoint), null, null];

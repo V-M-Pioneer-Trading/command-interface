@@ -1,7 +1,8 @@
 import type { EventLogEntry } from "../../api/automationService";
 import { finiteNumber, nonEmptyString, type Detail } from "../../utils/eventLog";
 import { workKindLabel } from "../fleet/fleetView";
-import { tradeOf } from "./anomalyWording";
+import { releaseWords } from "../../utils/constructionWords";
+import { leftoverOf, tradeOf } from "./anomalyWording";
 import { PUT_OFF_WORDS } from "../contracts/decisionWords";
 
 /** Longest value of a `key: value` pair in a summary; longer is cut and ends in "…". */
@@ -129,11 +130,107 @@ const ENDED_REASONS: ReadonlyMap<unknown, string> = new Map([
   ["missing", "the game no longer lists it"],
 ]);
 
+/** A construction event's ship, site and "40 IRON_ORE", each `null` when not said (meta#590). */
+const siteParts = (d: Detail) => {
+  const good = nonEmptyString(d.tradeSymbol);
+  const units = finiteNumber(d.units);
+  return { ship: nonEmptyString(d.shipSymbol), site: nonEmptyString(d.waypoint), good, goods: good === null || units === null ? null : `${String(units)} ${good}` };
+};
+const because = (reason: unknown): string => {
+  const why = releaseWords(reason);
+  return why === null ? "" : `: ${why}`;
+};
+
+const CONSTRUCTION_SENTENCES: readonly (readonly [string, (d: Detail) => string | null])[] = [
+  [
+    "construction_assigned",
+    (d) => {
+      const { ship, site, goods } = siteParts(d);
+      if (ship === null || site === null || goods === null) return null;
+      const market = nonEmptyString(d.market);
+      return market === null ? `${ship} set to bring the ${goods} aboard to ${site}` : `${ship} set to bring ${goods} from ${market} to ${site}`;
+    },
+  ],
+  [
+    "construction_purchase",
+    (d) => {
+      const { ship, site: market, goods } = siteParts(d);
+      const price = finiteNumber(d.totalPrice);
+      if (ship === null || market === null || goods === null) return null;
+      return `${ship} bought ${goods} for the construction site at ${market}${price === null ? "" : ` for ${String(price)} credits`}`;
+    },
+  ],
+  [
+    "construction_purchase_skipped",
+    (d) => {
+      const { ship } = siteParts(d);
+      return ship === null ? null : `${ship} buys no more for the construction site${because(d.reason)}`;
+    },
+  ],
+  [
+    "construction_supplied",
+    (d) => {
+      const { ship, site, goods } = siteParts(d);
+      if (ship === null || site === null || goods === null) return null;
+      const fulfilled = finiteNumber(d.fulfilled);
+      const required = finiteNumber(d.required);
+      const there = fulfilled === null || required === null ? "" : ` (${String(fulfilled)} of ${String(required)} there)`;
+      return `${ship} supplied ${goods} to ${site}${there}`;
+    },
+  ],
+  [
+    "construction_supply_refused",
+    (d) => {
+      const { ship, site, good } = siteParts(d);
+      return ship === null || site === null || good === null ? null : `The site ${site} did not take ${good} from ${ship}`;
+    },
+  ],
+  [
+    "construction_released",
+    (d) => {
+      const { ship, site } = siteParts(d);
+      return ship === null || site === null ? null : `${ship} left the construction site ${site}${because(d.reason)}`;
+    },
+  ],
+  [
+    "construction_leftover",
+    (d) => {
+      const left = leftoverOf(d);
+      return left === null ? null : `${left.ship} left the construction site ${left.site} with ${left.goods} aboard${because(d.reason)}; sell, jettison or keep it, then give the ship back`;
+    },
+  ],
+  [
+    "construction_cycle_done",
+    (d) => {
+      const { ship, site, good } = siteParts(d);
+      return ship === null || site === null || good === null ? null : `${ship} finished a construction cycle at ${site} (${good})`;
+    },
+  ],
+  [
+    "construction_ships_changed",
+    (d) => {
+      const system = nonEmptyString(d.systemSymbol);
+      const from = finiteNumber(d.from);
+      const to = finiteNumber(d.to);
+      if (system === null || from === null || to === null) return null;
+      return `Ships set on the construction site of ${system}: ${String(from)} → ${String(to)}${d.reason === "universe_reset" ? " (universe reset)" : ""}`;
+    },
+  ],
+  [
+    "ship_manual_control_taken",
+    (d) => {
+      const { ship } = siteParts(d);
+      return ship === null || d.reason !== "construction_leftover" ? null : `${ship} handed to you: material from a construction site is left aboard`;
+    },
+  ],
+];
+
 /**
  * Events worded in a sentence. `null` when the ship or what it is about is missing: the generic pairs then show what
  * there is. A field that is only extra is left out of the sentence.
  */
 const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Map([
+  ...CONSTRUCTION_SENTENCES,
   [
     "contract_not_flyable",
     (d: Detail) => {

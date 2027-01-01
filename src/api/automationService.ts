@@ -4,10 +4,12 @@ import type { components, paths } from "../generated/automation-service";
 
 // Types keep the spec's schema names. Call sites import them from here.
 type Schemas = components["schemas"];
+/** `T` with the fields of `R` in place of its own. `Omit` would lose every field: the schemas have an index signature. */
+type With<T, R> = { [K in keyof T as K extends keyof R ? never : K]: T[K] } & R;
 export type AutopilotSnapshot = Schemas["AutopilotSnapshot"];
 export type AutopilotStatus = Schemas["AutopilotStatus"];
 export type AutopilotMode = Schemas["AutopilotMode"];
-export type ShipTask = Schemas["ShipTask"];
+export type ShipTask = With<Schemas["ShipTask"], { taskKind: TaskKind }>;
 export type UnableKind = Schemas["UnableKind"];
 export type Knob = Schemas["Knob"];
 export type KnobClass = Schemas["KnobClass"];
@@ -15,8 +17,13 @@ export type EventLogEntry = Schemas["EventLogEntry"];
 
 export type Anomaly = Schemas["Anomaly"];
 export type CalibratedModel = Schemas["CalibratedModel"];
-export type PinKind = Schemas["TaskKind"];
-export type TaskKind = Schemas["TaskKind"];
+/**
+ * `construction` and the fields named below (meta#590, automation-service#168) are written by hand until the spec
+ * snapshot has them; a service without them sends none, so each is optional.
+ */
+export type TaskKind = Schemas["TaskKind"] | "construction";
+/** Construction is set by the number of ships on a site, never by a pin. */
+export type PinKind = Exclude<TaskKind, "construction">;
 /** The confirm press: the work as the evaluation listed it, whether it was its proposal, and its stamp. */
 export interface CyclePress {
   kind: TaskKind;
@@ -24,15 +31,34 @@ export interface CyclePress {
   proposal: boolean;
   stamp: string;
 }
-export type ShipEvaluation = Schemas["ShipEvaluation"];
+/** What one construction cycle brings; `market` is null with nothing to buy. */
+export interface ConstructionOrder {
+  tradeSymbol: string;
+  market: string | null;
+  units: number;
+  estimatedCost: number;
+}
+export type Proposal = With<NonNullable<Schemas["ShipEvaluation"]["proposal"]>, { kind: TaskKind; construction?: ConstructionOrder }>;
+export type ShipEvaluation = With<Schemas["ShipEvaluation"], { proposal?: Proposal | null }>;
 export type EvaluationOption = Schemas["EvaluationOption"];
 export type ContractDecision = Schemas["ContractDecision"];
 export type NextContract = Schemas["NextContract"];
 export type NotAcceptableReason = Schemas["NotAcceptableReason"];
 export type WaitingReason = Schemas["WaitingReason"];
-export type ConstructionAnswer = Schemas["ConstructionAnswer"];
-export type ConstructionProject = Schemas["ConstructionProject"];
-export type ConstructionMaterial = Schemas["ConstructionMaterial"];
+/** A ship of a site; between two cycles the last three are null. */
+export interface ConstructionWorker {
+  shipSymbol: string;
+  phase: string | null;
+  tradeSymbol: string | null;
+  units: number | null;
+}
+export type ConstructionMaterial = Schemas["ConstructionMaterial"] & { blockedSince?: string | null };
+export type ConstructionProject = With<
+  Schemas["ConstructionProject"],
+  /** `waitingFor`: why a place stays empty. */
+  { materials: ConstructionMaterial[]; workers?: ConstructionWorker[]; waitingFor?: string | null }
+>;
+export type ConstructionAnswer = With<Schemas["ConstructionAnswer"], { project: ConstructionProject | null }>;
 
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
@@ -86,7 +112,7 @@ export const automationService = {
   // only when the service has a fleet scheduler (mining configured); without one it 404s, the "no task for any ship"
   // state, not an error worth surfacing. The spec does not declare that 404. Each task carries `unable` (meta#355), read
   // from the stored ship copy on the server, never the game; the writes answer a task change without it.
-  getShipTasks: async () => {
+  getShipTasks: async (): Promise<ShipTask[] | null> => {
     const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/ships"), 404);
     return body ? body.tasks : null;
   },
@@ -125,18 +151,19 @@ export const automationService = {
     ),
   // Confirms one cycle of one ship in armed Shadow (meta#484): the work and the `stamp` as the evaluation gave them.
   // Operator only. One press, one call; it sends nothing to the game itself. A 409's message is the refusal code.
-  confirmCycle: (shipSymbol: string, body: CyclePress, authToken: AuthToken) =>
+  confirmCycle: (shipSymbol: string, body: CyclePress, authToken: AuthToken): Promise<With<Schemas["ShipTaskChangeAnswer"], { task: With<Schemas["ShipTaskChangeAnswer"]["task"], { taskKind: TaskKind }> }>> =>
     unwrap(
       client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/cycle", {
         params: { path: { shipSymbol } },
-        body,
+        // Boundary: the snapshot's kinds lack `construction` until its refresh.
+        body: body as paths["/api/automation/v1/autopilot/ships/{shipSymbol}/cycle"]["post"]["requestBody"]["content"]["application/json"],
         ...bearer(authToken),
       }),
     ),
   // What each kind of work is worth to the named ships now (meta#192): a read that changes nothing, public like the
   // other automation reads (meta#199), so no headers. Read on a press, and once when a ship's card opens for an operator who may Assign: no retry, no polling. The
   // spec types `ships` as one string; the symbols are joined here.
-  getEvaluation: async (shipSymbols: readonly string[]) =>
+  getEvaluation: async (shipSymbols: readonly string[]): Promise<ShipEvaluation[]> =>
     (
       await unwrap(
         client.GET("/api/automation/v1/planner/evaluation", { params: { query: { ships: shipSymbols.join(",") } } }),

@@ -74,8 +74,8 @@ describe("fleetView counts", () => {
   });
 
   it("keeps the kinds in the fixed order", () => {
-    expect(WORK_KINDS.map((k) => k.value)).toEqual(["mining", "contract", "scout", "manual", "none", "unknown"]);
-    expect(WORK_KINDS.map((k) => k.label)).toEqual(["Mining", "Contract", "Scout", "Manual", "Idle pool", "Task unknown"]);
+    expect(WORK_KINDS.map((k) => k.value)).toEqual(["mining", "contract", "scout", "construction", "manual", "none", "unknown"]);
+    expect(WORK_KINDS.map((k) => k.label)).toEqual(["Mining", "Contract", "Scout", "Construction", "Manual", "Idle pool", "Task unknown"]);
   });
 });
 

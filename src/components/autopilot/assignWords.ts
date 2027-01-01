@@ -17,15 +17,16 @@ export const REFUSAL_WORDS: Record<string, string> = {
 };
 
 /**
- * How a confirmed cycle ended (`cycle_ended`'s outcomes). A failed contract cycle may be a purchase whose outcome is
- * unknown (meta#484): a new cycle is not guaranteed not to buy twice, so it says to look first.
+ * How a confirmed cycle ended (`cycle_ended`'s outcomes). A failed contract or construction cycle may be a purchase
+ * whose outcome is unknown (meta#484): a new cycle is not guaranteed not to buy twice, so it says to look first.
  */
 export function endWords(outcome: string | null, kind: TaskKind): string {
+  const buys = kind === "contract" || kind === "construction";
   switch (outcome) {
     case "completed":
       return "The confirmed cycle completed.";
     case "failed":
-      return kind === "contract"
+      return buys
         ? "The confirmed cycle failed, possibly with nothing bought. Nothing goes on by itself. Assigning again is a new cycle, which can buy again: check the ship's cargo and the credits first."
         : "The confirmed cycle failed. Nothing goes on by itself; you can assign again.";
     case "taken":
@@ -37,8 +38,8 @@ export function endWords(outcome: string | null, kind: TaskKind): string {
     case "ship-gone":
       return "The confirmed cycle ended: the ship is gone.";
     default:
-      // The outcome could not be read: a contract cycle may have failed with a purchase unknown.
-      return kind === "contract"
+      // The outcome could not be read: a cycle that buys may have failed with a purchase unknown.
+      return buys
         ? "The confirmed cycle ended. Assigning again may buy again: check the ship's cargo and the credits first."
         : "The confirmed cycle ended.";
   }

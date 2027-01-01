@@ -161,6 +161,35 @@ describe("ShipAssign: the one evaluation read", () => {
   });
 });
 
+describe("ShipAssign: a construction proposal", () => {
+  const construction = (market: string | null, estimatedCost: number) =>
+    evaluation({ proposal: { kind: "construction", target: "X1-A-I1", construction: { tradeSymbol: "IRON_ORE", market, units: 40, estimatedCost } } });
+
+  it("names units, good, seller and cost, and the press sends the kind", async () => {
+    api.read.mockResolvedValue([construction("X1-A-M1", 1200)]);
+    mount();
+    const button = await assign();
+    expect(screen.getByText(/^Proposal:/).textContent).toMatch(/^Proposal: Construction X1-A-I1 · bring 40 IRON_ORE from X1-A-M1 · about 1[.,]200 credits$/);
+    fireEvent.click(button);
+    await vi.waitFor(() => { expect(api.press).toHaveBeenCalledWith("S-1", { kind: "construction", target: "X1-A-I1", proposal: true, stamp: "7" }, "t"); });
+  });
+
+  it("the why list says the proposal is not one of the scored options", async () => {
+    api.read.mockResolvedValue([construction("X1-A-M1", 1200)]);
+    mount();
+    await assign();
+    fireEvent.click(why());
+    expect(screen.getByText("Proposed: construction. The number of ships set on the site decides it, not credits per hour.")).toBeTruthy();
+  });
+
+  it("says the units are aboard where there is nothing to buy", async () => {
+    api.read.mockResolvedValue([construction(null, 0)]);
+    mount();
+    await assign();
+    expect(screen.getByText(/^Proposal:/).textContent).toBe("Proposal: Construction X1-A-I1 · bring the 40 IRON_ORE aboard");
+  });
+});
+
 describe("ShipAssign: the press", () => {
   it("one press is one call with the stamp as read, no dialog; a double press sends one", async () => {
     mount();
