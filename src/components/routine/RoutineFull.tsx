@@ -63,8 +63,8 @@ export function RoutineFull({ view, ship, pause }: { view: RoutineSteps; ship: S
       <p className="lcars-routine__end">
         <span aria-hidden="true">■ </span>End of the cycle: back to the planner
       </p>
-      {stopped && <p className="lcars-routine__note">Stopped: in Shadow nothing is sent until a cycle is confirmed again.</p>}
-      {!stopped && pause !== null && (
+      {stopped !== null && <p className="lcars-routine__note">Stopped: {stopped}.</p>}
+      {stopped === null && pause !== null && (
         <p className="lcars-routine__note">
           {pause === "waiting"
             ? "The autopilot is paused. This ship waits where it is."

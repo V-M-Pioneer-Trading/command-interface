@@ -47,7 +47,7 @@ export function RoutineLine({ view, ship, pause }: { view: RoutineSteps; ship: S
       </Fragment>
     ));
 
-  const doing = [nowWords(view.current, view.task, ship), stopped ? "nothing is sent until a cycle is confirmed again" : pause, failure, wait].filter(
+  const doing = [nowWords(view.current, view.task, ship), stopped ?? pause, failure, wait].filter(
     (part) => part !== null,
   );
 
@@ -57,7 +57,7 @@ export function RoutineLine({ view, ship, pause }: { view: RoutineSteps; ship: S
         {row(view.nodes, true)}
       </div>
       <p className={`lcars-routine__now is-${tone}`}>
-        <span>{stopped ? "Stopped at" : "Now"}: </span>
+        <span>{stopped !== null ? "Stopped at" : "Now"}: </span>
         <b>{doing.join(" · ")}</b>
       </p>
       {far !== null && (

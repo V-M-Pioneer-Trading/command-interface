@@ -80,7 +80,7 @@ beforeEach(() => {
   vi.spyOn(agentService, "getShips").mockImplementation(() => Promise.resolve([theShip]));
   vi.spyOn(agentService, "getShipEarnings").mockResolvedValue(shipEarnings(true));
   vi.spyOn(agentService, "getContracts").mockResolvedValue([
-    { id: "k", terms: { payment: { onAccepted: 1, onFulfilled: 1 }, deliver: [{ tradeSymbol: "COPPER_ORE", destinationSymbol: "X1-A-H58", unitsRequired: 120 }] } } as unknown as Contract,
+    { id: "k", terms: { payment: { onAccepted: 1, onFulfilled: 1 }, deliver: [{ tradeSymbol: "COPPER_ORE", destinationSymbol: "X1-A-H58", unitsRequired: 120, unitsFulfilled: 48 }] } } as unknown as Contract,
   ]);
   vi.spyOn(automationService, "getStatus").mockImplementation(() => Promise.resolve(status));
   vi.spyOn(automationService, "getShipTasks").mockImplementation(() => Promise.resolve(rows));
@@ -173,7 +173,32 @@ describe("the routine in full (Ship screen)", () => {
     expect(lit().className).toContain("is-stopped");
     expect(lit().textContent).toContain("Stopped");
     expect(lit().textContent).not.toMatch(/Now|cooling/);
-    expect(text()).toContain("nothing is sent until a cycle is confirmed again");
+    expect(text()).toContain("in Shadow nothing is sent until a cycle is confirmed again");
+  });
+
+  it("says after an Abort that arming Live resumes it, and nothing of Shadow or confirming", async () => {
+    status = { status: "aborted", mode: null } as unknown as AutopilotSnapshot;
+    rows = [task({ confirmedCycle: "interrupted" })];
+    await draw(<><TaskPanel /><FleetSection /></>);
+    const said = document.body.textContent;
+    expect(said).toContain("Stopped: the autopilot is aborted and nothing is sent; arming Live resumes it.");
+    expect(said).toContain("Stopped at: Extract · the autopilot is aborted and nothing is sent; arming Live resumes it");
+    expect(said).not.toMatch(/in Shadow|confirmed again/);
+  });
+
+  it("counts the contract's delivered units, not only this task's", async () => {
+    vi.spyOn(agentService, "getContracts").mockResolvedValue([
+      { id: "k", terms: { payment: { onAccepted: 1, onFulfilled: 1 }, deliver: [{ tradeSymbol: "COPPER_ORE", destinationSymbol: "X1-A-H58", unitsRequired: 100, unitsFulfilled: 40 }] } } as unknown as Contract,
+    ]);
+    rows = [task({ ...contractTask, unitsDelivered: 0 })];
+    await draw(<TaskPanel />);
+    expect(text()).toContain("40 of 100 units");
+  });
+
+  it("names both reasons when both counts are above 0", async () => {
+    rows = [task({ failureCount: 1, unrelatedFailureCount: 5 })];
+    await draw(<TaskPanel />);
+    expect(lit().textContent).toContain("Failed 6× in a row: the action was refused or went wrong, and a service could not be reached or turned us away");
   });
 
   it.each([
