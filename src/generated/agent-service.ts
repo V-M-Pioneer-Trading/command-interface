@@ -804,6 +804,8 @@ export interface components {
              * @description Present once bookings were dropped because the store did not take them in time: the ledger lacks that many.
              */
             lostBookings?: number;
+            /** @description Present while the stored copy answers 503 because the game has not been read again: why. */
+            copyBehind?: string;
         };
         FleetMoney: {
             /** Format: int64 */
@@ -2215,7 +2217,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
+            /** @description no copy yet, the copy is behind an answered action, or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2253,7 +2255,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
+            /** @description no copy yet, the copy is behind an answered action, or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2303,7 +2305,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
+            /** @description no copy yet, the copy is behind an answered action, or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2341,7 +2343,7 @@ export interface operations {
                     "application/json": string;
                 };
             };
-            /** @description no copy yet or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
+            /** @description no copy yet, the copy is behind an answered action, or too many copy reads are waiting (Retry-After says when to ask again), or auth-service could not be asked */
             503: {
                 headers: {
                     [name: string]: unknown;
