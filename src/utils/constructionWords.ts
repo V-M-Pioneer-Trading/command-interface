@@ -16,7 +16,7 @@ const RELEASE_REASONS: ReadonlyMap<unknown, string> = new Map([
 const WAITING_REASONS: ReadonlyMap<unknown, string> = new Map([
   ["site-not-read", "read the site first"],
   ["no-seller", "no known market sells it"],
-  ["reserve-floor", "money above the reserve buys no batch"],
+  ["reserve-floor", "the money above the reserve does not cover a load yet"],
   ["no-ship", "no ship can take it"],
 ]);
 

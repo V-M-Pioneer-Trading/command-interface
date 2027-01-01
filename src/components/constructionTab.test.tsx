@@ -391,7 +391,7 @@ describe("the ships on the site (meta#590)", () => {
     expect(t.getByText("2 of 3 ships on it")).toBeTruthy();
     expect(workerLines()).toEqual(["S-1 ›buying · 40 FAB_MATS", "S-2 ›between two cycles"]);
     expect(t.getByRole<HTMLAnchorElement>("link", { name: "S-1 ›" }).getAttribute("href")).toBe("#/ship/S-1");
-    expect(t.getByText("No other ship joins: money above the reserve buys no batch.")).toBeTruthy();
+    expect(t.getByText("No other ship joins: the money above the reserve does not cover a load yet.")).toBeTruthy();
     expect(t.queryByText(/the autopilot assigns none/)).toBeNull();
     expect(await t.findByText(/in Shadow, so nothing flies by itself/)).toBeTruthy();
   });
