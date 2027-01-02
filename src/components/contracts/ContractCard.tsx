@@ -5,7 +5,7 @@ import type { ContractDecision } from "../../api/automationService";
 import { shipHref } from "../../routing/route";
 import { formatNumber } from "../../utils/formatNumber";
 import { PillButton } from "../common/PillButton";
-import { ACCEPTED_REFRESHING_REASON, PRESS_UNCONFIRMED_REASON, notAcceptableWords, passedOverWords, waitingWords } from "./decisionWords";
+import { ACCEPTED_REFRESHING_REASON, PRESS_UNCONFIRMED_REASON, lossWords, notAcceptableWords, passedOverWords, waitingWords } from "./decisionWords";
 import { formatWhen, historyFacts, moneyOf, type HistoryRow, type DecisionsById, type Money } from "./contractView";
 import type { Actions } from "./ContractsSection";
 
@@ -41,15 +41,24 @@ function Cell({ name, value }: { name: string; value: string }) {
   );
 }
 
+const COVERS_NOTE = {
+  rest: "What was already spent on goods is not counted.",
+  either: "If goods were already bought, what they cost may not be counted.",
+};
+
 function MoneyCells({ money, spent }: { money: Money; spent?: number | null }) {
+  const ofRest = money.covers === "rest" ? " of the rest" : "";
   return (
-    <dl className="lcars-contracts__money">
-      <Cell name="Paid on accept" value={cr(money.onAccepted)} />
-      <Cell name="Paid on fulfil" value={cr(money.onFulfilled)} />
-      {spent !== undefined && <Cell name="Spent so far" value={spentWords(spent)} />}
-      <Cell name="Expected cost" value={cr(money.expectedCost)} />
-      <Cell name="Expected profit" value={cr(money.expectedProfit)} />
-    </dl>
+    <>
+      <dl className="lcars-contracts__money">
+        <Cell name="Paid on accept" value={cr(money.onAccepted)} />
+        <Cell name="Paid on fulfil" value={cr(money.onFulfilled)} />
+        {spent !== undefined && <Cell name="Spent so far" value={spentWords(spent)} />}
+        <Cell name={`Expected cost${ofRest}`} value={cr(money.expectedCost)} />
+        <Cell name={`Expected profit${ofRest}`} value={cr(money.expectedProfit)} />
+      </dl>
+      {money.covers !== undefined && <p className="lcars-contracts__passed">{COVERS_NOTE[money.covers]}</p>}
+    </>
   );
 }
 
@@ -83,7 +92,7 @@ function ShipLine({ ships, decision }: { ships: readonly string[] | undefined; d
       </p>
     );
   }
-  if (ships.length === 0) return <p className="lcars-contracts__ship">{waitingWords(decision?.waiting ?? null) ?? "No ship works it yet"}</p>;
+  if (ships.length === 0) return <p className="lcars-contracts__ship">{waitingWords(decision?.waiting ?? null, decision?.operatorAccepted ?? false) ?? "No ship works it yet"}</p>;
   return (
     <p className="lcars-contracts__ship">
       Flown by{" "}
@@ -136,12 +145,14 @@ export function OfferedCard({ contract, actions, saysNext }: { contract: Contrac
   if (decision?.status === "declined") {
     const notAcceptable = notAcceptableWords(decision);
     const unconfirmed = actions.unconfirmed.has(contract.id);
+    const loss = lossWords(decision);
     return (
       <Shell contract={contract}>
         {when}
         <Terms contract={contract} />
         {money}
         <p className="lcars-contracts__passed">{passedOverWords(decision.reason)}</p>
+        {loss !== undefined && <p className="lcars-contracts__passed">{loss}</p>}
         {/* A passed-over offer holds the one place until it lapses (meta#512). */}
         {saysNext && <p className="lcars-contracts__passed">The next contract can be requested after {formatWhen(acceptBy)}</p>}
         <ActionButton
