@@ -17,12 +17,8 @@ export type EventLogEntry = Schemas["EventLogEntry"];
 
 export type Anomaly = Schemas["Anomaly"];
 export type CalibratedModel = Schemas["CalibratedModel"];
-/**
- * `construction` and the fields named below (meta#590, automation-service#168) are written by hand until the spec
- * snapshot has them; a service without them sends none, so each is optional.
- */
-export type TaskKind = Schemas["TaskKind"] | "construction" | "siphon";
-/** Construction is set by the number of ships on a site, never by a pin; siphoning cannot be pinned yet. */
+export type TaskKind = Schemas["TaskKind"];
+/** The kinds a pin or a confirm press takes: construction is set by the number of ships on a site, siphoning by nothing yet. */
 export type PinKind = Exclude<TaskKind, "construction" | "siphon">;
 /** The confirm press: the work as the evaluation listed it, whether it was its proposal, and its stamp. */
 export interface CyclePress {
@@ -31,6 +27,10 @@ export interface CyclePress {
   proposal: boolean;
   stamp: string;
 }
+/**
+ * The construction fields below (meta#590, automation-service#168) are written by hand, each optional: a service without
+ * them sends none.
+ */
 /** What one construction cycle brings; `market` is null with nothing to buy. */
 export interface ConstructionOrder {
   tradeSymbol: string;
@@ -46,12 +46,7 @@ export type NextContract = Schemas["NextContract"];
 export type NotAcceptableReason = Schemas["NotAcceptableReason"];
 export type WaitingReason = Schemas["WaitingReason"];
 /** A ship of a site; between two cycles the last three are null. */
-export interface ConstructionWorker {
-  shipSymbol: string;
-  phase: string | null;
-  tradeSymbol: string | null;
-  units: number | null;
-}
+export type ConstructionWorker = Schemas["ConstructionWorker"];
 export type ConstructionMaterial = Schemas["ConstructionMaterial"] & { blockedSince?: string | null };
 export type ConstructionProject = With<
   Schemas["ConstructionProject"],
@@ -185,8 +180,8 @@ export const automationService = {
     unwrap(
       client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/cycle", {
         params: { path: { shipSymbol } },
-        // Boundary: the snapshot's kinds lack `construction` until its refresh.
-        body: body as paths["/api/automation/v1/autopilot/ships/{shipSymbol}/cycle"]["post"]["requestBody"]["content"]["application/json"],
+        // Boundary: the listed work may carry any task kind; the service answers a kind it does not take with its refusal.
+        body: body as typeof body & { kind: PinKind },
         ...bearer(authToken),
       }),
     ),
@@ -232,7 +227,7 @@ export const automationService = {
     ),
   // A system's construction project (meta#590), public and from stored data: never a game call. `project: null` is a
   // system without a site. A service without the route answers 404, `null` here: no tab.
-  getConstructionProject: (systemSymbol: string) =>
+  getConstructionProject: (systemSymbol: string): Promise<ConstructionAnswer | null> =>
     unwrapOrNull(client.GET("/api/automation/v1/construction/{systemSymbol}", { params: { path: { systemSymbol } } }), 404),
   // How many ships are set on the system's site, 0 to 5 (`fleet:control`). One call; the screen reads the number back.
   setConstructionShips: (systemSymbol: string, ships: number, authToken: AuthToken) =>
