@@ -1,4 +1,6 @@
 import type { Ship } from "../../api/agentService";
+import { routineHref } from "../../routing/route";
+import { workKindLabel } from "../fleet/fleetView";
 import { useNow } from "../../hooks/useNow";
 import type { RoutineNode } from "./readRoutine";
 import { loopWords, stepWords } from "./routineWords";
@@ -75,6 +77,7 @@ export function RoutineFull({ view, ship, pause }: { view: RoutineSteps; ship: S
         <span>This cycle</span>
         <b>{cycleWords(view.task.cycleBeganAt, now)}</b>
       </p>
+      <a className="lcars-routine__link" href={routineHref(view.task.taskKind)}>See the {workKindLabel(view.task.taskKind)} routine ›</a>
     </div>
   );
 }

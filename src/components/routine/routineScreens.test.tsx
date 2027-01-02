@@ -138,6 +138,7 @@ describe("the routine in full (Ship screen)", () => {
     expect(lit().textContent).toMatch(/Extract.*cooling down 42 s.*Now/);
     expect(text()).toMatch(/began \d\d:\d\d · 18 min so far/);
     expect(screen.queryByText("Phase")).toBeNull();
+    expect(screen.getByRole("link", { name: /See the Mining routine/ }).getAttribute("href")).toBe("#/autopilot/routines/mining");
     expect(within(full()).queryByRole("button")).toBeNull();
   });
 

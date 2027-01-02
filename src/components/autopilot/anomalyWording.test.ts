@@ -34,6 +34,14 @@ const FIXTURE: Record<AnomalyType, { detail: Record<string, unknown>; sentence: 
     detail: { shipSymbol: "S-1", part: "engine", conditionPercent: 41, thresholdPercent: 50 },
     sentence: "Engine at 41 % on S-1 (limit 50 %)",
   },
+  refuel_refused: {
+    detail: { shipSymbol: "S-1", waypoint: "X1-A-M5" },
+    sentence: "The game refused fuel for S-1 at X1-A-M5 and it cannot fly on. Refuel or move it, then hand it back.",
+  },
+  construction_leftover: {
+    detail: { shipSymbol: "S-1", waypoint: "X1-A-I1", tradeSymbol: "IRON_ORE", units: 40 },
+    sentence: "S-1 left the construction site X1-A-I1 with 40 IRON_ORE aboard. It is in manual control: sell, jettison or keep the goods, then give the ship back.",
+  },
   copy_difference: {
     detail: { kind: "ship", subject: "S-1", fields: ["cargo", "fuel"], differenceId: 7 },
     sentence: "Ship S-1: cargo, fuel differed from the game; the stored copy now holds the game's values.",

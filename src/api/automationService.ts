@@ -15,7 +15,8 @@ export type EventLogEntry = Schemas["EventLogEntry"];
 
 export type Anomaly = Schemas["Anomaly"];
 export type CalibratedModel = Schemas["CalibratedModel"];
-export type PinKind = Schemas["TaskKind"];
+/** The kinds a pin or a confirm press takes: the service's task kinds include two that neither does. */
+export type PinKind = Exclude<Schemas["TaskKind"], "construction" | "siphon">;
 export type TaskKind = Schemas["TaskKind"];
 /** The confirm press: the work as the evaluation listed it, whether it was its proposal, and its stamp. */
 export interface CyclePress {
@@ -159,7 +160,8 @@ export const automationService = {
     unwrap(
       client.POST("/api/automation/v1/autopilot/ships/{shipSymbol}/cycle", {
         params: { path: { shipSymbol } },
-        body,
+        // Boundary: the listed work may carry any task kind; the service answers a kind it does not take with its refusal.
+        body: body as typeof body & { kind: PinKind },
         ...bearer(authToken),
       }),
     ),

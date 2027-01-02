@@ -29,8 +29,10 @@ export const systemOf = (symbol: string): string => symbol.split("-").slice(0, 2
 function partsOf(task: ShipTask): [from: string | null, to: string | null, good: string | null] {
   switch (task.taskKind) {
     case "mining":
+    case "siphon":
       return [task.asteroidWaypoint, task.marketWaypoint, null];
     case "contract":
+    case "construction":
       return [task.marketWaypoint, task.destinationWaypoint, task.tradeSymbol];
     case "scout":
       return [task.asteroidWaypoint === null ? null : systemOf(task.asteroidWaypoint), null, null];
@@ -44,7 +46,7 @@ export function shipsByRow(rows: readonly RouteRow[], tasks: readonly ShipTask[]
     const kind = kindOf(task);
     if (kind === "manual" || kind === "none") continue;
     const [from, to, good] = partsOf(task);
-    const noMarket = task.taskKind === "mining" && to === null;
+    const noMarket = (task.taskKind === "mining" || task.taskKind === "siphon") && to === null;
     const row = rows.find(
       (r) => r.row === "route" && r.kind === task.taskKind && r.from === from && (noMarket || (r.to === to && r.good === good)),
     );
