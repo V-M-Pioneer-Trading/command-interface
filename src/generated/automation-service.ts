@@ -218,6 +218,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automation/v1/autopilot/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The routines the service has loaded (meta#628): what a ship of each kind of work does in one cycle. A task's
+         *     `phase` is the name of an action step of its kind's routine. A decision whose last case leads back to an earlier
+         *     step is a loop, and its first case names the condition that ends it. Answers from memory: no store, no game call.
+         */
+        get: operations["Routines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/automation/v1/autopilot/pause": {
         parameters: {
             query?: never;
@@ -320,7 +341,9 @@ export interface paths {
          *     `ship_manual_control_taken`). In live mode or a confirmed cycle the autopilot also takes a ship itself, after five
          *     refusals (`denied`) in a row of the ship's own action: `ship_manual_control_taken` then carries
          *     `actor: "system:autopilot"` and `reason: "repeated_denied"`, and only an operator hands the ship back. It also takes a
-         *     ship whose purchase or sale stayed unclear for 30 minutes (meta#606): `reason: "trade_unclear"`.
+         *     ship whose purchase or sale stayed unclear for 30 minutes (meta#606): `reason: "trade_unclear"`, and one that leaves a
+         *     construction site with material aboard (meta#589): `reason: "construction_leftover"`; and one whose needed refuel is
+         *     refused (meta#634): `reason: "refuel_refused"`.
          */
         post: operations["TakeManualControl"];
         delete?: never;
@@ -744,7 +767,7 @@ export interface components {
         /** @enum {string} */
         EvaluationStatus: "evaluated" | "manual" | "unknown-ship" | "system-not-charted";
         /** @enum {string} */
-        TaskKind: "mining" | "contract" | "scout";
+        TaskKind: "mining" | "siphon" | "contract" | "scout" | "construction";
         /** @description What the ship is doing now, scored the way the planner scores that target from where the ship is. */
         EvaluationCurrent: {
             kind: components["schemas"]["TaskKind"];
@@ -785,10 +808,29 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ConstructionOrderView: {
+            tradeSymbol: string;
+            /** @description Where it is bought; null with nothing to buy and no seller known. */
+            market: string | null;
+            /**
+             * Format: double
+             * @description Units the cycle means to bring, those aboard included.
+             */
+            units: number;
+            /**
+             * Format: double
+             * @description At the seller's stored price; 0 where the units are aboard.
+             */
+            estimatedCost: number;
+        } & {
+            [key: string]: unknown;
+        };
         /** @description What the planner would assign to the ship now (meta#484), in the words of an option. */
         EvaluationProposal: {
             kind: components["schemas"]["TaskKind"];
             target: string;
+            /** @description Set for construction (meta#589): what the cycle brings. */
+            construction?: components["schemas"]["ConstructionOrderView"];
         } & {
             [key: string]: unknown;
         };
@@ -879,7 +921,7 @@ export interface components {
          *     A new emitter cannot compile without extending it.
          * @enum {string}
          */
-        AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "trade_unclear" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow" | "ship_condition_low";
+        AnomalyType: "ship_idle" | "earnings_stalled" | "repeated_denied" | "trade_unclear" | "construction_leftover" | "refuel_refused" | "consecutive_failures" | "error_rate" | "market_stale" | "copy_difference" | "autopilot_resumed_in_shadow" | "ship_condition_low";
         /** @description A listed anomaly, and the operator's acknowledgement of its problem (the anomalies of one `dedupeKey`), or null. */
         Anomaly: {
             id: string;
@@ -918,6 +960,24 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        ConstructionPhase: "CONSTRUCTION_TRAVEL_TO_MARKET" | "CONSTRUCTION_BUY" | "CONSTRUCTION_TRAVEL_TO_SITE" | "CONSTRUCTION_SUPPLY";
+        /** @description A ship of a site (meta#589). Between two cycles, waiting for the next one, the last three are null. */
+        ConstructionWorker: {
+            shipSymbol: string;
+            phase: components["schemas"]["ConstructionPhase"] | null;
+            /** @description The material it brings. */
+            tradeSymbol: string | null;
+            /**
+             * Format: double
+             * @description Units of it this cycle still means to bring, those aboard included.
+             */
+            units: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @enum {string} */
+        SiteWaitingReason: "site-not-read" | "no-seller" | "reserve-floor" | "no-ship";
         ConstructionSeller: {
             waypoint: string;
             /**
@@ -948,6 +1008,8 @@ export interface components {
             [key: string]: unknown;
         };
         ConstructionMaterial: {
+            /** @description Not bought since then, until the site is read again: the site refused it, or a supply may be missing from its count. */
+            blockedSince: string | null;
             tradeSymbol: string;
             /** Format: double */
             required: number;
@@ -973,6 +1035,14 @@ export interface components {
             [key: string]: unknown;
         };
         ConstructionProject: {
+            /** @description The ships set to it (meta#589). */
+            workers: components["schemas"]["ConstructionWorker"][];
+            /**
+             * @description Why a place stays empty: the site was not read (or must be read again), no material left has a seller, the money
+             *     above the reserve floor does not cover a load and one batch, or no ship can take it. Null with every place taken, with all that is left
+             *     on its way, with the number at 0, or where it cannot be told.
+             */
+            waitingFor: components["schemas"]["SiteWaitingReason"] | null;
             waypoint: string;
             /** @description What it builds: the waypoint's type. */
             type: string;
@@ -1017,6 +1087,39 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description One step of a loaded routine, as it is read from outside. `then` is the name of a step, or `end`: the cycle is over. */
+        RoutineActionStep: {
+            /** @description The phase name: what a ship's task shows as its `phase`. */
+            name: string;
+            action: string;
+            place: string | null;
+            then: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description A decision, taken right after the action before it. The first case that holds wins; `condition: null` always holds. */
+        RoutineDecisionStep: {
+            name: string;
+            cases: {
+                then: string;
+                condition: string | null;
+            }[];
+        } & {
+            [key: string]: unknown;
+        };
+        LoadedRoutine: {
+            /** @description The kind of work, as a ship's task names it. */
+            kind: string;
+            /** @description In the order they are run. */
+            steps: (components["schemas"]["RoutineActionStep"] | components["schemas"]["RoutineDecisionStep"])[];
+        } & {
+            [key: string]: unknown;
+        };
+        RoutinesAnswer: {
+            routines: components["schemas"]["LoadedRoutine"][];
+        } & {
+            [key: string]: unknown;
+        };
         EventsAnswer: {
             events: components["schemas"]["EventLogEntry"][];
         } & {
@@ -1037,11 +1140,16 @@ export interface components {
         ConfirmedCycleState: "running" | "interrupted" | "none";
         /** @enum {string} */
         MiningPhase: "TRAVEL_TO_ASTEROID" | "SURVEY" | "EXTRACT" | "TRAVEL_TO_MARKET" | "SELL";
+        /**
+         * @description meta#515.
+         * @enum {string}
+         */
+        SiphonPhase: "SIPHON_TRAVEL" | "SIPHON_EXTRACT" | "SIPHON_TRAVEL_TO_MARKET" | "SIPHON_SELL";
         /** @enum {string} */
         ContractPhase: "CONTRACT_TRAVEL_TO_SELL" | "CONTRACT_SELL" | "CONTRACT_TRAVEL_TO_MARKET" | "CONTRACT_PURCHASE" | "CONTRACT_TRAVEL_TO_DESTINATION" | "CONTRACT_DELIVER" | "CONTRACT_FULFILL";
         /** @enum {string} */
         ScoutPhase: "SCOUT_TRAVEL" | "SCOUT_REFRESH";
-        TaskPhase: components["schemas"]["MiningPhase"] | components["schemas"]["ContractPhase"] | components["schemas"]["ScoutPhase"];
+        TaskPhase: components["schemas"]["MiningPhase"] | components["schemas"]["SiphonPhase"] | components["schemas"]["ContractPhase"] | components["schemas"]["ScoutPhase"] | components["schemas"]["ConstructionPhase"];
         SurveyData: {
             signature: string;
             symbol: string;
@@ -1054,6 +1162,26 @@ export interface components {
             [key: string]: unknown;
         };
         ShipTask: {
+            /**
+             * @description The construction site the ship is a member of (meta#589): set with its task, kept by the end of a cycle and by
+             *     nothing else (`idleTask` clears it). Absent: none.
+             */
+            constructionSite?: string | null;
+            /**
+             * Format: double
+             * @description Units of the material this cycle still means to bring, those aboard included: what other ships may not buy.
+             */
+            constructionUnits?: number | null;
+            /**
+             * Format: double
+             * @description The last price a unit was judged at, for the money those units still cost.
+             */
+            constructionPrice?: number | null;
+            /**
+             * Format: double
+             * @description Times the site refused this load's supply: a 429 or an outage is not one.
+             */
+            constructionRefusals?: number;
             shipSymbol: string;
             taskKind: components["schemas"]["TaskKind"];
             phase: components["schemas"]["TaskPhase"];
@@ -1096,6 +1224,36 @@ export interface components {
              * @description Contract: what the last purchase of this task paid per unit, which the reserve floor counts for the next one (meta#472).
              */
             paidUnitPrice?: number | null;
+            /**
+             * Format: double
+             * @description Contract: what the purchase before the last paid per unit, at the same market (meta#607).
+             */
+            prevUnitPrice?: number | null;
+            /**
+             * Format: date-time
+             * @description Contract: when this stop's market was read for the purchase (meta#607); null away from a market.
+             */
+            stopReadAt?: string | null;
+            /**
+             * Format: double
+             * @description Live reads of this stop's market, each counted before it is made (meta#607).
+             */
+            stopReads?: number | null;
+            /**
+             * Format: date-time
+             * @description When a price was last seen at this stop (meta#607): an answered read or purchase.
+             */
+            stopSeenAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Since when the market has refused a refuel the ship cannot go on without (meta#634); cleared by one that works.
+             */
+            refuelRefusedSince?: string | null;
+            /**
+             * Format: date-time
+             * @description When it last refused: the next ask waits from here.
+             */
+            refuelRefusedAt?: string | null;
             /**
              * Format: date-time
              * @description Running tallies for the cycle in progress. A cycle spans many ticks and can
@@ -1156,6 +1314,26 @@ export interface components {
             [key: string]: unknown;
         };
         ShipTaskChange: {
+            /**
+             * @description The construction site the ship is a member of (meta#589): set with its task, kept by the end of a cycle and by
+             *     nothing else (`idleTask` clears it). Absent: none.
+             */
+            constructionSite?: string | null;
+            /**
+             * Format: double
+             * @description Units of the material this cycle still means to bring, those aboard included: what other ships may not buy.
+             */
+            constructionUnits?: number | null;
+            /**
+             * Format: double
+             * @description The last price a unit was judged at, for the money those units still cost.
+             */
+            constructionPrice?: number | null;
+            /**
+             * Format: double
+             * @description Times the site refused this load's supply: a 429 or an outage is not one.
+             */
+            constructionRefusals?: number;
             shipSymbol: string;
             taskKind: components["schemas"]["TaskKind"];
             phase: components["schemas"]["TaskPhase"];
@@ -1198,6 +1376,36 @@ export interface components {
              * @description Contract: what the last purchase of this task paid per unit, which the reserve floor counts for the next one (meta#472).
              */
             paidUnitPrice?: number | null;
+            /**
+             * Format: double
+             * @description Contract: what the purchase before the last paid per unit, at the same market (meta#607).
+             */
+            prevUnitPrice?: number | null;
+            /**
+             * Format: date-time
+             * @description Contract: when this stop's market was read for the purchase (meta#607); null away from a market.
+             */
+            stopReadAt?: string | null;
+            /**
+             * Format: double
+             * @description Live reads of this stop's market, each counted before it is made (meta#607).
+             */
+            stopReads?: number | null;
+            /**
+             * Format: date-time
+             * @description When a price was last seen at this stop (meta#607): an answered read or purchase.
+             */
+            stopSeenAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Since when the market has refused a refuel the ship cannot go on without (meta#634); cleared by one that works.
+             */
+            refuelRefusedSince?: string | null;
+            /**
+             * Format: date-time
+             * @description When it last refused: the next ask waits from here.
+             */
+            refuelRefusedAt?: string | null;
             /**
              * Format: date-time
              * @description Running tallies for the cycle in progress. A cycle spans many ticks and can
@@ -1254,7 +1462,7 @@ export interface components {
         /** @enum {string} */
         NotAcceptableReason: "not-workable" | "contracts-off" | "outcome-pending";
         /** @enum {string} */
-        WaitingReason: "not-workable" | "not-live" | "manual" | "pinned-away" | "reserve-floor";
+        WaitingReason: "not-workable" | "not-live" | "manual" | "pinned-away" | "put-off" | "reserve-floor";
         /** @description One contract the autopilot declined, or an accepted one nobody works yet. */
         ContractDecision: {
             contractId: string;
@@ -1703,6 +1911,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutopilotSnapshot"];
+                };
+            };
+        };
+    };
+    Routines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutinesAnswer"];
                 };
             };
         };

@@ -29,7 +29,7 @@ const waypoints = { data: [wp(GATE, "JUMP_GATE", 0, [], true), wp(M1, "PLANET", 
 
 const READ_AT = "2026-12-30T10:00:00.000Z";
 const material = (tradeSymbol: string, fulfilled: number, required: number, over: Partial<ConstructionMaterial> = {}): ConstructionMaterial => ({
-  tradeSymbol, fulfilled, required, remaining: required - fulfilled, state: "no-seller", seller: null, unreadMarkets: null, supplied: null, ...over,
+  tradeSymbol, blockedSince: null, fulfilled, required, remaining: required - fulfilled, state: "no-seller", seller: null, unreadMarkets: null, supplied: null, ...over,
 });
 const sold = material("FAB_MATS", 40, 100, {
   state: "sold",
@@ -42,7 +42,7 @@ const answer = (over: Partial<ConstructionAnswer> = {}, project: Partial<NonNull
   systemSymbol: SYSTEM,
   systemStored: true,
   ships: 0,
-  project: { waypoint: GATE, type: "JUMP_GATE", readAt: READ_AT, materials: [sold, unknown, none], leastCost: 5760, notInCost: ["ADVANCED_CIRCUITRY", "QUANTUM_STABILIZERS"], ...project },
+  project: { workers: [], waitingFor: null, waypoint: GATE, type: "JUMP_GATE", readAt: READ_AT, materials: [sold, unknown, none], leastCost: 5760, notInCost: ["ADVANCED_CIRCUITRY", "QUANTUM_STABILIZERS"], ...project },
   ...over,
 });
 const noProject: ConstructionAnswer = { systemSymbol: SYSTEM, systemStored: true, ships: 0, project: null };
