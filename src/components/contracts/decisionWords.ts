@@ -1,4 +1,5 @@
 import { ApiError } from "../../api/client";
+import { formatNumber } from "../../utils/formatNumber";
 import type { ContractDecision, NotAcceptableReason, WaitingReason } from "../../api/automationService";
 
 /** The pure wording of what the autopilot decided about a contract (meta#193). */
@@ -40,7 +41,25 @@ export function notAcceptableWords(decision: ContractDecision): string | undefin
   return reason === null ? "Not acceptable now" : (own(NOT_ACCEPTABLE, reason) ?? `Not acceptable: ${reason}`);
 }
 
-const WAITING: Record<WaitingReason, string> = {
+/** What says when a put-off contract comes back (meta#607), in one place: true with nothing bought and for a half-bought contract, where only the rest counts. */
+export const PUT_OFF_WORDS = {
+  card: "Put off because of the price: it can be taken up again once a newer price makes buying worthwhile. If it is not taken up, it runs out at its deadline",
+  /** The same for a contract the autopilot accepted itself: one accepted by hand goes before mining whatever it earns. */
+  ownCard: "Put off because of the price: it can be taken up again once a newer price makes buying worthwhile, though the autopilot still picks the work that earns more. If it is not taken up, it runs out at its deadline",
+  noMarket: "no other market is worth buying from in time",
+};
+
+// `put-off` (meta#607) is named here so that the words hold before and after the spec lists it.
+type Waiting = WaitingReason | "put-off";
+
+/** What a passed-over offer would lose, said before a press accepts it (meta#607); `undefined` when no loss is expected. */
+export function lossWords({ expectedProfit }: ContractDecision): string | undefined {
+  if (expectedProfit === null || expectedProfit >= 0) return undefined;
+  return `At the prices known when it was evaluated, this contract would lose ${formatNumber(-expectedProfit)} cr`;
+}
+
+const WAITING: Record<Waiting, string> = {
+  "put-off": PUT_OFF_WORDS.card,
   "reserve-floor": "Waiting: buying the goods would take credits below the reserve floor (credit.reserveFloor)",
   "pinned-away": "Waiting: every ship that could work it is pinned to other work",
   manual: "Waiting: the ships that could work it are under manual control",
@@ -49,8 +68,9 @@ const WAITING: Record<WaitingReason, string> = {
 };
 
 /** Why an accepted contract has no ship yet; `null` when nothing holds it back. */
-export function waitingWords(waiting: WaitingReason | null): string | null {
+export function waitingWords(waiting: Waiting | null, operatorAccepted: boolean): string | null {
   if (waiting === null) return null;
+  if (waiting === "put-off" && !operatorAccepted) return PUT_OFF_WORDS.ownCard;
   return own(WAITING, waiting) ?? `Waiting: ${waiting}`;
 }
 

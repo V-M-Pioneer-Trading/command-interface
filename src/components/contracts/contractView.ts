@@ -85,6 +85,20 @@ export interface Money {
   /** A number the autopilot stored, or words: never 0 for a value nobody read. */
   expectedCost: number | string;
   expectedProfit: number | string;
+  /** What the two expected figures cover; absent means the whole contract. */
+  covers?: "rest" | "either";
+}
+
+/**
+ * The service's cost and profit add up to the payment still ahead (meta#607): the whole payment, or once goods were bought
+ * the part paid on fulfilling alone, and then they are those of the rest. With nothing paid on accepting the two sums are
+ * the same, so an accepted contract may be either.
+ */
+function coverOf({ onAccepted, onFulfilled }: Contract["terms"]["payment"], row: ContractDecision): Money["covers"] {
+  if (row.status !== "accepted" || row.expectedCost === null || row.expectedProfit === null) return undefined;
+  if (onAccepted === 0) return "either";
+  // Half a credit: the two are floating numbers.
+  return Math.abs(row.expectedCost + row.expectedProfit - onFulfilled) < 0.5 ? "rest" : undefined;
 }
 
 /** The money of a contract: the terms' payments, and the autopilot's expected cost and profit where it stored them. */
@@ -93,7 +107,9 @@ export function moneyOf(contract: Contract, decisions: DecisionsById): Money {
   if (decisions === undefined) return { onAccepted, onFulfilled, expectedCost: NO_VALUE, expectedProfit: NO_VALUE };
   const row = decisions.get(contract.id);
   if (row === undefined) return { onAccepted, onFulfilled, expectedCost: NOT_EVALUATED, expectedProfit: NOT_EVALUATED };
+  const covers = coverOf(contract.terms.payment, row);
   return {
+    ...(covers === undefined ? {} : { covers }),
     onAccepted,
     onFulfilled,
     expectedCost: row.expectedCost ?? NO_VALUE,

@@ -2,6 +2,7 @@ import type { EventLogEntry } from "../../api/automationService";
 import { finiteNumber, nonEmptyString, type Detail } from "../../utils/eventLog";
 import { workKindLabel } from "../fleet/fleetView";
 import { tradeOf } from "./anomalyWording";
+import { PUT_OFF_WORDS } from "../contracts/decisionWords";
 
 /** Longest value of a `key: value` pair in a summary; longer is cut and ends in "…". */
 const VALUE_CUT = 40;
@@ -95,8 +96,38 @@ const dateTimeText = (value: unknown): string | null => {
 
 const priceText = (value: unknown): string => {
   const price = finiteNumber(value);
-  return price === null ? "" : ` (price seen: ${String(price)} credits)`;
+  return price === null ? "" : ` (price seen: ${String(price)} credits each)`;
 };
+
+/**
+ * Why a contract's goods are not bought at a market (meta#607): `price: null` is a market that showed none, a missing
+ * price or loss is left out. `null` without the good and the market.
+ */
+function tooDearText(detail: Detail): string | null {
+  const good = nonEmptyString(detail.tradeSymbol);
+  const market = nonEmptyString(detail.market);
+  if (good === null || market === null) return null;
+  if (detail.price === null) return `${market} shows no price for ${good}`;
+  const price = finiteNumber(detail.price);
+  const loss = finiteNumber(detail.loss);
+  const at = price === null ? "" : `at ${String(price)} credits each, `;
+  // `loss` is measured against the whole contract, or for a half-bought one against what it still pays: the words hold
+  // for both, and name no amount where it is 0.
+  const cost = loss === null || loss <= 0 ? "not pay" : `cost ${String(loss)} credits more than the contract pays for it`;
+  return `${at}getting the ${good} still needed from ${market} would ${cost}`;
+}
+
+/** What stays in the hold of a ship that no longer works the contract; empty when none or not said. */
+const aboardText = (detail: Detail): string => {
+  const units = finiteNumber(detail.unitsAboard);
+  const good = nonEmptyString(detail.tradeSymbol);
+  return units === null || units <= 0 || good === null ? "" : `; ${String(units)} ${good} stays aboard`;
+};
+
+const ENDED_REASONS: ReadonlyMap<unknown, string> = new Map([
+  ["deadline-passed", "its deadline passed before it was completed"],
+  ["missing", "the game no longer lists it"],
+]);
 
 /**
  * Events worded in a sentence. `null` when the ship or what it is about is missing: the generic pairs then show what
@@ -123,6 +154,34 @@ const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Ma
       const deadline = dateTimeText(d.deadline);
       const times = arrival === null || deadline === null ? "" : ` (expected last arrival ${arrival}, deadline ${deadline})`;
       return `${ship} buys no more for contract ${contract}: what is still owed cannot be delivered before the deadline${times}`;
+    },
+  ],
+  [
+    "contract_market_changed",
+    (d: Detail) => {
+      const ship = nonEmptyString(d.shipSymbol);
+      const contract = contractName(d.contractId);
+      const next = nonEmptyString(d.nextMarket);
+      const why = tooDearText(d);
+      return ship === null || contract === null || next === null || why === null ? null : `${ship}, contract ${contract}: ${why}; it goes on to ${next}`;
+    },
+  ],
+  [
+    "contract_put_off",
+    (d: Detail) => {
+      const ship = nonEmptyString(d.shipSymbol);
+      const contract = contractName(d.contractId);
+      const why = tooDearText(d);
+      return ship === null || contract === null || why === null ? null : `${ship} put contract ${contract} off: ${why}, and ${PUT_OFF_WORDS.noMarket}${aboardText(d)}`;
+    },
+  ],
+  [
+    "contract_ended_undelivered",
+    (d: Detail) => {
+      const ship = nonEmptyString(d.shipSymbol);
+      const contract = contractName(d.contractId);
+      if (ship === null || contract === null) return null;
+      return `${ship} gave up contract ${contract}: ${ENDED_REASONS.get(d.reason) ?? "it can no longer be completed"}${aboardText(d)}`;
     },
   ],
   [

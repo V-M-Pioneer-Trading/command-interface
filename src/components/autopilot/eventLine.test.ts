@@ -94,12 +94,12 @@ describe("eventSummary of an unclear trade (meta#606)", () => {
   const trade = { shipSymbol: "S-1", tradeSymbol: "IRON", action: "buy", units: 20, unitPrice: 5, contractId: "c1" };
 
   it("says what is still unknown at the limit", () => {
-    expect(eventSummary(event("1", "trade_unclear_limit", trade))).toBe("S-1: still unknown whether the purchase of 20 IRON (price seen: 5 credits) happened");
+    expect(eventSummary(event("1", "trade_unclear_limit", trade))).toBe("S-1: still unknown whether the purchase of 20 IRON (price seen: 5 credits each) happened");
     expect(eventSummary(event("1", "trade_unclear_limit", { ...trade, action: "sell", unitPrice: null }))).toBe("S-1: still unknown whether the sale of 20 IRON happened");
   });
 
   it("says how it turned out, with the units that did happen", () => {
-    expect(eventSummary(event("1", "trade_unclear_settled", { ...trade, units: 12, happened: true }))).toBe("S-1: the purchase of 12 IRON (price seen: 5 credits) did happen");
+    expect(eventSummary(event("1", "trade_unclear_settled", { ...trade, units: 12, happened: true }))).toBe("S-1: the purchase of 12 IRON (price seen: 5 credits each) did happen");
     expect(eventSummary(event("1", "trade_unclear_settled", { ...trade, action: "sell", units: 0, happened: false }))).toBe("S-1: the sale of IRON did not happen");
   });
 
@@ -108,6 +108,53 @@ describe("eventSummary of an unclear trade (meta#606)", () => {
     expect(eventSummary(event("1", "trade_unclear_settled", { shipSymbol: "S-1", tradeSymbol: "IRON", action: "buy" }))).toBe(
       "shipSymbol: S-1, tradeSymbol: IRON, action: buy",
     );
+  });
+});
+
+describe("eventSummary of a contract that is not bought at a loss (meta#607)", () => {
+  const dear = { shipSymbol: "S-1", contractId: "abcdef123456", tradeSymbol: "IRON", market: "X1-A-M1", price: 44, loss: 1200 };
+  const lead = "at 44 credits each, getting the IRON still needed from X1-A-M1 would cost 1200 credits more than the contract pays for it";
+
+  it("says why the ship goes to another market", () => {
+    const moved = { ...dear, nextMarket: "X1-A-M2" };
+    expect(eventSummary(event("1", "contract_market_changed", moved))).toBe(`S-1, contract abcdef12: ${lead}; it goes on to X1-A-M2`);
+    expect(eventSummary(event("1", "contract_market_changed", { ...moved, price: null, loss: null }))).toBe(
+      "S-1, contract abcdef12: X1-A-M1 shows no price for IRON; it goes on to X1-A-M2",
+    );
+    expect(eventSummary(event("1", "contract_market_changed", { ...moved, price: undefined, loss: undefined }))).toBe(
+      "S-1, contract abcdef12: getting the IRON still needed from X1-A-M1 would not pay; it goes on to X1-A-M2",
+    );
+  });
+
+  it("names no amount where the rest of a half-bought contract costs just what it still pays", () => {
+    expect(eventSummary(event("1", "contract_market_changed", { ...dear, loss: 0, nextMarket: "X1-A-M2" }))).toBe(
+      "S-1, contract abcdef12: at 44 credits each, getting the IRON still needed from X1-A-M1 would not pay; it goes on to X1-A-M2",
+    );
+  });
+
+  it("says a contract is put off, and what stays aboard", () => {
+    expect(eventSummary(event("1", "contract_put_off", { ...dear, unitsAboard: 0 }))).toBe(`S-1 put contract abcdef12 off: ${lead}, and no other market is worth buying from in time`);
+    expect(eventSummary(event("1", "contract_put_off", { ...dear, price: null, loss: null, unitsAboard: 5 }))).toBe(
+      "S-1 put contract abcdef12 off: X1-A-M1 shows no price for IRON, and no other market is worth buying from in time; 5 IRON stays aboard",
+    );
+  });
+
+  it("says why a contract was given up undelivered (meta#601)", () => {
+    const ended = { shipSymbol: "S-1", contractId: "abcdef123456", tradeSymbol: "IRON", unitsAboard: 5, reason: "deadline-passed" };
+    expect(eventSummary(event("1", "contract_ended_undelivered", ended))).toBe("S-1 gave up contract abcdef12: its deadline passed before it was completed; 5 IRON stays aboard");
+    expect(eventSummary(event("1", "contract_ended_undelivered", { ...ended, reason: "missing", unitsAboard: 0 }))).toBe("S-1 gave up contract abcdef12: the game no longer lists it");
+    expect(eventSummary(event("1", "contract_ended_undelivered", { ...ended, reason: undefined, unitsAboard: undefined }))).toBe("S-1 gave up contract abcdef12: it can no longer be completed");
+  });
+
+  it("does not say goods were undelivered when only the fulfil came too late", () => {
+    const atFulfil = { shipSymbol: "S-1", contractId: "abcdef123456", tradeSymbol: "IRON", unitsAboard: 0, reason: "deadline-passed" };
+    expect(eventSummary(event("1", "contract_ended_undelivered", atFulfil))).toBe("S-1 gave up contract abcdef12: its deadline passed before it was completed");
+  });
+
+  it("keeps the generic pairs when the ship, the contract or the market is missing", () => {
+    expect(eventSummary(event("1", "contract_put_off", { shipSymbol: "S-1" }))).toBe("shipSymbol: S-1");
+    expect(eventSummary(event("1", "contract_market_changed", { shipSymbol: "S-1" }))).toBe("shipSymbol: S-1");
+    expect(eventSummary(event("1", "contract_ended_undelivered", { contractId: "c1" }))).toBe("contractId: c1");
   });
 });
 
