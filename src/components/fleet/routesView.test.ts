@@ -49,6 +49,18 @@ describe("sortedRows", () => {
 });
 
 describe("shipsByRow", () => {
+  it("matches a siphon ship like a mining one and a construction ship by seller, site and good", () => {
+    const rows = [
+      routeRow({ kind: "siphon", from: "X1-A-G1", to: "X1-A-H1" }, 1),
+      routeRow({ kind: "construction", from: "X1-A-H1", to: "X1-A-I1", good: "FAB_MATS" }, -1),
+    ];
+    const byRow = shipsByRow(rows, [
+      task("S-1", { taskKind: "siphon", asteroidWaypoint: "X1-A-G1" }),
+      task("S-2", { taskKind: "construction", destinationWaypoint: "X1-A-I1", tradeSymbol: "FAB_MATS" }),
+    ]);
+    expect(rows.map((r) => byRow.get(rowKey(r))?.map((s) => s.symbol))).toEqual([["S-1"], ["S-2"]]);
+  });
+
   const rows = sortedRows([
     mining("X1-A-H1", 100),
     mining("X1-A-H2", 900),
