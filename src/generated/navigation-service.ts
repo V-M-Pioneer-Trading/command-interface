@@ -180,46 +180,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/navigation/v1/waypoints/{symbol}/market": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get market data for a waypoint
-         * @description Returns market data (imports/exports/exchange, prices). Serves from local cache if fetched within the last 60 seconds; fetches fresh from SpaceTraders otherwise. Use `forceRefresh=true` to always bypass the cache.
-         */
-        get: operations["getMarket"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/navigation/v1/waypoints/{symbol}/market/refresh": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Refresh market data for a waypoint
-         * @description Force-fetches market data from SpaceTraders and updates the local cache.
-         */
-        post: operations["refreshMarket"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/navigation/v1/waypoints/{symbol}/refresh": {
         parameters: {
             query?: never;
@@ -374,29 +334,6 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        Market: {
-            exchange?: components["schemas"]["TradeGood"][];
-            exports?: components["schemas"]["TradeGood"][];
-            imports?: components["schemas"]["TradeGood"][];
-            symbol: string;
-            tradeGoods?: components["schemas"]["MarketTradeGood"][];
-        } & {
-            [key: string]: unknown;
-        };
-        MarketTradeGood: {
-            activity?: string;
-            /** Format: int32 */
-            purchasePrice: number;
-            /** Format: int32 */
-            sellPrice: number;
-            supply?: string;
-            symbol: string;
-            /** Format: int32 */
-            tradeVolume?: number;
-            type?: string;
-        } & {
-            [key: string]: unknown;
-        };
         Shipyard: {
             /** Format: int32 */
             modificationsFee?: number;
@@ -426,13 +363,6 @@ export interface components {
             data: components["schemas"]["Waypoint"][];
             /** Format: int32 */
             total: number;
-        } & {
-            [key: string]: unknown;
-        };
-        TradeGood: {
-            description?: string;
-            name?: string;
-            symbol?: string;
         } & {
             [key: string]: unknown;
         };
@@ -933,164 +863,6 @@ export interface operations {
             };
             /** @description The stored waypoint is not under construction (no game call), or the game universe was reset while the site was read (nothing stored) */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description st-gateway answered with something unreadable */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description auth-service could not verify a presented token (`the authentication service could not process this request`), or relayed from st-gateway: no SpaceTraders credential configured */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description st-gateway did not answer */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getMarket: {
-        parameters: {
-            query?: {
-                /** @description Bypass cache and re-fetch from SpaceTraders */
-                forceRefresh?: boolean;
-            };
-            header?: never;
-            path: {
-                /** @description Waypoint symbol, e.g. X1-FQ86-B29 */
-                symbol: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Market data */
-            200: {
-                headers: {
-                    /** @description When the body was read from the game (ISO 8601 instant): the stored row's time, or now for a live read. Absent if the stored time is unreadable. */
-                    "X-Read-At"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Market"];
-                };
-            };
-            /** @description Malformed waypoint symbol */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not cached and caller is anonymous, or auth-service says a presented token is not active */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Waypoint has no marketplace */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description st-gateway answered with something unreadable */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description auth-service could not verify a presented token (`the authentication service could not process this request`), or relayed from st-gateway: no SpaceTraders credential configured */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description st-gateway did not answer */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Any other status st-gateway sent, relayed with its own message and its Retry-After / X-RateLimit-* headers - 429 when the shared rate budget is spent, 401 when the injected agent token was rejected */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    refreshMarket: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Waypoint symbol, e.g. X1-FQ86-B29 */
-                symbol: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Updated market data */
-            200: {
-                headers: {
-                    /** @description When the body was read from the game (ISO 8601 instant): the stored row's time, or now for a live read. Absent if the stored time is unreadable. */
-                    "X-Read-At"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Market"];
-                };
-            };
-            /** @description Malformed waypoint symbol */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description No bearer token, or auth-service says the presented one is not active */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description A verified session without the universe:refresh scope */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Waypoint has no marketplace */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
