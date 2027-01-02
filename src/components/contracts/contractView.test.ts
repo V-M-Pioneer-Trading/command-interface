@@ -153,6 +153,9 @@ describe("moneyOf", () => {
     expect(moneyOf(c, new Map([["a", row("a", { expectedCost: null, expectedProfit: null })]]))).toMatchObject({ expectedCost: "—", expectedProfit: "can't be worked" });
     expect(moneyOf(c, new Map([["a", row("a", { status: "accepted", expectedCost: null, expectedProfit: null })]]))).toMatchObject({ expectedCost: "—", expectedProfit: "—" });
   });
+  it("no row, but a ship already flies it: a dash, not \"not evaluated yet\"", () => {
+    expect(moneyOf(c, new Map(), true)).toMatchObject({ expectedCost: "—", expectedProfit: "—" });
+  });
   it("read answered with no row: not evaluated yet", () => {
     expect(moneyOf(c, new Map())).toMatchObject({ expectedCost: "not evaluated yet", expectedProfit: "not evaluated yet" });
   });

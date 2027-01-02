@@ -1,17 +1,27 @@
 import { finiteNumber, nonEmptyString, typeInWords, type Detail } from "../../utils/eventLog";
+import { releaseWords } from "../../utils/constructionWords";
 import { SHIP_CONDITION_TYPE, isConditionPart, partTitle } from "../ship/shipCondition";
 
-const ACTION_WORDS: ReadonlyMap<unknown, string> = new Map([["buy", "purchase"], ["sell", "sale"]]);
+const ACTION_WORDS: ReadonlyMap<unknown, string> = new Map([["buy", "purchase"], ["sell", "sale"], ["supply", "supply"]]);
 
 /**
- * The trade a `trade_unclear` problem or event is about (meta#606): ship, good and "purchase" or "sale", `null` when
- * one of them is missing.
+ * The trade a `trade_unclear` problem or event is about (meta#606): ship, good and "purchase", "sale" or, on a
+ * construction site, "supply" (meta#589); `null` when one of them is missing.
  */
 export function tradeOf(detail: Detail): { ship: string; good: string; action: string; units: number | null } | null {
   const ship = nonEmptyString(detail.shipSymbol);
   const good = nonEmptyString(detail.tradeSymbol);
   const action = ACTION_WORDS.get(detail.action);
   return ship === null || good === null || action === undefined ? null : { ship, good, action, units: finiteNumber(detail.units) };
+}
+
+/** What a ship that left a construction site holds (meta#590), `null` when one of the four is missing. */
+export function leftoverOf(detail: Detail): { ship: string; site: string; goods: string; why: string | null } | null {
+  const ship = nonEmptyString(detail.shipSymbol);
+  const site = nonEmptyString(detail.waypoint);
+  const good = nonEmptyString(detail.tradeSymbol);
+  const units = finiteNumber(detail.units);
+  return ship === null || site === null || good === null || units === null ? null : { ship, site, goods: `${String(units)} ${good}`, why: releaseWords(detail.reason) };
 }
 
 interface Wording {
@@ -126,12 +136,10 @@ const ANOMALY_WORDING = {
   construction_leftover: {
     title: "Material left aboard",
     sentence: (d) => {
-      const ship = nonEmptyString(d.shipSymbol);
-      const site = nonEmptyString(d.waypoint);
-      const good = nonEmptyString(d.tradeSymbol);
-      const units = finiteNumber(d.units);
-      if (ship === null || site === null || good === null || units === null) return null;
-      return `${ship} left the construction site ${site} with ${String(units)} ${good} aboard. It is in manual control: sell, jettison or keep the goods, then give the ship back.`;
+      const left = leftoverOf(d);
+      if (left === null) return null;
+      const why = left.why === null ? "" : `: ${left.why}`;
+      return `${left.ship} left the construction site ${left.site} with ${left.goods} aboard${why}. It is in manual control: sell, jettison or keep the goods, then give the ship back.`;
     },
   },
   // A worn ship (meta#527): the worst of frame, reactor and engine under the knob's threshold.

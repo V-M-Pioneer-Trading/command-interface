@@ -1,12 +1,12 @@
 import type { Ship } from "../../api/agentService";
-import type { ShipEvaluation, ShipTask, UnableKind } from "../../api/automationService";
+import type { ShipEvaluation, UnableKind, TaskKind } from "../../api/automationService";
 import type { TaskRead } from "../../hooks/queries";
 import { parkedWaypoint } from "../../map/shipCrowds";
 import { statusWhere } from "../common/statusWords";
 
 export type { TaskRead };
 
-export type TaskKind = ShipTask["taskKind"];
+export type { TaskKind };
 
 /** What a ship is doing, as the Fleet section groups it: a task kind, no task, or "automation-service did not answer". */
 export type WorkKind = TaskKind | "manual" | "none" | "unknown";
@@ -14,8 +14,10 @@ export type WorkKind = TaskKind | "manual" | "none" | "unknown";
 /** The fixed order of the kinds in the filter; a kind with no ships is left out. */
 export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
   { value: "mining", label: "Mining" },
+  { value: "siphon", label: "Siphoning" },
   { value: "contract", label: "Contract" },
   { value: "scout", label: "Scout" },
+  { value: "construction", label: "Construction" },
   { value: "manual", label: "Manual" },
   { value: "none", label: "Idle pool" },
   { value: "unknown", label: "Task unknown" },
@@ -91,11 +93,18 @@ export const collator = new Intl.Collator("en", { numeric: true });
 const PHASE_WORDS: ReadonlyMap<string, string> = new Map([
   ["CONTRACT_TRAVEL_TO_SELL", "flying to sell its cargo"],
   ["CONTRACT_SELL", "selling its cargo"],
+  ["CONSTRUCTION_TRAVEL_TO_MARKET", "going to buy"],
+  ["CONSTRUCTION_BUY", "buying"],
+  ["CONSTRUCTION_TRAVEL_TO_SITE", "going to the site"],
+  ["CONSTRUCTION_SUPPLY", "supplying"],
 ]);
+
+/** A phase in words; one this screen does not know reads as its name. */
+export const phaseWords = (phase: string): string => PHASE_WORDS.get(phase) ?? phase.toLowerCase().replaceAll("_", " ");
 
 /** The phase words of a task read ("going to market"), or `null` when it has none: no read, a manual ship (the kind says it) or an idle row. */
 export function phaseOf(read: TaskRead): string | null {
-  return read && kindOf(read) !== "manual" && kindOf(read) !== "none" ? (PHASE_WORDS.get(read.phase) ?? read.phase.toLowerCase().replaceAll("_", " ")) : null;
+  return read && kindOf(read) !== "manual" && kindOf(read) !== "none" ? phaseWords(read.phase) : null;
 }
 
 /**

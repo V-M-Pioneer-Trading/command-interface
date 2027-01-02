@@ -14,6 +14,9 @@ const ACTIONS: ReadonlyMap<string, { full: string; short: string }> = new Map([
   ["deliver", { full: "Deliver", short: "Deliver" }],
   ["fulfil", { full: "Fulfil the contract", short: "Fulfil" }],
   ["readMarket", { full: "Read the market", short: "Read" }],
+  ["siphon", { full: "Siphon", short: "Siphon" }],
+  ["buyMaterial", { full: "Buy the material", short: "Buy" }],
+  ["supplySite", { full: "Supply the site", short: "Supply" }],
 ]);
 
 const PLACES: ReadonlyMap<string, string> = new Map([
@@ -23,6 +26,8 @@ const PLACES: ReadonlyMap<string, string> = new Map([
   ["contractBuyer", "a market for the other goods"],
   ["contractMarket", "the market"],
   ["contractDestination", "the delivery point"],
+  ["constructionSeller", "the seller"],
+  ["constructionSite", "the site"],
 ]);
 
 /** The places of a routine with no ship's task to fill them in (the Routines tab, meta#630). */
@@ -33,6 +38,8 @@ const ROUTINE_PLACES: ReadonlyMap<string, string> = new Map([
   ["contractBuyer", "a market for the other goods"],
   ["contractMarket", "the contract's market"],
   ["contractDestination", "the contract's destination"],
+  ["constructionSeller", "the material's seller"],
+  ["constructionSite", "the construction site"],
 ]);
 
 /** One sentence per routine the interface knows; another shows its name and none. */
@@ -40,6 +47,8 @@ const SENTENCES: ReadonlyMap<string, string> = new Map([
   ["mining", "Survey and extract until the hold is full, then sell until it is empty."],
   ["contract", "Sell what else is aboard, then buy what is owed and deliver it until everything is delivered, then fulfil."],
   ["scout", "Fly to the assigned market and read it."],
+  ["siphon", "Siphon until the hold is full, then sell until it is empty."],
+  ["construction", "Buy one material at its seller, fly it to the construction site and supply it."],
 ]);
 
 /** What an action does by itself: none of it is a step of its own. */
@@ -53,6 +62,9 @@ const BY_ITSELF: ReadonlyMap<string, string> = new Map([
   ["deliver", "Docks and delivers what is aboard for the contract."],
   ["fulfil", "One call: the contract pays out."],
   ["readMarket", "Docks, tops the tank up and reads the prices."],
+  ["siphon", "Goes to orbit, waits out the cooldown and siphons until the hold is full."],
+  ["buyMaterial", "Docks, tops the tank up and buys a full batch of the site's material, if the money above the reserve pays it."],
+  ["supplySite", "Docks and supplies what is aboard, never more than the site is known to need."],
 ]);
 
 export const routineSentence = (kind: string): string | undefined => SENTENCES.get(kind);
@@ -94,6 +106,10 @@ function waypointOf(place: string | null, task: ShipTask, selling: boolean): str
     case "assignedField":
     case "assignedMarket":
       return task.asteroidWaypoint;
+    case "constructionSeller":
+      return task.marketWaypoint;
+    case "constructionSite":
+      return task.destinationWaypoint;
     case "bestMarket":
       return task.marketWaypoint;
     case "contractBuyer":

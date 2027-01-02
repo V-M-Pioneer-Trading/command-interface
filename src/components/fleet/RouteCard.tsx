@@ -6,10 +6,11 @@ import { CreditsPerHourChart } from "../autopilot/CreditsPerHourChart";
 import { KindDot } from "./KindDot";
 import { countedHours, creditsPerHour, durationWords, netClass, roundCredits, rowWords, systemOf, type RouteRow, type ShipOnRoute } from "./routesView";
 
-const lossWords = (row: RouteRow) =>
-  row.kind === "scout"
-    ? "Scouting earns nothing by itself: it costs fuel and keeps the prices fresh."
-    : "This route lost money in the window: more went out than came in.";
+const LOSS_WORDS: Record<string, string> = {
+  scout: "Scouting earns nothing by itself: it costs fuel and keeps the prices fresh.",
+  construction: "Construction earns nothing: what goes out is the price of the material and the fuel.",
+};
+const lossWords = (row: RouteRow) => LOSS_WORDS[row.kind ?? ""] ?? "This route lost money in the window: more went out than came in.";
 
 /** A route's goods as its card words them, each with its sprite; a row that names no good keeps its words. */
 function RouteGoods({ words: { goods, symbols } }: { words: ReturnType<typeof rowWords> }) {

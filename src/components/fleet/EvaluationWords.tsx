@@ -41,6 +41,7 @@ export function EvaluationWords({ evaluation: e }: { evaluation: ShipEvaluation 
   return (
     <>
       {body}
+      {e.proposal?.kind === "construction" && <span>Proposed: construction. The number of ships set on the site decides it, not credits per hour.</span>}
       {e.unable.map((u) => (
         <span key={u.kind}>
           {e.pinnedKind === u.kind ? pinWords(u.kind, false, [u]) : `${workKindLabel(u.kind)}: ${u.reason}`}

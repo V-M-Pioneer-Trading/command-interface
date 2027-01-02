@@ -101,12 +101,18 @@ function coverOf({ onAccepted, onFulfilled }: Contract["terms"]["payment"], row:
   return Math.abs(row.expectedCost + row.expectedProfit - onFulfilled) < 0.5 ? "rest" : undefined;
 }
 
-/** The money of a contract: the terms' payments, and the autopilot's expected cost and profit where it stored them. */
-export function moneyOf(contract: Contract, decisions: DecisionsById): Money {
+/**
+ * The money of a contract: the terms' payments, and the autopilot's expected cost and profit where it stored them.
+ * `flown`: a ship already works it, so a missing row is not a contract still to be evaluated.
+ */
+export function moneyOf(contract: Contract, decisions: DecisionsById, flown = false): Money {
   const { onAccepted, onFulfilled } = contract.terms.payment;
   if (decisions === undefined) return { onAccepted, onFulfilled, expectedCost: NO_VALUE, expectedProfit: NO_VALUE };
   const row = decisions.get(contract.id);
-  if (row === undefined) return { onAccepted, onFulfilled, expectedCost: NOT_EVALUATED, expectedProfit: NOT_EVALUATED };
+  if (row === undefined) {
+    const none = flown ? NO_VALUE : NOT_EVALUATED;
+    return { onAccepted, onFulfilled, expectedCost: none, expectedProfit: none };
+  }
   const covers = coverOf(contract.terms.payment, row);
   return {
     ...(covers === undefined ? {} : { covers }),

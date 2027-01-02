@@ -115,7 +115,10 @@ export function RunningCard({ contract, actions, ships, spent }: { contract: Con
       <p className="lcars-contracts__when">Due {formatWhen(contract.terms.deadline)}</p>
       <Terms contract={contract} />
       <ShipLine ships={ships} decision={actions.decisions.get(contract.id)} />
-      <MoneyCells money={moneyOf(contract, actions.decisionsReason === undefined ? actions.decisions : undefined)} spent={spent} />
+      <MoneyCells
+        money={moneyOf(contract, actions.decisionsReason === undefined ? actions.decisions : undefined, (ships?.length ?? 0) > 0)}
+        spent={spent}
+      />
       <ActionButton accent="orange" label="Fulfill" disabled={actions.busy || !allDelivered} reason={reason} onClick={() => { actions.onFulfill(contract.id); }} />
     </Shell>
   );

@@ -10,6 +10,15 @@ const event = (id: string, type: string, detail: Record<string, unknown> = {}, o
 });
 
 describe("eventSummary", () => {
+  it("words a refused refuel: waiting, handed over and why (meta#634)", () => {
+    const detail = { shipSymbol: "S-1", waypoint: "X1-A-M5" };
+    expect(eventSummary(event("1", "refuel_waiting", detail))).toBe("S-1: the game refused fuel at X1-A-M5; it asks again in a minute");
+    expect(eventSummary(event("1", "refuel_refused", detail))).toBe("S-1: the game refused fuel at X1-A-M5 and it cannot fly on");
+    expect(eventSummary(event("1", "ship_manual_control_taken", { shipSymbol: "S-1", actor: "autopilot", reason: "refuel_refused" }))).toBe(
+      "S-1 handed to you: the game refused fuel and it cannot fly on",
+    );
+  });
+
   it("words a mining or none decision from the top of the detail, a contract or scout one from miningDetail", () => {
     const type = "planner_assignment";
     expect(eventSummary(event("1", type, { chosenKind: "mine", shipSymbol: "S-1", miningScore: 12.5 }))).toBe("S-1 · Mining · score 13");

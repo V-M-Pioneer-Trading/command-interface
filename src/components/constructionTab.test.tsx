@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AlertContext } from "../context/AlertContext";
 import { LOG_IN_REASON, OperatorContext, type Operator } from "../context/OperatorContext";
 import { agentService } from "../api/agentService";
-import { automationService, type ConstructionAnswer, type ConstructionMaterial } from "../api/automationService";
+import { automationService, type AutopilotSnapshot, type ConstructionAnswer, type ConstructionMaterial, type ConstructionWorker } from "../api/automationService";
 import { ApiError, NotStoredError } from "../api/client";
 import { marketService } from "../api/marketService";
 import { navigationService, type SystemWaypointsResponse } from "../api/navigationService";
@@ -42,7 +42,7 @@ const answer = (over: Partial<ConstructionAnswer> = {}, project: Partial<NonNull
   systemSymbol: SYSTEM,
   systemStored: true,
   ships: 0,
-  project: { workers: [], waitingFor: null, waypoint: GATE, type: "JUMP_GATE", readAt: READ_AT, materials: [sold, unknown, none], leastCost: 5760, notInCost: ["ADVANCED_CIRCUITRY", "QUANTUM_STABILIZERS"], ...project },
+  project: { waypoint: GATE, type: "JUMP_GATE", readAt: READ_AT, materials: [sold, unknown, none], leastCost: 5760, notInCost: ["ADVANCED_CIRCUITRY", "QUANTUM_STABILIZERS"], ...project },
   ...over,
 });
 const noProject: ConstructionAnswer = { systemSymbol: SYSTEM, systemStored: true, ships: 0, project: null };
@@ -54,6 +54,7 @@ const visitor = operator({ isSignedIn: false, getToken: () => Promise.resolve(nu
 
 let read: () => Promise<ConstructionAnswer | null>;
 let client: QueryClient;
+let snapshot: AutopilotSnapshot;
 
 beforeEach(() => {
   resetPanelHidden();
@@ -71,6 +72,8 @@ beforeEach(() => {
   vi.spyOn(navigationService, "getShipyard").mockRejectedValue(new ApiError(401, "not stored"));
   vi.spyOn(automationService, "getKnobs").mockResolvedValue([]);
   vi.spyOn(automationService, "getShipTasks").mockResolvedValue([]);
+  snapshot = { status: "armed", mode: "shadow" };
+  vi.spyOn(automationService, "getStatus").mockImplementation(() => Promise.resolve(snapshot));
   vi.spyOn(automationService, "getAnomaliesDigest").mockResolvedValue(null);
   vi.spyOn(automationService, "getConstructionProject").mockImplementation(() => read());
   vi.spyOn(automationService, "setConstructionShips").mockResolvedValue({ systemSymbol: SYSTEM, ships: 2 });
@@ -371,5 +374,105 @@ describe("how many ships work on it (meta#590)", () => {
     await open(operator({ can: () => false }));
     expect(count(2).disabled).toBe(true);
     expect(tab().getByRole("group", { name: "Ships that work on it" }).title).toContain("fleet:control");
+  });
+});
+
+describe("the ships on the site (meta#590)", () => {
+  const worker = (shipSymbol: string, phase: ConstructionWorker["phase"]): ConstructionWorker =>
+    ({ shipSymbol, phase, tradeSymbol: phase === null ? null : "FAB_MATS", units: phase === null ? null : 40 });
+  const withWorkers = (ships: number, workers: ConstructionWorker[], waitingFor: string | null = null) => {
+    read = () => Promise.resolve(answer({ ships }, { workers, waitingFor }));
+  };
+  const workerLines = () => within(tab().getByRole("list", { name: "Ships on it" })).getAllByRole("listitem").map((li) => li.textContent);
+
+  it("lists each ship with its material, units and step, against the number wanted", async () => {
+    withWorkers(3, [worker("S-1", "CONSTRUCTION_BUY"), worker("S-2", null)], "reserve-floor");
+    const t = await open();
+    expect(t.getByText("2 of 3 ships on it")).toBeTruthy();
+    expect(workerLines()).toEqual(["S-1 ›buying · 40 FAB_MATS", "S-2 ›between two cycles"]);
+    expect(t.getByRole<HTMLAnchorElement>("link", { name: "S-1 ›" }).getAttribute("href")).toBe("#/ship/S-1");
+    expect(t.getByText("No other ship joins: the money above the reserve does not cover a load yet.")).toBeTruthy();
+    expect(t.queryByText(/the autopilot assigns none/)).toBeNull();
+    expect(await t.findByText(/in Shadow, so nothing flies by itself/)).toBeTruthy();
+  });
+
+  it.each([
+    ["no-seller", "no known market sells it"],
+    ["no-ship", "no ship can take it"],
+  ])("with no ship says why: %s", async (reason, words) => {
+    withWorkers(1, [], reason);
+    const t = await open();
+    expect(t.getByText("0 of 1 ship on it")).toBeTruthy();
+    expect(t.getByText(`No ship is on it: ${words}.`)).toBeTruthy();
+    expect(t.queryByRole("list", { name: "Ships on it" })).toBeNull();
+  });
+
+  it("claims nothing about flying while Live", async () => {
+    snapshot = { status: "armed", mode: "live" };
+    withWorkers(1, [worker("S-1", "CONSTRUCTION_SUPPLY")]);
+    const t = await open();
+    await waitFor(() => { expect(automationService.getStatus).toHaveBeenCalled(); });
+    await act(() => Promise.resolve());
+    expect(t.queryByText(/nothing flies by itself/)).toBeNull();
+  });
+
+  it("at 0 with no ship shows no list", async () => {
+    withWorkers(0, []);
+    const t = await open();
+    expect(t.queryByText(/ships? on it/)).toBeNull();
+    expect(t.getByText(/^0 is off/)).toBeTruthy();
+  });
+
+  it("at 0 with ships still on it says the site is off and what they still do", async () => {
+    withWorkers(0, [worker("S-1", "CONSTRUCTION_SUPPLY"), worker("S-2", "CONSTRUCTION_TRAVEL_TO_MARKET")]);
+    const t = await open();
+    expect(t.getByText(/^0 is off: the site is off, and nothing more is bought for it\./)).toBeTruthy();
+    expect(t.getByText("2 ships are still on it: each brings what it has aboard, if anything, then leaves.")).toBeTruthy();
+    expect(t.queryByText(/of 0 ships/)).toBeNull();
+    expect(workerLines()).toHaveLength(2);
+  });
+
+  it("with one ship still on a site at 0 says so in the singular", async () => {
+    withWorkers(0, [worker("S-1", "CONSTRUCTION_SUPPLY")]);
+    const t = await open();
+    expect(t.getByText("1 ship is still on it: it brings what it has aboard, if anything, then leaves.")).toBeTruthy();
+  });
+
+  it.each([
+    [2, "2 ships on it, 1 set", "1 more than set: it brings what it has aboard, if anything, then leaves."],
+    [3, "3 ships on it, 1 set", "2 more than set: they bring what they have aboard, if anything, then leave."],
+  ])("with %i ships for a number of 1 says the extra ones leave", async (n, head, sentence) => {
+    withWorkers(1, Array.from({ length: n }, (_, i) => worker(`S-${String(i + 1)}`, "CONSTRUCTION_SUPPLY")));
+    const t = await open();
+    expect(t.getByText(head)).toBeTruthy();
+    expect(t.getByText(sentence)).toBeTruthy();
+    expect(t.queryByText(/of 1 ship/)).toBeNull();
+  });
+
+  it("says to read a site first that was never read", async () => {
+    read = () => Promise.resolve(answer({ ships: 1 }, { workers: [], waitingFor: "site-not-read", readAt: null, materials: [] }));
+    const t = await open();
+    expect(t.getByText("No ship is on it: read the site first.")).toBeTruthy();
+  });
+
+  it("says to read a site again that was already read", async () => {
+    withWorkers(1, [], "site-not-read");
+    const t = await open();
+    expect(t.getByText("No ship is on it: read the site again first.")).toBeTruthy();
+  });
+
+  it("says a blocked material on its line", async () => {
+    read = () => Promise.resolve(answer({ ships: 1 }, { workers: [], waitingFor: null, materials: [{ ...sold, blockedSince: READ_AT }] }));
+    const t = await open();
+    expect(t.getByText(/not bought since .* until the site is read again/)).toBeTruthy();
+  });
+
+  it("is as before against a service without workers", async () => {
+    read = () => Promise.resolve(answer({ ships: 2 }));
+    const t = await open();
+    expect(t.getByText(/No ship works on a site by itself yet: the autopilot assigns none\./)).toBeTruthy();
+    expect(t.queryByText(/ships? on it/)).toBeNull();
+    expect(t.queryByText(/nothing flies by itself/)).toBeNull();
+    expect(t.queryByText(/not bought since/)).toBeNull();
   });
 });

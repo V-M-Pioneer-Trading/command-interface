@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { skipToken, useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, refreshIfTimedOut } from "../../api/client";
-import { automationService, type ShipEvaluation, type ShipTask, type TaskKind } from "../../api/automationService";
+import { automationService, type ConstructionOrder, type ShipEvaluation, type ShipTask, type TaskKind } from "../../api/automationService";
 import { SCOPE_FLEET_CONTROL, gateReason, useOperator } from "../../context/OperatorContext";
 import { EVENT_LOG_LIMIT, useAutopilotStatusQuery, useShipTaskQuery } from "../../hooks/queries";
 import { queryKeys } from "../../hooks/queryKeys";
@@ -24,6 +24,10 @@ interface Work {
 type Press = Work & { proposal: boolean; stamp: string };
 
 const workWords = (work: Work) => `${workKindLabel(work.kind)} ${work.target}`;
+const orderWords = ({ tradeSymbol, market, units, estimatedCost }: ConstructionOrder) =>
+  market === null
+    ? ` · bring the ${formatNumber(units)} ${tradeSymbol} aboard`
+    : ` · bring ${formatNumber(units)} ${tradeSymbol} from ${market} · about ${formatNumber(estimatedCost)} credits`;
 const perHour = (n: number | undefined) => (n === undefined ? "" : ` · ${formatNumber(n)} credits/h`);
 
 function useOpenFor(ms: number): boolean {
@@ -170,7 +174,7 @@ function Assign({ symbol, list, carries }: { symbol: string; list: boolean; carr
     if (proposal === null) return <p className="lcars-assign__note">Nothing to assign now.</p>;
     return (
       <>
-        <p>Proposal: {workWords(proposal)}{perHour(scored?.creditsPerHour)}</p>
+        <p>Proposal: {workWords(proposal)}{proposal.construction ? orderWords(proposal.construction) : perHour(scored?.creditsPerHour)}</p>
         {button("Assign", proposal, true)}
       </>
     );

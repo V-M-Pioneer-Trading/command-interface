@@ -19,8 +19,8 @@ export function ageWords(readAt: string, now: number): string {
 
 export const freshMarkets = (markets: readonly Market[], now: number): number => markets.filter((m) => !isOld(m.readAt, now)).length;
 
-/** The kinds of work the task read knows that are no trade: a contract buys and delivers, it sells nothing. */
-const NOT_TRADING = new Set<string>(["mining", "contract", "scout"]);
+/** The kinds of work the task read knows that are no trade: a contract buys and delivers, as construction does: neither sells. */
+const NOT_TRADING = new Set<string>(["mining", "contract", "scout", "construction"]);
 
 /** The ships whose task names this good, bought at this market and sold at that one. */
 export function flownBy(row: Opportunity, tasks: readonly ShipTask[]): string[] {
