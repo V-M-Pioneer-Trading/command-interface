@@ -30,6 +30,6 @@ export function SectionCell({ route }: { route: Route }) {
     case "routes":
       return <RoutesSection />;
     case "autopilot":
-      return <AutopilotSection tab={route.tab} modelAsked={route.knobClass === "model"} />;
+      return <AutopilotSection tab={route.tab} modelAsked={route.knobClass === "model"} routine={route.routine} />;
   }
 }

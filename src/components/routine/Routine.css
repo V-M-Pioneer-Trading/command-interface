@@ -140,6 +140,11 @@
   color: var(--lcars-red-text);
 }
 
+.lcars-routine__link {
+  color: var(--lcars-blue-light);
+  font-weight: 700;
+}
+
 .lcars-routine__chips,
 .lcars-routine__frame {
   display: flex;

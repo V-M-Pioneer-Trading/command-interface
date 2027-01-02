@@ -25,6 +25,53 @@ const PLACES: ReadonlyMap<string, string> = new Map([
   ["contractDestination", "the delivery point"],
 ]);
 
+/** The places of a routine with no ship's task to fill them in (the Routines tab, meta#630). */
+const ROUTINE_PLACES: ReadonlyMap<string, string> = new Map([
+  ["assignedField", "the assigned field"],
+  ["assignedMarket", "the assigned market"],
+  ["bestMarket", "the best market"],
+  ["contractBuyer", "a market for the other goods"],
+  ["contractMarket", "the contract's market"],
+  ["contractDestination", "the contract's destination"],
+]);
+
+/** One sentence per routine the interface knows; another shows its name and none. */
+const SENTENCES: ReadonlyMap<string, string> = new Map([
+  ["mining", "Survey and extract until the hold is full, then sell until it is empty."],
+  ["contract", "Sell what else is aboard, then buy what is owed and deliver it until everything is delivered, then fulfil."],
+  ["scout", "Fly to the assigned market and read it."],
+]);
+
+/** What an action does by itself: none of it is a step of its own. */
+const BY_ITSELF: ReadonlyMap<string, string> = new Map([
+  ["goTo", "Leaves the dock, flies and waits for the arrival by itself."],
+  ["survey", "Goes to orbit and waits out the cooldown by itself."],
+  ["extract", "Goes to orbit and waits out the cooldown by itself. One extraction per cooldown."],
+  ["sellHold", "Docks, tops the tank up and sells in lots of the market's trade volume."],
+  ["sellOthers", "Docks and sells the goods the contract does not ask for."],
+  ["buyOwed", "Docks, tops the tank up and buys as much of the owed good as the hold, the trade volume and the cash floor allow."],
+  ["deliver", "Docks and delivers what is aboard for the contract."],
+  ["fulfil", "One call: the contract pays out."],
+  ["readMarket", "Docks, tops the tank up and reads the prices."],
+]);
+
+export const routineSentence = (kind: string): string | undefined => SENTENCES.get(kind);
+
+export const byItselfWords = (action: string): string | undefined => BY_ITSELF.get(action);
+
+export const placeWords = (place: string): string => ROUTINE_PLACES.get(place) ?? place;
+
+export const actionWords = (action: string): string => ACTIONS.get(action)?.full ?? action;
+
+/** A step of a routine with no ship: "Fly to the assigned field". */
+export function routineStepWords({ action, place }: RoutineStep): string {
+  const known = ACTIONS.get(action)?.full;
+  const at = place === null ? null : placeWords(place);
+  if (known === undefined) return at === null ? action : `${action} · ${at}`;
+  if (action !== "goTo") return known;
+  return at === null ? "Fly" : `${known} ${at}`;
+}
+
 const CONDITIONS: ReadonlyMap<string, string> = new Map([
   ["cargoFull", "the hold is full"],
   ["holdEmpty", "the hold is empty"],

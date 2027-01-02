@@ -113,13 +113,14 @@ afterEach(() => {
 });
 
 describe("AutopilotSection tabs", () => {
-  it("shows the three tabs with the current one chosen, and mounts only that tab's reads", async () => {
+  it("shows the four tabs with the current one chosen, and mounts only that tab's reads", async () => {
     mount("log");
     const tabs = screen.getByRole("group", { name: "Autopilot tab" });
     expect(within(tabs).getAllByRole("button").map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
       ["Status", "false"],
       ["Knobs", "false"],
       ["Log", "true"],
+      ["Routines", "false"],
     ]);
     await screen.findByText("No events yet");
     expect(automationService.getEvents).toHaveBeenCalledWith(200);

@@ -10,6 +10,7 @@
 .lcars-autopilot-section__strip {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.25rem;
   padding: 0.4rem 0.9rem;
@@ -98,4 +99,15 @@
 
 .lcars-autopilot-section__link {
   color: var(--lcars-blue-light);
+}
+
+/* Four tabs on a phone: tighter blocks, so the last one is not cut off. */
+@media (max-width: 500px) {
+  .lcars-autopilot-section__strip {
+    padding: 0.4rem 0.4rem;
+  }
+
+  .lcars-autopilot-section__strip .lcars-joined__block {
+    padding: 0.3rem 0.4rem;
+  }
 }

@@ -5,7 +5,7 @@ export const SECTIONS = ["overview", "fleet", "autopilot", "trading", "contracts
 export type Section = (typeof SECTIONS)[number];
 
 /** The Autopilot section's tabs, in the order of the strip. */
-export const AUTOPILOT_TABS = ["status", "knobs", "log"] as const;
+export const AUTOPILOT_TABS = ["status", "knobs", "log", "routines"] as const;
 export type AutopilotTab = (typeof AUTOPILOT_TABS)[number];
 
 /** The ship screen's tools, in the order of the rows. `#/ship/<symbol>/<tool>` opens one; none shows Fly. */
@@ -30,7 +30,7 @@ export type Route =
   /** `#/fleet/routes`, or the older `#/routes`: the Routes view of Fleet (meta#494). */
   | { kind: "routes" }
   /** `knobClass` is `#/autopilot/model`: no tab of its own, it opens Knobs on the Model class. */
-  | { kind: "autopilot"; tab: AutopilotTab; knobClass?: "model" };
+  | { kind: "autopilot"; tab: AutopilotTab; knobClass?: "model"; routine?: string };
 
 const OVERVIEW: Route = { kind: "section", section: "overview" };
 
@@ -51,7 +51,7 @@ const decoded = (param: string | undefined): string => {
 
 /**
  * Total: the route named by `#/<section>[/…]`, `#/ship/<symbol>[/…]`, `#/system/<symbol>[/ship/<ship>|/place/<waypoint>]`, `#/fleet/<waypoint>[/…]`, `#/fleet/routes` (or `#/routes`) or
- * `#/autopilot[/<tab>]`, else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
+ * `#/autopilot[/<tab>]` (`#/autopilot/routines/<kind>` opens that routine), else Overview (an unknown or empty hash, an empty or undecodable ship, system or waypoint
  * symbol; a fleet waypoint needs at least three non-empty `-` separated parts). An
  * Autopilot hash with no tab or an unknown one shows Status, a ship hash with no tool or an unknown one Fly (the route then has no `tool` key), and neither is rewritten. Splits on `/` before decoding, so
  * an encoded `%2F` stays inside the symbol.
@@ -79,7 +79,11 @@ export function parseHash(hash: string): Route {
     return isWaypointSymbol(waypoint) ? { kind: "fleet", waypoint } : { kind: "section", section: "fleet" };
   }
   if (name === "autopilot" && param === "model") return { kind: "autopilot", tab: "knobs", knobClass: "model" };
-  if (name === "autopilot") return { kind: "autopilot", tab: AUTOPILOT_TABS.find((t) => t === param) ?? "status" };
+  if (name === "autopilot") {
+    const tab = AUTOPILOT_TABS.find((t) => t === param) ?? "status";
+    const routine = tab === "routines" ? decoded(tabParam) : "";
+    return routine ? { kind: "autopilot", tab, routine } : { kind: "autopilot", tab };
+  }
   if (name === "trading") {
     const system = decoded(param);
     const symbol = decoded(tabParam);
@@ -145,6 +149,9 @@ export function fleetHref(waypoint: string): string {
 /** The link to the Routes view of Fleet. */
 export const ROUTES_HREF = "#/fleet/routes";
 
+/** The link to one routine on the Routines tab (meta#629). */
+export const routineHref = (kind: string): string => `#/autopilot/routines/${encodeURIComponent(kind)}`;
+
 /** The link to one Autopilot tab: `#/autopilot/<tab>`. A tab click sets it, so it is a history entry. */
 export function autopilotHref(tab: AutopilotTab): string {
   return `#/autopilot/${tab}`;
@@ -153,7 +160,8 @@ export function autopilotHref(tab: AutopilotTab): string {
 function hrefOf(route: Route): string {
   switch (route.kind) {
     case "autopilot":
-      return route.knobClass === "model" ? "#/autopilot/model" : autopilotHref(route.tab);
+      if (route.knobClass === "model") return "#/autopilot/model";
+      return route.routine === undefined ? autopilotHref(route.tab) : routineHref(route.routine);
     case "ship":
       return shipHref(route.symbol, route.tool);
     case "system":

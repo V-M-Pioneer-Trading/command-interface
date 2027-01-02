@@ -7,6 +7,7 @@ import { JoinedButtons } from "../common/JoinedButtons";
 import { PillButton } from "../common/PillButton";
 import { KnobsTab } from "./KnobsTab";
 import { LogTab } from "./LogTab";
+import { RoutinesTab } from "./RoutinesTab";
 import { StatusTab } from "./StatusTab";
 import "./AutopilotSection.css";
 
@@ -14,13 +15,13 @@ import "./AutopilotSection.css";
 const requestedAt = (submittedAt: number) =>
   new Date(submittedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-const TAB_LABEL: Record<AutopilotTab, string> = { status: "Status", knobs: "Knobs", log: "Log" };
+const TAB_LABEL: Record<AutopilotTab, string> = { status: "Status", knobs: "Knobs", log: "Log", routines: "Routines" };
 
 /**
- * `#/autopilot/<tab>`: the autopilot's problems and plan, knobs and log, one tab at a time. The tab is the hash;
+ * `#/autopilot/<tab>`: the autopilot's problems and plan, knobs, log and routines, one tab at a time. The tab is the hash;
  * `modelAsked` is `#/autopilot/model`, the Knobs tab on its Model class.
  */
-export function AutopilotSection({ tab, modelAsked = false }: { tab: AutopilotTab; modelAsked?: boolean }) {
+export function AutopilotSection({ tab, modelAsked = false, routine }: { tab: AutopilotTab; modelAsked?: boolean; routine?: string | undefined }) {
   const { pushAlert } = useAlerts();
   const operator = useOperator();
   const { getToken } = operator;
@@ -67,6 +68,7 @@ export function AutopilotSection({ tab, modelAsked = false }: { tab: AutopilotTa
       {tab === "status" && <StatusTab />}
       {tab === "knobs" && <KnobsTab modelAsked={modelAsked} />}
       {tab === "log" && <LogTab />}
+      {tab === "routines" && <RoutinesTab key={routine ?? ""} named={routine} />}
     </div>
   );
 }

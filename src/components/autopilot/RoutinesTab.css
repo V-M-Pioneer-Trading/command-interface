@@ -1,0 +1,207 @@
+/* The Routines tab (meta#630, mock "autopilot-routines"): the list, the routine as a flow and the card of the picked step; on a narrow screen they stand under each other. */
+.lcars-routines {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--gap-md);
+}
+
+.lcars-routines p,
+.lcars-routines h3,
+.lcars-routines ul,
+.lcars-routines dl,
+.lcars-routines dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lcars-routines__list {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lcars-routines__list ul,
+.lcars-routines__ons {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lcars-routines__row,
+.lcars-routines__step {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  border-left: 4px solid transparent;
+  background: var(--lcars-row);
+  color: var(--lcars-text);
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lcars-routines__row[aria-pressed="true"] {
+  background: var(--lcars-row-selected);
+  border-left-color: var(--lcars-orange);
+}
+
+.lcars-routines__step {
+  flex-wrap: wrap;
+  background: var(--lcars-panel-fill);
+  font-weight: 700;
+}
+
+/* The words keep a readable width: ship blocks that do not fit beside them wrap under them. */
+.lcars-routines__step .lcars-routine__text {
+  flex: 1 1 8rem;
+}
+
+.lcars-routines__step[aria-pressed="true"] {
+  background: var(--lcars-row);
+  border-left-color: var(--routine-kind);
+}
+
+.lcars-routines__name,
+.lcars-routines__numbers,
+.lcars-routines__on-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lcars-routines__name {
+  flex: 1;
+}
+
+.lcars-routines__numbers {
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.lcars-routines__numbers span,
+.lcars-routines__facts,
+.lcars-routines__stored,
+.lcars-routines__name .lcars-routines__sentence {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+/* Sentences and stored names keep their case. */
+.lcars-routines__sentence,
+.lcars-routines__stored,
+.lcars-routines__waits {
+  text-transform: none;
+}
+
+.lcars-routines__stored {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.lcars-routines__flow {
+  flex: 3 1 18rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lcars-routines__title {
+  font-size: 1.3rem;
+  color: var(--routine-kind);
+}
+
+.lcars-routines__blocks {
+  max-width: 100%;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.lcars-routines__ship {
+  padding: 0 0.5rem;
+  line-height: 1.5rem;
+  font-size: 0.75rem;
+  background: var(--routine-kind);
+  color: var(--lcars-text-on-light);
+}
+
+.lcars-routines__ship.is-failing {
+  background: var(--lcars-red-alert);
+}
+
+.lcars-routines__card {
+  flex: 2 1 16rem;
+  max-width: 28rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--lcars-row);
+  text-transform: uppercase;
+}
+
+.lcars-routines__card-title {
+  font-size: 1.1rem;
+}
+
+.lcars-routines__lines {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  font-size: 0.85rem;
+}
+
+.lcars-routines__lines dt {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-routines__lines dd {
+  text-align: right;
+}
+
+.lcars-routines__on {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.6rem;
+  border-left: 4px solid transparent;
+  background: var(--lcars-panel-fill);
+}
+
+.lcars-routines__on.is-failing {
+  border-left-color: var(--lcars-red-alert);
+}
+
+.lcars-routines__on-text {
+  flex: 1;
+}
+
+.lcars-routines__waits {
+  font-size: 0.75rem;
+  color: var(--lcars-text-dim);
+}
+
+.lcars-routines__on.is-failing .lcars-routines__waits {
+  color: var(--lcars-red-text);
+}
+
+.lcars-routines__on a {
+  color: var(--lcars-blue-light);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
