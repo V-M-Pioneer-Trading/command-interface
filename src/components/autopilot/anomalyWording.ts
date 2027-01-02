@@ -123,6 +123,15 @@ const ANOMALY_WORDING = {
       return `At the time limit it was still unknown whether the ${trade.action} of ${String(trade.units)} ${trade.good} by ${trade.ship} happened. Check the ship; if you hold it, hand it back.`;
     },
   },
+  // The game refused a refuel for ten minutes and the ship cannot fly on without it (meta#634): it is the operator's.
+  refuel_refused: {
+    title: "Refuel refused",
+    sentence: (d) => {
+      const ship = nonEmptyString(d.shipSymbol);
+      const at = nonEmptyString(d.waypoint);
+      return ship === null || !at?.includes("-") ? null : `The game refused fuel for ${ship} at ${at} and it cannot fly on. Refuel or move it, then hand it back.`;
+    },
+  },
   // A ship left a construction site with material aboard (meta#590): it is the operator's until he gives it back.
   construction_leftover: {
     title: "Material left aboard",

@@ -8,6 +8,7 @@
 }
 
 .lcars-kind-dot--mining { --kind-color: var(--kind-mining); }
+.lcars-kind-dot--siphon { --kind-color: var(--kind-siphon); }
 .lcars-kind-dot--contract { --kind-color: var(--kind-contract); }
 .lcars-kind-dot--scout { --kind-color: var(--kind-scout); }
 .lcars-kind-dot--construction { --kind-color: var(--kind-construction); }

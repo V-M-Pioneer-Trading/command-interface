@@ -14,6 +14,7 @@ export type WorkKind = TaskKind | "manual" | "none" | "unknown";
 /** The fixed order of the kinds in the filter; a kind with no ships is left out. */
 export const WORK_KINDS: readonly { value: WorkKind; label: string }[] = [
   { value: "mining", label: "Mining" },
+  { value: "siphon", label: "Siphoning" },
   { value: "contract", label: "Contract" },
   { value: "scout", label: "Scout" },
   { value: "construction", label: "Construction" },

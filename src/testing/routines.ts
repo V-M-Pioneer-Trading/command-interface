@@ -42,3 +42,26 @@ export const ROUTINES: Routine[] = [
     ],
   },
 ];
+
+/** The siphon and construction routines as the live read answered them on 2027-01-02. */
+export const LIVE_SITE_ROUTINES: Routine[] = [
+  {
+    kind: "siphon",
+    steps: [
+      act("SIPHON_TRAVEL", "goTo", "assignedField", "SIPHON_EXTRACT"),
+      act("SIPHON_EXTRACT", "siphon", null, "SIPHON_TRAVEL_TO_MARKET"),
+      act("SIPHON_TRAVEL_TO_MARKET", "goTo", "bestMarket", "SIPHON_SELL"),
+      act("SIPHON_SELL", "sellHold", null, "emptying"),
+      ask("emptying", ["holdEmpty", "end"], [null, "SIPHON_TRAVEL_TO_MARKET"]),
+    ],
+  },
+  {
+    kind: "construction",
+    steps: [
+      act("CONSTRUCTION_TRAVEL_TO_MARKET", "goTo", "constructionSeller", "CONSTRUCTION_BUY"),
+      act("CONSTRUCTION_BUY", "buyMaterial", null, "CONSTRUCTION_TRAVEL_TO_SITE"),
+      act("CONSTRUCTION_TRAVEL_TO_SITE", "goTo", "constructionSite", "CONSTRUCTION_SUPPLY"),
+      act("CONSTRUCTION_SUPPLY", "supplySite", null, "end"),
+    ],
+  },
+];

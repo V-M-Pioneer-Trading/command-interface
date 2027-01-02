@@ -21,9 +21,9 @@ export type CalibratedModel = Schemas["CalibratedModel"];
  * `construction` and the fields named below (meta#590, automation-service#168) are written by hand until the spec
  * snapshot has them; a service without them sends none, so each is optional.
  */
-export type TaskKind = Schemas["TaskKind"] | "construction";
-/** Construction is set by the number of ships on a site, never by a pin. */
-export type PinKind = Exclude<TaskKind, "construction">;
+export type TaskKind = Schemas["TaskKind"] | "construction" | "siphon";
+/** Construction is set by the number of ships on a site, never by a pin; siphoning cannot be pinned yet. */
+export type PinKind = Exclude<TaskKind, "construction" | "siphon">;
 /** The confirm press: the work as the evaluation listed it, whether it was its proposal, and its stamp. */
 export interface CyclePress {
   kind: TaskKind;

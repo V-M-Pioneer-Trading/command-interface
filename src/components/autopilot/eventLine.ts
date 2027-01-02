@@ -141,6 +141,12 @@ const because = (reason: unknown, words = releaseWords): string => {
   return why === null ? "" : `: ${why}`;
 };
 
+/** Why the autopilot handed a ship to the operator, for the reasons that have words (meta#590, meta#634). */
+const HANDED_OVER: ReadonlyMap<unknown, string> = new Map([
+  ["construction_leftover", "material from a construction site is left aboard"],
+  ["refuel_refused", "the game refused fuel and it cannot fly on"],
+]);
+
 const CONSTRUCTION_SENTENCES: readonly (readonly [string, (d: Detail) => string | null])[] = [
   [
     "construction_assigned",
@@ -220,10 +226,22 @@ const CONSTRUCTION_SENTENCES: readonly (readonly [string, (d: Detail) => string 
     "ship_manual_control_taken",
     (d) => {
       const { ship } = siteParts(d);
-      return ship === null || d.reason !== "construction_leftover" ? null : `${ship} handed to you: material from a construction site is left aboard`;
+      const why = HANDED_OVER.get(d.reason);
+      return ship === null || why === undefined ? null : `${ship} handed to you: ${why}`;
     },
   ],
 ];
+
+/** A refused refuel (meta#634): waited out once a minute, then the ship goes to the operator. */
+const refusedAt = (d: Detail): string | null => {
+  const ship = nonEmptyString(d.shipSymbol);
+  const at = nonEmptyString(d.waypoint);
+  return ship === null || at === null ? null : `${ship}: the game refused fuel at ${at}`;
+};
+const withTail = (tail: string) => (d: Detail) => {
+  const head = refusedAt(d);
+  return head === null ? null : `${head}${tail}`;
+};
 
 /**
  * Events worded in a sentence. `null` when the ship or what it is about is missing: the generic pairs then show what
@@ -231,6 +249,8 @@ const CONSTRUCTION_SENTENCES: readonly (readonly [string, (d: Detail) => string 
  */
 const SENTENCES: ReadonlyMap<string, (detail: Detail) => string | null> = new Map([
   ...CONSTRUCTION_SENTENCES,
+  ["refuel_waiting", withTail("; it asks again in a minute")],
+  ["refuel_refused", withTail(" and it cannot fly on")],
   [
     "contract_not_flyable",
     (d: Detail) => {
