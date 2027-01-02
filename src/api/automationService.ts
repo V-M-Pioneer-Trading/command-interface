@@ -60,6 +60,29 @@ export type ConstructionProject = With<
 >;
 export type ConstructionAnswer = With<Schemas["ConstructionAnswer"], { project: ConstructionProject | null }>;
 
+// The routines read (meta#628), written by hand from automation-service#169's openapi.json: the copy in openapi/ gets it
+// with the refresh after that service is deployed, and these then become the generated schema names.
+export interface RoutineActionStepData {
+  name: string;
+  action: string;
+  place: string | null;
+  then: string;
+}
+export interface RoutineDecisionStepData {
+  name: string;
+  cases: { condition: string | null; then: string }[];
+}
+export type RoutineStepData = RoutineActionStepData | RoutineDecisionStepData;
+export interface Routine {
+  kind: string;
+  steps: RoutineStepData[];
+}
+interface RoutinePaths {
+  "/api/automation/v1/autopilot/routines": {
+    get: { responses: { 200: { content: { "application/json": { routines: Routine[] } } } } };
+  };
+}
+
 // The spec types these query params as strings (they travel in a URL); callers
 // pass numbers, and so do the query keys, so numbers are kept at this boundary.
 
@@ -80,6 +103,7 @@ function query<K extends string>(params: Partial<Record<K, number | undefined>>)
 }
 
 const client = serviceClient<paths>(config.automationServiceUrl);
+const routineClient = serviceClient<RoutinePaths>(config.automationServiceUrl);
 
 // Reads are public: the observability surface — status, event log,
 // knob values, per-ship task state — is meant to be watchable without
@@ -115,6 +139,12 @@ export const automationService = {
   getShipTasks: async (): Promise<ShipTask[] | null> => {
     const body = await unwrapOrNull(client.GET("/api/automation/v1/autopilot/ships"), 404);
     return body ? body.tasks : null;
+  },
+  // The routines the service has loaded, step by step. Public. A 404 is a service without the read, `null`: every screen
+  // then shows the phase words.
+  getRoutines: async () => {
+    const body = await unwrapOrNull(routineClient.GET("/api/automation/v1/autopilot/routines"), 404);
+    return body ? body.routines : null;
   },
   // Per-ship manual control (meta#191). Operator only: `fleet:control` and a Clerk operator token. Take stops the
   // autopilot dispatching the ship; back hands it over again (idle until the next assignment). Both answer the ship's task.

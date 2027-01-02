@@ -76,6 +76,8 @@ export const queryKeys = {
   /** The last answer of each Work job of one ship in this browser: written by `useShipActions`, never fetched. */
   workResults: (shipSymbol: SymbolArg) => ["workResults", shipSymbol] as const,
 
+  /** The routines the service has loaded (meta#629): one read per page load, for every screen. */
+  routines: () => ["routines"] as const,
   autopilotStatus: () => ["autopilotStatus"] as const,
   /** One ship's evaluation for its Assign buttons, read once per open and per change of whether assigning is possible (`changes`); never polled. */
   assignEvaluation: (shipSymbol: string, changes: number) => ["assignEvaluation", shipSymbol, changes] as const,

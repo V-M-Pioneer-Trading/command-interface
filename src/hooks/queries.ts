@@ -84,8 +84,9 @@ export function useShipsQuery() {
   });
 }
 
-export function useContractsQuery() {
+export function useContractsQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.contracts(),
     queryFn: async ({ signal }) => {
       // A read that started after a hand negotiate settled and answers releases its hold (`pressGuard`), unless cancelled.
@@ -334,6 +335,23 @@ export function useStoredSystemWaypointsQuery(systemSymbol: string | null) {
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 60_000,
+  });
+}
+
+/**
+ * The routines (meta#629), asked once per page load however many cards show one: never stale, never dropped, not
+ * retried, not asked again after a failure, so a screen then keeps the phase words until a reload.
+ */
+export function useRoutinesQuery() {
+  return useQuery({
+    queryKey: queryKeys.routines(),
+    queryFn: () => automationService.getRoutines(),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

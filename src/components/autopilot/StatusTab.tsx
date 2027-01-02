@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { useAnomaliesDigestQuery, useFleetEarningsQuery, useShipsQuery, useShipTaskReads, type TaskRead } from "../../hooks/queries";
+import { useAnomaliesDigestQuery, useAutopilotStatusQuery, useFleetEarningsQuery, useShipsQuery, useShipTaskReads, type TaskRead } from "../../hooks/queries";
 import { useOperator } from "../../context/OperatorContext";
 import { actorName } from "../../utils/actorName";
 import { knownMoney } from "../../utils/earnings";
@@ -20,6 +20,9 @@ import { ANOMALIES_NOT_CONFIGURED, noneOpenWords, problemPlace, splitProblems, t
 import { planRows, type PlanRow } from "./planRows";
 import { NO_ANSWER, averageWords, useAutopilotFacts } from "./useAutopilotFacts";
 import { ShipAssign } from "./ShipAssign";
+import { pauseWords } from "../fleet/pauseWords";
+import { RoutineLine } from "../routine/RoutineLine";
+import { useRoutineView } from "../routine/useRoutine";
 import { RepairLink } from "../ship/RepairLink";
 import { SHIP_CONDITION_TYPE } from "../ship/shipCondition";
 import "./StatusTab.css";
@@ -127,6 +130,9 @@ function ProblemCard({ problem, ships }: { problem: OpenProblem; ships: readonly
 
 function ShipPlanCard({ ship, row, read }: { ship: Ship; row: PlanRow; read: TaskRead }) {
   const noTarget = row.kind === "none" || row.kind === "unknown" || row.kind === "manual";
+  const { data: snapshot } = useAutopilotStatusQuery();
+  const view = useRoutineView(read);
+  const steps = view?.type === "steps" ? view : null;
   return (
     <section className="lcars-autopilot-status__card" aria-label="Ship">
       <h3 className="lcars-autopilot-status__card-title">{row.symbol}</h3>
@@ -135,11 +141,13 @@ function ShipPlanCard({ ship, row, read }: { ship: Ship; row: PlanRow; read: Tas
         <dt>Task</dt>
         <dd>
           <KindDot kind={row.kind} />
-          {kindWords(row)}
+          {steps ? workKindLabel(row.kind) : kindWords(row)}
         </dd>
         <dt>Target</dt>
         <dd>{noTarget ? "—" : (row.target ?? "No target yet")}</dd>
       </dl>
+      {steps && <RoutineLine view={steps} ship={ship} pause={pauseWords(snapshot, steps.task)} />}
+      {view?.type === "note" && <p>{view.text}</p>}
       {read?.pinnedKind && <p className="lcars-autopilot-status__pin">{pinWords(read.pinnedKind, row.kind === "manual", read.unable)}</p>}
       <ShipAssign symbol={row.symbol} carries={ship.cargo.units > 0} list />
       <ShipLinks ship={ship} />

@@ -1,6 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { SHIP_EARNINGS_HOURS, type Ship } from "../../api/agentService";
 import type { Knob } from "../../api/automationService";
+import type { TaskRead } from "../../hooks/queries";
+import { RoutineLine } from "../routine/RoutineLine";
+import { useRoutineView } from "../routine/useRoutine";
 import { queryKeys } from "../../hooks/queryKeys";
 import { bigShipSpriteId } from "../../map/sprites/ships";
 import { SpriteIcon } from "../common/SpriteIcon";
@@ -48,7 +51,22 @@ function Condition({ ship }: { ship: Ship }) {
 }
 
 /** The card of the picked ship beside the Fleet table: what it is doing and the ways to it, never a control of it. */
-export function ShipCard({ ship, row, pause, earned }: { ship: Ship; row: FleetRow; pause: string | null; earned: number | null | undefined }) {
+export function ShipCard({
+  ship,
+  row,
+  read,
+  pause,
+  earned,
+}: {
+  ship: Ship;
+  row: FleetRow;
+  read: TaskRead;
+  pause: string | null;
+  earned: number | null | undefined;
+}) {
+  const view = useRoutineView(read);
+  // With a routine drawn, its Now line says the step, the pause and the failures.
+  const steps = view?.type === "steps" ? view : null;
   return (
     <section className="lcars-fleet__card" aria-label="Ship">
       <h3 className="lcars-fleet__card-title">{row.symbol}</h3>
@@ -56,10 +74,12 @@ export function ShipCard({ ship, row, pause, earned }: { ship: Ship; row: FleetR
       <p>{whereSentence(ship)}</p>
       <p>
         <KindDot kind={row.kind} />
-        <span>{row.phase === null ? workKindLabel(row.kind) : `${workKindLabel(row.kind)} · ${row.phase}`}</span>
-        {pause !== null && <span className="lcars-fleet__pause">{pause}</span>}
+        <span>{steps !== null || row.phase === null ? workKindLabel(row.kind) : `${workKindLabel(row.kind)} · ${row.phase}`}</span>
+        {steps === null && pause !== null && <span className="lcars-fleet__pause">{pause}</span>}
       </p>
-      {row.failures > 0 && <p className="lcars-fleet__failed">{failureWords(row.failures)}</p>}
+      {steps && <RoutineLine view={steps} ship={ship} pause={pause} />}
+      {view?.type === "note" && <p>{view.text}</p>}
+      {steps === null && row.failures > 0 && <p className="lcars-fleet__failed">{failureWords(row.failures)}</p>}
       {row.pinnedKind !== null && <p className="lcars-fleet__card-pin">{pinWords(row.pinnedKind, row.kind === "manual", row.unable)}</p>}
       <dl className="lcars-fleet__card-gauges">
         <dt>Fuel</dt>

@@ -1,3 +1,4 @@
+import { ROUTINES } from "./routines";
 import { vi } from "vitest";
 import { render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -230,6 +231,7 @@ function answer(path: string, autopilot: Autopilot, options: WorldOptions): Resp
   if (path === `${automation}/construction/${SYSTEM}`)
     return json({ systemSymbol: SYSTEM, systemStored: true, ships: 2, project: options.building === true ? PROJECT : null });
   if (path === `${automation}/autopilot/status`) return json(autopilot);
+  if (path === `${automation}/autopilot/routines`) return json({ routines: ROUTINES });
   if (path === `${automation}/autopilot/ships`)
     return json({
       tasks: SHIPS.map((s) => ({

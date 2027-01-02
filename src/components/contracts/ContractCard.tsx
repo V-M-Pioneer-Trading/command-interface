@@ -41,15 +41,24 @@ function Cell({ name, value }: { name: string; value: string }) {
   );
 }
 
+const COVERS_NOTE = {
+  rest: "What was already spent on goods is not counted.",
+  either: "If goods were already bought, what they cost may not be counted.",
+};
+
 function MoneyCells({ money, spent }: { money: Money; spent?: number | null }) {
+  const ofRest = money.covers === "rest" ? " of the rest" : "";
   return (
-    <dl className="lcars-contracts__money">
-      <Cell name="Paid on accept" value={cr(money.onAccepted)} />
-      <Cell name="Paid on fulfil" value={cr(money.onFulfilled)} />
-      {spent !== undefined && <Cell name="Spent so far" value={spentWords(spent)} />}
-      <Cell name="Expected cost" value={cr(money.expectedCost)} />
-      <Cell name="Expected profit" value={cr(money.expectedProfit)} />
-    </dl>
+    <>
+      <dl className="lcars-contracts__money">
+        <Cell name="Paid on accept" value={cr(money.onAccepted)} />
+        <Cell name="Paid on fulfil" value={cr(money.onFulfilled)} />
+        {spent !== undefined && <Cell name="Spent so far" value={spentWords(spent)} />}
+        <Cell name={`Expected cost${ofRest}`} value={cr(money.expectedCost)} />
+        <Cell name={`Expected profit${ofRest}`} value={cr(money.expectedProfit)} />
+      </dl>
+      {money.covers !== undefined && <p className="lcars-contracts__passed">{COVERS_NOTE[money.covers]}</p>}
+    </>
   );
 }
 

@@ -604,6 +604,36 @@ describe("a contract and its price (meta#607)", () => {
   });
 });
 
+describe("what the expected cost and profit cover (meta#607)", () => {
+  // Terms: 100 on accepting, 900 on fulfilling. The service's cost and profit add up to the payment still ahead.
+  const running = (expectedCost: number, expectedProfit: number, terms?: Partial<Contract>) =>
+    mount([contract("RUN00001", { accepted: true, ...terms })], signedIn([SCOPE_FLEET_CONTROL]), undefined, [
+      decision("RUN00001", { status: "accepted", reason: null, acceptBy: null, acceptable: false, expectedCost, expectedProfit }),
+    ]);
+  const note = /already spent/;
+
+  it("says for the rest when they add up to the payment on fulfilling alone: goods were bought", async () => {
+    running(300, 600);
+    expect(await screen.findByText("Expected cost of the rest")).toBeTruthy();
+    expect(screen.getByText("Expected profit of the rest")).toBeTruthy();
+    expect(screen.getByText("What was already spent on goods is not counted.")).toBeTruthy();
+  });
+
+  it("keeps the plain labels when they add up to the whole payment", async () => {
+    running(300, 700);
+    expect(await screen.findByText("Expected cost")).toBeTruthy();
+    expect(screen.getByText("Expected profit")).toBeTruthy();
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
+  it("says they may leave out what was spent when nothing is paid on accepting, which hides the difference", async () => {
+    running(300, 600, { terms: { deadline: FAR, payment: { onAccepted: 0, onFulfilled: 900 }, deliver: [] } });
+    expect(await screen.findByText("Expected cost")).toBeTruthy();
+    expect(screen.getByText("If goods were already bought, what they cost may not be counted.")).toBeTruthy();
+    expect(screen.queryByText("What was already spent on goods is not counted.")).toBeNull();
+  });
+});
+
 describe("what the contracts read can answer", () => {
   it("signed out: the cards and the passed-over numbers are drawn from two reads that carry no token", async () => {
     mount(resolved([contract("OFF00001")]), signedOut, undefined, [decision("OFF00001")]);
