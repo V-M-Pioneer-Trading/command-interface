@@ -8,6 +8,8 @@ import { nonEmpty } from "../../utils/nonEmpty";
 import { Panel } from "../common/Panel";
 import { kindOf, phaseOf, workKindLabel } from "../fleet/fleetView";
 import { pauseWords } from "../fleet/pauseWords";
+import { RoutineLine } from "../routine/RoutineLine";
+import { useRoutineView } from "../routine/useRoutine";
 import { useAutopilotStatusQuery, useStoredMarketsQuery } from "../../hooks/queries";
 import { ManualControlButton } from "../ship/ManualControlButton";
 import { LeaveButtons } from "../ship/LeaveButtons";
@@ -49,6 +51,8 @@ export function ShipPanel({
   const phase = phaseOf(read);
   const { data: snapshot } = useAutopilotStatusQuery();
   const paused = pauseWords(snapshot, read);
+  const view = useRoutineView(read);
+  const steps = view?.type === "steps" ? view : null;
 
   const hasMarket = waypoints.find((w) => w.symbol === ship.nav.waypointSymbol)?.traits.some((t) => t.symbol === "MARKETPLACE") === true;
   // The same read and cache key as the Market tool's. Not enabled, it only shows what something else already read.
@@ -71,14 +75,17 @@ export function ShipPanel({
           </span>
           <span className={`lcars-system__kind lcars-system__kind--${kind}`}>
             {workKindLabel(kind)}
-            {phase ? ` · ${phase}` : ""}
-            {paused !== null && ` · ${paused}`}
+            {steps === null && phase ? ` · ${phase}` : ""}
+            {steps === null && paused !== null && ` · ${paused}`}
           </span>
         </div>
         <button type="button" className="lcars-system__close" aria-label="Deselect" title="Deselect" onClick={onDeselect}>
           ✕
         </button>
       </div>
+
+      {steps && <RoutineLine view={steps} ship={ship} pause={paused} />}
+      {view?.type === "note" && <p className="lcars-system__line">{view.text}</p>}
 
       <ShipState
         ship={ship}

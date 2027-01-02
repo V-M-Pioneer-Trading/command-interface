@@ -1,0 +1,172 @@
+/* A ship's routine (meta#629): in full on the Ship screen, in one line on the ship cards. The tone of the current step is state: green running, yellow paused, red failing, grey stopped. */
+.lcars-routine {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.lcars-routine p {
+  margin: 0;
+}
+
+.lcars-routine .is-current {
+  --routine-tone: var(--lcars-green);
+}
+
+.lcars-routine .is-current.is-paused {
+  --routine-tone: var(--lcars-yellow);
+}
+
+.lcars-routine .is-current.is-failing {
+  --routine-tone: var(--lcars-red-alert);
+}
+
+.lcars-routine .is-current.is-stopped {
+  --routine-tone: var(--lcars-text-dim);
+}
+
+.lcars-routine__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lcars-routine__loop .lcars-routine__steps {
+  margin-left: 1.1rem;
+}
+
+.lcars-routine__step {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 1.9rem;
+  padding: 0 0.6rem;
+  background: var(--lcars-panel-fill);
+  border-left: 4px solid transparent;
+  font-weight: 700;
+}
+
+.lcars-routine__step.is-current {
+  min-height: 2.75rem;
+  background: var(--lcars-row);
+  border-left-color: var(--routine-tone);
+}
+
+.lcars-routine__number,
+.lcars-routine__until,
+.lcars-routine__end {
+  color: var(--lcars-text-dim);
+  font-size: 0.75rem;
+}
+
+.lcars-routine__number {
+  width: 1rem;
+  flex: none;
+}
+
+.lcars-routine__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.lcars-routine__wait {
+  color: var(--routine-tone);
+  font-weight: 400;
+  text-transform: none;
+}
+
+.lcars-routine__step.is-failing .lcars-routine__wait {
+  color: var(--lcars-red-text);
+}
+
+.lcars-routine__badge {
+  flex: none;
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+  background: var(--routine-tone);
+  color: var(--lcars-text-on-light);
+}
+
+.lcars-routine__until {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  padding: 0 0.5rem;
+}
+
+.lcars-routine__condition {
+  flex: 1;
+}
+
+.lcars-routine__until b {
+  color: var(--lcars-text);
+}
+
+.lcars-routine__end {
+  padding: 0 0.5rem;
+}
+
+.lcars-routine__note {
+  text-transform: none;
+}
+
+.lcars-routine__cycle,
+.lcars-routine__now {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.lcars-routine__cycle span,
+.lcars-routine__now span {
+  color: var(--lcars-text-dim);
+}
+
+.lcars-routine__now b,
+.lcars-routine__cycle b {
+  text-align: right;
+}
+
+.lcars-routine__now.is-failing b {
+  color: var(--lcars-red-text);
+}
+
+.lcars-routine__chips,
+.lcars-routine__frame {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.lcars-routine__frame {
+  border: 1px solid var(--lcars-grey);
+  padding: 1px 3px 1px 5px;
+}
+
+.lcars-routine__chip {
+  padding: 0 0.4rem;
+  background: var(--lcars-pill-ring);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4rem;
+}
+
+.lcars-routine__chip.is-current {
+  background: var(--routine-tone);
+  color: var(--lcars-text-on-light);
+}
+
+.lcars-routine__then {
+  color: var(--lcars-text-dim);
+  font-size: 0.7rem;
+}

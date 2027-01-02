@@ -21,7 +21,7 @@ const PUBLIC_READS: RegExp[] = [
   new RegExp(`^${MARKET}/systems/[^/]+/goods/[^/]+/history$`),
   new RegExp(`^${MARKET}/goods/[^/]+/supply-chain$`),
   new RegExp(`^${AGENT}(/agent|/ships|/contracts)?$`),
-  new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events)$`),
+  new RegExp(`^${AUTOMATION}/autopilot/(status|ships|contracts|events|routines)$`),
   new RegExp(`^${AUTOMATION}/planner/(knobs|model|evaluation)$`),
   new RegExp(`^${AUTOMATION}/anomalies/digest$`),
   // The stored site of a waypoint under construction (meta#521), and a system's construction project (meta#590).

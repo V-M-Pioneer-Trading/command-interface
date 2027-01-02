@@ -317,7 +317,7 @@ export function FleetSection({ waypoint = ALL }: { waypoint?: string }) {
                     </section>
                   ) : (
                     pickedRow && pickedShip && (
-                      <ShipCard ship={pickedShip} row={pickedRow} pause={pauseWords(snapshot, tasks.get(pickedRow.symbol))} earned={earnedBy(pickedRow.symbol)} />
+                      <ShipCard ship={pickedShip} row={pickedRow} read={tasks.get(pickedRow.symbol)} pause={pauseWords(snapshot, tasks.get(pickedRow.symbol))} earned={earnedBy(pickedRow.symbol)} />
                     )
                   )}
                 </div>
